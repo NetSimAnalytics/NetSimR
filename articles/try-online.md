@@ -28,6 +28,11 @@ layers, with return periods, run comparison and a report.
 
 [Open NetSimulator](https://netsimr.netsimanalytics.com/apps/simulator/)
 
+Example: a motor excess of loss layer, 1m xs 1m with two reinstatements.
+[Download its
+settings](https://netsimr.netsimanalytics.com/examples/motor-xol-layer-settings.txt)
+and open them with Load settings.
+
 ### NetDisFit Distribution fitting
 
 Fit claim counts and sizes, including claims above a reporting threshold
