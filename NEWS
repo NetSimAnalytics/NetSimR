@@ -96,7 +96,13 @@ Changes in Version 0.4.0
   o Faster: compare_reinsurance() sums each simulated year's claims in one
     pass, and the distribution fitting tool's fits above a reporting
     threshold or with policy limits work from sufficient statistics of the
-    claims.
+    claims. The tools read a data file faster: they check its encoding and
+    find its header from its first lines, not the whole file, and a file too
+    large for the memory says so, not that its separator may be wrong.
+  o The reserving and reinsurance pricing reports list the parts they leave
+    out with the reason, such as the Munich chain ladder without incurred
+    claims, where before a part the tool could not work out was left out
+    without a word.
   o Each data upload of the tools says where its file is read: by the R
     running in the page, on the visitor's computer, in the browser tools of
     the website, and by the R session of the tool otherwise; it is sent
@@ -154,8 +160,12 @@ Changes in Version 0.4.0
     tools online, the GitHub repository and its issue forms (to report a
     problem or suggest a feature, with the tool and the version filled in),
     with how to cite the package; citation("NetSimR") gives the same
-    reference (new inst/CITATION). The reports link to the website in their
-    footer.
+    reference (new inst/CITATION), with the DOI that CRAN gives the package,
+    doi:10.32614/CRAN.package.NetSimR. The card also names NetSim Analytics,
+    the company behind NetSimR, with its website, email address and LinkedIn
+    page. The reports link to the website in their footer.
+  o A new title, "Non-Life Actuarial Pricing, Reserving, Reinsurance and
+    Capital", and a description that leads with what the package is for.
 
   o Claims reserving. New chain_ladder(): the chain ladder with Mack's
     standard errors (process and parameter, by origin and in total), with
