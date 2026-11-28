@@ -1,0 +1,24 @@
+NetSimRSettings: claims simulator
+SettingsVersion: 3
+freqDistr: "Poisson"
+sevDistr: "LogNormal"
+lamda: 500
+mu: 9
+sigma: 1.6
+numberOfSimulations: 10000
+seedSetBinary: TRUE
+seedValue: 1
+processing: "auto"
+pareto_slice_times: 1
+slice_pareto_param_1: 1.8
+slice_pareto_param_2: 250000
+sevCapBinary: FALSE
+sevTruncateAtZero: FALSE
+reinsuranceStructureEEL: "Limited Layer"
+reinsurance_structure_eel_deductible_amount: 1000000
+reinsurance_structure_eel_limit_amount: 1000000
+reinsuranceStructureLimitedReinstatements: TRUE
+reinsuranceStructureReinstatementLimit: 2
+reinsurance_structure_eel_premium: 450000
+reinsurance_structure_eel_reinstatement_rate_pct: 100
+reinsuranceStructureAL: "No Reinsurance Structure"
