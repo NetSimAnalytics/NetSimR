@@ -45,29 +45,25 @@ See NEWS for details.
 ## Test environments
 
 * local Windows 11 x64, R 4.6.2 (ucrt), R CMD check --as-cran
-* the test suite, including the browser tests of the six Shiny tools, also
-  run with TZ set to UTC, America/New_York, Australia/Sydney and Asia/Nicosia
-* win-builder: R-devel (2026-11-06 r90845 ucrt) and R-release (4.6.2)
+* win-builder: R-devel and R-release (to be run before submitting)
 * GitHub Actions: macOS (release), Windows (release), Ubuntu (devel, release
   and oldrel-1)
 
 ## R CMD check results
 
-0 errors | 0 warnings | 1 note
+0 errors | 0 warnings | 0 notes
 
-* checking CRAN incoming feasibility ... NOTE
-  Possibly misspelled words in DESCRIPTION: Benktander, Bernegger,
-  Bornhuetter, MBBEFD, Merz, Wuthrich.
+The incoming checks on CRAN's machines may give two notes:
 
-  These are the surnames of the authors of the reserving and pricing methods
-  (Benktander, Bernegger, Bornhuetter and Ferguson, Merz and Wuthrich), and
-  MBBEFD is the name of Bernegger's class of distributions, all spelled
-  correctly.
-
-The references in the Description field point to articles on
-www.theactuary.com. The site answers automated requests with HTTP 403 (a
-Cloudflare browser check), so the URL check may flag them; the links open
-normally in a web browser.
+* Possibly misspelled words in DESCRIPTION: Benktander, Bernegger,
+  Bornhuetter, MBBEFD, Merz, Wuthrich. These are the surnames of the authors
+  of the reserving and pricing methods (Benktander, Bernegger, Bornhuetter and
+  Ferguson, Merz and Wuthrich), and MBBEFD is the name of Bernegger's class of
+  distributions, all spelled correctly.
+* The references in the Description field point to articles on
+  www.theactuary.com. The site answers automated requests with HTTP 403 (a
+  Cloudflare browser check), so the URL check may flag them; the links open
+  normally in a web browser.
 
 ## Reverse dependencies
 
