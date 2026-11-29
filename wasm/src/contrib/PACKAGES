@@ -1,11 +1,11 @@
 Package: NetSimR
 Version: 0.4.0
 Depends: R (>= 4.1.0)
-Imports: shiny (>= 1.8.1), base64enc, bslib (>= 0.9.0), parallel,
-        methods, splines, stats, utils, graphics, grDevices
-Suggests: knitr, rmarkdown, testthat (>= 3.0.0), shinytest2, chromote,
-        pkgload, htmltools, DBI, RODBC, RPostgres, RSQLite, glmnet,
-        readxl, writexl
+Imports: shiny (>= 1.8.1), bslib (>= 0.9.0), parallel, methods,
+        splines, stats, utils, graphics, grDevices
+Suggests: base64enc, knitr, rmarkdown, testthat (>= 3.0.0), shinytest2,
+        chromote, pkgload, htmltools, DBI, RODBC, RPostgres, RSQLite,
+        glmnet, readxl, writexl
 License: GPL-3
-MD5sum: f1771d0b79de742805c49d91429c6ac7
+MD5sum: 3f43769e1271d0947783d5bfea879d53
 NeedsCompilation: no
