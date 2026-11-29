@@ -180,14 +180,18 @@ test_that("the return-period charts title their y axis with what the run models"
   expect_identical(sim_tab_y_label(list(gross, ceded)), "Loss")
   expect_true(any(grepl("sim_tab_y_label", deparse(body(sim_tab_return_period_plot)), fixed = TRUE)))
 
-  #the report draws its axis title with graphics::title(); recording its calls while the
-  #report is built shows the label (the axis text cannot be read back from the PNG)
-  titles <- character(0)
-  local_mocked_bindings(title = function(..., ylab = NULL) titles <<- c(titles, ylab), .package = "graphics")
-  review_report_words(layered_settings(numOfSimulations = 500))
-  expect_true("Ceded" %in% titles)
-  expect_false("Total claims" %in% titles)
-  titles <- character(0)
-  review_report_words(base_settings(numOfSimulations = 500))
-  expect_true("Total claims" %in% titles)
+  #the report's chart of losses by return period names its y axis in its data
+  rp_ylab <- function(settings) {
+    file <- tempfile(fileext = ".html")
+    on.exit(unlink(file))
+    write_simulation_report(file, settings, do.call(simulate_function, settings))
+    html <- paste(readLines(file, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    labels <- regmatches(html, gregexpr("\"xlabel\":\"Return period\",\"ylabel\":\"[^\"]*\"", html))[[1]]
+    sub(".*\"ylabel\":\"([^\"]*)\"$", "\\1", labels)
+  }
+  #the layered run has a comparison chart ("Loss") and the run's own chart ("Ceded")
+  ceded_labels <- rp_ylab(layered_settings(numOfSimulations = 500))
+  expect_true("Ceded" %in% ceded_labels)
+  expect_false("Total claims" %in% ceded_labels)
+  expect_true("Total claims" %in% rp_ylab(base_settings(numOfSimulations = 500)))
 })

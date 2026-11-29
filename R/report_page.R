@@ -3,8 +3,10 @@
 ##############
 
 # The reports of the six tools share these parts, their styles (inst/css/report.css), theme
-# switch and script: each is one HTML file that holds its charts as images, with a light and
-# a dark copy of each, and needs neither pandoc nor rmarkdown.
+# switch and scripts: each is one HTML file that needs neither pandoc nor rmarkdown. Its charts
+# are images, with a light and a dark copy of each (netsimr_report_chart()), or are drawn by
+# the page from their data, with the values under the pointer (netsimr_report_ichart(),
+# R/report_charts.R).
 
 # A chart of the report: `draw(dark)` draws it with a tool's chart functions, once for each
 # theme, into PNG images at twice screen resolution embedded in the page; the page shows the
@@ -137,6 +139,7 @@ netsimr_write_report <- function(file, title, eyebrow, sections, accent = NULL, 
     "<title>", netsimr_escape(title), "</title>\n",
     "<style>", netsimr_css("report"), netsimr_report_theme_css, accent_css, "</style>\n",
     "<script>", netsimr_report_theme_js, "</script>\n",
+    "<script>", netsimr_report_charts_js(), "</script>\n",
     "</head>\n", as.character(body), "\n</html>\n"
   ))
   con <- file(file, open = "wb")
@@ -165,6 +168,10 @@ netsimr_report_light_vars <- "
   --r-amber: #d97706;
   --r-amber-soft: #fffbeb;
   --r-amber-border: #fde68a;
+  --c-blue: #3b82f6;
+  --c-navy: #0f172a;
+  --c-red: #dc2626;
+  --c-grey: #94a3b8;
   --r-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(15, 23, 42, 0.05);
 "
 
@@ -188,6 +195,10 @@ netsimr_report_dark_vars <- "
   --r-amber: #fbbf24;
   --r-amber-soft: rgba(251, 191, 36, 0.10);
   --r-amber-border: rgba(251, 191, 36, 0.35);
+  --c-blue: #60a5fa;
+  --c-navy: #e2e8f0;
+  --c-red: #f87171;
+  --c-grey: #8391a7;
   --r-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.35);
 "
 

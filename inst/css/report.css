@@ -16,8 +16,8 @@ body {
 }
 
 /* ---------- Layout ---------- */
+/* the report fills the window, so wide screens are not left with empty margins */
 .report-layout {
-  max-width: 1240px;
   margin: 0 auto;
   padding: 24px;
   display: grid;
@@ -314,10 +314,97 @@ h3 {
   box-shadow: var(--r-shadow);
 }
 
+/* charts drawn as images keep their shape on wide screens: as wide as the card, up to a height */
 .chart-card img {
   display: block;
-  width: 100%;
+  width: auto;
   height: auto;
+  max-width: 100%;
+  max-height: 560px;
+  margin: 0 auto;
+}
+
+/* charts the page draws itself (inst/js/report-charts.js), with the values under the pointer */
+.ichart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 2px 0 6px 0;
+  color: var(--r-label);
+  font-size: 0.82rem;
+}
+
+.ichart-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ichart-swatch {
+  display: inline-block;
+  width: 20px;
+  height: 0;
+  border-top: 2.5px solid;
+}
+
+.ichart-swatch-bar {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 2px;
+}
+
+.ichart-plot {
+  position: relative;
+  min-height: 40px;
+}
+
+.ichart-plot svg text {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.ichart-tip {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  min-width: 150px;
+  padding: 8px 11px;
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-radius: 10px;
+  box-shadow: var(--r-shadow);
+  color: var(--r-text);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ichart-tip-head {
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.ichart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ichart-tip-row .ichart-swatch {
+  width: 14px;
+}
+
+.ichart-tip-name {
+  color: var(--r-muted);
+  flex: 1;
+}
+
+.ichart-tip-value {
+  font-weight: 600;
+  margin-left: 12px;
 }
 
 .two-col .chart-card {
@@ -406,4 +493,5 @@ h3 {
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
   .report-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ichart-tip { display: none !important; }
 }

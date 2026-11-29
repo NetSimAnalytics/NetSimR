@@ -1,0 +1,97 @@
+#the interactive charts of the reports (R/report_charts.R, inst/js/report-charts.js)
+
+test_that("values are written as JSON", {
+  expect_identical(netsimr_json(list(a = 1, b = "x", c = TRUE)), "{\"a\":1,\"b\":\"x\",\"c\":true}")
+  #one value is a scalar unless wrapped in I(), which keeps it an array
+  expect_identical(netsimr_json(list(y = 2.5, z = I(2.5))), "{\"y\":2.5,\"z\":[2.5]}")
+  expect_identical(netsimr_json(c(1, Inf, NA, -Inf)), "[1,null,null,null]")
+  expect_identical(netsimr_json(c(TRUE, NA)), "[true,null]")
+  expect_identical(netsimr_json(list(1, "a")), "[1,\"a\"]")
+  #NULL entries are left out
+  expect_identical(netsimr_json(list(a = NULL, b = 1)), "{\"b\":1}")
+  expect_identical(netsimr_json(1234567.891234), "1234567.89123")
+})
+
+test_that("strings in JSON cannot close the script that holds them", {
+  json <- netsimr_json("a \"quote\", a \\ and </script><!--")
+  expect_false(grepl("<", json, fixed = TRUE))
+  expect_identical(json, "\"a \\\"quote\\\", a \\\\ and \\u003c/script>\\u003c!--\"")
+  expect_identical(netsimr_json(paste0("line", "\n", "next")), "\"line\\nnext\"")
+})
+
+test_that("a chart that fails shows its message and warns", {
+  expect_warning(card <- netsimr_report_ichart(function() stop("nothing to draw"), "A chart"), "nothing to draw")
+  html <- as.character(card)
+  expect_match(html, "\"message\":\"nothing to draw\"", fixed = TRUE)
+  expect_match(html, "aria-label=\"A chart\"", fixed = TRUE)
+})
+
+test_that("the simulator report holds its charts as data, with the script that draws them", {
+  settings <- layered_settings(numOfSimulations = 2000)
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(file), add = TRUE)
+  expect_no_warning(write_simulation_report(file, settings, do.call(simulate_function, settings)))
+  html <- paste(readLines(file, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  #the comparison by return period, claims per period, the histogram, return periods and the
+  #cumulative distribution
+  expect_identical(lengths(regmatches(html, gregexpr("class=\"ichart\"", html, fixed = TRUE))), 5L)
+  expect_match(html, "report-charts", fixed = TRUE)
+  expect_match(html, "\"xfmt\":{\"type\":\"rp\"}", fixed = TRUE)
+  expect_match(html, "\"name\":\"1 in 200 (99.5%)\"", fixed = TRUE)
+  expect_false(grepl("<img", html, fixed = TRUE))
+})
+
+test_that("each chart spec has the axes and data the script draws", {
+  q <- function(x, p) stats::quantile(x, p, names = FALSE)
+  rp <- sim_report_return_period_spec(list(Gross = list(values = c(1:1000), col = "grey", lty = 2, lwd = 2, digits = 0)),
+                                      "Loss", 100, q)
+  expect_true(rp$xlog)
+  expect_identical(rp$xmax, 100)
+  expect_length(rp$series[[1]]$y, 300)
+  expect_true(rp$series[[1]]$dash)
+  #infinite losses everywhere: the axes and a message
+  inf <- sim_report_return_period_spec(list(T = list(values = rep(Inf, 100), col = "blue", lty = 1, lwd = 2)), "Loss", 10, q)
+  expect_match(inf$message, "infinite")
+
+  hist <- sim_report_histogram_spec(c(1, 2, 2, 3), 2, Inf, "Total", function(x) format(x), 0, 4)
+  expect_identical(sum(hist$bars$y), 4L)
+  expect_identical(hist$bars$total, 4)
+  #an infinite VaR has no place on the axis but stays in the legend
+  expect_null(hist$vlines[[2]]$x)
+  expect_match(hist$vlines[[2]]$name, "VaR 99.5%")
+  expect_match(sim_report_histogram_spec(numeric(0), NA, NA, "Total", format, 0, 0)$message, "infinite")
+
+  counts <- sim_report_counts_spec(c(0, 1, 1, 2, 9), q)
+  expect_identical(counts$bars$labels[1:2], I(c("0 claims", "1 claim")))
+  expect_equal(sum(counts$bars$y), 5)
+  set.seed(1)
+  many <- sim_report_counts_spec(stats::rpois(2000, 400), q)
+  expect_match(many$bars$labels[1], "^[0-9,]+ (to [0-9,]+ )?claims$")
+
+  cdf <- sim_report_cdf_spec(c(0, 0, 5, 10), 10, "Ceded", q, format, 0)
+  expect_true(cdf$series[[1]]$step)
+  expect_identical(cdf$ymax, 1)
+  expect_identical(cdf$yfmt$type, "pct")
+})
+
+test_that("the summary statistics and the percentiles give whole amounts in the headline style", {
+  settings <- base_settings(numOfSimulations = 2000)
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(file), add = TRUE)
+  write_simulation_report(file, settings, do.call(simulate_function, settings))
+  html <- paste(readLines(file, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  stats <- regmatches(html, regexpr("<section id=\"statistics\">.*?Simulation accuracy", html))
+  cells <- regmatches(stats, gregexpr("<td class=\"num\">[^<]*</td>", stats))[[1]]
+  amounts <- gsub("<[^>]+>", "", cells)
+  #the amounts in thousands (not the coefficient of variation or the count of simulations)
+  amounts <- amounts[grepl("^[0-9]{1,3}(,[0-9]{3})+([.][0-9]+)?$", amounts) & amounts != "2,000"]
+  expect_gt(length(amounts), 10)
+  #the totals run to thousands, so no amount has decimals
+  expect_false(any(grepl(".", amounts, fixed = TRUE)))
+})
+
+test_that("the reports fill the window", {
+  css <- netsimr_css("report")
+  layout <- regmatches(css, regexpr("[.]report-layout \\{[^}]*\\}", css))
+  expect_false(grepl("max-width", layout, fixed = TRUE))
+})
