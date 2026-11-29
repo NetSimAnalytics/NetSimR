@@ -103,12 +103,17 @@ Changes in Version 0.4.0
     out with the reason, such as the Munich chain ladder without incurred
     claims, where before a part the tool could not work out was left out
     without a word.
-  o The claims simulator's report draws its charts in the page, where they
+  o The reports of all six tools draw their charts in the page, where they
     were pictures: the pointer shows the values under it, such as the gross,
-    ceded and net losses at a return period, or the simulations in a bar of
-    the histogram. Its summary statistics and percentiles give whole amounts,
-    as its key results do, unless the totals are small. The reports of all
-    six tools fill the window, where they kept to a column in the middle.
+    ceded and net losses at a return period, each origin's claims at a
+    development period, a link ratio and its origin, or the simulations in a
+    bar of a histogram. The charts follow the report's light or dark theme
+    and print in the light one, and the reports are a fraction of their
+    size. The reports fill the window, where they kept to a column in the
+    middle. The claims simulator's summary statistics and percentiles give
+    whole amounts, as its key results do, unless the totals are small.
+  o NetSimR no longer imports base64enc, which embedded the reports' charts
+    as images.
   o Each data upload of the tools says where its file is read: by the R
     running in the page, on the visitor's computer, in the browser tools of
     the website, and by the R session of the tool otherwise; it is sent

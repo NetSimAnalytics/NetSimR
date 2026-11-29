@@ -1,5 +1,5 @@
 #writes a report to a temporary file and returns its text; every chart must draw (one that
-#fails warns, see netsimr_report_chart())
+#fails warns, see netsimr_report_ichart())
 report_text <- function(settings, results) {
   file <- tempfile(fileext = ".html")
   on.exit(unlink(file), add = TRUE)
@@ -180,7 +180,7 @@ test_that("the report says how a run was processed", {
 
 test_that("a chart that fails shows its message in the report, and warns", {
   expect_warning(card <- netsimr_report_chart(function(dark) stop("nothing to draw"), "A chart"), "nothing to draw")
-  html <- as.character(card)
-  #still a light and a dark image
-  expect_identical(lengths(regmatches(html, gregexpr("<img", html, fixed = TRUE))), 2L)
+  expect_match(as.character(card), "\"message\":\"nothing to draw\"", fixed = TRUE)
+  #a function that draws instead of returning a chart is an error too
+  expect_warning(card <- netsimr_report_chart(function(dark) graphics::plot(1), "A chart"), "did not return a chart")
 })

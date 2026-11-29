@@ -17,7 +17,7 @@ test_that("the cairo type is asked for only when shiny would use the Windows png
                 identical(plot_device_args(), list(type = "cairo", antialias = "gray")))
 })
 
-test_that("a direct png() call asks Windows for the cairo device, and the report's charts use it", {
+test_that("a direct png() call asks Windows for the cairo device", {
   args <- png_device_args()
   if (.Platform$OS.type == "windows" && isTRUE(capabilities("cairo"))) {
     expect_identical(args, list(type = "cairo", antialias = "gray"))
@@ -31,11 +31,6 @@ test_that("a direct png() call asks Windows for the cairo device, and the report
   graphics::plot(1:10, main = "A test chart")
   grDevices::dev.off()
   expect_gt(file.size(file), 0)
-  #the reports draw their charts with them (netsimr_report_chart()); the Windows default device
-  #would not anti-alias
-  expect_true(any(grepl("png_device_args", deparse(body(netsimr_report_chart)), fixed = TRUE)))
-  #(the reports other than the simulator's, whose charts the page draws)
-  expect_true(any(grepl("netsimr_report_chart", deparse(body(netsimr_report_chart_rows)), fixed = TRUE)))
   #shiny's renderPlot gets the same arguments where it would draw with png()
   old <- options(shiny.useragg = FALSE, shiny.usecairo = FALSE)
   on.exit(options(old), add = TRUE)

@@ -314,16 +314,6 @@ h3 {
   box-shadow: var(--r-shadow);
 }
 
-/* charts drawn as images keep their shape on wide screens: as wide as the card, up to a height */
-.chart-card img {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 560px;
-  margin: 0 auto;
-}
-
 /* charts the page draws itself (inst/js/report-charts.js), with the values under the pointer */
 .ichart-legend {
   display: flex;
@@ -340,18 +330,17 @@ h3 {
   gap: 7px;
 }
 
+/* the key of a legend entry or tooltip row: a small SVG of a line, a bar or a marker */
 .ichart-swatch {
-  display: inline-block;
+  display: inline-flex;
+  flex: none;
   width: 20px;
-  height: 0;
-  border-top: 2.5px solid;
+  height: 12px;
 }
 
-.ichart-swatch-bar {
-  width: 10px;
-  height: 10px;
-  border: 0;
-  border-radius: 2px;
+.ichart-swatch svg {
+  display: block;
+  overflow: visible;
 }
 
 .ichart-plot {
@@ -391,10 +380,6 @@ h3 {
   display: flex;
   align-items: center;
   gap: 7px;
-}
-
-.ichart-tip-row .ichart-swatch {
-  width: 14px;
 }
 
 .ichart-tip-name {

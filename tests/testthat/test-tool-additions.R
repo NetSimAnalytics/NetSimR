@@ -103,7 +103,7 @@ test_that("the distribution tool saves and loads its settings, and writes a repo
       expect_match(html, text, fixed = TRUE)
     }
     expect_no_match(html, "Piecewise Pareto</h2>", fixed = TRUE)
-    expect_gt(lengths(regmatches(html, gregexpr("data:image/png", html, fixed = TRUE))), 10)
+    expect_gt(lengths(regmatches(html, gregexpr("class=\"ichart\"", html, fixed = TRUE))), 5)
   })
 })
 

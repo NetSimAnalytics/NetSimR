@@ -49,9 +49,9 @@ test_that("frequency histogram data shows the probability a model puts below the
   #the chart draws the extra bin
   file <- tempfile(fileext = ".png")
   grDevices::png(file, width = 800, height = 440, bg = "transparent")
-  expect_no_error(netsimr_category_chart(d$labels, bars = list(name = "Observed", values = d$observed, colour = "bar", border = "bar_border"),
+  expect_no_error(print(netsimr_category_chart(d$labels, bars = list(name = "Observed", values = d$observed, colour = "bar", border = "bar_border"),
                                      lines = list(list(name = "Poisson", values = d$fitted$Poisson, colour = netsimr_palette[1])),
-                                     x_title = "Number of claims", y_title = "Share", y_percent = TRUE))
+                                     x_title = "Number of claims", y_title = "Share", y_percent = TRUE)))
   grDevices::dev.off()
   expect_gt(file.size(file), 1000)
 })
@@ -129,7 +129,7 @@ test_that("every chart draws in the light and dark themes, at card and phone wid
       for (draw in charts) {
         file <- tempfile(fileext = ".png")
         grDevices::png(file, width = width, height = 440, bg = "transparent")
-        expect_no_error(draw(dark))
+        expect_no_error(print(draw(dark)))
         grDevices::dev.off()
         expect_gt(file.size(file), 1000)
       }
@@ -190,8 +190,8 @@ test_that("with the bars on the right axis, the left axis follows the lines", {
     file <- tempfile(fileext = ".png")
     grDevices::png(file, width = 600, height = 440)
     on.exit(grDevices::dev.off())
-    netsimr_category_chart(c("a", "b"), bars = bars, lines = list(list(name = "Actual", values = values, colour = "empirical")),
-                       x_title = "x", y_title = "y")
+    print(netsimr_category_chart(c("a", "b"), bars = bars, lines = list(list(name = "Actual", values = values, colour = "empirical")),
+                       x_title = "x", y_title = "y"))
     graphics::par("usr")[3:4]
   }
   #a gaussian response around 1,000 drew as a flat line at the top of an axis from zero

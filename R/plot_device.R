@@ -2,7 +2,7 @@
 #Plot device for the Shiny tools
 ################
 
-# Extra arguments for a grDevices::png() call, such as the report's charts. The default
+# Extra arguments for a grDevices::png() call (see plot_device_args()). The default
 # device of png() on Windows does not anti-alias, so lines and text come out jagged, and
 # it cannot draw semi-transparent pixels: on a transparent background it loses text
 # anti-aliasing and faint colours, so charts in the dark theme look smeared. The cairo

@@ -2,10 +2,11 @@
 #The charts of the tools
 ##############
 
-# Charts of the tools and their reports. They are drawn with base graphics as PNG images
-# (shiny::renderPlot()) on a transparent background, so they sit on the card colour of either
-# theme (#ffffff in the light theme, #111a2b in the dark one), and are redrawn when the theme
-# changes.
+# Charts of the tools and their reports. The chart functions return charts as data
+# (R/chart_model.R): the pages draw them with base graphics as PNG images (shiny::renderPlot())
+# on a transparent background, so they sit on the card colour of either theme (#ffffff in the
+# light theme, #111a2b in the dark one), and redraw them when the theme changes; the reports
+# draw them in the page, with the values under the pointer.
 
 # Chart colours for the light or dark app theme. Eight hex digits are a
 # translucent colour.
@@ -81,6 +82,24 @@ netsimr_line_range <- function(values) {
   if (near_zero) return(netsimr_zero_range(values))
   span <- if (diff(r) > 0) diff(r) else 0.1 * abs(r[1])
   c(r[1] - 0.08 * span, r[2] + 0.08 * span)
+}
+
+# The ticks of the axes, which the pages' charts (netsimr_plot_frame()) and the reports'
+# (netsimr_chart_spec()) both use. `netsimr_within()` keeps the ticks within a range.
+netsimr_within <- function(ticks, r) ticks[ticks >= r[1] - 1e-9 * diff(r) & ticks <= r[2] + 1e-9 * diff(r)]
+netsimr_y_ticks <- function(ylim, n = 6) netsimr_within(pretty(ylim, n = n), ylim)
+netsimr_x_ticks <- function(x_range, x_log = FALSE) {
+  netsimr_within(if (x_log) netsimr_log_ticks(x_range) else pretty(x_range, n = 6), x_range)
+}
+
+# The range an x axis of numbers covers: its limits and 4% either side (on a log axis, of the
+# logarithms), as base graphics draws it (xaxs = "r").
+netsimr_x_range <- function(xlim, x_log = FALSE) {
+  r <- if (x_log) log10(xlim) else xlim
+  span <- diff(r)
+  if (span == 0) span <- if (r[1] != 0) 0.8 * abs(r[1]) else 2
+  r <- r + c(-1, 1) * 0.04 * span
+  if (x_log) 10^r else r
 }
 
 # Maps values on the secondary axis (range y2lim) onto the primary one (ylim).
@@ -169,13 +188,12 @@ netsimr_plot_frame <- function(xlim, ylim, x_title, y_title, dark = FALSE, x_log
   inch <- graphics::par("csi")
   device <- graphics::par("din")
   lines_wide <- function(labels) max(graphics::strwidth(labels, units = "inches", cex = cex_axis), 0) / inch
-  within <- function(ticks, r) ticks[ticks >= r[1] - 1e-9 * diff(r) & ticks <= r[2] + 1e-9 * diff(r)]
-  y_ticks <- within(pretty(ylim, n = 6), ylim)
+  y_ticks <- netsimr_y_ticks(ylim)
   y_labels <- netsimr_axis_labels(y_ticks, y_percent)
   left <- lines_wide(y_labels) + 2.1
   right <- 1
   if (!is.null(y2)) {
-    y2_ticks <- within(pretty(y2$lim, n = 5), y2$lim)
+    y2_ticks <- netsimr_y_ticks(y2$lim, n = 5)
     right <- lines_wide(netsimr_axis_labels(y2_ticks)) + 2.1
   }
   # category labels side by side when they fit, otherwise slanted, every few when crowded
@@ -210,7 +228,7 @@ netsimr_plot_frame <- function(xlim, ylim, x_title, y_title, dark = FALSE, x_log
   graphics::abline(h = y_ticks, col = colours$grid, lwd = 1)
   if (is.null(x_labels)) {
     x_range <- if (x_log) 10^usr[1:2] else usr[1:2]
-    x_ticks <- within(if (x_log) netsimr_log_ticks(x_range) else pretty(x_range, n = 6), x_range)
+    x_ticks <- netsimr_x_ticks(x_range, x_log)
     graphics::abline(v = x_ticks, col = colours$grid, lwd = 1)
     graphics::axis(1, at = x_ticks, labels = netsimr_axis_labels(x_ticks), lwd = 0, lwd.ticks = 1, col.ticks = colours$axis)
   } else {
@@ -238,6 +256,7 @@ netsimr_plot_frame <- function(xlim, ylim, x_title, y_title, dark = FALSE, x_log
 # Line chart of series, lists with a name, x, y, a colour and optionally step
 # (a step line, as for an empirical cdf) and lwd; vlines are dashed markers
 # (slicing points, thresholds). The legend is left out for a single series.
+# Returns the chart (netsimr_chart_model()).
 netsimr_line_chart <- function(series, x_title, y_title, dark = FALSE, x_log = FALSE, ylim = NULL, vlines = NULL) {
   usable <- function(x) is.finite(x) & (!x_log | x > 0)
   xs <- c(unlist(lapply(series, function(s) s$x)), vlines)
@@ -246,20 +265,23 @@ netsimr_line_chart <- function(series, x_title, y_title, dark = FALSE, x_log = F
   # a name given to several series (the two bounds of a band) is in the legend once
   legend <- if (length(series) > 1) lapply(series[!duplicated(vapply(series, function(s) s$name, character(1)))],
                                            function(s) list(label = s$name, colour = s$colour, type = "line"))
-  colours <- netsimr_plot_frame(xlim, ylim, x_title, y_title, dark, x_log, legend)
-  if (length(vlines) > 0) graphics::abline(v = vlines[usable(vlines)], col = colours$muted, lty = 2, lwd = 1.2)
-  for (s in series) {
-    ok <- usable(s$x) & is.finite(s$y)
-    graphics::lines(s$x[ok], s$y[ok], type = if (isTRUE(s$step)) "s" else "l",
-                    col = netsimr_series_colour(s$colour, colours), lwd = if (is.null(s$lwd)) 2 else s$lwd)
-  }
-  invisible(NULL)
+  shown_vlines <- vlines[usable(vlines)]
+  layers <- c(
+    if (length(shown_vlines) > 0) list(netsimr_layer_vline(shown_vlines, "muted")),
+    lapply(series, function(s) {
+      ok <- usable(s$x) & is.finite(s$y)
+      netsimr_layer_line(s$x[ok], s$y[ok], s$colour, name = s$name, lwd = if (is.null(s$lwd)) 2 else s$lwd,
+                         step = isTRUE(s$step))
+    })
+  )
+  netsimr_chart_model(xlim, ylim, x_title, y_title, layers, legend, dark, x_log = x_log)
 }
 
 # Chart by category: bars (a list with name, values, colour, and optionally a
 # border colour and y2, the title of a secondary axis on the right for them)
 # and lines with markers (lists with name, values and colour). With the bars on
 # the right axis, the left axis follows the lines (netsimr_line_range()).
+# Returns the chart (netsimr_chart_model()).
 netsimr_category_chart <- function(labels, bars = NULL, lines = list(), x_title, y_title, dark = FALSE, y_percent = FALSE) {
   n <- length(labels)
   on_y2 <- !is.null(bars) && !is.null(bars$y2)
@@ -268,29 +290,26 @@ netsimr_category_chart <- function(labels, bars = NULL, lines = list(), x_title,
   y2 <- if (on_y2) list(lim = netsimr_zero_range(bars$values), title = bars$y2)
   legend <- c(if (!is.null(bars)) list(list(label = bars$name, colour = bars$colour, type = "bar")),
               lapply(lines, function(l) list(label = l$name, colour = l$colour, type = "point")))
-  colours <- netsimr_plot_frame(c(0.4, n + 0.6), ylim, x_title, y_title, dark, legend = legend, x_labels = labels,
-                            y_percent = y_percent, y2 = y2)
-  if (!is.null(bars)) {
+  bar_layer <- if (!is.null(bars)) {
     top <- if (on_y2) netsimr_to_y2(bars$values, ylim, y2$lim) else bars$values
     base <- if (on_y2) netsimr_to_y2(0, ylim, y2$lim) else 0
-    # a border separates the bars while they are wide enough
-    border <- if (!is.null(bars$border) && graphics::par("pin")[1] / n > 0.06) netsimr_series_colour(bars$border, colours) else NA
-    graphics::rect(seq_len(n) - 0.42, base, seq_len(n) + 0.42, top, col = netsimr_series_colour(bars$colour, colours),
-                   border = border, lwd = 1)
+    netsimr_layer_rects(seq_len(n) - 0.42, seq_len(n) + 0.42, base, top, bars$colour, name = bars$name,
+                        border = if (is.null(bars$border)) NA else bars$border, values = bars$values,
+                        format = if (on_y2) list(type = "num"))
   }
   point_size <- if (n > 40) 0.55 else if (n > 20) 0.75 else 0.95
-  for (l in lines) {
-    colour <- netsimr_series_colour(l$colour, colours)
-    graphics::lines(seq_len(n), l$values, col = colour, lwd = 2.2)
-    graphics::points(seq_len(n), l$values, pch = 19, cex = point_size, col = colour)
-  }
-  invisible(NULL)
+  line_layers <- lapply(lines, function(l) {
+    netsimr_layer_line(seq_len(n), l$values, l$colour, name = l$name, lwd = 2.2, markers = TRUE, marker_size = point_size)
+  })
+  netsimr_chart_model(c(0.4, n + 0.6), ylim, x_title, y_title, c(list(bar_layer), line_layers), legend, dark,
+                      x_labels = labels, y_percent = y_percent, y2 = y2)
 }
 
-# Histogram of counts in the bins between breaks.
+# Histogram of counts in the bins between breaks. Returns the chart (netsimr_chart_model()).
 netsimr_histogram_chart <- function(breaks, counts, x_title, y_title, dark = FALSE) {
-  colours <- netsimr_plot_frame(range(breaks), netsimr_zero_range(counts), x_title, y_title, dark)
-  border <- if (graphics::par("pin")[1] / length(counts) > 0.06) colours$bar_border else NA
-  graphics::rect(breaks[-length(breaks)], 0, breaks[-1], counts, col = colours$bar, border = border, lwd = 1)
-  invisible(NULL)
+  k <- length(breaks)
+  netsimr_chart_model(range(breaks), netsimr_zero_range(counts), x_title, y_title,
+                      list(netsimr_layer_rects(breaks[-k], breaks[-1], 0, counts, "bar", name = y_title,
+                                               border = "bar_border")),
+                      dark = dark)
 }

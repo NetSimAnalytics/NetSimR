@@ -78,7 +78,7 @@ write_portfolio_report <- function(file, portfolio, spec, generated = Sys.time()
     netsimr_report_chart(function(dark) pfo_rank_chart(p$losses[[pair[1]]], p$losses[[pair[2]]], pair[1], pair[2], dark),
                          paste("Ranks of", pair[1], "and", pair[2]), title = paste("Dependence of", pair[1], "and", pair[2]),
                          note = "Each point is a simulated year at the ranks of the two lines' losses; the square holds the years in the worst 5% of both.",
-                         height = 5, width = 6)
+                         height = 5)
   ))
 
   guide <- list(id = "how-to-read", title = "How to read this report", content = div(class = "callout", tags$ul(

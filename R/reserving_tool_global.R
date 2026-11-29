@@ -223,6 +223,12 @@ rsv_chart_colours <- function(dark = FALSE) {
   }
 }
 
+# The reserving charts return charts as data (netsimr_chart_model()), which the page draws and
+# the report shows with the values under the pointer.
+
+# The names of a triangle's origins (its rows) or periods (its columns), or their numbers.
+rsv_dim_names <- function(names, n) if (is.null(names)) as.character(seq_len(n)) else names
+
 # The cumulative claims of each origin by development period, the oldest origin
 # lightest; solid where observed and dashed where projected.
 rsv_development_chart <- function(cl, dark = FALSE) {
@@ -231,18 +237,18 @@ rsv_development_chart <- function(cl, dark = FALSE) {
   colours <- rsv_chart_colours(dark)
   m <- nrow(full)
   d <- ncol(full)
+  origins <- rsv_dim_names(rownames(full), m)
   lines_colours <- grDevices::colorRampPalette(c(colours$oldest, colours$newest))(m)
   legend <- list(list(label = "Observed", colour = colours$newest, type = "line"),
                  list(label = "Projected", colour = colours$newest, type = "line", lty = 2))
-  netsimr_plot_frame(c(0.7, d + 0.3), netsimr_zero_range(full), "Development period", "Cumulative claims", dark,
-                 legend = legend, x_labels = colnames(full))
-  for (i in seq_len(m)) {
-    graphics::lines(seq_len(latest[i]), full[i, seq_len(latest[i])], col = lines_colours[i], lwd = 2)
-    if (latest[i] < d) {
-      graphics::lines(latest[i]:d, full[i, latest[i]:d], col = lines_colours[i], lwd = 2, lty = 2)
-    }
-  }
-  invisible(NULL)
+  layers <- unlist(lapply(seq_len(m), function(i) {
+    observed <- seq_len(latest[i])
+    list(netsimr_layer_line(observed, full[i, observed], lines_colours[i], name = origins[i], lwd = 2),
+         if (latest[i] < d) netsimr_layer_line(latest[i]:d, full[i, latest[i]:d], lines_colours[i], name = origins[i],
+                                               lwd = 2, lty = 2))
+  }), recursive = FALSE)
+  netsimr_chart_model(c(0.7, d + 0.3), netsimr_zero_range(full), "Development period", "Cumulative claims", layers,
+                      legend, dark, x_labels = colnames(full))
 }
 
 # The link ratios of each development period: those used as filled markers, those
@@ -254,33 +260,43 @@ rsv_link_ratio_chart <- function(cl, dark = FALSE) {
   colours <- rsv_chart_colours(dark)
   plot_colours <- netsimr_plot_colours(dark)
   d <- ncol(ratios)
+  origins <- rsv_dim_names(rownames(ratios), nrow(ratios))
   shown <- c(ratios[used], cl$factors)
   ylim <- netsimr_line_range(shown)
   legend <- list(list(label = "Used", colour = colours$accent, type = "marker", pch = 19),
                  list(label = "Left out", colour = plot_colours$muted, type = "marker", pch = 1),
                  list(label = "Selected factor", colour = netsimr_palette[1], type = "point"))
-  netsimr_plot_frame(c(0.5, d + 0.5), ylim, "Development factor", "Link ratio", dark, legend = legend,
-                 x_labels = colnames(ratios))
-  for (j in seq_len(d)) {
-    for (state in c("left out", "used")) {
+  # each ratio's position: its development period, the ratios of a period spread out a little
+  ratio_points <- function(state) {
+    cells <- lapply(seq_len(d), function(j) {
       rows <- which(!is.na(ratios[, j]) & (if (state == "used") used[, j] else !used[, j]))
-      if (length(rows) == 0) next
-      y <- ratios[rows, j]
-      x <- j + (seq_along(rows) - (length(rows) + 1) / 2) * min(0.5 / length(rows), 0.06)
-      high <- y > ylim[2]
-      low <- y < ylim[1]
-      inside <- !high & !low
-      colour <- if (state == "used") colours$accent else plot_colours$muted
-      pch <- if (state == "used") 19 else 1
-      graphics::points(x[inside], y[inside], pch = pch, col = colour, cex = 0.85, lwd = 1.5)
-      #(drawn over the edge of the plot, which would otherwise cut them in half)
-      if (any(high)) graphics::points(x[high], rep(ylim[2], sum(high)), pch = 2, col = colour, cex = 0.9, lwd = 1.5, xpd = NA)
-      if (any(low)) graphics::points(x[low], rep(ylim[1], sum(low)), pch = 6, col = colour, cex = 0.9, lwd = 1.5, xpd = NA)
-    }
+      if (length(rows) == 0) return(NULL)
+      data.frame(x = j + (seq_along(rows) - (length(rows) + 1) / 2) * min(0.5 / length(rows), 0.06),
+                 y = ratios[rows, j], origin = origins[rows], stringsAsFactors = FALSE)
+    })
+    do.call(rbind, c(list(data.frame(x = numeric(0), y = numeric(0), origin = character(0))), cells))
   }
-  graphics::lines(seq_len(d), cl$factors, col = netsimr_palette[1], lwd = 2.2)
-  graphics::points(seq_len(d), cl$factors, pch = 19, col = netsimr_palette[1], cex = 0.9)
-  invisible(NULL)
+  layers <- unlist(lapply(c("left out", "used"), function(state) {
+    p <- ratio_points(state)
+    colour <- if (state == "used") colours$accent else plot_colours$muted
+    name <- if (state == "used") "Used" else "Left out"
+    high <- p$y > ylim[2]
+    low <- p$y < ylim[1]
+    inside <- !high & !low
+    list(
+      netsimr_layer_points(p$x[inside], p$y[inside], colour, name, pch = if (state == "used") 19 else 1, size = 0.85,
+                           labels = p$origin[inside]),
+      # beyond the axis: at its edge, drawn over the edge of the plot, with the ratio in the tooltip
+      if (any(high)) netsimr_layer_points(p$x[high], rep(ylim[2], sum(high)), colour, name, pch = 2, size = 0.9,
+                                          edge = TRUE, values = p$y[high], labels = p$origin[high]),
+      if (any(low)) netsimr_layer_points(p$x[low], rep(ylim[1], sum(low)), colour, name, pch = 6, size = 0.9,
+                                         edge = TRUE, values = p$y[low], labels = p$origin[low])
+    )
+  }), recursive = FALSE)
+  layers <- c(layers, list(netsimr_layer_line(seq_len(d), cl$factors, netsimr_palette[1], "Selected factor", lwd = 2.2,
+                                              markers = TRUE, marker_size = 0.9)))
+  netsimr_chart_model(c(0.5, d + 0.5), ylim, "Development factor", "Link ratio", layers, legend, dark,
+                      x_labels = colnames(ratios), y_format = list(type = "amount", digits = 3))
 }
 
 # The development factors and the tail curve fitted to them, continued for ten
@@ -293,19 +309,25 @@ rsv_tail_chart <- function(cl, dark = FALSE) {
   periods <- seq_len(d + 10)
   fitted <- curve$fitted(periods)
   used <- seq_len(d) %in% curve$used
+  curve_name <- paste0(if (curve$curve == "exponential") "Exponential" else "Inverse power", " curve, tail ", rsv_ratio(cl$tail, 4))
   legend <- list(list(label = "Factors the curve is fitted to", colour = colours$accent, type = "marker", pch = 19),
                  list(label = "Other factors", colour = plot_colours$muted, type = "marker", pch = 1),
-                 list(label = paste0(if (curve$curve == "exponential") "Exponential" else "Inverse power",
-                                     " curve, tail ", rsv_ratio(cl$tail, 4)),
-                      colour = netsimr_palette[1], type = "line"))
+                 list(label = curve_name, colour = netsimr_palette[1], type = "line"))
   ylim <- netsimr_line_range(c(cl$factors[used], fitted, 1))
-  netsimr_plot_frame(c(0.5, d + 10.5), ylim, "Development factor (period)", "Factor", dark, legend = legend)
-  graphics::abline(v = d + 0.5, col = plot_colours$muted, lty = 2, lwd = 1.2)
-  graphics::lines(periods, fitted, col = netsimr_palette[1], lwd = 2.2)
   inside <- cl$factors >= ylim[1] & cl$factors <= ylim[2]
-  graphics::points(which(used & inside), cl$factors[used & inside], pch = 19, col = colours$accent, cex = 0.95)
-  graphics::points(which(!used & inside), cl$factors[!used & inside], pch = 1, col = plot_colours$muted, cex = 0.95, lwd = 1.5)
-  invisible(NULL)
+  factor_names <- rsv_dim_names(names(cl$factors), d)
+  factors <- function(keep, colour, name, pch, lwd) {
+    netsimr_layer_points(which(keep), cl$factors[keep], colour, name, pch = pch, size = 0.95, lwd = lwd,
+                         labels = factor_names[keep])
+  }
+  layers <- list(
+    netsimr_layer_vline(d + 0.5, plot_colours$muted),
+    netsimr_layer_line(periods, fitted, netsimr_palette[1], curve_name, lwd = 2.2),
+    factors(used & inside, colours$accent, "Factor the curve is fitted to", 19, 1),
+    factors(!used & inside, plot_colours$muted, "Other factor", 1, 1.5)
+  )
+  netsimr_chart_model(c(0.5, d + 10.5), ylim, "Development factor (period)", "Factor", layers, legend, dark,
+                      y_format = list(type = "amount", digits = 4))
 }
 
 # The selected ultimate of each origin, as the latest claims with the IBNR above
@@ -319,17 +341,18 @@ rsv_ultimate_chart <- function(origins, latest, ibnr, methods, dark = FALSE) {
                    list(label = "IBNR (selected)", colour = colours$ibnr, type = "bar")),
               unname(Map(function(name, colour) list(label = name, colour = colour, type = "point"),
                          names(methods), rsv_method_colours[names(methods)])))
-  netsimr_plot_frame(c(0.4, n + 0.6), ylim, "Origin", "Claims", dark, legend = legend, x_labels = origins)
   x <- seq_len(n)
   ok <- is.finite(total)
-  graphics::rect(x[ok] - 0.38, 0, x[ok] + 0.38, latest[ok], col = colours$latest, border = NA)
-  graphics::rect(x[ok] - 0.38, latest[ok], x[ok] + 0.38, total[ok], col = colours$ibnr, border = NA)
-  for (name in names(methods)) {
-    y <- methods[[name]]
-    graphics::lines(x, y, col = rsv_method_colours[[name]], lwd = 1.6)
-    graphics::points(x, y, pch = 19, col = rsv_method_colours[[name]], cex = if (n > 20) 0.6 else 0.85)
-  }
-  invisible(NULL)
+  layers <- c(
+    list(netsimr_layer_rects(x[ok] - 0.38, x[ok] + 0.38, 0, latest[ok], colours$latest, "Latest", values = latest[ok]),
+         netsimr_layer_rects(x[ok] - 0.38, x[ok] + 0.38, latest[ok], total[ok], colours$ibnr, "IBNR (selected)",
+                             values = ibnr[ok])),
+    unname(lapply(names(methods), function(name) {
+      netsimr_layer_line(x, methods[[name]], rsv_method_colours[[name]], name, lwd = 1.6, markers = TRUE,
+                         marker_size = if (n > 20) 0.6 else 0.85)
+    }))
+  )
+  netsimr_chart_model(c(0.4, n + 0.6), ylim, "Origin", "Claims", layers, legend, dark, x_labels = origins)
 }
 
 # The distribution of the simulated total IBNR, with its mean and percentiles.
@@ -344,14 +367,14 @@ rsv_bootstrap_chart <- function(totals, mean_ibnr, percentiles, dark = FALSE) {
               unname(Map(function(name, value, colour) {
                 list(label = paste0(name, " ", netsimr_amount(value)), colour = colour, type = "line", lty = if (name == "Mean") 1 else 2)
               }, names(marks), marks, marker_colours)))
-  netsimr_plot_frame(range(h$breaks), netsimr_zero_range(share), "Total IBNR", "Share of simulations", dark,
-                 legend = legend, y_percent = TRUE)
-  border <- if (graphics::par("pin")[1] / length(share) > 0.06) plot_colours$bar_border else NA
-  graphics::rect(h$breaks[-length(h$breaks)], 0, h$breaks[-1], share, col = colours$accent_soft, border = border)
-  for (k in seq_along(marks)) {
-    graphics::abline(v = marks[k], col = marker_colours[k], lwd = 2, lty = if (k == 1) 1 else 2)
-  }
-  invisible(NULL)
+  k <- length(h$breaks)
+  layers <- c(
+    list(netsimr_layer_rects(h$breaks[-k], h$breaks[-1], 0, share, colours$accent_soft, "Simulations",
+                             border = plot_colours$bar_border)),
+    lapply(seq_along(marks), function(i) netsimr_layer_vline(marks[i], marker_colours[i], lty = if (i == 1) 1 else 2, lwd = 2))
+  )
+  netsimr_chart_model(range(h$breaks), netsimr_zero_range(share), "Total IBNR", "Share of simulations", layers, legend,
+                      dark, y_percent = TRUE)
 }
 
 # The scaled Pearson residuals of the bootstrap's chain ladder against the origin,
@@ -378,13 +401,16 @@ rsv_residual_chart <- function(residuals, by = c("origin", "development", "calen
   legend <- list(list(label = "Residual", colour = colours$accent, type = "marker", pch = 19),
                  list(label = "Mean", colour = netsimr_palette[1], type = "point"))
   title <- switch(by, origin = "Origin", development = "Development period", calendar = "Calendar period")
-  netsimr_plot_frame(c(0.4, length(labels) + 0.6), c(-limit, limit), title, "Scaled Pearson residual", dark,
-                 legend = legend, x_labels = labels)
-  graphics::abline(h = 0, col = plot_colours$muted, lwd = 1.2)
-  graphics::points(position, values, pch = 19, col = colours$accent, cex = 0.8)
-  graphics::lines(groups, means, col = netsimr_palette[1], lwd = 2)
-  graphics::points(groups, means, pch = 19, col = netsimr_palette[1], cex = 0.75)
-  invisible(NULL)
+  # each residual named by its origin and development period
+  cell_names <- paste0(rsv_dim_names(rownames(residuals), nrow(residuals))[observed[, 1]], ", ",
+                       rsv_dim_names(colnames(residuals), ncol(residuals))[observed[, 2]])
+  layers <- list(
+    netsimr_layer_hline(0, plot_colours$muted, lty = 1),
+    netsimr_layer_points(position, values, colours$accent, "Residual", pch = 19, size = 0.8, lwd = 1, labels = cell_names),
+    netsimr_layer_line(groups, means, netsimr_palette[1], "Mean", lwd = 2, markers = TRUE, marker_size = 0.75)
+  )
+  netsimr_chart_model(c(0.4, length(labels) + 0.6), c(-limit, limit), title, "Scaled Pearson residual", layers, legend,
+                      dark, x_labels = labels, y_format = list(type = "amount", digits = 2))
 }
 
 # The ultimates of every method for each origin, and the selected one. `premium`
