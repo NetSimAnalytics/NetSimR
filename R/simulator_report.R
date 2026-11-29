@@ -44,70 +44,55 @@ sim_report_histogram_totals <- function(x, zero_share = mean(x == 0)) {
   list(values = if (zeros_dropped) x[x != 0] else x, zeros_dropped = zeros_dropped)
 }
 
-#' The colours of the report's charts, in each theme
-#'
-#' @noRd
-sim_report_palettes <- list(
-  light = list(bg = "#ffffff", blue = "#3b82f6", blue_dark = "#1d4ed8", navy = "#0f172a", red = "#dc2626",
-               grey = "#94a3b8", grid = "#e2e8f0", muted = "#64748b", label = "#334155"),
-  dark = list(bg = "#111a2b", blue = "#60a5fa", blue_dark = "#93c5fd", navy = "#e2e8f0", red = "#f87171",
-              grey = "#8391a7", grid = "#26324a", muted = "#94a3b8", label = "#cbd5e1")
-)
+# The report's charts are drawn by the page itself (netsimr_report_ichart(), R/report_charts.R),
+# from the specs below, so they follow the page's theme and show the values under the pointer.
+# Colours are names of the theme's chart colours (blue, navy, red, grey).
 
-# The report's charts below each draw in `pal`, the palette of the theme being drawn
-# (sim_report_palettes), and take what they draw as arguments.
-
-# The graphical parameters of a chart of the report.
-sim_report_par <- function(pal, mar = c(4.2, 5.6, 1, 1)) {
-  graphics::par(mar = mar, mgp = c(3.4, 0.7, 0), las = 1, col.axis = pal$muted,
-                col.lab = pal$label, fg = pal$muted, cex.axis = 0.85, cex.lab = 0.95)
+# The ticks and labels of an amount axis over `range`.
+sim_report_amount_axis <- function(range) {
+  at <- pretty(range)
+  list(at = I(at), labels = I(axis_amount_labels(at)))
 }
 
-# An x axis of amounts, at `at`.
-sim_report_x_axis <- function(pal, at) {
-  graphics::axis(1, at = at, labels = axis_amount_labels(at), col = pal$grid, col.ticks = pal$grid)
+# The ticks and labels of an axis of numbers of simulations, up to `top`.
+sim_report_count_axis <- function(top) {
+  at <- sim_report_count_ticks(top)
+  list(at = I(at), labels = I(formatC(at, format = "d", big.mark = ",")))
 }
 
-# In place of a chart with nothing finite to draw: a short message.
-sim_report_no_data <- function(pal, message) {
-  sim_report_par(pal)
-  graphics::plot.new()
-  graphics::text(0.5, 0.5, message, col = pal$muted, cex = 0.95)
+# A dashed marker at `value` (left out of the chart, but kept in the legend, when infinite).
+sim_report_marker <- function(value, name, colour) {
+  list(x = if (is.finite(value)) value, name = name, color = colour, dash = TRUE)
 }
 
 # The histogram of the totals `x` (see sim_report_histogram_totals()), with dashed lines at their
 # mean and their VaR 99.5% where these are finite, whose legend writes them with `fmt_amount`;
-# `label` names the totals.
-sim_report_draw_histogram <- function(pal, x, mean_total, var995, label, fmt_amount) {
-  if (length(x) == 0) return(sim_report_no_data(pal, "Every total is infinite, so there is nothing to draw."))
-  sim_report_par(pal)
+# `label` names the totals, `digits` the decimals of the amounts and `total` the number of
+# simulations, of which the tooltip gives each bar's share.
+sim_report_histogram_spec <- function(x, mean_total, var995, label, fmt_amount, digits, total) {
+  if (length(x) == 0) return(list(message = "Every total is infinite, so there is nothing to draw."))
   x_lim <- sim_report_amount_range(x)
   #every total equal: one bar a twelfth of the axis wide
   breaks <- if (diff(range(x)) == 0 && diff(x_lim) > 0) mean(x_lim) + c(-1, 1) * diff(x_lim) / 24 else 80
   h <- graphics::hist(x, breaks = breaks, plot = FALSE)
   if (length(breaks) == 1) x_lim <- range(h$breaks)
   y_top <- max(h$counts) * 1.1
-  graphics::plot(h, col = NA, border = NA, main = "", xlab = label, ylab = "Simulations",
-                 axes = FALSE, xlim = x_lim, ylim = c(0, y_top))
-  y_at <- sim_report_count_ticks(y_top)
-  graphics::abline(h = y_at, col = pal$grid, lwd = 0.8)
-  graphics::plot(h, col = pal$blue, border = pal$bg, add = TRUE)
-  sim_report_x_axis(pal, pretty(x_lim))
-  graphics::axis(2, at = y_at, labels = formatC(y_at, format = "d", big.mark = ","), lwd = 0)
-  #an infinite mean or VaR has no place on the axis; the legend still gives it
-  if (is.finite(mean_total)) graphics::abline(v = mean_total, col = pal$navy, lty = 2, lwd = 1.8)
-  if (is.finite(var995)) graphics::abline(v = var995, col = pal$red, lty = 2, lwd = 1.8)
-  graphics::legend("topright", bty = "n", cex = 0.85, text.col = pal$label, lty = 2, lwd = 1.8,
-                   col = c(pal$navy, pal$red),
-                   legend = c(paste("Mean", fmt_amount(mean_total)), paste("VaR 99.5%", fmt_amount(var995))))
+  edges <- h$breaks
+  list(kind = "bars", height = 360, xlabel = label, ylabel = "Simulations",
+       xmin = x_lim[1], xmax = x_lim[2], ymin = 0, ymax = y_top,
+       xticks = sim_report_amount_axis(x_lim), yticks = sim_report_count_axis(y_top),
+       xfmt = list(type = "amount", digits = digits), yfmt = list(type = "count"),
+       bars = list(x0 = I(edges[-length(edges)]), x1 = I(edges[-1]), y = I(h$counts), total = total, color = "blue"),
+       vlines = list(sim_report_marker(mean_total, paste("Mean", fmt_amount(mean_total)), "navy"),
+                     sim_report_marker(var995, paste("VaR 99.5%", fmt_amount(var995)), "red")))
 }
 
 # Losses by return period, from 2 up to `max_return_period`. `series` is a named list of
-# list(values, col, lty, lwd), where col names a colour of the palette, so each theme's copy
-# uses its own colours, and the names are the legend's labels; `ylab` names what the losses
-# are, as the other charts' axes do (e.g. "Ceded", not "Total claims"); `quantile_of(x, p)`
-# gives the quantiles of a series.
-sim_report_draw_return_periods <- function(pal, series, ylab, max_return_period, quantile_of) {
+# list(values, col, lty, lwd, digits), where col names a colour of the palette and digits the
+# decimals the tooltip gives the series' amounts, and the names are the legend's labels; `ylab`
+# names what the losses are, as the other charts' axes do (e.g. "Ceded", not "Total claims");
+# `quantile_of(x, p)` gives the quantiles of a series.
+sim_report_return_period_spec <- function(series, ylab, max_return_period, quantile_of) {
   rps <- exp(seq(log(2), log(max_return_period), length.out = 300))
   ys <- lapply(series, function(x) quantile_of(x$values, 1 - 1 / rps))
   #infinite losses are left out of the limits; the curves stop where they start
@@ -115,68 +100,56 @@ sim_report_draw_return_periods <- function(pal, series, ylab, max_return_period,
   #totals that are all zero still need an axis
   if (y_range[1] == y_range[2]) y_range[2] <- 1
   y_at <- pretty(y_range)
-  y_labels <- axis_amount_labels(y_at)
-  #widen the left margin for long axis labels so the axis title does not overlap them
-  left <- max(5.6, 1.6 + 0.62 * max(nchar(y_labels)))
-  sim_report_par(pal, mar = c(4.2, left, 1, 1))
-  graphics::plot(range(rps), y_range, type = "n", log = "x", axes = FALSE, main = "",
-                 xlab = "Return period", ylab = "", ylim = y_range)
-  graphics::title(ylab = ylab, line = left - 1.3)
   ticks <- return_period_axis_ticks[return_period_axis_ticks <= max_return_period]
-  graphics::abline(v = ticks, col = pal$grid, lwd = 0.8)
-  graphics::abline(h = y_at, col = pal$grid, lwd = 0.8)
-  show_200 <- 200 <= max_return_period
-  if (show_200) graphics::abline(v = 200, col = pal$red, lty = 2, lwd = 1.5)
-  for (i in rev(seq_along(series))) {
-    finite <- is.finite(ys[[i]])
-    graphics::lines(rps[finite], ys[[i]][finite], col = pal[[series[[i]]$col]], lwd = series[[i]]$lwd, lty = series[[i]]$lty)
-  }
-  if (!any(is.finite(unlist(ys)))) {
-    #centred on the log scale of the x axis
-    graphics::text(sqrt(2 * max_return_period), mean(y_range), "The losses are infinite at every return period shown.",
-                   col = pal$muted, cex = 0.95)
-  }
-  graphics::axis(1, at = ticks, labels = paste("1 in", formatC(ticks, format = "d", big.mark = ",")),
-                 col = pal$grid, col.ticks = pal$grid, cex.axis = 0.8)
-  graphics::axis(2, at = y_at, labels = y_labels, lwd = 0)
-  graphics::legend("topleft", bty = "n", cex = 0.85, text.col = pal$label,
-                   legend = c(names(series), if (show_200) "1 in 200 (99.5%)"),
-                   col = c(vapply(series, function(x) pal[[x$col]], ""), if (show_200) pal$red),
-                   lty = c(vapply(series, function(x) x$lty, 1), if (show_200) 2),
-                   lwd = c(vapply(series, function(x) x$lwd, 1), if (show_200) 1.5))
+  list(kind = "line", height = 380, xlog = TRUE, xgrid = TRUE, xlabel = "Return period", ylabel = ylab,
+       xmin = 2, xmax = max_return_period, ymin = min(y_at), ymax = max(y_at),
+       xticks = list(at = I(ticks), labels = I(paste("1 in", formatC(ticks, format = "d", big.mark = ",")))),
+       yticks = list(at = I(y_at), labels = I(axis_amount_labels(y_at))),
+       xfmt = list(type = "rp"), yfmt = list(type = "amount", digits = 0),
+       x = I(rps),
+       series = unname(lapply(names(series), function(k) {
+         x <- series[[k]]
+         list(name = k, color = x$col, dash = isTRUE(x$lty == 2), width = x$lwd, digits = x$digits, y = I(ys[[k]]))
+       })),
+       vlines = if (200 <= max_return_period) list(sim_report_marker(200, "1 in 200 (99.5%)", "red")),
+       message = if (!any(is.finite(unlist(ys)))) "The losses are infinite at every return period shown.")
 }
 
 # The cumulative distribution of the totals `claims`, with a dashed line at their VaR 99.5%
-# where it is finite; `label` names the totals and `quantile_of(x, p)` gives their quantiles.
-sim_report_draw_cdf <- function(pal, claims, var995, label, quantile_of) {
+# where it is finite; `label` names the totals, `quantile_of(x, p)` gives their quantiles and
+# `digits` the decimals of the amounts.
+sim_report_cdf_spec <- function(claims, var995, label, quantile_of, fmt_amount, digits) {
   cdf_probs <- seq(0, 1, length.out = 1001)
   cdf_x <- quantile_of(claims, cdf_probs)
   #with infinite totals the curve stops below 100%, at the share of finite totals
   finite <- is.finite(cdf_x)
-  if (!any(finite)) return(sim_report_no_data(pal, "Every total is infinite, so there is nothing to draw."))
+  if (!any(finite)) return(list(message = "Every total is infinite, so there is nothing to draw."))
   cdf_x <- cdf_x[finite]
   cdf_probs <- cdf_probs[finite]
   x_lim <- sim_report_amount_range(cdf_x)
-  sim_report_par(pal)
-  graphics::plot(cdf_x, cdf_probs, type = "n", axes = FALSE, main = "",
-                 xlab = label, ylab = "Cumulative probability", xlim = x_lim, ylim = c(0, 1))
-  graphics::abline(h = seq(0, 1, 0.25), col = pal$grid, lwd = 0.8)
-  if (is.finite(var995)) graphics::abline(v = var995, col = pal$red, lty = 2, lwd = 1.5)
-  #the step runs from the left edge of the chart to the right one, so a single total
-  #reads as a step at that total; totals of -Inf lie left of every amount drawn
-  graphics::lines(c(x_lim[1], cdf_x, x_lim[2]), c(mean(claims == -Inf), cdf_probs, cdf_probs[length(cdf_probs)]),
-                  type = "s", col = pal$blue, lwd = 2.4)
-  sim_report_x_axis(pal, pretty(x_lim))
-  graphics::axis(2, at = seq(0, 1, 0.25), labels = paste0(seq(0, 100, 25), "%"), lwd = 0)
+  #the step runs from the left edge of the chart to the right one, so a single total reads as
+  #a step at that total; totals of -Inf lie left of every amount drawn
+  list(kind = "line", height = 360, xlabel = label, ylabel = "Cumulative probability",
+       xmin = x_lim[1], xmax = x_lim[2], ymin = 0, ymax = 1,
+       xticks = sim_report_amount_axis(x_lim),
+       yticks = list(at = I(seq(0, 1, 0.25)), labels = I(paste0(seq(0, 100, 25), "%"))),
+       xname = label, xfmt = list(type = "amount", digits = digits),
+       yname = "Share at or below", yfmt = list(type = "pct", digits = 1),
+       series = list(list(name = "Cumulative probability", color = "blue", width = 2.4, step = TRUE, nokey = TRUE,
+                          x = I(c(x_lim[1], cdf_x, x_lim[2])),
+                          y = I(c(mean(claims == -Inf), cdf_probs, cdf_probs[length(cdf_probs)])))),
+       vlines = list(sim_report_marker(var995, paste("VaR 99.5%", fmt_amount(var995)), "red")))
 }
 
 # The simulations' claim counts `counts`: a bar for each count up to the 99.5th percentile
 # (the rarer highest counts grouped into the last bar), or a histogram when that is above 60;
 # `quantile_of(x, p)` gives their quantiles.
-sim_report_draw_counts <- function(pal, counts, quantile_of) {
-  sim_report_par(pal, mar = c(4.2, 5.6, 1, 1))
+sim_report_counts_spec <- function(counts, quantile_of) {
   whole_counts <- round(counts)
   top <- max(1, ceiling(quantile_of(whole_counts, 0.995)))
+  claims_word <- function(label) paste(label, ifelse(label == "1", "claim", "claims"))
+  common <- list(kind = "bars", height = 300, xlabel = "Claims per period", ylabel = "Simulations",
+                 yfmt = list(type = "count"))
   if (top <= 60) {
     grouped <- pmin(whole_counts, top)
     #(tabulate() counts a million whole numbers far faster than table(), which makes a factor)
@@ -188,30 +161,37 @@ sim_report_draw_counts <- function(pal, counts, quantile_of) {
     bar_labels <- as.character(0:top)
     if (any(whole_counts > top)) bar_labels[length(bar_labels)] <- paste0(top, "+")
     y_top <- max(heights) * 1.1
-    y_at <- sim_report_count_ticks(y_top)
-    graphics::barplot(heights, col = NA, border = NA, axes = FALSE, ylim = c(0, y_top),
-                      xlab = "Claims per period", ylab = "Simulations")
-    graphics::abline(h = y_at, col = pal$grid, lwd = 0.8)
-    centres <- graphics::barplot(heights, col = pal$blue, border = NA, axes = FALSE,
-                                 ylim = c(0, y_top), add = TRUE, axisnames = FALSE)
     #label every few bars, and always the last one so a grouped "k+" bar is named
     step <- max(1, ceiling(length(heights) / 16))
     shown <- seq(1, length(heights), by = step)
-    #R drops axis labels that would overlap, so leave room before the last one
     if (length(heights) - max(shown) < step) shown <- shown[-length(shown)]
     shown <- c(shown, length(heights))
-    graphics::axis(1, at = centres[shown], labels = bar_labels[shown], tick = FALSE, cex.axis = 0.8)
+    c(common, list(
+      xmin = -0.6, xmax = top + 0.6, ymin = 0, ymax = y_top,
+      xticks = list(at = I((0:top)[shown]), labels = I(bar_labels[shown])),
+      yticks = sim_report_count_axis(y_top),
+      bars = list(x0 = I(0:top - 0.4), x1 = I(0:top + 0.4), y = I(heights), labels = I(claims_word(bar_labels)),
+                  total = length(counts), color = "blue")
+    ))
   } else {
     h <- graphics::hist(whole_counts, breaks = 40, plot = FALSE)
     y_top <- max(h$counts) * 1.1
-    y_at <- sim_report_count_ticks(y_top)
-    graphics::plot(h, col = NA, border = NA, main = "", axes = FALSE, ylim = c(0, y_top),
-                   xlab = "Claims per period", ylab = "Simulations")
-    graphics::abline(h = y_at, col = pal$grid, lwd = 0.8)
-    graphics::plot(h, col = pal$blue, border = pal$bg, add = TRUE)
-    sim_report_x_axis(pal, pretty(h$breaks))
+    a <- h$breaks[-length(h$breaks)]
+    b <- h$breaks[-1]
+    #the bins hold the whole counts above their left edge, up to and including their right one
+    #(and the first also its left edge)
+    lo <- floor(a) + 1
+    lo[1] <- ceiling(a[1])
+    hi <- floor(b)
+    fmt <- function(k) formatC(k, format = "d", big.mark = ",")
+    labels <- ifelse(lo >= hi, claims_word(fmt(hi)), paste(fmt(lo), "to", claims_word(fmt(hi))))
+    c(common, list(
+      xmin = min(h$breaks), xmax = max(h$breaks), ymin = 0, ymax = y_top,
+      xticks = sim_report_amount_axis(range(h$breaks)),
+      yticks = sim_report_count_axis(y_top),
+      bars = list(x0 = I(a), x1 = I(b), y = I(h$counts), labels = I(labels), total = length(counts), color = "blue")
+    ))
   }
-  graphics::axis(2, at = y_at, labels = formatC(y_at, format = "d", big.mark = ","), lwd = 0)
 }
 
 # What the sections of the simulation report draw on: the run's summary, the figures and charts
@@ -369,17 +349,15 @@ sim_report_facts <- function(settings, results) {
   #return periods are only drawn where at least 10 simulations lie beyond them
   max_return_period <- n / 10
 
-  #a chart of the report: `draw(pal)` draws it in a theme's palette (sim_report_palettes), once
-  #for each theme
-  chart_card <- function(draw, title, note, alt, height = 4.2, width = 9) {
-    netsimr_report_chart(function(dark) draw(sim_report_palettes[[if (dark) "dark" else "light"]]),
-                         alt, title = title, note = note, height = height, width = width)
+  #a chart of the report, which the page draws from `spec()`, the chart's spec (R/report_charts.R)
+  chart_card <- function(spec, title, note, alt) netsimr_report_ichart(spec, alt, title = title, note = note)
+  draw_histogram <- function() {
+    sim_report_histogram_spec(plot_claims, claims_mean, var995, modelled_label, fmt_amount, amount_digits, n)
   }
-  draw_histogram <- function(pal) sim_report_draw_histogram(pal, plot_claims, claims_mean, var995, modelled_label, fmt_amount)
-  draw_cdf <- function(pal) sim_report_draw_cdf(pal, claims, var995, modelled_label, quantile_of_vec)
-  draw_counts <- function(pal) sim_report_draw_counts(pal, counts, quantile_of_vec)
-  draw_return_periods <- function(pal, series, ylab) {
-    sim_report_draw_return_periods(pal, series, ylab, max_return_period, quantile_of_vec)
+  draw_cdf <- function() sim_report_cdf_spec(claims, var995, modelled_label, quantile_of_vec, fmt_amount, amount_digits)
+  draw_counts <- function() sim_report_counts_spec(counts, quantile_of_vec)
+  draw_return_periods <- function(series, ylab) {
+    sim_report_return_period_spec(series, ylab, max_return_period, quantile_of_vec)
   }
 
   # ---------- building blocks ----------
@@ -658,10 +636,10 @@ sim_report_gross_net <- function(r) {
         list(col = "navy", lty = 1, lwd = 2.2)
       )
       comparison_series <- stats::setNames(
-        lapply(seq_along(columns), function(i) c(list(values = columns[[i]]), styles[[i]])),
+        lapply(seq_along(columns), function(i) c(list(values = columns[[i]], digits = column_digits[[i]]), styles[[i]])),
         names(columns)
       )[known]
-      chart_card(function(pal) draw_return_periods(pal, comparison_series, "Loss"),
+      chart_card(function() draw_return_periods(comparison_series, "Loss"),
                  paste(paste(names(comparison_series), collapse = ", "), "by return period"),
                  "How the structures change the loss at each return period, on a log scale.",
                  "Gross, ceded and net losses by return period")
@@ -775,8 +753,9 @@ sim_report_statistics <- function(r) {
 
   summary_stats <- data.frame(
     Metric = c("Simulations", "Mean", "Median", "Standard deviation", "Coefficient of variation", "Minimum", "Maximum"),
-    Value = c(fmt_int(n), fmt_num(claims_mean), fmt_num(st$median), fmt_num(claims_sd),
-              cv_text, fmt_num(st$min), fmt_num(st$max)),
+    #amounts in the headline style (whole numbers unless the totals are small), as the key results
+    Value = c(fmt_int(n), fmt_amount(claims_mean), fmt_amount(st$median), fmt_amount(claims_sd),
+              cv_text, fmt_amount(st$min), fmt_amount(st$max)),
     stringsAsFactors = FALSE
   )
   #the statistics rest on the simulations with a defined total; the others are counted apart
@@ -792,14 +771,14 @@ sim_report_statistics <- function(r) {
   tail_table <- data.frame(
     Percentile = fmt_pct(percentiles$prob),
     `Return period` = vapply(percentiles$prob, fmt_return_period, character(1)),
-    VaR = vapply(percentiles$var, fmt_num, character(1)),
-    TVaR = vapply(percentiles$tvar, fmt_num, character(1)),
+    VaR = vapply(percentiles$var, fmt_amount, character(1)),
+    TVaR = vapply(percentiles$tvar, fmt_amount, character(1)),
     check.names = FALSE,
     stringsAsFactors = FALSE
   )
   #the largest single claim at the same return periods (occurrence exceedance)
   if (!is.null(largest)) {
-    tail_table$`Largest claim (OEP)` <- vapply(quantile_of_vec(largest, percentiles$prob), fmt_num, character(1))
+    tail_table$`Largest claim (OEP)` <- vapply(quantile_of_vec(largest, percentiles$prob), fmt_amount, character(1))
   }
   tail_note <- if (summary$percentiles_dropped) {
     tags$p(class = "table-note", paste0(
@@ -886,7 +865,7 @@ sim_report_frequency <- function(r) {
       div(
         class = "two-col",
         div(class = "table-card", report_table(frequency_stats, 2)),
-        chart_card(draw_counts, "Claims per period", NULL, "Bar chart of claims per period", height = 3.6, width = 6)
+        chart_card(draw_counts, "Claims per period", NULL, "Bar chart of claims per period")
       )
     )
   }
@@ -895,6 +874,7 @@ sim_report_frequency <- function(r) {
 
 # The charts section of the simulation report, from its facts `r` (sim_report_facts()).
 sim_report_charts <- function(r) {
+  amount_digits <- r$amount_digits
   chart_card <- r$chart_card
   claims <- r$claims
   count_of <- r$count_of
@@ -912,16 +892,17 @@ sim_report_charts <- function(r) {
 
   return_period_card <- if (max_return_period >= 5) {
     #colours are palette names, so each theme's copy of the chart uses its own colours
-    modelled_series <- stats::setNames(list(list(values = claims, col = "blue", lty = 1, lwd = 2.6)), modelled_label)
+    modelled_series <- stats::setNames(list(list(values = claims, col = "blue", lty = 1, lwd = 2.6, digits = amount_digits)),
+                                       modelled_label)
     #with the largest claims, the period total (aggregate exceedance, AEP) and the largest single
     #claim (occurrence exceedance, OEP)
     if (!is.null(largest)) {
       modelled_series <- list(
-        "Period total (AEP)" = list(values = claims, col = "blue", lty = 1, lwd = 2.6),
-        "Largest single claim (OEP)" = list(values = largest, col = "navy", lty = 2, lwd = 2)
+        "Period total (AEP)" = list(values = claims, col = "blue", lty = 1, lwd = 2.6, digits = amount_digits),
+        "Largest single claim (OEP)" = list(values = largest, col = "navy", lty = 2, lwd = 2, digits = amount_digits)
       )
     }
-    chart_card(function(pal) draw_return_periods(pal, modelled_series, modelled_label), "Losses by return period", paste0(
+    chart_card(function() draw_return_periods(modelled_series, modelled_label), "Losses by return period", paste0(
       "The loss expected once in each number of periods, on a log scale.",
       " Return periods are shown up to ", fmt_return_period(1 - 1 / max_return_period), ".",
       if (!is.null(largest)) paste(

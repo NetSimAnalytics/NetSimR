@@ -14,7 +14,10 @@ expect_self_contained <- function(html) {
   expect_true(startsWith(html, "<!DOCTYPE html>"))
   expect_true(grepl("<title>Simulation Report</title>", html, fixed = TRUE))
   expect_true(grepl("<style", html, fixed = TRUE))
-  expect_true(grepl("data:image/png;base64,", html, fixed = TRUE))
+  #the charts are drawn by the page from their data, not embedded as images
+  expect_true(grepl("class=\"ichart\"", html, fixed = TRUE))
+  expect_true(grepl("<script type=\"application/json\">", html, fixed = TRUE))
+  expect_false(grepl("data:image/png;base64,", html, fixed = TRUE))
   #nothing is loaded from elsewhere (the footer's link to the website loads nothing)
   expect_false(grepl("src=\"https?://", html))
   expect_false(grepl("<link[^>]+href=", html))
@@ -55,8 +58,12 @@ test_that("a numeric vector of totals is accepted", {
   expect_false(has_section(html, "frequency"))
 })
 
-#the report's text without the embedded images, whose base64 could contain any letters
-report_words <- function(html) gsub("data:image/png;base64,[A-Za-z0-9+/=]+", "", html)
+#the report's text without its scripts (whose code says isNaN) and any embedded images, whose
+#base64 could contain any letters
+report_words <- function(html) {
+  html <- gsub("(?s)<script[^>]*>.*?</script>", "", html, perl = TRUE)
+  gsub("data:image/png;base64,[A-Za-z0-9+/=]+", "", html)
+}
 
 test_that("infinite totals are left out of the charts with a note, and the tables show them", {
   #a Pareto alpha this small passes the checks, but half of the totals overflow to Inf;
@@ -152,9 +159,10 @@ test_that("the report shows the largest single claim (OEP) beside the period tot
   text <- gsub("<[^>]+>", " ", html)
   expect_match(text, "Largest claim (OEP)", fixed = TRUE)
   expect_match(text, "before the reinstatement limit and the aggregate layer", fixed = TRUE)
-  #the OEP column at 1 in 100 is the 99th percentile of the largest claims
+  #the OEP column at 1 in 100 is the 99th percentile of the largest claims, in whole amounts as
+  #the rest of the table
   oep_99 <- stats::quantile(results$largest_claim[!is.na(results$total_claims)], 0.99, names = FALSE)
-  expect_match(html, format(round(oep_99, 2), big.mark = ",", nsmall = 2), fixed = TRUE)
+  expect_match(html, paste0(">", formatC(round(oep_99), format = "d", big.mark = ","), "<"), fixed = TRUE)
   #without the column, nothing about OEP
   plain <- report_text(layered_settings(numOfSimulations = 3000), do.call(simulate_function, layered_settings(numOfSimulations = 3000)))
   #(the visible text: the charts are embedded as base64, where any three letters can occur)

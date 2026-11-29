@@ -103,6 +103,12 @@ Changes in Version 0.4.0
     out with the reason, such as the Munich chain ladder without incurred
     claims, where before a part the tool could not work out was left out
     without a word.
+  o The claims simulator's report draws its charts in the page, where they
+    were pictures: the pointer shows the values under it, such as the gross,
+    ceded and net losses at a return period, or the simulations in a bar of
+    the histogram. Its summary statistics and percentiles give whole amounts,
+    as its key results do, unless the totals are small. The reports of all
+    six tools fill the window, where they kept to a column in the middle.
   o Each data upload of the tools says where its file is read: by the R
     running in the page, on the visitor's computer, in the browser tools of
     the website, and by the R session of the tool otherwise; it is sent
