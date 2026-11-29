@@ -294,7 +294,8 @@ test_that("the report holds the pricing, both ratings and, once run, the program
     for (text in c("Best value programme", "Surplus 4 lines", "Net result by return period")) {
       expect_match(html, text, fixed = TRUE)
     }
-    # each chart is drawn twice, for the light and the dark theme
-    expect_identical(lengths(regmatches(html, gregexpr("data:image/png", html, fixed = TRUE))), 16L)
+    # the eight charts, drawn by the page from their data
+    expect_identical(lengths(regmatches(html, gregexpr("class=\"ichart\"", html, fixed = TRUE))), 8L)
+    expect_no_match(html, "data:image/png", fixed = TRUE)
   })
 })

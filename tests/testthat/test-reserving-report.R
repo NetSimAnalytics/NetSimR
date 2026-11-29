@@ -31,9 +31,9 @@ test_that("the report holds the figures of the tool, with the bootstrap once it 
     }
     expect_match(html, netsimr_amount(cl()$total[["ibnr"]]), fixed = TRUE)
     expect_match(html, "The bootstrap was not run", fixed = TRUE)
-    #every chart in both themes
-    expect_equal(lengths(regmatches(html, gregexpr("class=\"chart-light\"", html))),
-                 lengths(regmatches(html, gregexpr("class=\"chart-dark\"", html))))
+    #the charts, drawn by the page from their data
+    expect_gt(lengths(regmatches(html, gregexpr("class=\"ichart\"", html, fixed = TRUE))), 3)
+    expect_no_match(html, "data:image/png", fixed = TRUE)
     session$setInputs(boot_n = 500, boot_seed = 1, boot_tail = TRUE, boot_process = "gamma", run_bootstrap = 1)
     html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
     expect_match(html, "Distribution of the total IBNR", fixed = TRUE)

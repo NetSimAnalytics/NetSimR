@@ -102,7 +102,7 @@ write_glm_report <- function(file, r, generated = Sys.time()) {
                                note = paste0("Terms: ", paste(attr(f, "terms"), collapse = ", "), ". Base: ",
                                              paste(vapply(vars, function(v) format(rates$base[[v]]), character(1)), collapse = ", "),
                                              if (nrow(f) > 30) paste0(". 30 of its ", nrow(f), " values are shown.") else ".")),
-          netsimr_report_chart(function(dark) glm_rate_chart(f, rates, dark), paste(label, "of", name), height = 4, width = 6.5))
+          netsimr_report_chart(function(dark) glm_rate_chart(f, rates, dark), paste(label, "of", name), height = 4))
     })
     list(id = "rates", title = "Rate table", content = tagList(
       tags$p(class = "section-intro", paste0(

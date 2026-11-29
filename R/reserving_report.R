@@ -208,7 +208,7 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
                                lines = list(list(name = "Present value", values = cf$present_value,
                                                  colour = rsv_method_colours[["Cape Cod"]])),
                                x_title = "Future calendar period", y_title = "Amount", dark = dark)
-          }, "Future payments and their present value", title = "Cash flows", height = 4.2, width = 6.5))
+          }, "Future payments and their present value", title = "Cash flows", height = 4.2))
     ))
   }
 

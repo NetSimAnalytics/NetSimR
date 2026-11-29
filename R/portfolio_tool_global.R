@@ -113,13 +113,15 @@ pfo_capital_chart <- function(summary, level, dark = FALSE) {
 pfo_total_chart <- function(total, var, tvar, dark = FALSE) {
   colours <- pfo_chart_colours(dark)
   h <- graphics::hist(total, breaks = 80, plot = FALSE)
-  netsimr_histogram_chart(h$breaks, h$counts, "Total annual loss", "Simulations", dark)
-  graphics::abline(v = mean(total), col = colours$muted, lty = 2, lwd = 1.5)
-  graphics::abline(v = c(var, tvar), col = colours$var, lty = c(2, 3), lwd = 1.8)
-  graphics::legend("topright", bty = "n", cex = 0.8, text.col = netsimr_plot_colours(dark)$font, lty = c(2, 2, 3), lwd = 1.8,
-                   col = c(colours$muted, colours$var, colours$var),
-                   legend = c(paste("Mean", netsimr_amount(mean(total))), paste("VaR", netsimr_amount(var)), paste("TVaR", netsimr_amount(tvar))))
-  invisible(NULL)
+  chart <- netsimr_histogram_chart(h$breaks, h$counts, "Total annual loss", "Simulations", dark)
+  chart$layers <- c(chart$layers, list(netsimr_layer_vline(mean(total), colours$muted, lty = 2, lwd = 1.5),
+                                       netsimr_layer_vline(var, colours$var, lty = 2, lwd = 1.8),
+                                       netsimr_layer_vline(tvar, colours$var, lty = 3, lwd = 1.8)))
+  chart$legend <- list(list(label = paste("Mean", netsimr_amount(mean(total))), colour = colours$muted, type = "line", lty = 2),
+                       list(label = paste("VaR", netsimr_amount(var)), colour = colours$var, type = "line", lty = 2),
+                       list(label = paste("TVaR", netsimr_amount(tvar)), colour = colours$var, type = "line", lty = 3))
+  chart$y_format <- list(type = "count")
+  chart
 }
 
 # The dependence of two lines: each simulation's rank of their losses, as shares from 0 to 1.
@@ -131,10 +133,12 @@ pfo_rank_chart <- function(x, y, x_name, y_name, dark = FALSE) {
   u <- (rank(x, ties.method = "random") - 0.5) / n
   v <- (rank(y, ties.method = "random") - 0.5) / n
   shown <- if (n > 5000) round(seq(1, n, length.out = 5000)) else seq_len(n)
-  netsimr_plot_frame(c(0, 1), c(0, 1), paste("Rank of", x_name), paste("Rank of", y_name), dark)
-  graphics::points(u[shown], v[shown], pch = 16, cex = 0.45, col = colours$points)
-  graphics::rect(0.95, 0.95, 1, 1, border = colours$var, lwd = 1.2)
-  invisible(NULL)
+  layers <- list(
+    netsimr_layer_points(u[shown], v[shown], colours$points, "Simulation", pch = 16, size = 0.45, lwd = 1),
+    netsimr_layer_rects(0.95, 1, 0.95, 1, NA, border = colours$var, border_auto = FALSE, lwd = 1.2, tip = FALSE)
+  )
+  netsimr_chart_model(c(0, 1), c(0, 1), paste("Rank of", x_name), paste("Rank of", y_name), layers, dark = dark,
+                      x_format = list(type = "amount", digits = 3), y_format = list(type = "amount", digits = 3))
 }
 
 # The settings file of the portfolio tool (see write_settings_file()): the inputs it keeps

@@ -3,44 +3,9 @@
 ##############
 
 # The reports of the six tools share these parts, their styles (inst/css/report.css), theme
-# switch and scripts: each is one HTML file that needs neither pandoc nor rmarkdown. Its charts
-# are images, with a light and a dark copy of each (netsimr_report_chart()), or are drawn by
-# the page from their data, with the values under the pointer (netsimr_report_ichart(),
-# R/report_charts.R).
-
-# A chart of the report: `draw(dark)` draws it with a tool's chart functions, once for each
-# theme, into PNG images at twice screen resolution embedded in the page; the page shows the
-# one that matches its theme.
-netsimr_report_chart <- function(draw, alt, title = NULL, note = NULL, height = 4.2, width = 9) {
-  backgrounds <- c(light = "#ffffff", dark = "#111a2b")
-  images <- lapply(names(backgrounds), function(theme) {
-    path <- tempfile(fileext = ".png")
-    on.exit(unlink(path), add = TRUE)
-    res <- 192
-    do.call(grDevices::png, c(list(path, width = width * res, height = height * res, res = res, bg = backgrounds[[theme]]),
-                              png_device_args()))
-    # a chart that fails shows its error message in its place, so the rest of the report is
-    # still written
-    problem <- tryCatch({
-      draw(theme == "dark")
-      NULL
-    }, error = function(e) {
-      graphics::plot.new()
-      graphics::text(0.5, 0.5, conditionMessage(e), col = "#64748b", cex = 0.9)
-      conditionMessage(e)
-    }, finally = grDevices::dev.off())
-    list(img = tags$img(class = paste0("chart-", theme), src = base64enc::dataURI(file = path, mime = "image/png"), alt = alt),
-         problem = problem)
-  })
-  # and warns, once, so the failure is not silent
-  problems <- unique(unlist(lapply(images, `[[`, "problem")))
-  if (length(problems)) warning("A chart of the report could not be drawn: ", problems[1], call. = FALSE)
-  images <- lapply(images, `[[`, "img")
-  div(class = "chart-card",
-      if (!is.null(title)) tags$h3(title),
-      if (!is.null(note)) tags$p(class = "chart-note", note),
-      tagList(images))
-}
+# switch and scripts: each is one HTML file that needs neither pandoc nor rmarkdown. The page
+# draws its charts from their data, with the values under the pointer (netsimr_report_chart()
+# and netsimr_report_ichart(), R/report_charts.R).
 
 # Headline figures: a named list of values, or of lists with a value and a note.
 netsimr_report_tiles <- function(tiles, tail = character(0)) {
@@ -168,10 +133,6 @@ netsimr_report_light_vars <- "
   --r-amber: #d97706;
   --r-amber-soft: #fffbeb;
   --r-amber-border: #fde68a;
-  --c-blue: #3b82f6;
-  --c-navy: #0f172a;
-  --c-red: #dc2626;
-  --c-grey: #94a3b8;
   --r-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(15, 23, 42, 0.05);
 "
 
@@ -195,10 +156,6 @@ netsimr_report_dark_vars <- "
   --r-amber: #fbbf24;
   --r-amber-soft: rgba(251, 191, 36, 0.10);
   --r-amber-border: rgba(251, 191, 36, 0.35);
-  --c-blue: #60a5fa;
-  --c-navy: #e2e8f0;
-  --c-red: #f87171;
-  --c-grey: #8391a7;
   --r-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.35);
 "
 
@@ -214,14 +171,7 @@ netsimr_report_theme_css <- paste0("
 /* if the script cannot run, follow the system setting */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {", netsimr_report_dark_vars, "}
-  :root:not([data-theme]) .chart-card img.chart-light { display: none; }
-  :root:not([data-theme]) .chart-card img.chart-dark { display: block; }
 }
-
-/* every chart is drawn twice; show the one that matches the theme */
-.chart-card img.chart-dark { display: none; }
-:root[data-theme='dark'] .chart-card img.chart-light { display: none; }
-:root[data-theme='dark'] .chart-card img.chart-dark { display: block; }
 
 body {
   transition: background-color 0.2s ease, color 0.2s ease;
@@ -290,8 +240,6 @@ body {
 /* printing always uses the light theme */
 @media print {
   :root, :root[data-theme='dark'] {", netsimr_report_light_vars, "}
-  .chart-card img.chart-light { display: block !important; }
-  .chart-card img.chart-dark { display: none !important; }
   .theme-switch { display: none !important; }
 }
 ")
@@ -404,8 +352,7 @@ netsimr_report_html_table <- function(t, title = NULL, text_cols = 1) {
 # first of them across the page too.
 netsimr_report_chart_rows <- function(charts) {
   chart <- function(f, wide = TRUE) {
-    netsimr_report_chart(f$draw, f$alt, title = f$title, note = f$note, height = if (wide) 4.2 else 4,
-                         width = if (wide) 9 else 6.5)
+    netsimr_report_chart(f$draw, f$alt, title = f$title, note = f$note, height = if (wide) 4.2 else 4)
   }
   charts <- Filter(Negate(is.null), charts)
   wide <- vapply(charts, function(f) isTRUE(f$wide), logical(1))

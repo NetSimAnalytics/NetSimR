@@ -90,12 +90,12 @@ test_that("the reserving charts draw in both themes", {
   for (dark in c(FALSE, TRUE)) {
     grDevices::png(file, width = 800, height = 500)
     expect_no_error({
-      rsv_development_chart(cl, dark)
-      rsv_link_ratio_chart(cl, dark)
-      rsv_tail_chart(cl, dark)
-      rsv_ultimate_chart(r$origin, r$latest, r$ibnr, list(`Chain ladder` = r$chain_ladder, `Cape Cod` = r$cape_cod), dark)
-      rsv_bootstrap_chart(boot$total_reserves, boot$total[["ibnr"]], c(`75th percentile` = boot$total[["p75"]]), dark)
-      for (by in c("origin", "development", "calendar")) rsv_residual_chart(boot$residuals, by, dark)
+      print(rsv_development_chart(cl, dark))
+      print(rsv_link_ratio_chart(cl, dark))
+      print(rsv_tail_chart(cl, dark))
+      print(rsv_ultimate_chart(r$origin, r$latest, r$ibnr, list(`Chain ladder` = r$chain_ladder, `Cape Cod` = r$cape_cod), dark))
+      print(rsv_bootstrap_chart(boot$total_reserves, boot$total[["ibnr"]], c(`75th percentile` = boot$total[["p75"]]), dark))
+      for (by in c("origin", "development", "calendar")) print(rsv_residual_chart(boot$residuals, by, dark))
     })
     grDevices::dev.off()
   }

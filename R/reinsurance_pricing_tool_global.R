@@ -127,18 +127,21 @@ xlp_losses_chart <- function(detail, years, deductible, limit, dark = FALSE) {
   legend <- list(list(label = "Loss in the layer", colour = colours$accent, type = "marker", pch = 19),
                  list(label = "Below the layer", colour = plot_colours$muted, type = "marker", pch = 1),
                  list(label = "Layer", colour = colours$layer, type = "bar"))
-  netsimr_plot_frame(c(0.4, length(years) + 0.6), ylim, "Year", "Loss in the money of the rating year", dark,
-                 legend = legend, x_labels = years)
-  graphics::rect(0, deductible, length(years) + 1, min(top, ylim[2]), col = colours$layer, border = NA)
-  graphics::abline(h = deductible, col = colours$accent, lty = 2, lwd = 1.2)
-  if (is.finite(top) && top <= ylim[2]) graphics::abline(h = top, col = colours$accent, lty = 2, lwd = 1.2)
   x <- match(detail$year, years)
   # losses of the same year spread out a little, so they do not hide each other
   offset <- stats::ave(seq_along(x), x, FUN = function(i) (seq_along(i) - (length(i) + 1) / 2) * min(0.5 / length(i), 0.08))
   inside <- values > deductible
-  graphics::points(x[!inside] + offset[!inside], values[!inside], pch = 1, col = plot_colours$muted, cex = 0.9, lwd = 1.5)
-  graphics::points(x[inside] + offset[inside], values[inside], pch = 19, col = colours$accent, cex = 0.95)
-  invisible(NULL)
+  year_names <- as.character(detail$year)
+  layers <- list(
+    netsimr_layer_rects(0, length(years) + 1, deductible, min(top, ylim[2]), colours$layer, "Layer", tip = FALSE),
+    netsimr_layer_hline(c(deductible, if (is.finite(top) && top <= ylim[2]) top), colours$accent),
+    netsimr_layer_points(x[!inside] + offset[!inside], values[!inside], plot_colours$muted, "Below the layer", pch = 1,
+                         size = 0.9, labels = year_names[!inside]),
+    netsimr_layer_points(x[inside] + offset[inside], values[inside], colours$accent, "Loss in the layer", pch = 19,
+                         size = 0.95, lwd = 1, labels = year_names[inside])
+  )
+  netsimr_chart_model(c(0.4, length(years) + 0.6), ylim, "Year", "Loss in the money of the rating year", layers, legend,
+                      dark, x_labels = years)
 }
 
 # The share of the large losses above each size, observed and fitted by the Pareto.

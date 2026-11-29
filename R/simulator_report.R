@@ -46,7 +46,15 @@ sim_report_histogram_totals <- function(x, zero_share = mean(x == 0)) {
 
 # The report's charts are drawn by the page itself (netsimr_report_ichart(), R/report_charts.R),
 # from the specs below, so they follow the page's theme and show the values under the pointer.
-# Colours are names of the theme's chart colours (blue, navy, red, grey).
+
+# The colours of the report's charts: each a light and a dark theme colour, as the specs take them.
+sim_report_colours <- list(
+  blue = list(l = "#3b82f6", d = "#60a5fa"),
+  navy = list(l = "#0f172a", d = "#e2e8f0"),
+  red = list(l = "#dc2626", d = "#f87171"),
+  grey = list(l = "#94a3b8", d = "#8391a7"),
+  card = list(l = "#ffffff", d = "#111a2b")
+)
 
 # The ticks and labels of an amount axis over `range`.
 sim_report_amount_axis <- function(range) {
@@ -60,9 +68,20 @@ sim_report_count_axis <- function(top) {
   list(at = I(at), labels = I(formatC(at, format = "d", big.mark = ",")))
 }
 
-# A dashed marker at `value` (left out of the chart, but kept in the legend, when infinite).
+# A dashed marker at `value` (`colour` a name of sim_report_colours) and its legend entry: the
+# marker is left out when the value is infinite, but the legend still gives it.
 sim_report_marker <- function(value, name, colour) {
-  list(x = if (is.finite(value)) value, name = name, color = colour, dash = TRUE)
+  list(layer = if (is.finite(value)) list(type = "vline", at = I(value), color = sim_report_colours[[colour]], width = 1.8,
+                                          dash = "6 4"),
+       key = list(name = name, color = sim_report_colours[[colour]], type = "line", dash = "6 4"))
+}
+
+# The bars of a spec: from x0 to x1, as high as y, with the tooltip's labels and the total that
+# gives each bar's share.
+sim_report_bars <- function(x0, x1, y, total, labels = NULL) {
+  list(type = "rects", name = "Simulations", color = sim_report_colours$blue, border = sim_report_colours$card,
+       border_auto = TRUE, x0 = I(x0), x1 = I(x1), y0 = I(rep(0, length(y))), y1 = I(y), total = total,
+       labels = if (!is.null(labels)) I(labels))
 }
 
 # The histogram of the totals `x` (see sim_report_histogram_totals()), with dashed lines at their
@@ -78,20 +97,22 @@ sim_report_histogram_spec <- function(x, mean_total, var995, label, fmt_amount, 
   if (length(breaks) == 1) x_lim <- range(h$breaks)
   y_top <- max(h$counts) * 1.1
   edges <- h$breaks
-  list(kind = "bars", height = 360, xlabel = label, ylabel = "Simulations",
+  markers <- list(sim_report_marker(mean_total, paste("Mean", fmt_amount(mean_total)), "navy"),
+                  sim_report_marker(var995, paste("VaR 99.5%", fmt_amount(var995)), "red"))
+  list(height = 360, xlabel = label, ylabel = "Simulations",
        xmin = x_lim[1], xmax = x_lim[2], ymin = 0, ymax = y_top,
        xticks = sim_report_amount_axis(x_lim), yticks = sim_report_count_axis(y_top),
        xfmt = list(type = "amount", digits = digits), yfmt = list(type = "count"),
-       bars = list(x0 = I(edges[-length(edges)]), x1 = I(edges[-1]), y = I(h$counts), total = total, color = "blue"),
-       vlines = list(sim_report_marker(mean_total, paste("Mean", fmt_amount(mean_total)), "navy"),
-                     sim_report_marker(var995, paste("VaR 99.5%", fmt_amount(var995)), "red")))
+       legend = lapply(markers, `[[`, "key"),
+       layers = Filter(Negate(is.null), c(list(sim_report_bars(edges[-length(edges)], edges[-1], h$counts, total)),
+                                          lapply(markers, `[[`, "layer"))))
 }
 
 # Losses by return period, from 2 up to `max_return_period`. `series` is a named list of
-# list(values, col, lty, lwd, digits), where col names a colour of the palette and digits the
-# decimals the tooltip gives the series' amounts, and the names are the legend's labels; `ylab`
-# names what the losses are, as the other charts' axes do (e.g. "Ceded", not "Total claims");
-# `quantile_of(x, p)` gives the quantiles of a series.
+# list(values, col, lty, lwd, digits), where col names a colour of sim_report_colours and
+# digits the decimals the tooltip gives the series' amounts, and the names are the legend's
+# labels; `ylab` names what the losses are, as the other charts' axes do (e.g. "Ceded", not
+# "Total claims"); `quantile_of(x, p)` gives the quantiles of a series.
 sim_report_return_period_spec <- function(series, ylab, max_return_period, quantile_of) {
   rps <- exp(seq(log(2), log(max_return_period), length.out = 300))
   ys <- lapply(series, function(x) quantile_of(x$values, 1 - 1 / rps))
@@ -101,17 +122,21 @@ sim_report_return_period_spec <- function(series, ylab, max_return_period, quant
   if (y_range[1] == y_range[2]) y_range[2] <- 1
   y_at <- pretty(y_range)
   ticks <- return_period_axis_ticks[return_period_axis_ticks <= max_return_period]
-  list(kind = "line", height = 380, xlog = TRUE, xgrid = TRUE, xlabel = "Return period", ylabel = ylab,
+  lines <- unname(lapply(names(series), function(k) {
+    x <- series[[k]]
+    list(type = "line", name = k, color = sim_report_colours[[x$col]], width = x$lwd, dash = netsimr_dash_pattern(x$lty),
+         digits = x$digits, x = I(rps), y = I(ys[[k]]))
+  }))
+  keys <- lapply(lines, function(l) list(name = l$name, color = l$color, type = "line", dash = l$dash))
+  marker <- if (200 <= max_return_period) sim_report_marker(200, "1 in 200 (99.5%)", "red")
+  list(height = 380, xlog = TRUE, xgrid = TRUE, xlabel = "Return period", ylabel = ylab,
        xmin = 2, xmax = max_return_period, ymin = min(y_at), ymax = max(y_at),
        xticks = list(at = I(ticks), labels = I(paste("1 in", formatC(ticks, format = "d", big.mark = ",")))),
        yticks = list(at = I(y_at), labels = I(axis_amount_labels(y_at))),
        xfmt = list(type = "rp"), yfmt = list(type = "amount", digits = 0),
-       x = I(rps),
-       series = unname(lapply(names(series), function(k) {
-         x <- series[[k]]
-         list(name = k, color = x$col, dash = isTRUE(x$lty == 2), width = x$lwd, digits = x$digits, y = I(ys[[k]]))
-       })),
-       vlines = if (200 <= max_return_period) list(sim_report_marker(200, "1 in 200 (99.5%)", "red")),
+       legend = c(keys, if (!is.null(marker)) list(marker$key)),
+       #the first series is drawn last, so it is on top
+       layers = c(if (!is.null(marker)) list(marker$layer), rev(lines)),
        message = if (!any(is.finite(unlist(ys)))) "The losses are infinite at every return period shown.")
 }
 
@@ -127,18 +152,19 @@ sim_report_cdf_spec <- function(claims, var995, label, quantile_of, fmt_amount, 
   cdf_x <- cdf_x[finite]
   cdf_probs <- cdf_probs[finite]
   x_lim <- sim_report_amount_range(cdf_x)
+  marker <- sim_report_marker(var995, paste("VaR 99.5%", fmt_amount(var995)), "red")
   #the step runs from the left edge of the chart to the right one, so a single total reads as
   #a step at that total; totals of -Inf lie left of every amount drawn
-  list(kind = "line", height = 360, xlabel = label, ylabel = "Cumulative probability",
+  curve <- list(type = "line", name = "Cumulative probability", color = sim_report_colours$blue, width = 2.4, step = TRUE,
+                x = I(c(x_lim[1], cdf_x, x_lim[2])), y = I(c(mean(claims == -Inf), cdf_probs, cdf_probs[length(cdf_probs)])))
+  list(height = 360, xlabel = label, ylabel = "Cumulative probability",
        xmin = x_lim[1], xmax = x_lim[2], ymin = 0, ymax = 1,
        xticks = sim_report_amount_axis(x_lim),
        yticks = list(at = I(seq(0, 1, 0.25)), labels = I(paste0(seq(0, 100, 25), "%"))),
        xname = label, xfmt = list(type = "amount", digits = digits),
        yname = "Share at or below", yfmt = list(type = "pct", digits = 1),
-       series = list(list(name = "Cumulative probability", color = "blue", width = 2.4, step = TRUE, nokey = TRUE,
-                          x = I(c(x_lim[1], cdf_x, x_lim[2])),
-                          y = I(c(mean(claims == -Inf), cdf_probs, cdf_probs[length(cdf_probs)])))),
-       vlines = list(sim_report_marker(var995, paste("VaR 99.5%", fmt_amount(var995)), "red")))
+       legend = list(marker$key),
+       layers = Filter(Negate(is.null), list(marker$layer, curve)))
 }
 
 # The simulations' claim counts `counts`: a bar for each count up to the 99.5th percentile
@@ -148,8 +174,7 @@ sim_report_counts_spec <- function(counts, quantile_of) {
   whole_counts <- round(counts)
   top <- max(1, ceiling(quantile_of(whole_counts, 0.995)))
   claims_word <- function(label) paste(label, ifelse(label == "1", "claim", "claims"))
-  common <- list(kind = "bars", height = 300, xlabel = "Claims per period", ylabel = "Simulations",
-                 yfmt = list(type = "count"))
+  common <- list(height = 300, xlabel = "Claims per period", ylabel = "Simulations", yfmt = list(type = "count"))
   if (top <= 60) {
     grouped <- pmin(whole_counts, top)
     #(tabulate() counts a million whole numbers far faster than table(), which makes a factor)
@@ -170,8 +195,7 @@ sim_report_counts_spec <- function(counts, quantile_of) {
       xmin = -0.6, xmax = top + 0.6, ymin = 0, ymax = y_top,
       xticks = list(at = I((0:top)[shown]), labels = I(bar_labels[shown])),
       yticks = sim_report_count_axis(y_top),
-      bars = list(x0 = I(0:top - 0.4), x1 = I(0:top + 0.4), y = I(heights), labels = I(claims_word(bar_labels)),
-                  total = length(counts), color = "blue")
+      layers = list(sim_report_bars(0:top - 0.4, 0:top + 0.4, heights, length(counts), claims_word(bar_labels)))
     ))
   } else {
     h <- graphics::hist(whole_counts, breaks = 40, plot = FALSE)
@@ -189,7 +213,7 @@ sim_report_counts_spec <- function(counts, quantile_of) {
       xmin = min(h$breaks), xmax = max(h$breaks), ymin = 0, ymax = y_top,
       xticks = sim_report_amount_axis(range(h$breaks)),
       yticks = sim_report_count_axis(y_top),
-      bars = list(x0 = I(a), x1 = I(b), y = I(h$counts), labels = I(labels), total = length(counts), color = "blue")
+      layers = list(sim_report_bars(a, b, h$counts, length(counts), labels))
     ))
   }
 }

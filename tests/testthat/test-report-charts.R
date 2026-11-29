@@ -39,37 +39,48 @@ test_that("the simulator report holds its charts as data, with the script that d
   expect_match(html, "\"xfmt\":{\"type\":\"rp\"}", fixed = TRUE)
   expect_match(html, "\"name\":\"1 in 200 (99.5%)\"", fixed = TRUE)
   expect_false(grepl("<img", html, fixed = TRUE))
+  expect_false(grepl("data:image/png", html, fixed = TRUE))
 })
 
-test_that("each chart spec has the axes and data the script draws", {
+test_that("each simulator chart spec has the axes and data the script draws", {
   q <- function(x, p) stats::quantile(x, p, names = FALSE)
+  layer_types <- function(spec) vapply(spec$layers, `[[`, "", "type")
   rp <- sim_report_return_period_spec(list(Gross = list(values = c(1:1000), col = "grey", lty = 2, lwd = 2, digits = 0)),
                                       "Loss", 100, q)
   expect_true(rp$xlog)
   expect_identical(rp$xmax, 100)
-  expect_length(rp$series[[1]]$y, 300)
-  expect_true(rp$series[[1]]$dash)
+  #below 1 in 200, no marker at it
+  expect_identical(layer_types(rp), "line")
+  expect_length(rp$layers[[1]]$y, 300)
+  expect_identical(rp$layers[[1]]$dash, "6 4")
+  expect_identical(rp$layers[[1]]$color, sim_report_colours$grey)
+  rp <- sim_report_return_period_spec(list(T = list(values = c(1:5000), col = "blue", lty = 1, lwd = 2)), "Loss", 500, q)
+  expect_identical(layer_types(rp), c("vline", "line"))
+  expect_identical(rp$legend[[2]]$name, "1 in 200 (99.5%)")
   #infinite losses everywhere: the axes and a message
   inf <- sim_report_return_period_spec(list(T = list(values = rep(Inf, 100), col = "blue", lty = 1, lwd = 2)), "Loss", 10, q)
   expect_match(inf$message, "infinite")
 
   hist <- sim_report_histogram_spec(c(1, 2, 2, 3), 2, Inf, "Total", function(x) format(x), 0, 4)
-  expect_identical(sum(hist$bars$y), 4L)
-  expect_identical(hist$bars$total, 4)
+  bars <- hist$layers[[1]]
+  expect_identical(bars$type, "rects")
+  expect_identical(sum(bars$y1), 4L)
+  expect_identical(bars$total, 4)
   #an infinite VaR has no place on the axis but stays in the legend
-  expect_null(hist$vlines[[2]]$x)
-  expect_match(hist$vlines[[2]]$name, "VaR 99.5%")
+  expect_identical(layer_types(hist), c("rects", "vline"))
+  expect_match(hist$legend[[2]]$name, "VaR 99.5%")
   expect_match(sim_report_histogram_spec(numeric(0), NA, NA, "Total", format, 0, 0)$message, "infinite")
 
   counts <- sim_report_counts_spec(c(0, 1, 1, 2, 9), q)
-  expect_identical(counts$bars$labels[1:2], I(c("0 claims", "1 claim")))
-  expect_equal(sum(counts$bars$y), 5)
+  expect_identical(counts$layers[[1]]$labels[1:2], I(c("0 claims", "1 claim")))
+  expect_equal(sum(counts$layers[[1]]$y1), 5)
   set.seed(1)
   many <- sim_report_counts_spec(stats::rpois(2000, 400), q)
-  expect_match(many$bars$labels[1], "^[0-9,]+ (to [0-9,]+ )?claims$")
+  expect_match(many$layers[[1]]$labels[1], "^[0-9,]+ (to [0-9,]+ )?claims$")
 
   cdf <- sim_report_cdf_spec(c(0, 0, 5, 10), 10, "Ceded", q, format, 0)
-  expect_true(cdf$series[[1]]$step)
+  expect_identical(layer_types(cdf), c("vline", "line"))
+  expect_true(cdf$layers[[2]]$step)
   expect_identical(cdf$ymax, 1)
   expect_identical(cdf$yfmt$type, "pct")
 })
