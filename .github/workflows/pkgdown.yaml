@@ -64,6 +64,16 @@ jobs:
           grep -l 'class="author"' docs/articles/*.html | wc -l
           ! grep -q '<h4 data-toc-skip class="author"' docs/articles/*.html
 
+      # pkgdown lists 404.html in the sitemap, and GitHub Pages serves it with status 200 when it
+      # is asked for by name, so Google reports it as a soft 404; it is the page for missing
+      # pages, not one to index: out of the sitemap, and marked noindex
+      - name: Keep the not-found page out of the sitemap and the index
+        run: |
+          sed -i '\|<loc>[^<]*/404\.html</loc>|d' docs/sitemap.xml
+          ! grep -q '404\.html' docs/sitemap.xml
+          sed -i 's|<head>|<head><meta name="robots" content="noindex">|' docs/404.html
+          grep -c 'name="robots" content="noindex"' docs/404.html
+
       # the reports of the worked example (vignettes/articles/worked-example.Rmd), written by
       # the tools themselves
       - name: Write the worked example's reports
