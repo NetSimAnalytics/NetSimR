@@ -67,12 +67,19 @@ jobs:
       # pkgdown lists 404.html in the sitemap, and GitHub Pages serves it with status 200 when it
       # is asked for by name, so Google reports it as a soft 404; it is the page for missing
       # pages, not one to index: out of the sitemap, and marked noindex
-      - name: Keep the not-found page out of the sitemap and the index
+      # pkgdown also makes the not-found page's links absolute, so that it works at any address,
+      # and gives the inline GoatCounter settings script (_pkgdown.yml) the source ".../NA": the
+      # browser then fetches /NA, a missing file, and skips the settings, so the page's visits
+      # are counted under the wrong path; the script is put back as it was written
+      - name: Keep the not-found page out of the sitemap and the index, and fix its scripts
         run: |
           sed -i '\|<loc>[^<]*/404\.html</loc>|d' docs/sitemap.xml
           ! grep -q '404\.html' docs/sitemap.xml
           sed -i 's|<head>|<head><meta name="robots" content="noindex">|' docs/404.html
           grep -c 'name="robots" content="noindex"' docs/404.html
+          sed -i 's|<script src="[^"]*/NA">|<script>|g' docs/404.html
+          ! grep -q '<script src="[^"]*/NA">' docs/404.html
+          grep -c '<script>window.goatcounter' docs/404.html
 
       # the reports of the worked example (vignettes/articles/worked-example.Rmd), written by
       # the tools themselves
