@@ -7,6 +7,6 @@ Suggests: base64enc, knitr, rmarkdown, testthat (>= 3.0.0), shinytest2,
         chromote, pkgload, htmltools, DBI, RODBC, RPostgres, RSQLite,
         glmnet, readxl, writexl
 License: GPL-3
-MD5sum: 551d5c00bafd35aef43fa09eb3790ee7
-Built: R 4.6.0; ; 2026-11-29 21:41:46 UTC; unix
+MD5sum: a293691b022ba2cafd988a70612f37a8
+Built: R 4.6.0; ; 2026-11-30 07:10:37 UTC; unix
 File: NetSimR_0.4.0.tgz
