@@ -36,9 +36,31 @@ sim_report <- function(app) {
   list(frame = paste(unlist(frame), collapse = " "), view = app_text(app, "#report-report_view"))
 }
 
-sim_plot_width <- function(app) {
-  width <- app$get_js(sprintf("(function () { var img = document.querySelector('#%s img'); return img ? img.naturalWidth : 0; })()", sim_chart_id))
+#the width the compare chart is drawn at, its viewBox (0 when there is none)
+sim_chart_width <- function(app) {
+  width <- app$get_js(sprintf(
+    "(function () { var svg = document.querySelector('#%s .ichart-plot > svg'); return svg ? svg.viewBox.baseVal.width : 0; })()",
+    sim_chart_id
+  ))
   as.numeric(unlist(width))
+}
+
+#the colour of the compare chart's first axis label
+sim_chart_tick_colour <- function(app) {
+  app$get_js(sprintf("getComputedStyle(document.querySelector('#%s .ichart-plot > svg text')).fill", sim_chart_id))
+}
+
+#moves the pointer over the compare chart, a share `at` of the way across, and returns the text
+#of its tooltip ("" when none shows)
+sim_chart_hover <- function(app, at) {
+  app$get_js(sprintf("(function () {
+    var box = document.getElementById('%s');
+    var hit = box.querySelector('rect[style*=\\\"crosshair\\\"]');
+    var r = hit.getBoundingClientRect();
+    hit.dispatchEvent(new PointerEvent('pointermove', {clientX: r.left + r.width * %f, clientY: r.top + r.height / 2, bubbles: true}));
+    var tip = box.querySelector('.ichart-tip');
+    return tip.style.display === 'block' ? tip.innerText.replace(/\\s+/g, ' ') : '';
+  })()", sim_chart_id, at))
 }
 
 test_that("the simulator runs an example, builds the report and compares the runs in a chart", {
@@ -63,47 +85,48 @@ test_that("the simulator runs an example, builds the report and compares the run
   expect_match(report$frame, "Key results", fixed = TRUE)
   expect_match(report$frame, "3,000", fixed = TRUE)
   expect_no_match(report$view, "could not be created", fixed = TRUE)
+  #the report's contents stay in view as the page scrolls, and go back with it to the top
+  nav_top <- function() {
+    as.numeric(app$get_js("(function () {
+      var frame = document.querySelector('iframe.sim-report-frame');
+      return frame.getBoundingClientRect().top + frame.contentDocument.querySelector('.report-nav').getBoundingClientRect().top;
+    })()"))
+  }
+  start <- nav_top()
+  app$run_js("window.scrollTo({top: 2000, behavior: 'instant'});")
+  app_wait_for(function() abs(nav_top() - 16) < 2, "the report's contents to follow the page down")
+  app$run_js("window.scrollTo({top: 0, behavior: 'instant'});")
+  app_wait_for(function() abs(nav_top() - start) < 2, "the report's contents to go back to their place")
 
   #both runs are stored, and the table and the chart compare them
   app_goto(app, "compare")
   app$wait_for_js(sprintf(
-    "document.querySelectorAll('.sim-run-item').length === 2 && document.querySelector('#%s img') !== null", sim_chart_id
+    "document.querySelectorAll('.sim-run-item').length === 2 && document.querySelector('#%s .ichart-plot > svg') !== null",
+    sim_chart_id
   ), timeout = 60 * 1000)
   expect_match(app_text(app, ".sim-compare-table"), "Mean", fixed = TRUE)
+  #the page draws the chart (R/chart_output.R): a key and a curve per run, and the losses of
+  #both runs at the return period under the pointer
+  runs_named <- function(text) lengths(regmatches(text, gregexpr("Run [0-9]", text)))
+  expect_equal(runs_named(app_text(app, paste0("#", sim_chart_id, " .ichart-legend"))), 2)
+  tip <- sim_chart_hover(app, 0.5)
+  expect_match(tip, "^1 in [0-9,]+ \\([0-9.]+%\\)")
+  expect_equal(runs_named(tip), 2)
 
-  #the chart is redrawn in the dark theme's colours
+  #switching the theme redraws the chart in the other theme's colours, in the page
   app_theme(app, "light")
-  light_src <- app_plot_src(app, sim_chart_id)
+  light <- sim_chart_tick_colour(app)
   app_theme(app, "dark")
-  app_wait_for(function() {
-    src <- app_plot_src(app, sim_chart_id)
-    nzchar(src) && !identical(src, light_src)
-  }, "the chart to be redrawn in the dark theme")
-  dark <- app_plot_image(app, sim_chart_id)
-  bytes <- app_png_bytes(dark$src)
-  expect_identical(bytes[1:8], app_png_signature)
-  expect_equal(app_png_width(bytes), dark$width)
-  #the browser decodes the PNG and counts its pixels by alpha. The background is left
-  #transparent, not painted over, so the page's dark card shows through; and the text and
-  #lines are anti-aliased with semi-transparent edge pixels. Windows' default png() device
-  #draws every pixel either fully transparent or fully opaque (no semi-transparent pixel at
-  #all), which smears the light text of the dark theme: R/plot_device.R asks for the cairo
-  #device there, and this fails if it no longer does.
-  pixels <- dark$width * dark$height
-  expect_gt(dark$clear / pixels, 0.5)
-  expect_gt(dark$partial, 1000)
+  app_wait_for(function() !identical(sim_chart_tick_colour(app), light), "the chart to be redrawn in the dark theme")
 
-  #the chart is redrawn for a new width (not the old image scaled)
+  #and a new width redraws it at that width
+  width <- sim_chart_width(app)
   app$set_window_size(600, 900)
   app_wait_for(function() {
-    width <- sim_plot_width(app)
-    width > 0 && width != dark$width
+    new_width <- sim_chart_width(app)
+    new_width > 0 && new_width != width
   }, "the chart to be redrawn at the new window width")
-  app_idle(app)
-  resized <- app_plot_image(app, sim_chart_id)
-  expect_lt(resized$width, dark$width)
-  expect_lt(abs(resized$width / resized$pixelRatio - resized$clientWidth), 3)
-  expect_gt(resized$partial, 0)
+  expect_lt(abs(sim_chart_width(app) - app$get_js(sprintf("document.querySelector('#%s .ichart-plot').clientWidth", sim_chart_id))), 2)
 
   expect_app_logs_clean(app)
 })

@@ -19,29 +19,23 @@ ui_html <- function(x) paste(as.character(x$html), collapse = "")
 
 # ---------------------------------------------------------------- compare chart
 
-test_that("the compare chart is drawn by netsimr_render_plot and keeps the 1 in 200 label inside", {
-  expect_true(any(grepl("netsimr_render_plot", deparse(body(sim_compare_tab_server)), fixed = TRUE)))
+test_that("the compare chart is drawn by the page, with the 1 in 200 line in its legend", {
+  expect_true(any(grepl("netsimr_render_chart", deparse(body(sim_compare_tab_server)), fixed = TRUE)))
+  vlines <- function(spec) Filter(function(l) l$type == "vline", spec$layers)
 
-  #2,500 simulations: the chart stops at 1 in 250, just right of the 1 in 200 line
+  #2,500 simulations: the chart stops at 1 in 250, just right of the 1 in 200 line, which the
+  #legend names (its label used to run past the edge of the plot)
   entries <- lapply(1:2, function(id) compare_entry_of(id, base_settings(numOfSimulations = 2500, seedValue = id)))
-  file <- tempfile(fileext = ".png")
-  on.exit(unlink(file), add = TRUE)
-  for (width in c(400, 1200)) {
-    grDevices::png(file, width = width, height = 400)
-    extent <- sim_tab_return_period_plot(entries, c("Run 1", "Run 2"), dark = TRUE)
-    grDevices::dev.off()
-    expect_length(extent$marker, 2)
-    expect_gte(extent$marker[1], extent$plot[1])
-    #the label was drawn right of the line even where it ran past the edge of the plot
-    expect_lte(extent$marker[2], extent$plot[2])
-  }
+  spec <- sim_tab_return_period_spec(entries, c("Run 1", "Run 2"))
+  expect_equal(spec$xmax, 250)
+  expect_equal(as.numeric(vlines(spec)[[1]]$at), 200)
+  expect_identical(spec$legend[[3]]$name, "1 in 200 (99.5%)")
 
   #no 1 in 200 line below 2,000 simulations
   small <- lapply(1:2, function(id) compare_entry_of(id, base_settings(numOfSimulations = 500, seedValue = id)))
-  grDevices::png(file, width = 400, height = 400)
-  extent <- sim_tab_return_period_plot(small, c("Run 1", "Run 2"))
-  grDevices::dev.off()
-  expect_null(extent$marker)
+  spec <- sim_tab_return_period_spec(small, c("Run 1", "Run 2"))
+  expect_length(vlines(spec), 0)
+  expect_length(spec$legend, 2)
 })
 
 # ---------------------------------------------------------------- undefined totals

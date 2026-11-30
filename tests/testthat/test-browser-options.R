@@ -51,3 +51,16 @@ test_that("every data upload says where its file is read, and claims no more tha
   expect_match(in_browser, "read by the R running in this page, on your computer: it is not sent anywhere", fixed = TRUE)
   expect_match(page_text(reserving_tool_UI), "on your computer: it is not sent anywhere", fixed = TRUE)
 })
+
+test_that("on the website every tool saves its downloads through the page", {
+  skip_if_not_installed("htmltools")
+  #Chrome would ask the website for the files, which only the R of the page can make, and the
+  #download failed ("File wasn't available on site"): the page fetches them itself
+  head_of <- function(ui) htmltools::renderTags(ui(NULL))$head
+  uis <- list(shiny_simulator_ui, distribution_fitting_tool_UI, GLMFittingToolUI, reserving_tool_UI,
+              reinsurance_pricing_tool_UI, portfolio_tool_UI)
+  marker <- "a.shiny-download-link"
+  for (ui in uis) expect_no_match(head_of(ui), marker, fixed = TRUE)
+  local_mocked_bindings(netsimr_in_browser = function() TRUE)
+  for (ui in uis) expect_identical(lengths(regmatches(head_of(ui), gregexpr(marker, head_of(ui), fixed = TRUE))), 1L)
+})

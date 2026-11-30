@@ -174,7 +174,7 @@ test_that("a worker that dies during a run is replaced by fresh workers on the n
   expect_identical(open_sockets(), sockets_before)
 })
 
-test_that("the compare tab draws the return-period chart for two stored runs, in both themes", {
+test_that("the compare tab sends the page the return-period chart of two stored runs", {
   skip_server_on_cran()
   last_run <- shiny::reactiveVal(NULL)
   make_run <- function(id, ...) {
@@ -188,31 +188,28 @@ test_that("the compare tab draws the return-period chart for two stored runs, in
     session$flushReact()
     #the chart inputs are debounced
     session$elapse(500)
-    light <- output$return_period_chart
-    expect_match(light$src, "^data:image/png;base64,")
-    expect_match(light$alt, "return period")
-
-    session$setInputs(app_theme = "dark")
-    dark <- output$return_period_chart
-    expect_match(dark$src, "^data:image/png;base64,")
-    expect_false(identical(dark$src, light$src))
+    #the chart's spec, as JSON, which the page draws in the colours of its theme
+    spec <- jsonlite::fromJSON(output$return_period_chart, simplifyVector = FALSE)
+    expect_true(spec$xlog)
+    lines <- Filter(function(l) l$type == "line", spec$layers)
+    expect_setequal(vapply(lines, `[[`, "", "name"), c("Run 1", "Run 2"))
+    expect_identical(spec$ylabel, "Total claims")
   })
 })
 
-test_that("the return-period chart fits six runs with long names in a narrow plot", {
+test_that("the return-period chart keeps six runs with long names apart", {
   entries <- lapply(1:6, function(id) {
     settings <- base_settings(numOfSimulations = 500, seedValue = id)
     sim_tab_compare_entry(list(id = id, settings = settings, data = do.call(simulate_function, settings),
                                finished = Sys.time()))
   })
   names <- c(paste("A very long run name that will not fit on one line of the legend", 1:2), paste("Run", 3:6))
-  file <- tempfile(fileext = ".png")
-  on.exit(unlink(file), add = TRUE)
-  for (dark in c(FALSE, TRUE)) {
-    expect_no_error(shiny::plotPNG(function() sim_tab_return_period_plot(entries, names, dark = dark),
-                                   filename = file, width = 320, height = 400, bg = "transparent"))
-    expect_gt(file.size(file), 0)
-  }
+  spec <- sim_tab_return_period_spec(entries, names)
+  #a key and a curve of its own colour per run, under its full name (the page wraps the legend)
+  expect_identical(vapply(spec$legend, `[[`, "", "name"), names)
+  expect_length(unique(vapply(spec$legend, `[[`, "", "color")), 6)
+  expect_length(spec$layers, 6)
+  expect_type(netsimr_json(spec), "character")
 })
 
 test_that("the compare chart's y axis spans negative runs, and infinite totals are left out", {
@@ -234,14 +231,11 @@ test_that("the compare chart's y axis spans negative runs, and infinite totals a
   positive <- entry_of(2)
   infinite <- entry_of(3, sevDistr = "Pareto", sev_params = c(0.002, 100))
   expect_true(any(is.infinite(infinite$curve$value)))
-  file <- tempfile(fileext = ".png")
-  on.exit(unlink(file), add = TRUE)
-  grDevices::png(file, width = 700, height = 450)
-  on.exit(grDevices::dev.off(), add = TRUE, after = FALSE)
-  sim_tab_return_period_plot(list(negative, positive, infinite), c("Negative", "Positive", "Infinite"))
-  usr <- graphics::par("usr")
-  expect_lte(usr[3], min(negative$curve$value))
-  expect_gte(usr[4], max(positive$curve$value))
+  spec <- sim_tab_return_period_spec(list(negative, positive, infinite), c("Negative", "Positive", "Infinite"))
+  expect_lte(spec$ymin, min(negative$curve$value))
+  expect_gte(spec$ymax, max(positive$curve$value))
+  #the infinite losses are written as null, where the curve stops
+  expect_match(netsimr_json(spec), "null", fixed = TRUE)
 
   #infinite totals show as Inf in the metrics, and their standard deviation as a dash
   expect_identical(sim_tab_fmt_amount(infinite$metrics$mean), "Inf")

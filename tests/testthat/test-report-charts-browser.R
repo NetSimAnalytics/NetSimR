@@ -1,4 +1,4 @@
-#the reports' chart script (inst/js/report-charts.js) in headless Chrome: it draws every chart,
+#the chart script (inst/js/charts.js) in headless Chrome: it draws every chart,
 #shows the values under the pointer and redraws in the theme the page switches to
 
 test_that("the page draws every chart of a report and shows the values under the pointer", {

@@ -4,7 +4,9 @@
 
 # TRUE when R runs in a web browser, with webR (R compiled to WebAssembly), as the tools on
 # the package's website do: there, worker R processes cannot be started and databases
-# cannot be reached, so the tools leave out the options that need them.
+# cannot be reached, so the tools leave out the options that need them. Their download
+# buttons need a script there too (inst/js/browser-downloads.js, added by netsimr_tool_head()):
+# Chrome would ask the website for the files, which only the R of the page can make.
 netsimr_in_browser <- function() {
   identical(R.version$os, "emscripten") || grepl("emscripten", R.version$platform, fixed = TRUE)
 }

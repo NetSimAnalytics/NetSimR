@@ -362,12 +362,21 @@ shiny_tool_on_start <- function() {
 
 # The style sheets of the tools and their reports (inst/css), one string for each name given:
 # "tools" (all six tools), "analysis" (the five that analyse data), a tool's own ("glm",
-# "reserving", "reinsurance", "portfolio", "simulator-tabs", "simulator-settings") and "report".
-# They are read when a page or a report is built, from where the package is installed.
-netsimr_css <- function(names) {
+# "reserving", "reinsurance", "portfolio", "simulator-tabs", "simulator-settings", "report" and
+# "charts" (the interactive charts of the reports and the tools). They are read when a page or a
+# report is built, from where the package is installed.
+netsimr_css <- function(names) netsimr_asset_text("css", names, "style sheet")
+
+# The scripts of the tools and their reports (inst/js), one string for each name given: "charts"
+# (the interactive charts) and "browser-downloads" (see R/browser.R).
+netsimr_js <- function(names) netsimr_asset_text("js", names, "script")
+
+# The text of the files `names` in the folder `type` of inst ("css" or "js"), one string each,
+# read from where the package is installed; `kind` names them in the error when one is missing.
+netsimr_asset_text <- function(type, names, kind) {
   vapply(names, function(name) {
-    file <- system.file("css", paste0(name, ".css"), package = "NetSimR")
-    if (!nzchar(file)) stop("The style sheet ", name, ".css of NetSimR is missing: reinstall the package.", call. = FALSE)
+    file <- system.file(type, paste0(name, ".", type), package = "NetSimR")
+    if (!nzchar(file)) stop("The ", kind, " ", name, ".", type, " of NetSimR is missing: reinstall the package.", call. = FALSE)
     paste(readLines(file, encoding = "UTF-8", warn = FALSE), collapse = "\n")
   }, character(1), USE.NAMES = FALSE)
 }
@@ -395,7 +404,8 @@ netsimr_bs_theme <- function(primary, code = FALSE) {
 # The head of a tool's page: the script of its theme switch, which keeps the choice under
 # `storage_key`; the styles (the tools' shared ones, then its own); the fonts (with the code
 # font when `code` is TRUE); the layout on a phone; the binding of the amount inputs, unless
-# `amount_inputs` is FALSE; and the tool's own scripts, in `...`.
+# `amount_inputs` is FALSE; on the website, the script that makes its downloads work there
+# (R/browser.R); and the tool's own scripts, in `...`.
 netsimr_tool_head <- function(storage_key, styles, ..., code = FALSE, amount_inputs = TRUE) {
   tags$head(
     tags$script(HTML(netsimr_theme_js(storage_key))),
@@ -403,6 +413,7 @@ netsimr_tool_head <- function(storage_key, styles, ..., code = FALSE, amount_inp
     netsimr_fonts_head(code = code),
     netsimr_phone_head(),
     if (amount_inputs) tags$script(HTML(netsimr_amount_input_js)),
+    if (netsimr_in_browser()) tags$script(HTML(netsimr_js("browser-downloads"))),
     ...
   )
 }

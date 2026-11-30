@@ -1,7 +1,8 @@
-/* The interactive charts of NetSimR's reports. Each .ichart element holds its chart as JSON
-   (its spec, described in R/report_charts.R), which this script draws as SVG in the colours of
-   the page's theme, with the values under the pointer. The report stays one file that loads
-   nothing from elsewhere. */
+/* The interactive charts of NetSimR's reports and tools. Each chart is JSON (its spec, described
+   in R/report_charts.R), which this script draws as SVG in the colours of the page's theme, with
+   the values under the pointer. In a report each .ichart element holds its spec, and the report
+   stays one file that loads nothing from elsewhere; in a tool, a Shiny output
+   (netsimr_chart_output(), R/chart_output.R) receives it from the server. */
 (function () {
   'use strict';
 
@@ -32,12 +33,16 @@
 
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
 
-  /* the theme the charts draw in: light when printing, otherwise the page's */
+  /* the theme the charts draw in: light when printing, otherwise the page's (data-theme in a
+     report, data-bs-theme in a tool) */
   var printing = false;
+  var THEME_ATTRIBUTES = ['data-theme', 'data-bs-theme'];
   function darkTheme() {
     if (printing) return false;
-    var theme = document.documentElement.getAttribute('data-theme');
-    if (theme) return theme === 'dark';
+    for (var i = 0; i < THEME_ATTRIBUTES.length; i++) {
+      var theme = document.documentElement.getAttribute(THEME_ATTRIBUTES[i]);
+      if (theme) return theme === 'dark';
+    }
     return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   }
 
@@ -511,30 +516,57 @@
     for (var i = 0; i < boxes.length; i++) if (boxes[i].ichartSpec) fn(boxes[i]);
   }
 
+  function parse(json) {
+    try { return JSON.parse(json || '{}'); } catch (e) { return { message: 'The chart could not be read.' }; }
+  }
+
+  /* draws the chart of `spec` in the .ichart element `box`, and again whenever its width changes */
+  function mount(box, spec) {
+    box.ichartSpec = spec;
+    box.ichartLegend = htmlEl('div', 'ichart-legend', box);
+    box.ichartPlot = htmlEl('div', 'ichart-plot', box);
+    draw(box, true);
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () { draw(box); }).observe(box.ichartPlot);
+    }
+  }
+
+  /* the charts of a report, whose specs are in the page */
   function setup() {
     var boxes = document.querySelectorAll('.ichart');
     for (var i = 0; i < boxes.length; i++) {
       var box = boxes[i];
       if (box.ichartSpec) continue;
       var data = box.querySelector('script[type="application/json"]');
-      var spec;
-      try { spec = JSON.parse(data ? data.textContent : '{}'); } catch (e) { spec = { message: 'The chart could not be read.' }; }
-      box.ichartSpec = spec;
-      box.ichartLegend = htmlEl('div', 'ichart-legend', box);
-      box.ichartPlot = htmlEl('div', 'ichart-plot', box);
-      draw(box, true);
-      if (window.ResizeObserver) {
-        (function (b) { new ResizeObserver(function () { draw(b); }).observe(b.ichartPlot); })(box);
-      }
+      mount(box, parse(data ? data.textContent : null));
     }
+  }
+
+  /* the charts of a tool: a Shiny output, whose value is the spec as JSON (or null for none) */
+  if (window.Shiny && window.Shiny.OutputBinding && window.Shiny.outputBindings) {
+    var binding = new window.Shiny.OutputBinding();
+    binding.find = function (scope) {
+      return window.jQuery(scope).find('.netsimr-chart');
+    };
+    binding.renderValue = function (el, json) {
+      clear(el);
+      if (json === null || json === undefined) return;
+      var box = htmlEl('div', 'ichart', el);
+      box.setAttribute('role', 'img');
+      var alt = el.getAttribute('data-alt');
+      if (alt) box.setAttribute('aria-label', alt);
+      mount(box, parse(json));
+    };
+    window.Shiny.outputBindings.register(binding, 'netsimr.chart');
   }
 
   window.addEventListener('resize', function () { each(function (b) { draw(b); }); });
 
-  /* the theme switch, or the app the report sits in, sets data-theme: redraw in its colours */
+  /* the theme switch, or the app the report sits in, sets data-theme, and a tool's theme switch
+     sets data-bs-theme: redraw in its colours */
   if (window.MutationObserver) {
     new MutationObserver(function () { each(function (b) { draw(b, true); }); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      .observe(document.documentElement, { attributes: true, attributeFilter: THEME_ATTRIBUTES });
   }
 
   /* printing uses the light theme */

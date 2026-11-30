@@ -114,6 +114,13 @@ Changes in Version 0.4.0
     whole amounts, as its key results do, unless the totals are small.
   o NetSimR no longer imports base64enc, which embedded the reports' charts
     as images.
+  o The claims simulator's Compare tab draws its chart of losses by return
+    period in the same way, with the losses of every run at the return
+    period under the pointer. In the Report tab the report's contents stay
+    in view as the page scrolls.
+  o The download buttons of the tools on the website work in Chrome and
+    Edge, where they failed with "File wasn't available on site": Chrome
+    asked the website for the files, which only the R in the page makes.
   o Each data upload of the tools says where its file is read: by the R
     running in the page, on the visitor's computer, in the browser tools of
     the website, and by the R session of the tool otherwise; it is sent

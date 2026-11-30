@@ -153,12 +153,10 @@ test_that("a run of 20 simulations has no return-period curve, and the chart say
   long <- review_compare_entry(2, base_settings(numOfSimulations = 500, seedValue = 2))
   expect_equal(nrow(short$curve), 0)
   expect_gt(nrow(long$curve), 2)
-  #with the short run included the chart stops at return period 2 and nothing can be drawn
-  file <- tempfile(fileext = ".png")
-  on.exit(unlink(file), add = TRUE)
-  grDevices::png(file, width = 600, height = 400)
-  expect_no_error(sim_tab_return_period_plot(list(short, long), c("Short", "Long")))
-  grDevices::dev.off()
+  #with the short run included the chart stops at return period 2, where neither run has a
+  #curve to draw (the server says so instead, below)
+  expect_no_error(spec <- sim_tab_return_period_spec(list(short, long), c("Short", "Long")))
+  expect_length(spec$layers, 0)
 
   last_run <- shiny::reactiveVal(NULL)
   shiny::testServer(sim_compare_tab_server, args = list(last_run = last_run), {
@@ -178,7 +176,7 @@ test_that("the return-period charts title their y axis with what the run models"
   expect_identical(sim_tab_y_label(list(gross)), "Total claims")
   expect_identical(sim_tab_y_label(list(ceded, ceded)), "Ceded")
   expect_identical(sim_tab_y_label(list(gross, ceded)), "Loss")
-  expect_true(any(grepl("sim_tab_y_label", deparse(body(sim_tab_return_period_plot)), fixed = TRUE)))
+  expect_true(any(grepl("sim_tab_y_label", deparse(body(sim_tab_return_period_spec)), fixed = TRUE)))
 
   #the report's chart of losses by return period names its y axis in its data
   rp_ylab <- function(settings) {
