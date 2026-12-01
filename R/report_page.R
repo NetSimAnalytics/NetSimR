@@ -2,10 +2,10 @@
 #Reports of the tools
 ##############
 
-# The reports of the six tools share these parts, their styles (inst/css/report.css), theme
-# switch and scripts: each is one HTML file that needs neither pandoc nor rmarkdown. The page
-# draws its charts from their data, with the values under the pointer (netsimr_report_chart()
-# and netsimr_report_ichart(), R/report_charts.R).
+# The reports of the six tools share these parts, their styles (inst/css/report.css, and
+# inst/css/charts.css for the charts), theme switch and scripts: each is one HTML file that needs
+# neither pandoc nor rmarkdown. The page draws its charts from their data, with the values under
+# the pointer (netsimr_report_chart() and netsimr_report_ichart(), R/report_charts.R).
 
 # Headline figures: a named list of values, or of lists with a value and a note.
 netsimr_report_tiles <- function(tiles, tail = character(0)) {
@@ -102,9 +102,9 @@ netsimr_write_report <- function(file, title, eyebrow, sections, accent = NULL, 
     "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n",
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n",
     "<title>", netsimr_escape(title), "</title>\n",
-    "<style>", netsimr_css("report"), netsimr_report_theme_css, accent_css, "</style>\n",
+    "<style>", netsimr_css("report"), netsimr_css("charts"), netsimr_report_theme_css, accent_css, "</style>\n",
     "<script>", netsimr_report_theme_js, "</script>\n",
-    "<script>", netsimr_report_charts_js(), "</script>\n",
+    "<script>", netsimr_charts_js(), "</script>\n",
     "</head>\n", as.character(body), "\n</html>\n"
   ))
   con <- file(file, open = "wb")

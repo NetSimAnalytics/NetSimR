@@ -1,10 +1,10 @@
 ##############
-#Interactive charts of the reports
+#Interactive charts of the reports and the tools
 ##############
 
-# A chart of a report that the page draws itself (inst/js/report-charts.js), as SVG in the
-# colours of its theme, showing the values under the pointer. The chart is a list (its spec)
-# written into the page as JSON:
+# A chart that the page draws itself (inst/js/charts.js), in a report or a tool (see
+# netsimr_chart_output(), R/chart_output.R), as SVG in the colours of its theme, showing the
+# values under the pointer. The chart is a list (its spec) written into the page as JSON:
 #   height      the height in pixels at full width
 #   xmin, xmax, ymin, ymax, xlog   the ranges the plot covers
 #   xticks, yticks   list(at = , labels = ); y2ticks a secondary axis on the right, at
@@ -191,9 +191,5 @@ netsimr_report_chart <- function(draw, alt, title = NULL, note = NULL, height = 
   }, alt, title = title, note = note)
 }
 
-# The script that draws the interactive charts, from inst/js.
-netsimr_report_charts_js <- function() {
-  file <- system.file("js", "report-charts.js", package = "NetSimR")
-  if (!nzchar(file)) stop("The chart script of NetSimR is missing: reinstall the package.", call. = FALSE)
-  paste(readLines(file, encoding = "UTF-8", warn = FALSE), collapse = "\n")
-}
+# The script that draws the interactive charts.
+netsimr_charts_js <- function() netsimr_js("charts")

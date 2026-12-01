@@ -314,84 +314,6 @@ h3 {
   box-shadow: var(--r-shadow);
 }
 
-/* charts the page draws itself (inst/js/report-charts.js), with the values under the pointer */
-.ichart-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  margin: 2px 0 6px 0;
-  color: var(--r-label);
-  font-size: 0.82rem;
-}
-
-.ichart-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
-/* the key of a legend entry or tooltip row: a small SVG of a line, a bar or a marker */
-.ichart-swatch {
-  display: inline-flex;
-  flex: none;
-  width: 20px;
-  height: 12px;
-}
-
-.ichart-swatch svg {
-  display: block;
-  overflow: visible;
-}
-
-.ichart-plot {
-  position: relative;
-  min-height: 40px;
-}
-
-.ichart-plot svg text {
-  font-family: inherit;
-  font-variant-numeric: tabular-nums;
-}
-
-.ichart-tip {
-  display: none;
-  position: absolute;
-  z-index: 2;
-  pointer-events: none;
-  min-width: 150px;
-  padding: 8px 11px;
-  background: var(--r-card-bg);
-  border: 1px solid var(--r-border);
-  border-radius: 10px;
-  box-shadow: var(--r-shadow);
-  color: var(--r-text);
-  font-size: 0.8rem;
-  line-height: 1.45;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.ichart-tip-head {
-  font-weight: 700;
-  margin-bottom: 3px;
-}
-
-.ichart-tip-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.ichart-tip-name {
-  color: var(--r-muted);
-  flex: 1;
-}
-
-.ichart-tip-value {
-  font-weight: 600;
-  margin-left: 12px;
-}
-
 .two-col .chart-card {
   margin-bottom: 0;
 }
@@ -478,5 +400,4 @@ h3 {
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
   .report-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .ichart-tip { display: none !important; }
 }

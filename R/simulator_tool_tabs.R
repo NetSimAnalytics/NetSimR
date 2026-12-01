@@ -315,148 +315,48 @@ sim_tab_y_label <- function(entries) {
 
 #' Overlaid return-period chart for the compare tab
 #'
+#' The spec of an interactive chart (R/report_charts.R) for netsimr_render_chart(): a curve
+#' per run, in colours that read well in both themes, up to a tenth of the smallest run, with
+#' a dashed line at 1 in 200 when the chart reaches it. A run whose curve is cut down to a
+#' single point there is left out, legend and all. The page draws it in the colours of its
+#' theme, with the losses of every run at the return period under the pointer.
 #' @param entries List of compare entries to draw.
 #' @param names Display names, one per entry.
-#' Draws on the current graphics device with base graphics and leaves the background
-#' alone, so a transparent device lets the card show through. The legend sits above the
-#' plot and wraps onto as many rows as the width of the device needs.
-#' @param dark TRUE to use the dark theme colours.
-#' @return Called for its drawing; invisibly, a list with \code{plot}, the left and right
-#'   edges of the plot region, and \code{marker}, those of the "1 in 200" label (NULL when
-#'   the chart stops before 1 in 200), both in inches from the left of the device.
+#' @return The chart's spec.
 #' @noRd
-sim_tab_return_period_plot <- function(entries, names, dark = FALSE) {
+sim_tab_return_period_spec <- function(entries, names) {
   #the chart stops where the smallest run stops
   max_rp <- min(vapply(entries, function(e) e$metrics$n, numeric(1))) / 10
-  colours <- if (dark) {
-    list(font = "#cbd5e1", muted = "#94a3b8", grid = "#94a3b82e", line = "#94a3b866", marker = "#f87171")
-  } else {
-    list(font = "#334155", muted = "#64748b", grid = "#94a3b84d", line = "#64748b80", marker = "#dc2626")
-  }
-  #series colours that read well on both backgrounds
   palette <- c("#3b82f6", "#f97316", "#10b981", "#a855f7", "#ef4444", "#eab308")
   series_colours <- palette[(seq_along(entries) - 1) %% length(palette) + 1]
 
-  #a curve needs two points for lines() to draw anything; a run cut down to one is left
-  #out of the legend rather than listed there with no curve
+  #a curve needs two points to be drawn
   curves <- lapply(entries, function(e) e$curve[e$curve$rp <= max_rp * (1 + 1e-9), , drop = FALSE])
   drawn <- vapply(curves, nrow, integer(1)) >= 2
-  curves <- curves[drawn]
-  names <- names[drawn]
-  series_colours <- series_colours[drawn]
-  y_label <- sim_tab_y_label(entries[drawn])
+  lines <- lapply(which(drawn), function(i) {
+    list(type = "line", name = names[i], color = series_colours[i], width = 2.5, digits = entries[[i]]$digits,
+         x = I(curves[[i]]$rp), y = I(curves[[i]]$value))
+  })
 
-  axis_cex <- 0.85
-  legend_cex <- 0.9
-  old_par <- graphics::par(mgp = c(2.2, 0.45, 0), tcl = -0.25, las = 1, xpd = FALSE)
-  on.exit(graphics::par(old_par), add = TRUE)
-  line_height <- graphics::par("csi")
-  inches_to_lines <- function(inches) inches / line_height
-
-  #y axis: from the lowest to the highest finite loss and zero, with whole-number labels
-  #and thousands separators, and a left margin that fits them
-  values <- unlist(lapply(curves, `[[`, "value"), use.names = FALSE)
-  y_ticks <- sim_tab_y_ticks(values)
-  y_labels <- axis_amount_labels(y_ticks)
-  label_lines <- inches_to_lines(max(graphics::strwidth(y_labels, units = "inches", cex = axis_cex)))
-  left_lines <- label_lines + 2.1
-
-  #x axis: the label of the last tick, centred on the right edge, must fit in the right margin
+  #the losses on the y axis span zero and every finite loss drawn
+  y_ticks <- sim_tab_y_ticks(unlist(lapply(curves[drawn], `[[`, "value"), use.names = FALSE))
   x_ticks <- return_period_axis_ticks[return_period_axis_ticks <= max_rp]
-  x_labels <- paste("1 in", formatC(x_ticks, format = "d", big.mark = ","))
-  last_label <- graphics::strwidth(x_labels[length(x_labels)], units = "inches", cex = axis_cex)
-  right_lines <- max(1, inches_to_lines(last_label / 2) + 0.3)
-
-  #legend: key line and name per run, packed into rows across the plot width
-  device_width <- graphics::par("din")[1]
-  available <- max(1, device_width - (left_lines + right_lines) * line_height)
-  key_width <- 0.3
-  key_gap <- 0.08
-  item_gap <- 0.28
-  fit_name <- function(name) {
-    room <- available - key_width - key_gap
-    if (graphics::strwidth(name, units = "inches", cex = legend_cex) <= room) return(name)
-    ellipsis <- intToUtf8(8230)
-    while (nchar(name) > 1 &&
-           graphics::strwidth(paste0(name, ellipsis), units = "inches", cex = legend_cex) > room) {
-      name <- substr(name, 1, nchar(name) - 1)
-    }
-    paste0(name, ellipsis)
-  }
-  names <- vapply(names, fit_name, character(1), USE.NAMES = FALSE)
-  item_widths <- key_width + key_gap + graphics::strwidth(names, units = "inches", cex = legend_cex)
-  item_row <- integer(length(names))
-  item_offset <- numeric(length(names))
-  row <- 1
-  used <- 0
-  for (i in seq_along(names)) {
-    if (used > 0 && used + item_widths[i] > available) {
-      row <- row + 1
-      used <- 0
-    }
-    item_row[i] <- row
-    item_offset[i] <- used
-    used <- used + item_widths[i] + item_gap
-  }
-  legend_row_lines <- 1.5 * legend_cex
-  top_lines <- 0.5 + max(1, row) * legend_row_lines
-
-  graphics::par(mar = c(3.3, left_lines, top_lines, right_lines))
-  graphics::plot.new()
-  graphics::plot.window(xlim = c(2, max_rp * 1.02), ylim = range(y_ticks), log = "x", xaxs = "i", yaxs = "i")
-
-  graphics::abline(h = y_ticks, v = x_ticks, col = colours$grid, lwd = 1)
-  graphics::abline(h = graphics::par("usr")[3], col = colours$line, lwd = 1)
-  #with negative losses the zero line sits inside the plot
-  if (y_ticks[1] < 0) graphics::abline(h = 0, col = colours$line, lwd = 1)
-  #labels that would overlap at narrow widths are left out by axis()
-  graphics::axis(1, at = x_ticks, labels = x_labels, col = NA, col.ticks = colours$line,
-                 col.axis = colours$muted, cex.axis = axis_cex)
-  graphics::axis(2, at = y_ticks, labels = y_labels, tick = FALSE, col.axis = colours$muted, cex.axis = axis_cex)
-  graphics::mtext("Return period", side = 1, line = 2.1, col = colours$muted, cex = legend_cex)
-  graphics::mtext(y_label, side = 2, line = label_lines + 1, col = colours$muted, cex = legend_cex, las = 0)
-
-  marker_extent <- NULL
-  if (200 <= max_rp) {
-    graphics::abline(v = 200, col = colours$marker, lty = 2, lwd = 1.5)
-    #the label sits right of the line, or left of it where it would run past the plot's right
-    #edge (a narrow chart, or a run just over 2,000 simulations)
-    marker_label <- "1 in 200"
-    line_x <- graphics::grconvertX(200, "user", "inches")
-    label_width <- graphics::strwidth(marker_label, units = "inches", cex = 0.8)
-    fits_right <- line_x + 1.12 * label_width <= graphics::grconvertX(1, "npc", "inches")
-    graphics::text(200, graphics::par("usr")[4], marker_label, adj = c(if (fits_right) -0.12 else 1.12, 1.5),
-                   col = colours$marker, cex = 0.8)
-    marker_extent <- if (fits_right) line_x + c(0.12, 1.12) * label_width else line_x - c(1.12, 0.12) * label_width
-  }
-  for (i in seq_along(curves)) {
-    #a curve stops where the losses become infinite
-    finite <- is.finite(curves[[i]]$value)
-    graphics::lines(curves[[i]]$rp[finite], curves[[i]]$value[finite], col = series_colours[i], lwd = 2.5)
-  }
-
-  #the legend is placed in inches from the top of the device, in the top margin, and starts
-  #at the left edge of the plot region
-  if (length(names) > 0) {
-    plot_left <- graphics::par("mai")[2]
-    row_y <- graphics::par("din")[2] - (0.25 + (item_row - 0.5) * legend_row_lines) * line_height
-    key_x0 <- plot_left + item_offset
-    to_x <- function(inches) graphics::grconvertX(inches, from = "inches", to = "user")
-    to_y <- function(inches) graphics::grconvertY(inches, from = "inches", to = "user")
-    graphics::segments(to_x(key_x0), to_y(row_y), to_x(key_x0 + key_width), to_y(row_y),
-                       col = series_colours, lwd = 3, lend = 1, xpd = NA)
-    graphics::text(to_x(key_x0 + key_width + key_gap), to_y(row_y), names, adj = c(0, 0.5),
-                   col = colours$font, cex = legend_cex, xpd = NA)
-  }
-  invisible(list(
-    plot = graphics::grconvertX(c(0, 1), "npc", "inches"),
-    marker = marker_extent
-  ))
+  marker <- if (200 <= max_rp) sim_report_marker(200, "1 in 200 (99.5%)", "red")
+  keys <- lapply(lines, function(l) list(name = l$name, color = l$color, type = "line"))
+  list(height = 400, xlog = TRUE, xgrid = TRUE, xlabel = "Return period", ylabel = sim_tab_y_label(entries[drawn]),
+       xmin = 2, xmax = max_rp, ymin = min(y_ticks), ymax = max(y_ticks),
+       xticks = list(at = I(x_ticks), labels = I(paste("1 in", formatC(x_ticks, format = "d", big.mark = ",")))),
+       yticks = list(at = I(y_ticks), labels = I(axis_amount_labels(y_ticks))),
+       xfmt = list(type = "rp"), yfmt = list(type = "amount", digits = 0),
+       legend = c(keys, if (!is.null(marker)) list(marker$key)),
+       #the runs in the order of the legend, which the tooltip follows
+       layers = c(if (!is.null(marker)) list(marker$layer), lines))
 }
 
 # ---------------------------------------------------------------- styles and scripts
 
-#' Script that sizes the in-app report frame and keeps its theme in step with the app
+#' Script that sizes the in-app report frame, keeps its theme in step with the app and its
+#' contents in view
 #'
 #' The report is shown in a srcdoc iframe, which is same-origin, so the frame document
 #' can be reached from the page. The load event of frames does not bubble but can be
@@ -497,6 +397,50 @@ sim_report_frame_js <- "
     if (height > 0) frame.style.height = (height + 2) + 'px';
   }
 
+  /* the report's contents stay in view as the page scrolls. They are sticky in the report, but
+     the frame is as tall as the report and never scrolls itself, so they are moved down by
+     hand: as far as the top of the window (below the navbar when it is pinned there), and no
+     further than the end of the report's sections. Narrow reports show the contents as a
+     block above the sections, which is left where it is. */
+  var NAV_GAP = 16;
+  function pinnedTop() {
+    var navbar = document.querySelector('.navbar');
+    if (!navbar) return 0;
+    var position = window.getComputedStyle(navbar).position;
+    return position === 'fixed' || position === 'sticky' ? Math.max(0, navbar.getBoundingClientRect().bottom) : 0;
+  }
+
+  function syncNav(frame) {
+    var doc = frameDocument(frame);
+    var nav = doc && doc.querySelector('.report-nav');
+    var main = nav && nav.nextElementSibling;
+    if (!nav || !main) return;
+    var shift = 0;
+    if (frame.offsetParent && doc.defaultView.getComputedStyle(nav).position === 'sticky') {
+      var current = nav.simShift || 0;
+      var top = nav.getBoundingClientRect().top - current;
+      var room = main.getBoundingClientRect().bottom - top - nav.offsetHeight;
+      shift = Math.max(0, Math.min(pinnedTop() + NAV_GAP - frame.getBoundingClientRect().top - top, room));
+    }
+    shift = Math.round(shift);
+    if (shift === (nav.simShift || 0)) return;
+    nav.simShift = shift;
+    nav.style.transform = shift ? 'translateY(' + shift + 'px)' : '';
+  }
+
+  var navQueued = false;
+  function queueNav() {
+    if (navQueued) return;
+    navQueued = true;
+    window.requestAnimationFrame(function () {
+      navQueued = false;
+      var frames = document.querySelectorAll('iframe.sim-report-frame');
+      for (var i = 0; i < frames.length; i++) syncNav(frames[i]);
+    });
+  }
+  /* (capture, so the scrolling of any element of the page counts) */
+  document.addEventListener('scroll', queueNav, true);
+
   function setupFrame(frame) {
     var doc = frameDocument(frame);
     if (!doc || !doc.documentElement) return;
@@ -510,9 +454,10 @@ sim_report_frame_js <- "
 
     syncTheme(frame);
     syncHeight(frame);
+    syncNav(frame);
 
     if (window.ResizeObserver && !frame.simResizeObserver) {
-      var observer = new ResizeObserver(function () { syncHeight(frame); });
+      var observer = new ResizeObserver(function () { syncHeight(frame); queueNav(); });
       observer.observe(doc.documentElement);
       if (doc.body) observer.observe(doc.body);
       frame.simResizeObserver = observer;
@@ -552,7 +497,9 @@ sim_report_frame_js <- "
       attributeFilter: ['data-bs-theme']
     });
   }
-  window.addEventListener('resize', syncAll);
+  window.addEventListener('resize', function () { syncAll(); queueNav(); });
+  /* the Report tab is shown again */
+  document.addEventListener('shown.bs.tab', queueNav);
 })();
 "
 
@@ -753,7 +700,6 @@ sim_compare_tab_ui <- function(id) {
     value = "compare",
     icon = icon("scale-balanced"),
     shiny::singleton(tags$head(tags$style(HTML(netsimr_css("simulator-tabs"))))),
-    tags$script(HTML(netsimr_theme_input_js(ns("app_theme")))),
     div(
       class = "sim-tab-header",
       div(
@@ -789,7 +735,8 @@ sim_compare_tab_ui <- function(id) {
             netsimr_card_header("chart-line", "Losses by return period",
                             "Loss exceeded once in the given number of periods, up to a tenth of the smallest run."),
             bslib::card_body(
-              div(class = "sim-compare-chart", plotOutput(ns("return_period_chart"), height = "400px"))
+              div(class = "sim-compare-chart",
+                  netsimr_chart_output(ns("return_period_chart"), "Losses by return period for the included runs"))
             )
           ),
           div(
@@ -1019,18 +966,16 @@ sim_compare_tab_server <- function(id, last_run, max_runs = 6, default_included 
       sim_tab_metrics_table(entries, included_names())
     })
 
-    #drawn in base graphics on a transparent background, in the colours of the app theme;
-    #the theme input (see netsimr_theme_input_js) makes it redraw when the theme changes, and
-    #netsimr_render_plot (R/plot_device.R) redraws it on resize with a device that draws the
-    #semi-transparent text and gridlines of the dark theme properly on Windows
-    output$return_period_chart <- netsimr_render_plot({
+    #drawn by the page (R/chart_output.R), in the colours of its theme and at its width, with
+    #the losses of every run at the return period under the pointer
+    output$return_period_chart <- netsimr_render_chart({
       inputs <- chart_inputs()
       validate(need(length(inputs$entries) > 0, "Include at least one run to draw the chart."))
       #the chart stops at a tenth of the smallest run; at 20 simulations that is return period
       #2 alone, a single point with no curve to draw (see sim_tab_return_period_curve)
       max_rp <- min(vapply(inputs$entries, function(e) e$metrics$n, numeric(1))) / 10
       validate(need(max_rp > 2, "The chart needs runs of more than 20 simulations."))
-      sim_tab_return_period_plot(inputs$entries, inputs$names, dark = identical(input$app_theme, "dark"))
-    }, bg = "transparent", alt = "Losses by return period for the included runs")
+      sim_tab_return_period_spec(inputs$entries, inputs$names)
+    })
   })
 }

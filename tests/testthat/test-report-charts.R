@@ -1,4 +1,4 @@
-#the interactive charts of the reports (R/report_charts.R, inst/js/report-charts.js)
+#the interactive charts of the reports (R/report_charts.R, inst/js/charts.js)
 
 test_that("values are written as JSON", {
   expect_identical(netsimr_json(list(a = 1, b = "x", c = TRUE)), "{\"a\":1,\"b\":\"x\",\"c\":true}")
@@ -35,7 +35,8 @@ test_that("the simulator report holds its charts as data, with the script that d
   #the comparison by return period, claims per period, the histogram, return periods and the
   #cumulative distribution
   expect_identical(lengths(regmatches(html, gregexpr("class=\"ichart\"", html, fixed = TRUE))), 5L)
-  expect_match(html, "report-charts", fixed = TRUE)
+  #the script that draws them
+  expect_match(html, "ichart-plot", fixed = TRUE)
   expect_match(html, "\"xfmt\":{\"type\":\"rp\"}", fixed = TRUE)
   expect_match(html, "\"name\":\"1 in 200 (99.5%)\"", fixed = TRUE)
   expect_false(grepl("<img", html, fixed = TRUE))
