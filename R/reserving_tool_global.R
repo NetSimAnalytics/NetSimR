@@ -253,7 +253,9 @@ rsv_development_chart <- function(cl, dark = FALSE) {
 
 # The link ratios of each development period: those used as filled markers, those
 # left out as open ones, and the selected factor as a line. The axis covers the
-# ratios used and the factors; ratios beyond it sit at its edge as triangles.
+# factors and the ratios used, but for outliers beyond Tukey's far fences (three
+# interquartile ranges past the quartiles), which would squash the others into a line (a
+# ratio of 40 among ratios under 3); ratios beyond it sit at its edge as triangles.
 rsv_link_ratio_chart <- function(cl, dark = FALSE) {
   ratios <- cl$link_ratios
   used <- cl$used
@@ -261,8 +263,13 @@ rsv_link_ratio_chart <- function(cl, dark = FALSE) {
   plot_colours <- netsimr_plot_colours(dark)
   d <- ncol(ratios)
   origins <- rsv_dim_names(rownames(ratios), nrow(ratios))
-  shown <- c(ratios[used], cl$factors)
-  ylim <- netsimr_line_range(shown)
+  used_ratios <- ratios[used & is.finite(ratios)]
+  if (length(used_ratios) >= 4) {
+    quartiles <- stats::quantile(used_ratios, c(0.25, 0.75), names = FALSE)
+    fences <- quartiles + c(-3, 3) * diff(quartiles)
+    used_ratios <- used_ratios[used_ratios >= fences[1] & used_ratios <= fences[2]]
+  }
+  ylim <- netsimr_line_range(c(used_ratios, cl$factors))
   legend <- list(list(label = "Used", colour = colours$accent, type = "marker", pch = 19),
                  list(label = "Left out", colour = plot_colours$muted, type = "marker", pch = 1),
                  list(label = "Selected factor", colour = netsimr_palette[1], type = "point"))

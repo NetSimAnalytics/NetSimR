@@ -548,14 +548,19 @@
     binding.find = function (scope) {
       return window.jQuery(scope).find('.netsimr-chart');
     };
+    /* the page sets the height of its charts (data-height), and the spec or the page says
+       what the chart shows (alt) */
     binding.renderValue = function (el, json) {
       clear(el);
       if (json === null || json === undefined) return;
+      var spec = parse(json);
+      var height = Number(el.getAttribute('data-height'));
+      if (height > 0) spec.height = height;
       var box = htmlEl('div', 'ichart', el);
       box.setAttribute('role', 'img');
-      var alt = el.getAttribute('data-alt');
+      var alt = spec.alt || el.getAttribute('data-alt');
       if (alt) box.setAttribute('aria-label', alt);
-      mount(box, parse(json));
+      mount(box, spec);
     };
     window.Shiny.outputBindings.register(binding, 'netsimr.chart');
   }

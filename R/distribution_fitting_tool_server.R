@@ -14,8 +14,6 @@
 
 distribution_fitting_tool_Server <- function(input, output, session) {
 
-  # the charts are drawn in the colours of the theme the page reports
-  dark <- netsimr_dark(input)
 
   # reports a failed fit to the user (instead of the console) and returns NULL,
   # so that the dependent outputs show a dash rather than an error
@@ -76,19 +74,15 @@ distribution_fitting_tool_Server <- function(input, output, session) {
     return(result$par)
   }
 
-  # a chart, drawn as a PNG image on a transparent background; it is redrawn when resized,
-  # so that its legend is laid out for the new width
-
-  # the charts of the analyses, each drawn for a theme: on the page once its analysis has
-  # run, in the colours of the theme showing (it is redrawn when the theme changes), and in
-  # the report in both
-  charts <- new.env(parent = emptyenv())
+  # the charts of the analyses, each drawn for a theme (netsimr_chart()): on the page once its
+  # analysis has run, and in the report
+  chart_set <- netsimr_chart_set(output)
+  charts <- chart_set$charts
   add_chart <- function(id, button, what, draw, alt) {
-    charts[[id]] <- list(draw = draw, alt = alt)
-    output[[id]] <- netsimr_chart(function() {
+    chart_set$add(id, draw, alt, page_draw = function(dark) {
       need_run(button, what)
-      draw(isTRUE(dark()))
-    }, alt)
+      draw(dark)
+    })
   }
 
   # the fitted cdfs of claim size models that have one, named, with the colour of each model
@@ -99,7 +93,7 @@ distribution_fitting_tool_Server <- function(input, output, session) {
   }
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
-  tool <- list(dark = dark, using_example = using_example, has_data = has_data, failed_fit = failed_fit,
+  tool <- list(using_example = using_example, has_data = has_data, failed_fit = failed_fit,
                need_run = need_run, claim_sizes = claim_sizes, rows_left_out_note = rows_left_out_note, fit_lnorm_mle = fit_lnorm_mle,
                fit_slice_pareto = fit_slice_pareto, charts = charts, add_chart = add_chart,
                model_cdfs = model_cdfs)
@@ -435,7 +429,7 @@ dft_server_frequency <- function(input, output, session, tool) {
     models <- count_cdfs()
     d <- dft_count_cdf_data(x$counts, x$weights, models$cdfs)
     netsimr_line_chart(dft_cdf_series(d, models$colours, step = TRUE), "Number of claims", "Cumulative probability",
-                   in_dark, ylim = c(0, 1.02))
+                   in_dark, ylim = c(0, 1.02), y_percent = TRUE)
   }, alt = "Empirical and fitted cumulative distributions of the claim counts")
 
   list(freq_input = freq_input, counts_data = counts_data, weights_data = weights_data,
@@ -495,7 +489,7 @@ dft_server_severity <- function(input, output, session, tool) {
                   if (d > 0) "At least two different claim sizes below their limits must lie above the reporting threshold." else
                     "At least two different claim sizes must be below their policy limits."))
     limits <- switch(or_default(input$sev_limit_source, "none"),
-                     value = paste(netsimr_fmt(input$sev_limit), "for every claim"),
+                     value = paste(netsimr_amount(input$sev_limit), "for every claim"),
                      column = paste("The column", input$sev_limit_col), "None")
     list(claims = sizes$claims[above], censored = censored[above], dropped = sizes$dropped, threshold = d, below = sum(!above),
          column = sizes$column, limits = limits)
@@ -567,14 +561,14 @@ dft_server_severity <- function(input, output, session, tool) {
       netsimr_stat_tile("Claims", format(length(x), big.mark = ",", scientific = FALSE), icon_name = "hashtag",
                     note = paste(c(rows_left_out_note(sev_input()$dropped),
                                    if (sev_input()$below > 0) paste(format(sev_input()$below, big.mark = ",", scientific = FALSE), "at or below",
-                                                                    netsimr_fmt(sev_threshold()), "left out"),
+                                                                    netsimr_amount(sev_threshold()), "left out"),
                                    if (sev_has_censoring()) paste(format(sum(sev_censored()), big.mark = ",", scientific = FALSE),
                                                                   "at their policy limits")),
                                  collapse = "; ")),
-      netsimr_stat_tile("Mean", netsimr_fmt(mean(x)), icon_name = "bullseye"),
-      netsimr_stat_tile("Median", netsimr_fmt(median(x)), icon_name = "arrows-left-right"),
+      netsimr_stat_tile("Mean", netsimr_amount(mean(x), scale = x), icon_name = "bullseye"),
+      netsimr_stat_tile("Median", netsimr_amount(median(x), scale = x), icon_name = "arrows-left-right"),
       netsimr_stat_tile("Coefficient of variation", netsimr_fmt(sd(x) / mean(x), 3), icon_name = "wave-square"),
-      netsimr_stat_tile("Largest claim", netsimr_fmt(max(x)), icon_name = "arrow-up-right-dots")
+      netsimr_stat_tile("Largest claim", netsimr_amount(max(x), scale = x), icon_name = "arrow-up-right-dots")
     )
   })
 
@@ -594,10 +588,10 @@ dft_server_severity <- function(input, output, session, tool) {
       params <- names(m$params)
       list(
         m$name,
-        dft_param_cell(params[1], m$params[[1]]),
-        if (length(params) > 1) dft_param_cell(params[2], m$params[[2]]) else dft_param_cell("", NA),
-        if (length(params) > 2) dft_param_cell(params[3], m$params[[3]]) else dft_param_cell("", NA),
-        if (is.infinite(m$mean)) "Infinite" else netsimr_fmt(m$mean),
+        dft_param_cell(params[1], m$params[[1]], amounts = x),
+        if (length(params) > 1) dft_param_cell(params[2], m$params[[2]], amounts = x) else dft_param_cell("", NA),
+        if (length(params) > 2) dft_param_cell(params[3], m$params[[3]], amounts = x) else dft_param_cell("", NA),
+        if (is.infinite(m$mean)) "Infinite" else netsimr_amount(m$mean, scale = x),
         netsimr_fmt(ks[i], 3),
         netsimr_fmt(ad[i], 4),
         netsimr_fmt(2 * m$k - 2 * m$loglik, 6)
@@ -612,7 +606,7 @@ dft_server_severity <- function(input, output, session, tool) {
         k <- sum(sev_censored())
         paste0(format(k, big.mark = ",", scientific = FALSE), if (k == 1) " claim is" else " claims are", " at or above the policy limit, so the ",
                "loss was at least the claim: each counts as the probability of exceeding it (censored), not as a claim of ",
-               "that size. ", if (d > 0) paste0("Fitted to the claims above the reporting threshold of ", netsimr_fmt(d),
+               "that size. ", if (d > 0) paste0("Fitted to the claims above the reporting threshold of ", netsimr_amount(d),
                                                  " as claims from zero; the means are of the claims above the threshold. ") else "",
                "The parameters are of all claims, before the limits. The K-S distance is to the Kaplan-Meier estimate of the ",
                "claim sizes, which allows for the limits; the A-D statistic needs every claim's size, so it is not given. ",
@@ -620,12 +614,12 @@ dft_server_severity <- function(input, output, session, tool) {
                  "The Pareto starts at the smallest claim, the generalised Pareto at zero.",
                dft_failed_fits_note(attr(models, "failed")))
       } else if (d > 0) {
-        paste0("Fitted to the claims above the reporting threshold of ", netsimr_fmt(d), " as claims from zero: the parameters ",
+        paste0("Fitted to the claims above the reporting threshold of ", netsimr_amount(d), " as claims from zero: the parameters ",
                "are of all claims, the means and the K-S distances of the claims above the threshold. Empirical mean ",
-               netsimr_fmt(mean(x)), ". The Pareto and the generalised Pareto start at the threshold: they are of the claims ",
+               netsimr_amount(mean(x), scale = x), ". The Pareto and the generalised Pareto start at the threshold: they are of the claims ",
                "above it only.", dft_failed_fits_note(attr(models, "failed")))
       } else {
-        paste0("Empirical mean ", netsimr_fmt(mean(x)), ". The Pareto starts at the smallest claim, the generalised Pareto ",
+        paste0("Empirical mean ", netsimr_amount(mean(x), scale = x), ". The Pareto starts at the smallest claim, the generalised Pareto ",
                "at zero. The Anderson-Darling statistic weighs the tails more than the K-S distance; for both, lower is closer.",
                dft_failed_fits_note(attr(models, "failed")))
       }
@@ -693,7 +687,7 @@ dft_server_severity <- function(input, output, session, tool) {
       })
     )
     netsimr_line_chart(series, if (sev_has_censoring()) "Kaplan-Meier probability" else "Empirical probability",
-                   "Fitted probability", in_dark, ylim = c(0, 1.02))
+                   "Fitted probability", in_dark, ylim = c(0, 1.02), x_percent = TRUE, y_percent = TRUE)
   }, alt = "P-P plot: the cumulative probabilities of each fitted distribution against those of the claim sizes")
 
   # the conditional tail expectations: the mean claim above each percentile, of the claims and
@@ -702,7 +696,7 @@ dft_server_severity <- function(input, output, session, tool) {
     x <- severity_data()
     levels <- dft_cte_levels
     censoring <- sev_has_censoring()
-    cells <- function(v) lapply(v, function(value) if (is.infinite(value)) "Infinite" else netsimr_fmt(value))
+    cells <- function(v) lapply(v, function(value) if (is.infinite(value)) "Infinite" else netsimr_amount(value, scale = x))
     empirical <- if (censoring) rep(NA_real_, length(levels)) else dft_empirical_cte(x, levels)
     rows <- c(list(c(list("Claims"), cells(empirical))),
               lapply(sev_models(), function(m) c(list(m$name), cells(dft_model_cte(m, levels, x)))))
@@ -714,7 +708,7 @@ dft_server_severity <- function(input, output, session, tool) {
       header = c("Distribution", paste("CTE", percent(levels))), rows = rows,
       note = paste0(
         "The conditional tail expectation (CTE, also TVaR or expected shortfall) at a level is the mean claim above ",
-        "that percentile", if (d > 0) paste0(", of the claims above the reporting threshold of ", netsimr_fmt(d)), ". ",
+        "that percentile", if (d > 0) paste0(", of the claims above the reporting threshold of ", netsimr_amount(d)), ". ",
         if (censoring) paste0("The claims at their policy limits hide the sizes of the largest losses, so the claims give ",
                               "no CTE: the fits estimate it, from the limits as well as the claims.") else
           paste0("For the claims it is the mean of the largest ", paste(shares[-length(shares)], collapse = ", "), " and ",
@@ -756,7 +750,7 @@ dft_server_severity <- function(input, output, session, tool) {
     at <- function(share) {
       i <- which.min(abs(h$k - share * length(severity_data())))
       paste0(netsimr_fmt(h$alpha[i], 3), " from the largest ", format(h$k[i], big.mark = ",", scientific = FALSE),
-             " claims (above ", netsimr_fmt(h$threshold[i]), ")")
+             " claims (above ", netsimr_amount(h$threshold[i], scale = h$threshold), ")")
     }
     paste0("The Hill estimate of the tail index is the alpha of a Pareto fitted to the largest claims: ", at(0.05), ", ",
            at(0.1), " and ", at(0.25), ". Where the line is level, the claims above that point follow a Pareto with that ",
@@ -781,7 +775,7 @@ dft_server_severity <- function(input, output, session, tool) {
       d$empirical <- km$cdf
     }
     netsimr_line_chart(dft_cdf_series(d, models$colours), "Claim size", "Cumulative probability", in_dark,
-                   x_log = log_scale, ylim = c(0, 1.02))
+                   x_log = log_scale, ylim = c(0, 1.02), y_percent = TRUE)
   }, alt = "Empirical and fitted cumulative distributions of the claim sizes")
 
   list(severity_limits = severity_limits, sev_input = sev_input, severity_data = severity_data,
@@ -981,7 +975,7 @@ dft_server_sliced <- function(input, output, session, tool) {
                    "LogNormal - Pareto" = cdfs$one, "LogNormal - Pareto - Pareto" = cdfs$two)
     d <- dft_severity_cdf_data(sliced_sev_data(), models, log_scale, extra_points = points)
     netsimr_line_chart(dft_cdf_series(d), "Claim size", "Cumulative probability", in_dark,
-                   x_log = log_scale, ylim = c(0, 1.02), vlines = points)
+                   x_log = log_scale, ylim = c(0, 1.02), vlines = points, y_percent = TRUE)
   }, alt = "Empirical and fitted cumulative distributions of the claim sizes, with the slicing points")
 
   add_chart("mean_excess_func_plot", "execute_sliced_sev_analysis", "claim size", function(in_dark) {
@@ -1079,7 +1073,7 @@ dft_server_piecewise <- function(input, output, session, tool) {
     alpha <- piecwise_pareto_alpha()
     upper <- c(mu[-1], Inf)
     rows <- lapply(seq_along(mu), function(i) {
-      list(paste("Layer", i), netsimr_fmt(mu[i]), if (is.finite(upper[i])) netsimr_fmt(upper[i]) else "and above",
+      list(paste("Layer", i), netsimr_amount(mu[i], scale = mu), if (is.finite(upper[i])) netsimr_amount(upper[i], scale = upper) else "and above",
            format(sum(x >= mu[i] & x < upper[i]), big.mark = ",", scientific = FALSE), netsimr_fmt(alpha[i]))
     })
     list(header = c("Layer", "From", "To", "Claims", "Alpha"), rows = rows,
@@ -1121,7 +1115,7 @@ dft_server_piecewise <- function(input, output, session, tool) {
     d <- dft_severity_cdf_data(piecewise_sev_data(), list("Piecewise Pareto" = function(q) piecewise_pareto_cdf(q, mu, alpha)),
                                log_scale, extra_points = mu)
     netsimr_line_chart(dft_cdf_series(d), "Claim size", "Cumulative probability", in_dark,
-                   x_log = log_scale, ylim = c(0, 1.02), vlines = mu)
+                   x_log = log_scale, ylim = c(0, 1.02), vlines = mu, y_percent = TRUE)
   }, alt = "Empirical and fitted piecewise Pareto cumulative distributions of the claim sizes, with the thresholds")
 
   list(piecewise_input = piecewise_input, piecewise_sev_data = piecewise_sev_data,
@@ -1249,7 +1243,7 @@ dft_server_export <- function(input, output, session, tool) {
       bslib::input_switch("export_counts_above_threshold", "The claim counts are of the claims above the threshold",
                           value = !isFALSE(current)),
       netsimr_help(paste0("The severity is fitted as claims from zero, of which ", netsimr_fmt(100 * severity$share, 3),
-                      "% exceed the reporting threshold of ", netsimr_fmt(severity$threshold), ". The simulator draws claims ",
+                      "% exceed the reporting threshold of ", netsimr_amount(severity$threshold), ". The simulator draws claims ",
                       "from zero, so counts of the claims above the threshold are scaled up to all claims."))
     )
   })
@@ -1421,13 +1415,13 @@ dft_server_report <- function(input, output, session, tool) {
       table <- sev_table()
       hill <- quiet(sev_hill_text())
       list(
-        settings = list(`Claim sizes` = s$column, `Reporting threshold` = if (s$threshold > 0) netsimr_fmt(s$threshold) else "None",
+        settings = list(`Claim sizes` = s$column, `Reporting threshold` = if (s$threshold > 0) netsimr_amount(s$threshold) else "None",
                         `Policy limits` = s$limits, `Claims at their limits` = if (any(s$censored)) count(sum(s$censored)),
                         `Rows left out` = left_out(s$dropped)),
         headline = if (!is.null(table$best)) list(label = "Closest severity", value = table$rows[[table$best]][[1]],
                                                   note = "Smallest K-S distance"),
-        tiles = list(Claims = count(length(x)), Mean = netsimr_fmt(mean(x)), Median = netsimr_fmt(median(x)),
-                     `Coefficient of variation` = netsimr_fmt(sd(x) / mean(x), 3), `Largest claim` = netsimr_fmt(max(x))),
+        tiles = list(Claims = count(length(x)), Mean = netsimr_amount(mean(x), scale = x), Median = netsimr_amount(median(x), scale = x),
+                     `Coefficient of variation` = netsimr_fmt(sd(x) / mean(x), 3), `Largest claim` = netsimr_amount(max(x), scale = x)),
         table = table,
         # (the cumulative distributions across the page: their legend names eight models)
         charts = list(c(figure("sev_fit_plot", "Cumulative distribution"), wide = TRUE),
@@ -1444,8 +1438,8 @@ dft_server_report <- function(input, output, session, tool) {
       points <- slicing_points()
       table <- sliced_table()
       list(
-        settings = list(`Claim sizes` = s$column, `First slicing point` = netsimr_fmt(points[1]),
-                        `Second slicing point` = netsimr_fmt(points[2]), `Rows left out` = left_out(s$dropped)),
+        settings = list(`Claim sizes` = s$column, `First slicing point` = netsimr_amount(points[1]),
+                        `Second slicing point` = netsimr_amount(points[2]), `Rows left out` = left_out(s$dropped)),
         headline = if (!is.null(table$best)) list(label = "Closest sliced model", value = table$rows[[table$best]][[1]],
                                                   note = "Smallest K-S distance"),
         tiles = list(Claims = count(length(x)), `Above the first point` = count(sum(x > points[1])),
@@ -1461,7 +1455,7 @@ dft_server_report <- function(input, output, session, tool) {
       mu <- piecwise_pareto_mu()
       ks <- netsimr_fmt(ks_distance(x, function(q) piecewise_pareto_cdf(q, mu, piecwise_pareto_alpha())), 3)
       list(
-        settings = list(`Claim sizes` = piecewise_input()$column, Thresholds = paste(netsimr_fmt(mu[-1]), collapse = "; "),
+        settings = list(`Claim sizes` = piecewise_input()$column, Thresholds = paste(netsimr_amount(mu[-1]), collapse = "; "),
                         `Rows left out` = left_out(piecewise_input()$dropped)),
         headline = list(label = "Piecewise Pareto", value = ks, note = "K-S distance"),
         tiles = list(Claims = count(length(x)), Layers = as.character(length(mu)), `K-S distance` = ks),

@@ -71,11 +71,18 @@ dft_slider_top <- function(x) {
   dft_nice_bound(sorted[length(sorted) - floor(length(sorted) * 0.005)], up = TRUE)
 }
 
-# Parameter cell: a muted parameter name followed by its value.
-dft_param_cell <- function(name, value, digits = 4) {
+# Parameter cell: a muted parameter name followed by its value. Given the claim sizes as
+# `amounts`, a parameter in their units (dft_amount_params) is written as an amount, as they
+# are (netsimr_amount()); the others with `digits` significant digits.
+dft_param_cell <- function(name, value, digits = 4, amounts = NULL) {
   if (is.null(name) || identical(name, "")) return(tags$span(class = "dft-na", netsimr_dash))
-  tagList(tags$span(class = "dft-param-name", name), netsimr_fmt(value, digits))
+  in_units <- !is.null(amounts) && name %in% dft_amount_params
+  shown <- if (in_units) netsimr_amount(value, scale = amounts) else netsimr_fmt(value, digits)
+  tagList(tags$span(class = "dft-param-name", name), shown)
 }
+
+# The parameters of the claim size distributions in the units of the claims.
+dft_amount_params <- c("Mean", "Std. dev.", "Scale", "Location", "xm")
 
 # Grid of claim sizes for drawing fitted cdfs: evenly spaced from zero, or on
 # a log scale from the smallest claim, up to the largest claim.

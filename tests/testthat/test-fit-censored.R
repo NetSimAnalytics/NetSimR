@@ -63,8 +63,8 @@ test_that("the Severity tab takes one limit or a column of limits", {
     expect_match(html, "Kaplan-Meier")
     expect_match(html, "policy limit")
     expect_match(output$sev_stats$html, "at their policy limits")
-    expect_true(is.list(output$sev_fit_plot))
-    expect_true(is.list(output$sev_qq_plot))
+    expect_chart(output$sev_fit_plot)
+    expect_chart(output$sev_qq_plot)
     #one limit for every claim
     session$setInputs(sev_limit_source = "value", sev_limit = 50000, execute_sev_analysis = 2)
     expect_equal(sum(sev_censored()), sum(round(x$paid, 2) >= 50000))

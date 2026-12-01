@@ -1,16 +1,5 @@
 #Browser test of the distribution fitting tool (helpers in helper-app.R)
 
-dft_wait_for_plot <- function(app, id) {
-  app$wait_for_js(sprintf("(function () { var img = document.querySelector('#%s img'); return !!img && img.naturalWidth > 0; })()", id),
-                  timeout = 60 * 1000)
-  image <- app_plot_image(app, id)
-  expect_identical(app_png_bytes(image$src)[1:8], app_png_signature)
-  #something is drawn, and the output is not an error message
-  expect_gt(image$opaque + image$partial, 1000)
-  expect_false(app$get_js(sprintf("document.getElementById('%s').classList.contains('shiny-output-error')", id)))
-  image
-}
-
 test_that("the distribution tool fits a Negative Binomial to overdispersed counts and draws the charts", {
   skip_if_no_app_browser()
   csv <- app_claims_csv()
@@ -46,9 +35,9 @@ test_that("the distribution tool fits a Negative Binomial to overdispersed count
   expect_no_match(params, "r is set to", fixed = TRUE)
 
   #the charts are drawn as images
-  dft_wait_for_plot(app, "freq_fit_plot")
+  app_wait_for_chart(app, "freq_fit_plot")
   app$set_inputs(freq_results_tabs = "Histogram", wait_ = FALSE)
-  dft_wait_for_plot(app, "count_hist")
+  app_wait_for_chart(app, "count_hist")
 
   expect_app_logs_clean(app)
 })

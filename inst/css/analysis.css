@@ -559,11 +559,6 @@
   background: var(--sim-card-bg);
 }
 
-/* charts: PNG images drawn on the server for the current theme */
-.dft-plot img {
-  max-width: 100%;
-}
-
 /* ---------- Welcome ---------- */
 .dft-feature-list {
   list-style: none;

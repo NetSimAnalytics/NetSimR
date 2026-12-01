@@ -5,12 +5,11 @@
 # A chart of the tools is a description, not a drawing: its axes and its layers (lines,
 # points, rectangles and reference lines), built by the tools' chart functions with the
 # constructors below. Two renderers draw it:
-#   - print() draws it with base graphics, as the tools' pages show it (shiny's renderPlot()
-#     prints the chart a plot expression returns), with netsimr_plot_frame();
-#   - netsimr_chart_spec() (R/report_charts.R) turns it into the data the reports draw in the
-#     page as SVG, with the values under the pointer.
-# A chart function takes `dark` and resolves its colours for that theme; the reports build
-# the light and the dark chart and keep both colours.
+#   - netsimr_chart_spec() (R/report_charts.R) turns it into the data the tools' pages and the
+#     reports draw in the page as SVG, with the values under the pointer;
+#   - print() draws it in R with base graphics, with netsimr_plot_frame().
+# A chart function takes `dark` and resolves its colours for that theme; the pages and the
+# reports build the light and the dark chart and keep both colours.
 
 #' A chart of the tools
 #'
@@ -23,20 +22,20 @@
 #' @param dark Whether the colours are those of the dark theme.
 #' @param x_log Whether the x axis is logarithmic.
 #' @param x_labels Category labels at 1, 2, ..., for an x axis of categories.
-#' @param y_percent Whether the y axis shows shares as percentages.
+#' @param x_percent,y_percent Whether the x or the y axis shows shares as percentages.
 #' @param y2 A secondary axis on the right: a list with lim and title.
-#' @param x_format,y_format How the reports' tooltips write x and y values: NULL for the
-#'   default (a number, or a percentage on a percent axis), or a list such as
+#' @param x_format,y_format How the tooltips write x and y values: NULL for the default (a
+#'   number, or a percentage on a percent axis), or a list such as
 #'   list(type = "amount", digits = 0), list(type = "pct", digits = 1) or list(type = "count").
 #' @return A list of class netsimr_chart.
 #' @noRd
 netsimr_chart_model <- function(xlim, ylim, x_title, y_title, layers = list(), legend = NULL, dark = FALSE,
                                 x_log = FALSE, x_labels = NULL, y_percent = FALSE, y2 = NULL,
-                                x_format = NULL, y_format = NULL) {
+                                x_format = NULL, y_format = NULL, x_percent = FALSE) {
   structure(list(xlim = xlim, ylim = ylim, x_title = x_title, y_title = y_title,
                  layers = Filter(Negate(is.null), layers), legend = legend, dark = isTRUE(dark),
-                 x_log = isTRUE(x_log), x_labels = x_labels, y_percent = isTRUE(y_percent), y2 = y2,
-                 x_format = x_format, y_format = y_format),
+                 x_log = isTRUE(x_log), x_labels = x_labels, x_percent = isTRUE(x_percent),
+                 y_percent = isTRUE(y_percent), y2 = y2, x_format = x_format, y_format = y_format),
             class = "netsimr_chart")
 }
 
@@ -109,8 +108,8 @@ netsimr_draw_layer <- function(layer, colours) {
 
 #' Draw a chart of the tools
 #'
-#' Draws the chart on the current graphics device, with base graphics: the page's charts are
-#' drawn this way (shiny's renderPlot() prints the chart a plot expression returns).
+#' Draws the chart on the current graphics device, with base graphics, to look at a chart of
+#' the tools in R (the pages and the reports draw it themselves, R/chart_output.R).
 #' @param x A chart, from netsimr_chart_model().
 #' @param ... Not used.
 #' @return The chart, invisibly.
@@ -118,7 +117,7 @@ netsimr_draw_layer <- function(layer, colours) {
 #' @keywords internal
 print.netsimr_chart <- function(x, ...) {
   colours <- netsimr_plot_frame(x$xlim, x$ylim, x$x_title, x$y_title, x$dark, x$x_log, x$legend,
-                                x$x_labels, x$y_percent, x$y2)
+                                x$x_labels, x$y_percent, x$y2, isTRUE(x$x_percent))
   for (layer in x$layers) netsimr_draw_layer(layer, colours)
   invisible(x)
 }

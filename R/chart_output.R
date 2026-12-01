@@ -12,16 +12,19 @@
 #'
 #' The page's copy of the chart script and its styles comes with the first chart output.
 #' @param id The output's id.
-#' @param alt A description of the chart for screen readers.
+#' @param alt A description of the chart for screen readers, unless the chart's spec has
+#'   its own (as netsimr_chart() gives it).
+#' @param height The height of the plot in pixels at full width, in place of the spec's: a
+#'   page sets the size of its charts.
 #' @return A tag list.
 #' @noRd
-netsimr_chart_output <- function(id, alt = NULL) {
+netsimr_chart_output <- function(id, alt = NULL, height = NULL) {
   tagList(
     shiny::singleton(tags$head(
       tags$style(HTML(netsimr_css("charts"))),
       tags$script(HTML(netsimr_charts_js()))
     )),
-    div(id = id, class = "netsimr-chart", `data-alt` = alt)
+    div(id = id, class = "netsimr-chart", `data-alt` = alt, `data-height` = height)
   )
 }
 

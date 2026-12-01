@@ -16,15 +16,13 @@ portfolio_tool_Server <- function(input, output, session) {
   # a single number from an input, NA when it is empty or not a number
   number <- function(x) if (length(x) == 1 && is.numeric(x)) as.numeric(x) else NA_real_
 
-  # the charts are drawn in the colours of the theme the page reports
-  dark <- netsimr_dark(input)
 
   # the columns of an uploaded file that a loaded settings file chose, set once the file is read
   loaded <- new.env(parent = emptyenv())
   loaded$columns <- NULL
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
-  tool <- list(number = number, dark = dark, loaded = loaded)
+  tool <- list(number = number, loaded = loaded)
   tool <- c(tool, pfo_server_lines(input, output, session, tool))
   tool <- c(tool, pfo_server_dependence(input, output, session, tool))
   tool <- c(tool, pfo_server_capital(input, output, session, tool))
@@ -313,7 +311,6 @@ pfo_server_dependence <- function(input, output, session, tool) {
 pfo_server_capital <- function(input, output, session, tool) {
   copula_settings <- tool$copula_settings
   correlation <- tool$correlation
-  dark <- tool$dark
   line_names <- tool$line_names
   model_lines <- tool$model_lines
   number <- tool$number
@@ -401,23 +398,23 @@ pfo_server_capital <- function(input, output, session, tool) {
                             "diversification benefit is the sum of the lines' VaR less the total's."))
   })
 
-  output$capital_plot <- netsimr_chart(function() {
+  output$capital_plot <- netsimr_chart(function(dark) {
     p <- current()$portfolio
-    pfo_capital_chart(p$summary, p$level, dark())
+    pfo_capital_chart(p$summary, p$level, dark)
   }, alt = "Each line's value at risk on its own and its allocated capital")
 
-  output$total_plot <- netsimr_chart(function() {
+  output$total_plot <- netsimr_chart(function(dark) {
     p <- current()$portfolio
     total <- p$summary[p$summary$line == "total", ]
-    pfo_total_chart(p$losses$total, total$var, total$tvar, dark())
+    pfo_total_chart(p$losses$total, total$var, total$tvar, dark)
   }, alt = "Distribution of the portfolio's total losses, with its mean, VaR and TVaR")
 
-  output$rank_plot <- netsimr_chart(function() {
+  output$rank_plot <- netsimr_chart(function(dark) {
     p <- current()$portfolio
     x <- input$rank_x
     y <- input$rank_y
     validate(need(!is.null(x) && x %in% names(p$losses) && !is.null(y) && y %in% names(p$losses), "Choose two lines."))
-    pfo_rank_chart(p$losses[[x]], p$losses[[y]], x, y, dark())
+    pfo_rank_chart(p$losses[[x]], p$losses[[y]], x, y, dark)
   }, alt = "The ranks of two lines' simulated losses, one point per simulated year")
 
   output$download_summary <- downloadHandler(
@@ -467,7 +464,6 @@ pfo_server_capital <- function(input, output, session, tool) {
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 pfo_server_standard_formula <- function(input, output, session, tool) {
   current <- tool$current
-  dark <- tool$dark
   number <- tool$number
 
   # the inputs of each segment; by default the example's: a motor and property insurer
@@ -549,8 +545,8 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
     s <- sf_result()
     b <- s$by_segment
     rows <- lapply(seq_len(nrow(b)), function(i) {
-      list(paste0(b$segment[i], ". ", b$name[i]), netsimr_amount(b$premium[i]), netsimr_amount(b$reserve[i]), netsimr_percent(b$premium_sd[i], 1),
-           netsimr_percent(b$reserve_sd[i], 1), netsimr_percent(b$sd[i], 2), netsimr_amount(b$capital[i]))
+      list(paste0(b$segment[i], ". ", b$name[i]), netsimr_amount(b$premium[i], scale = b$premium), netsimr_amount(b$reserve[i], scale = b$reserve), netsimr_percent(b$premium_sd[i], 1),
+           netsimr_percent(b$reserve_sd[i], 1), netsimr_percent(b$sd[i], 2), netsimr_amount(b$capital[i], scale = b$capital))
     })
     t <- s$total
     netsimr_table(c("Segment", "Premium volume", "Reserve volume", "Premium SD", "Reserve SD", "Combined SD", "Capital alone"), rows,
@@ -560,15 +556,15 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
                            "joins the segments with the correlations of Annex IV."))
   })
 
-  output$sf_plot <- netsimr_chart(function() {
+  output$sf_plot <- netsimr_chart(function(dark) {
     s <- sf_result()
     b <- s$by_segment
     labels <- c(paste0(b$segment, ". ", substr(b$name, 1, 18)), "Total")
     netsimr_category_chart(labels, bars = list(name = "Capital", values = c(b$capital, s$total[["capital"]]),
-                                           colour = pfo_chart_colours(dark())$accent_soft),
+                                           colour = pfo_chart_colours(dark)$accent_soft),
                        lines = list(list(name = "Sum of the segments", values = c(rep(NA, nrow(b)), s$total[["standalone"]]),
                                          colour = netsimr_palette[1])),
-                       x_title = "Segment", y_title = "Capital", dark = dark())
+                       x_title = "Segment", y_title = "Capital", dark = dark)
   }, alt = "The standard formula's capital of each segment on its own and of the total")
 
   output$download_sf <- downloadHandler(

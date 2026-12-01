@@ -143,7 +143,7 @@ netsimr_chart_spec <- function(light, dark, height = 380) {
   list(
     height = height,
     xmin = x_range[1], xmax = x_range[2], ymin = light$ylim[1], ymax = light$ylim[2], xlog = light$x_log,
-    xticks = if (!categories) list(at = I(x_at), labels = I(netsimr_axis_labels(x_at))),
+    xticks = if (!categories) list(at = I(x_at), labels = I(netsimr_axis_labels(x_at, isTRUE(light$x_percent)))),
     xcats = if (categories) I(as.character(light$x_labels)),
     xgrid = !categories,
     yticks = list(at = I(y_at), labels = I(netsimr_axis_labels(y_at, light$y_percent))),
@@ -152,7 +152,13 @@ netsimr_chart_spec <- function(light, dark, height = 380) {
     xlabel = light$x_title, ylabel = light$y_title,
     #the tooltip names an x value with the axis title ("Claim size 25,000"); a category is its own name
     xname = if (!categories) light$x_title,
-    xfmt = if (!is.null(light$x_format)) light$x_format else list(type = "num"),
+    xfmt = if (!is.null(light$x_format)) {
+      light$x_format
+    } else if (isTRUE(light$x_percent)) {
+      list(type = "pct", digits = 1)
+    } else {
+      list(type = "num")
+    },
     yfmt = y_format,
     legend = unname(Map(legend_spec, light$legend, dark$legend)),
     layers = unname(Map(layer_spec, light$layers, dark$layers))
@@ -174,21 +180,29 @@ netsimr_report_ichart <- function(spec, alt, title = NULL, note = NULL) {
           tags$script(type = "application/json", HTML(netsimr_json(spec)))))
 }
 
-# A chart of a report from a chart function of the tools: `draw(dark)` returns the chart
-# (netsimr_chart_model()) in the colours of a theme. `height` is in inches, as the pages'
-# charts are sized, and becomes the chart's height in pixels at full width.
+# The spec of a chart function of the tools, for the reports and the tools' pages alike:
+# `draw(dark)` returns the chart (netsimr_chart_model()) in the colours of a theme, and the spec
+# keeps the colours of both, so the page switches theme without asking for the chart again.
+# `height` is the chart's height in pixels at full width. The errors of `draw()`, such as
+# validate()'s, are passed on.
+netsimr_chart_spec_of <- function(draw, height = 380) {
+  # the chart functions draw nothing, but may measure text: a null device keeps that off any
+  # device that is open
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
+  charts <- lapply(c(FALSE, TRUE), draw)
+  if (!all(vapply(charts, inherits, logical(1), "netsimr_chart"))) {
+    stop("the chart function did not return a chart", call. = FALSE)
+  }
+  netsimr_chart_spec(charts[[1]], charts[[2]], height = height)
+}
+
+# A chart of a report from a chart function of the tools (see netsimr_chart_spec_of()).
+# `height` is in inches, as the reports' charts were sized, and becomes the chart's height in
+# pixels at full width.
 netsimr_report_chart <- function(draw, alt, title = NULL, note = NULL, height = 4.2) {
-  netsimr_report_ichart(function() {
-    # the chart functions draw nothing, but may measure text: a null device keeps that off
-    # any device that is open
-    grDevices::pdf(NULL)
-    on.exit(grDevices::dev.off(), add = TRUE)
-    charts <- lapply(c(FALSE, TRUE), draw)
-    if (!all(vapply(charts, inherits, logical(1), "netsimr_chart"))) {
-      stop("the chart function did not return a chart", call. = FALSE)
-    }
-    netsimr_chart_spec(charts[[1]], charts[[2]], height = round(90 * height))
-  }, alt, title = title, note = note)
+  netsimr_report_ichart(function() netsimr_chart_spec_of(draw, height = round(90 * height)), alt,
+                        title = title, note = note)
 }
 
 # The script that draws the interactive charts.

@@ -130,7 +130,7 @@ write_glm_report <- function(file, r, generated = Sys.time()) {
                                  colour = netsimr_palette[2]),
                             list(x = c(0, 1), y = c(0, 1), name = "No better than chance", colour = "muted", lwd = 1.4)),
                        x_title = "Share of exposure, lowest predicted rate first", y_title = paste("Share of", r$response),
-                       dark = dark, ylim = c(0, 1))
+                       dark = dark, ylim = c(0, 1), x_percent = TRUE, y_percent = TRUE)
       }, "Lorenz curve", title = "Lorenz curve")
     ))
   }

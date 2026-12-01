@@ -222,45 +222,19 @@ expect_app_logs_clean <- function(app) {
   invisible(errors)
 }
 
-#a plot output's image, drawn onto a canvas in the browser to count its pixels by alpha:
-#transparent (0), opaque (255) and semi-transparent (anything between)
-app_plot_image <- function(app, id) {
-  app$get_js(sprintf("(async function () {
-    var img = document.querySelector('#%s img');
-    if (!img || !img.src) return {found: false};
-    if (img.decode) { try { await img.decode(); } catch (e) {} }
-    var canvas = document.createElement('canvas');
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    var context = canvas.getContext('2d');
-    context.drawImage(img, 0, 0);
-    var data = context.getImageData(0, 0, canvas.width, canvas.height).data;
-    var clear = 0, partial = 0, opaque = 0;
-    for (var i = 3; i < data.length; i += 4) {
-      if (data[i] === 0) clear++; else if (data[i] === 255) opaque++; else partial++;
-    }
-    return {found: true, src: img.src, width: img.naturalWidth, height: img.naturalHeight,
-            clientWidth: img.clientWidth, pixelRatio: window.devicePixelRatio || 1,
-            clear: clear, partial: partial, opaque: opaque};
+#waits until the page has drawn a chart output (netsimr_chart(), R/chart_output.R) and checks
+#that something is drawn, and that the output is not an error message; returns the number of
+#marks drawn and the width the chart is drawn at
+app_wait_for_chart <- function(app, id) {
+  app$wait_for_js(sprintf("!!document.querySelector('#%s .ichart-plot > svg')", id), timeout = 60 * 1000)
+  drawn <- app$get_js(sprintf("(function () {
+    var svg = document.querySelector('#%s .ichart-plot > svg');
+    return {marks: svg.querySelectorAll('path, circle, rect, line, polyline').length, width: svg.viewBox.baseVal.width};
   })()", id))
+  expect_gt(drawn$marks, 10)
+  expect_false(app$get_js(sprintf("document.getElementById('%s').classList.contains('shiny-output-error')", id)))
+  invisible(drawn)
 }
-
-#the src of a plot output's image ("" when there is none)
-app_plot_src <- function(app, id) {
-  src <- app$get_js(sprintf("(function () { var img = document.querySelector('#%s img'); return img && img.src ? img.src : ''; })()", id))
-  as.character(unlist(src))
-}
-
-#the bytes of a PNG in a data URI
-app_png_bytes <- function(src) {
-  testthat::expect_match(src, "^data:image/png;base64,")
-  base64enc::base64decode(sub("^data:image/png;base64,", "", src))
-}
-
-app_png_signature <- as.raw(c(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a))
-
-#the width in the IHDR chunk of a PNG
-app_png_width <- function(bytes) sum(as.integer(bytes[17:20]) * 256^(3:0))
 
 #whether the page scrolls sideways: the document is wider than the visible part of the window
 app_horizontal_scroll <- function(app) {

@@ -3,10 +3,10 @@
 ##############
 
 # Charts of the tools and their reports. The chart functions return charts as data
-# (R/chart_model.R): the pages draw them with base graphics as PNG images (shiny::renderPlot())
-# on a transparent background, so they sit on the card colour of either theme (#ffffff in the
-# light theme, #111a2b in the dark one), and redraw them when the theme changes; the reports
-# draw them in the page, with the values under the pointer.
+# (R/chart_model.R), which the tools' pages and the reports draw in the page, with the values
+# under the pointer (netsimr_chart(), netsimr_report_chart()), and print() draws in R with base
+# graphics, on the device's background (#ffffff is the card colour of the light theme, #111a2b of
+# the dark one).
 
 # Chart colours for the light or dark app theme. Eight hex digits are a
 # translucent colour.
@@ -177,11 +177,11 @@ netsimr_draw_legend <- function(entries, layout, left, colours, cex) {
 # (a list with lim and title) adds a secondary axis on the right, onto which
 # values are mapped with netsimr_to_y2(). Returns the theme colours.
 netsimr_plot_frame <- function(xlim, ylim, x_title, y_title, dark = FALSE, x_log = FALSE, legend = NULL,
-                           x_labels = NULL, y_percent = FALSE, y2 = NULL) {
+                           x_labels = NULL, y_percent = FALSE, y2 = NULL, x_percent = FALSE) {
   colours <- netsimr_plot_colours(dark)
   cex_axis <- 0.8
   cex_title <- 0.85
-  # the background is the device's: transparent in the apps (renderPlot(bg = "transparent"))
+  # the background is the device's
   graphics::par(fg = colours$axis, col.axis = colours$font, family = "sans",
                 las = 1, tcl = -0.25, mgp = c(3, 0.4, 0), cex.axis = cex_axis, xpd = FALSE)
   # the height of a line of text and the size of the device, in inches
@@ -230,7 +230,8 @@ netsimr_plot_frame <- function(xlim, ylim, x_title, y_title, dark = FALSE, x_log
     x_range <- if (x_log) 10^usr[1:2] else usr[1:2]
     x_ticks <- netsimr_x_ticks(x_range, x_log)
     graphics::abline(v = x_ticks, col = colours$grid, lwd = 1)
-    graphics::axis(1, at = x_ticks, labels = netsimr_axis_labels(x_ticks), lwd = 0, lwd.ticks = 1, col.ticks = colours$axis)
+    graphics::axis(1, at = x_ticks, labels = netsimr_axis_labels(x_ticks, x_percent), lwd = 0, lwd.ticks = 1,
+                   col.ticks = colours$axis)
   } else {
     shown <- seq(1, length(x_labels), by = every)
     graphics::axis(1, at = seq_along(x_labels), labels = FALSE, lwd = 0, lwd.ticks = 1, col.ticks = colours$axis)
@@ -256,8 +257,10 @@ netsimr_plot_frame <- function(xlim, ylim, x_title, y_title, dark = FALSE, x_log
 # Line chart of series, lists with a name, x, y, a colour and optionally step
 # (a step line, as for an empirical cdf) and lwd; vlines are dashed markers
 # (slicing points, thresholds). The legend is left out for a single series.
-# Returns the chart (netsimr_chart_model()).
-netsimr_line_chart <- function(series, x_title, y_title, dark = FALSE, x_log = FALSE, ylim = NULL, vlines = NULL) {
+# x_percent and y_percent show an axis of shares as percentages, on the axis and in the
+# tooltip. Returns the chart (netsimr_chart_model()).
+netsimr_line_chart <- function(series, x_title, y_title, dark = FALSE, x_log = FALSE, ylim = NULL, vlines = NULL,
+                               x_percent = FALSE, y_percent = FALSE) {
   usable <- function(x) is.finite(x) & (!x_log | x > 0)
   xs <- c(unlist(lapply(series, function(s) s$x)), vlines)
   xlim <- range(xs[usable(xs)])
@@ -274,7 +277,8 @@ netsimr_line_chart <- function(series, x_title, y_title, dark = FALSE, x_log = F
                          step = isTRUE(s$step))
     })
   )
-  netsimr_chart_model(xlim, ylim, x_title, y_title, layers, legend, dark, x_log = x_log)
+  netsimr_chart_model(xlim, ylim, x_title, y_title, layers, legend, dark, x_log = x_log, x_percent = x_percent,
+                      y_percent = y_percent)
 }
 
 # Chart by category: bars (a list with name, values, colour, and optionally a

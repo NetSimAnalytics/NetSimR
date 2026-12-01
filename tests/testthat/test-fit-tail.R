@@ -87,18 +87,18 @@ test_that("the Severity tab draws the P-P plot and gives the CTEs", {
     session$setInputs(file1 = list(datapath = path, name = "claims.csv"), data_includes_header = TRUE, sep = ",", quote = "\"",
                       dec = ".")
     session$setInputs(severity_var = "sev", severity_hist_bins = 20, sev_fit_log_scale = FALSE, execute_sev_analysis = 1)
-    expect_match(output$sev_pp_plot$src, "^data:image/png;base64,")
+    expect_chart(output$sev_pp_plot)
     html <- output$sev_cte_table$html
     expect_match(html, "CTE 99.5%", fixed = TRUE)
     expect_match(html, "CTE 90%", fixed = TRUE)
-    expect_match(html, netsimr_fmt(dft_empirical_cte(severity_data(), 0.9)), fixed = TRUE)
+    expect_match(html, netsimr_amount(dft_empirical_cte(severity_data(), 0.9), scale = severity_data()), fixed = TRUE)
     expect_match(html, "rests on 1.5 claims", fixed = TRUE)
     #the LogNormal fit's CTE
-    expect_match(html, netsimr_fmt(dft_model_cte(sev_models()[[2]], 0.99, severity_data())), fixed = TRUE)
+    expect_match(html, netsimr_amount(dft_model_cte(sev_models()[[2]], 0.99, severity_data()), scale = severity_data()), fixed = TRUE)
     #with one policy limit for every claim: no empirical CTE
     session$setInputs(sev_limit_source = "value", sev_limit = 5000, execute_sev_analysis = 2)
     expect_true(sev_has_censoring())
-    expect_match(output$sev_pp_plot$src, "^data:image/png;base64,")
+    expect_chart(output$sev_pp_plot)
     expect_match(output$sev_cte_table$html, "the claims give no CTE", fixed = TRUE)
   })
 })

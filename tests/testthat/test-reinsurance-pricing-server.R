@@ -267,12 +267,12 @@ test_that("the settings file keeps the layer, the options and each year's values
 test_that("the charts of the reinsurance pricing tool render", {
   skip_server_on_cran()
   shiny::testServer(reinsurance_pricing_tool_Server, {
-    xlp_page_inputs(session, app_theme = "dark")
+    xlp_page_inputs(session)
     for (id in c("burning_cost_plot", "losses_plot", "layer_losses_plot", "pareto_plot", "band_plot", "curve_plot", "method_plot")) {
-      expect_match(output[[id]]$src, "^data:image/png;base64,", label = id)
+      expect_chart(output[[id]])
     }
-    session$setInputs(profile_example = "casualty", app_theme = "light")
-    expect_match(output$curve_plot$src, "^data:image/png;base64,")
+    session$setInputs(profile_example = "casualty")
+    expect_chart(output$curve_plot)
   })
 })
 

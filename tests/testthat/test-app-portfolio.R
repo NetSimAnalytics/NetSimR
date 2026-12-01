@@ -8,13 +8,6 @@ pfo_wait_for_text <- function(app, id, regex) {
   )
 }
 
-pfo_wait_for_plot <- function(app, id) {
-  app$wait_for_js(sprintf("(function () { var img = document.querySelector('#%s img'); return !!img && img.naturalWidth > 0; })()", id),
-                  timeout = 60 * 1000)
-  image <- app_plot_image(app, id)
-  expect_gt(image$opaque + image$partial, 1000)
-}
-
 test_that("the portfolio tool sets the lines and their dependence, and measures the capital", {
   skip_if_no_app_browser()
   app <- start_netsimr_app("portfolio", "portfolio")
@@ -43,9 +36,9 @@ test_that("the portfolio tool sets the lines and their dependence, and measures 
   app_click(app, "run")
   pfo_wait_for_text(app, "capital_stats", "(?i)diversification")
   expect_match(app_text(app, "#capital_table"), "Marine")
-  pfo_wait_for_plot(app, "capital_plot")
+  app_wait_for_chart(app, "capital_plot")
   app$set_inputs(capital_tabs = "Dependence", wait_ = FALSE)
-  pfo_wait_for_plot(app, "rank_plot")
+  app_wait_for_chart(app, "rank_plot")
   report <- app_download(app, "download_report")
   expect_true(app_bytes_contain(app_file_bytes(report), "Portfolio Capital Report"))
   expect_app_logs_clean(app)

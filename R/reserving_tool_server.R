@@ -14,8 +14,6 @@
 #' @import shiny
 reserving_tool_Server <- function(input, output, session) {
 
-  # the charts are drawn in the colours of the theme the page reports
-  dark <- netsimr_dark(input)
 
   # the value of an expression, or a message in place of the outputs that use it (the methods'
   # warnings about a thin triangle are left out: the tool says what it can do with one)
@@ -34,7 +32,7 @@ reserving_tool_Server <- function(input, output, session) {
   own_updates <- netsimr_own_updates()
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
-  tool <- list(dark = dark, checked = checked, loaded = loaded, loaded_origins = loaded_origins,
+  tool <- list(checked = checked, loaded = loaded, loaded_origins = loaded_origins,
                own_updates = own_updates)
   tool <- c(tool, rsv_server_data(input, output, session, tool))
   tool <- c(tool, rsv_server_development(input, output, session, tool))
@@ -145,7 +143,6 @@ rsv_server_data <- function(input, output, session, tool) {
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 rsv_server_development <- function(input, output, session, tool) {
   checked <- tool$checked
-  dark <- tool$dark
   loaded <- tool$loaded
   triangle <- tool$triangle
 
@@ -250,7 +247,7 @@ rsv_server_development <- function(input, output, session, tool) {
     fit <- cl()
     rows <- lapply(seq_len(nrow(o)), function(i) {
       list(o$method[i], if (is.finite(o$tail[i])) rsv_ratio(o$tail[i], 4) else netsimr_dash,
-           if (is.finite(o$ibnr[i])) netsimr_amount(o$ibnr[i]) else netsimr_dash, o$note[i])
+           if (is.finite(o$ibnr[i])) netsimr_amount(o$ibnr[i], scale = o$ibnr) else netsimr_dash, o$note[i])
     })
     netsimr_table(c("Tail", "Tail factor", "Chain ladder IBNR", "Note"), rows,
               note = paste0("Each curve's tail beyond the last development period, the curves extrapolated over ",
@@ -296,14 +293,14 @@ rsv_server_development <- function(input, output, session, tool) {
     p(class = "dft-table-note", paste(c(text, fit$notes), collapse = " "))
   })
 
-  output$development_plot <- netsimr_chart(function() rsv_development_chart(cl(), dark()),
+  output$development_plot <- netsimr_chart(function(dark) rsv_development_chart(cl(), dark),
                                    alt = "Cumulative claims of each origin by development period, observed and projected")
-  output$link_ratio_plot <- netsimr_chart(function() rsv_link_ratio_chart(cl(), dark()),
+  output$link_ratio_plot <- netsimr_chart(function(dark) rsv_link_ratio_chart(cl(), dark),
                                   alt = "Link ratios of each development period, with the selected factors")
-  output$tail_plot <- netsimr_chart(function() {
+  output$tail_plot <- netsimr_chart(function(dark) {
     fit <- cl()
     validate(need(!is.null(fit$tail_curve), "Choose an exponential or inverse power tail curve to see it here."))
-    rsv_tail_chart(fit, dark())
+    rsv_tail_chart(fit, dark)
   }, alt = "Development factors and the fitted tail curve")
 
   output$projected_table <- renderUI({
@@ -323,7 +320,6 @@ rsv_server_development <- function(input, output, session, tool) {
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 rsv_server_ultimates <- function(input, output, session, tool) {
   cl <- tool$cl
-  dark <- tool$dark
   data_premium <- tool$data_premium
   generation <- tool$generation
   loaded_origins <- tool$loaded_origins
@@ -359,7 +355,7 @@ rsv_server_ultimates <- function(input, output, session, tool) {
       o <- rownames(tri)[i]
       tagList(
         div(class = "rsv-origin-name", o),
-        div(class = "rsv-origin-latest", netsimr_amount(fit$by_origin$latest[i])),
+        div(class = "rsv-origin-latest", netsimr_amount(fit$by_origin$latest[i], scale = fit$by_origin$latest)),
         netsimr_hidden_label(netsimr_amount_input(origin_id("premium", i), paste("Premium of", o), value = defaults$premium[i], min = 0)),
         netsimr_hidden_label(numericInput(origin_id("prior", i), paste("A priori loss ratio of", o, "(%)"), value = defaults$prior[i],
                                       min = 0, step = 0.5, width = "100%")),
@@ -434,9 +430,9 @@ rsv_server_ultimates <- function(input, output, session, tool) {
   output$ultimate_table <- renderUI({
     r <- results()
     rows <- lapply(seq_len(nrow(r)), function(i) {
-      list(r$origin[i], netsimr_amount(r$latest[i]), netsimr_percent(r$developed[i]), netsimr_amount(r$chain_ladder[i]),
-           netsimr_amount(r$bornhuetter_ferguson[i]), netsimr_amount(r$benktander[i]), netsimr_amount(r$cape_cod[i]),
-           r$method[i], netsimr_amount(r$ultimate[i]), netsimr_amount(r$ibnr[i]), netsimr_percent(r$ultimate_loss_ratio[i]))
+      list(r$origin[i], netsimr_amount(r$latest[i], scale = r$latest), netsimr_percent(r$developed[i]), netsimr_amount(r$chain_ladder[i], scale = r$chain_ladder),
+           netsimr_amount(r$bornhuetter_ferguson[i], scale = r$bornhuetter_ferguson), netsimr_amount(r$benktander[i], scale = r$benktander), netsimr_amount(r$cape_cod[i], scale = r$cape_cod),
+           r$method[i], netsimr_amount(r$ultimate[i], scale = r$ultimate), netsimr_amount(r$ibnr[i], scale = r$ibnr), netsimr_percent(r$ultimate_loss_ratio[i]))
     })
     total_of <- function(x) if (all(is.finite(x))) netsimr_amount(sum(x)) else netsimr_dash
     total <- list("Total", total_of(r$latest), netsimr_percent(sum(r$latest) / sum(r$chain_ladder)), total_of(r$chain_ladder),
@@ -464,19 +460,19 @@ rsv_server_ultimates <- function(input, output, session, tool) {
     all_methods[vapply(all_methods, function(x) any(is.finite(x)), logical(1))]
   }
 
-  output$ultimate_plot <- netsimr_chart(function() {
+  output$ultimate_plot <- netsimr_chart(function(dark) {
     r <- results()
-    rsv_ultimate_chart(r$origin, r$latest, r$ibnr, method_ultimates(r), dark())
+    rsv_ultimate_chart(r$origin, r$latest, r$ibnr, method_ultimates(r), dark)
   }, alt = "Latest claims and IBNR of each origin, with the ultimate of each method")
 
-  output$loss_ratio_plot <- netsimr_chart(function() {
+  output$loss_ratio_plot <- netsimr_chart(function(dark) {
     r <- results()
     validate(need(any(is.finite(r$premium)), "Enter premiums, in the By origin card or the data, to see the loss ratios."))
     ratios <- lapply(method_ultimates(r), function(u) u / r$premium)
     ratios[["A priori"]] <- r$prior_loss_ratio
     lines <- unname(Map(function(name, values) list(name = name, values = values, colour = rsv_method_colours[[name]]),
                         names(ratios), ratios))
-    netsimr_category_chart(r$origin, lines = lines, x_title = "Origin", y_title = "Ultimate loss ratio", dark = dark(), y_percent = TRUE)
+    netsimr_category_chart(r$origin, lines = lines, x_title = "Origin", y_title = "Ultimate loss ratio", dark = dark, y_percent = TRUE)
   }, alt = "Ultimate loss ratio of each origin by method, with the a priori loss ratio")
 
   output$download_results <- downloadHandler(
@@ -505,7 +501,6 @@ rsv_server_ultimates <- function(input, output, session, tool) {
 rsv_server_more_methods <- function(input, output, session, tool) {
   checked <- tool$checked
   cl <- tool$cl
-  dark <- tool$dark
   origin_values <- tool$origin_values
   periods_used <- tool$periods_used
   triangle <- tool$triangle
@@ -559,8 +554,8 @@ rsv_server_more_methods <- function(input, output, session, tool) {
     a <- ave()
     b <- a$by_origin
     rows <- lapply(seq_len(nrow(b)), function(i) {
-      list(b$origin[i], netsimr_amount(b$previous[i]), netsimr_amount(b$expected[i]), netsimr_amount(b$actual[i]),
-           netsimr_amount(b$difference[i]), netsimr_percent(b$actual_to_expected[i], 0), netsimr_amount(b$se[i]), netsimr_fmt(b$z[i], 2))
+      list(b$origin[i], netsimr_amount(b$previous[i], scale = b$previous), netsimr_amount(b$expected[i], scale = b$expected), netsimr_amount(b$actual[i], scale = b$actual),
+           netsimr_amount(b$difference[i], scale = b$difference), netsimr_percent(b$actual_to_expected[i], 0), netsimr_amount(b$se[i], scale = b$se), netsimr_fmt(b$z[i], 2))
     })
     t <- a$total
     total <- list("Total", netsimr_amount(t[["previous"]]), netsimr_amount(t[["expected"]]), netsimr_amount(t[["actual"]]),
@@ -573,19 +568,19 @@ rsv_server_more_methods <- function(input, output, session, tool) {
                 "The oldest origin has no factor for its last step, and the newest a single value, so neither has an expected development."))
   })
 
-  output$ave_plot <- netsimr_chart(function() {
+  output$ave_plot <- netsimr_chart(function(dark) {
     b <- ave()$by_origin
     netsimr_category_chart(b$origin, lines = list(list(name = "Expected", values = b$expected, colour = rsv_method_colours[["Chain ladder"]]),
                                               list(name = "Actual", values = b$actual, colour = "empirical")),
-                       x_title = "Origin", y_title = "Development in the latest period", dark = dark())
+                       x_title = "Origin", y_title = "Development in the latest period", dark = dark)
   }, alt = "Expected and actual development of each origin in the latest calendar period")
 
   output$clark_table <- renderUI({
     k <- clark()
     b <- k$by_origin
     rows <- lapply(seq_len(nrow(b)), function(i) {
-      list(b$origin[i], netsimr_amount(b$latest[i]), netsimr_percent(b$developed[i]), netsimr_amount(b$ultimate[i]), netsimr_amount(b$ibnr[i]),
-           netsimr_amount(b$se[i]), netsimr_percent(b$cv[i]))
+      list(b$origin[i], netsimr_amount(b$latest[i], scale = b$latest), netsimr_percent(b$developed[i]), netsimr_amount(b$ultimate[i], scale = b$ultimate), netsimr_amount(b$ibnr[i], scale = b$ibnr),
+           netsimr_amount(b$se[i], scale = b$se), netsimr_percent(b$cv[i]))
     })
     t <- k$total
     total <- list("Total", netsimr_amount(t[["latest"]]), netsimr_percent(t[["developed"]]), netsimr_amount(t[["ultimate"]]),
@@ -598,7 +593,7 @@ rsv_server_more_methods <- function(input, output, session, tool) {
                 "The standard error has a process part (over-dispersed Poisson) and a parameter part (the curve and the ultimates)."))
   })
 
-  output$clark_plot <- netsimr_chart(function() {
+  output$clark_plot <- netsimr_chart(function(dark) {
     k <- clark()
     chain <- cl()
     n <- ncol(chain$triangle)
@@ -606,7 +601,8 @@ rsv_server_more_methods <- function(input, output, session, tool) {
     netsimr_line_chart(
       list(list(x = ages, y = k$growth(ages), name = "Clark growth curve", colour = rsv_method_colours[["Cape Cod"]]),
            list(x = seq_len(n), y = unname(1 / chain$cdf), name = "Chain ladder (1 / CDF)", colour = rsv_method_colours[["Chain ladder"]])),
-      x_title = "Development period", y_title = "Share developed", dark = dark(), ylim = c(0, 1.02), vlines = n
+      x_title = "Development period", y_title = "Share developed", dark = dark, ylim = c(0, 1.02), vlines = n,
+      y_percent = TRUE
     )
   }, alt = "Share of the ultimate developed by age: Clark's growth curve and the chain ladder")
 
@@ -615,8 +611,8 @@ rsv_server_more_methods <- function(input, output, session, tool) {
     chain <- cl()$by_origin
     b <- f$by_origin
     rows <- lapply(seq_len(nrow(b)), function(i) {
-      list(b$origin[i], netsimr_amount(b$latest[i]), netsimr_amount(chain$ibnr[i]), netsimr_amount(b$ibnr_today[i]),
-           netsimr_amount(b$future_inflation[i]), netsimr_amount(b$ibnr[i]), netsimr_amount(b$ultimate[i]))
+      list(b$origin[i], netsimr_amount(b$latest[i], scale = b$latest), netsimr_amount(chain$ibnr[i], scale = chain$ibnr), netsimr_amount(b$ibnr_today[i], scale = b$ibnr_today),
+           netsimr_amount(b$future_inflation[i], scale = b$future_inflation), netsimr_amount(b$ibnr[i], scale = b$ibnr), netsimr_amount(b$ultimate[i], scale = b$ultimate))
     })
     t <- f$total
     total <- list("Total", netsimr_amount(t[["latest"]]), netsimr_amount(sum(chain$ibnr)), netsimr_amount(t[["ibnr_today"]]),
@@ -643,7 +639,7 @@ rsv_server_one_year <- function(input, output, session, tool) {
     mw <- one_year()
     b <- mw$by_origin
     rows <- lapply(seq_len(nrow(b)), function(i) {
-      list(b$origin[i], netsimr_amount(b$ibnr[i]), netsimr_amount(b$one_year_se[i]), netsimr_amount(b$mack_se[i]),
+      list(b$origin[i], netsimr_amount(b$ibnr[i], scale = b$ibnr), netsimr_amount(b$one_year_se[i], scale = b$one_year_se), netsimr_amount(b$mack_se[i], scale = b$mack_se),
            netsimr_percent(if (b$mack_se[i] > 0) b$one_year_se[i] / b$mack_se[i] else NA_real_))
     })
     t <- mw$total
@@ -664,7 +660,6 @@ rsv_server_one_year <- function(input, output, session, tool) {
 rsv_server_uncertainty <- function(input, output, session, tool) {
   checked <- tool$checked
   cl <- tool$cl
-  dark <- tool$dark
   one_year <- tool$one_year
   triangle <- tool$triangle
 
@@ -672,8 +667,8 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
     fit <- cl()
     b <- fit$by_origin
     rows <- lapply(seq_len(nrow(b)), function(i) {
-      list(b$origin[i], netsimr_amount(b$latest[i]), netsimr_amount(b$ultimate[i]), netsimr_amount(b$ibnr[i]), netsimr_amount(b$se[i]),
-           netsimr_percent(b$cv[i]), netsimr_amount(b$process_se[i]), netsimr_amount(b$parameter_se[i]))
+      list(b$origin[i], netsimr_amount(b$latest[i], scale = b$latest), netsimr_amount(b$ultimate[i], scale = b$ultimate), netsimr_amount(b$ibnr[i], scale = b$ibnr), netsimr_amount(b$se[i], scale = b$se),
+           netsimr_percent(b$cv[i]), netsimr_amount(b$process_se[i], scale = b$process_se), netsimr_amount(b$parameter_se[i], scale = b$parameter_se))
     })
     t <- fit$total
     total <- list("Total", netsimr_amount(t[["latest"]]), netsimr_amount(t[["ultimate"]]), netsimr_amount(t[["ibnr"]]), netsimr_amount(t[["se"]]),
@@ -726,7 +721,7 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
     o <- b$by_origin
     shares <- paste0("p", formatC(100 * b$probs, format = "fg"))
     rows <- lapply(seq_len(nrow(o)), function(i) {
-      c(list(o$origin[i], netsimr_amount(o$ibnr[i]), netsimr_amount(o$se[i]), netsimr_percent(o$cv[i])),
+      c(list(o$origin[i], netsimr_amount(o$ibnr[i], scale = o$ibnr), netsimr_amount(o$se[i], scale = o$se), netsimr_percent(o$cv[i])),
         as.list(netsimr_amount(unlist(o[i, shares]))))
     })
     t <- b$total
@@ -749,10 +744,10 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
     }
   )
 
-  output$bootstrap_plot <- netsimr_chart(function() {
+  output$bootstrap_plot <- netsimr_chart(function(dark) {
     b <- current_boot()
     rsv_bootstrap_chart(b$total_reserves, b$total[["ibnr"]],
-                        c(`75th percentile` = b$total[["p75"]], `99.5th percentile` = b$total[["p99.5"]]), dark())
+                        c(`75th percentile` = b$total[["p75"]], `99.5th percentile` = b$total[["p99.5"]]), dark)
   }, alt = "Distribution of the simulated total IBNR, with its mean and percentiles")
 
   list(boot = boot, current_boot = current_boot)
@@ -764,7 +759,6 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
   checked <- tool$checked
   cl <- tool$cl
   current_boot <- tool$current_boot
-  dark <- tool$dark
 
   # the spot rates typed, as shares
   yield_curve <- reactive({
@@ -835,7 +829,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     d <- discounted()
     b <- d$by_origin
     rows <- lapply(seq_len(nrow(b)), function(i) {
-      list(b$origin[i], netsimr_amount(b$reserve[i]), netsimr_amount(b$discounted[i]), netsimr_amount(b$discount[i]), netsimr_fmt(b$mean_term[i], 3))
+      list(b$origin[i], netsimr_amount(b$reserve[i], scale = b$reserve), netsimr_amount(b$discounted[i], scale = b$discounted), netsimr_amount(b$discount[i], scale = b$discount), netsimr_fmt(b$mean_term[i], 3))
     })
     t <- d$total
     netsimr_table(c("Origin", "Reserve", "Discounted", "Discount", "Mean term (years)"), rows,
@@ -845,19 +839,19 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
                            "with the spot rate of the term of each payment."))
   })
 
-  output$cash_flow_plot <- netsimr_chart(function() {
+  output$cash_flow_plot <- netsimr_chart(function(dark) {
     cf <- discounted()$cash_flows
     netsimr_category_chart(as.character(cf$period),
                        bars = list(name = "Payments", values = cf$payments, colour = rsv_method_colours[["Chain ladder"]]),
                        lines = list(list(name = "Present value", values = cf$present_value, colour = rsv_method_colours[["Cape Cod"]])),
-                       x_title = "Future calendar period", y_title = "Amount", dark = dark())
+                       x_title = "Future calendar period", y_title = "Amount", dark = dark)
   }, alt = "The chain ladder's future payments by calendar period, and their present value")
 
   output$cash_flow_table <- renderUI({
     cf <- discounted()$cash_flows
     rows <- lapply(seq_len(nrow(cf)), function(i) {
-      list(format(cf$period[i]), netsimr_amount(cf$payments[i]), netsimr_fmt(cf$term[i], 3), netsimr_percent(cf$spot_rate[i], 2),
-           rsv_ratio(cf$discount_factor[i], 4), netsimr_amount(cf$present_value[i]))
+      list(format(cf$period[i]), netsimr_amount(cf$payments[i], scale = cf$payments), netsimr_fmt(cf$term[i], 3), netsimr_percent(cf$spot_rate[i], 2),
+           rsv_ratio(cf$discount_factor[i], 4), netsimr_amount(cf$present_value[i], scale = cf$present_value))
     })
     netsimr_table(c("Period", "Payments", "Term (years)", "Spot rate", "Discount factor", "Present value"), rows)
   })
@@ -874,7 +868,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     }
     ro <- r$run_off
     rows <- lapply(seq_len(nrow(ro)), function(i) {
-      list(format(ro$period[i]), netsimr_amount(ro$capital[i]), rsv_ratio(ro$discount_factor[i], 4), netsimr_amount(ro$cost[i]))
+      list(format(ro$period[i]), netsimr_amount(ro$capital[i], scale = ro$capital), rsv_ratio(ro$discount_factor[i], 4), netsimr_amount(ro$cost[i], scale = ro$cost))
     })
     netsimr_table(c("Period", "Capital", "Discount factor", "Cost of capital"), rows,
               list("Total", "", "", netsimr_amount(r$risk_adjustment)),
@@ -891,7 +885,6 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 rsv_server_paid_incurred <- function(input, output, session, tool) {
   checked <- tool$checked
-  dark <- tool$dark
   data_input <- tool$data_input
   triangle <- tool$triangle
 
@@ -924,9 +917,9 @@ rsv_server_paid_incurred <- function(input, output, session, tool) {
     mcl <- munich()
     b <- mcl$by_origin
     rows <- lapply(seq_len(nrow(b)), function(i) {
-      list(b$origin[i], netsimr_amount(b$latest_paid[i]), netsimr_amount(b$latest_incurred[i]), netsimr_percent(b$latest_ratio[i]),
-           netsimr_amount(b$chain_ladder_paid[i]), netsimr_amount(b$chain_ladder_incurred[i]), netsimr_amount(b$ultimate_paid[i]),
-           netsimr_amount(b$ultimate_incurred[i]), netsimr_percent(b$ultimate_ratio[i]))
+      list(b$origin[i], netsimr_amount(b$latest_paid[i], scale = b$latest_paid), netsimr_amount(b$latest_incurred[i], scale = b$latest_incurred), netsimr_percent(b$latest_ratio[i]),
+           netsimr_amount(b$chain_ladder_paid[i], scale = b$chain_ladder_paid), netsimr_amount(b$chain_ladder_incurred[i], scale = b$chain_ladder_incurred), netsimr_amount(b$ultimate_paid[i], scale = b$ultimate_paid),
+           netsimr_amount(b$ultimate_incurred[i], scale = b$ultimate_incurred), netsimr_percent(b$ultimate_ratio[i]))
     })
     t <- mcl$total
     total <- list("Total", netsimr_amount(t[["latest_paid"]]), netsimr_amount(t[["latest_incurred"]]), netsimr_percent(t[["latest_ratio"]]),
@@ -939,20 +932,20 @@ rsv_server_paid_incurred <- function(input, output, session, tool) {
 
   munich_colours <- c(`Chain ladder, paid` = "#3b82f6", `Chain ladder, incurred` = "#8b5cf6",
                       `Munich, paid` = "#10b981", `Munich, incurred` = "#ec4899")
-  output$munich_plot <- netsimr_chart(function() {
+  output$munich_plot <- netsimr_chart(function(dark) {
     b <- munich()$by_origin
     values <- list(`Chain ladder, paid` = b$chain_ladder_paid, `Chain ladder, incurred` = b$chain_ladder_incurred,
                    `Munich, paid` = b$ultimate_paid, `Munich, incurred` = b$ultimate_incurred)
     lines <- unname(Map(function(name, y) list(name = name, values = y, colour = munich_colours[[name]]), names(values), values))
-    netsimr_category_chart(b$origin, lines = lines, x_title = "Origin", y_title = "Ultimate claims", dark = dark())
+    netsimr_category_chart(b$origin, lines = lines, x_title = "Origin", y_title = "Ultimate claims", dark = dark)
   }, alt = "Paid and incurred ultimates of each origin by the chain ladders and the Munich chain ladder")
-  output$munich_ratio_plot <- netsimr_chart(function() {
+  output$munich_ratio_plot <- netsimr_chart(function(dark) {
     b <- munich()$by_origin
     lines <- list(list(name = "Latest", values = b$latest_ratio, colour = "empirical"),
                   list(name = "Munich ultimate", values = b$ultimate_ratio, colour = munich_colours[["Munich, paid"]]),
                   list(name = "Chain ladder ultimates", values = b$chain_ladder_paid / b$chain_ladder_incurred,
                        colour = munich_colours[["Chain ladder, paid"]]))
-    netsimr_category_chart(b$origin, lines = lines, x_title = "Origin", y_title = "Paid / incurred", dark = dark(), y_percent = TRUE)
+    netsimr_category_chart(b$origin, lines = lines, x_title = "Origin", y_title = "Paid / incurred", dark = dark, y_percent = TRUE)
   }, alt = "Paid to incurred ratio of each origin: latest, and at ultimate by the Munich chain ladder and the chain ladders")
   output$download_munich <- downloadHandler(
     filename = function() "paid_incurred.csv",
@@ -1056,7 +1049,6 @@ rsv_server_report <- function(input, output, session, tool) {
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 rsv_server_settings <- function(input, output, session, tool) {
   current_boot <- tool$current_boot
-  dark <- tool$dark
   data_premium <- tool$data_premium
   excluded <- tool$excluded
   loaded <- tool$loaded
@@ -1149,7 +1141,7 @@ rsv_server_settings <- function(input, output, session, tool) {
     outputOptions(output, id, suspendWhenHidden = FALSE)
   }
 
-  residual_chart <- function(by) netsimr_chart(function() rsv_residual_chart(current_boot()$residuals, by, dark()),
+  residual_chart <- function(by) netsimr_chart(function(dark) rsv_residual_chart(current_boot()$residuals, by, dark),
                                        alt = paste("Scaled Pearson residuals of the chain ladder by", by, "period"))
   output$residual_origin_plot <- residual_chart("origin")
   output$residual_development_plot <- residual_chart("development")

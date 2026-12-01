@@ -13,14 +13,6 @@ rsv_wait_for_text <- function(app, id, pattern) {
   )
 }
 
-rsv_wait_for_plot <- function(app, id) {
-  app$wait_for_js(sprintf("(function () { var img = document.querySelector('#%s img'); return !!img && img.naturalWidth > 0; })()", id),
-                  timeout = 60 * 1000)
-  image <- app_plot_image(app, id)
-  expect_gt(image$opaque + image$partial, 1000)
-  expect_false(app$get_js(sprintf("document.getElementById('%s').classList.contains('shiny-output-error')", id)))
-}
-
 #the id of an input of the By origin card, by its kind and origin ("method", "premium", "prior")
 rsv_origin_input <- function(app, kind, origin) {
   app$get_js(sprintf("(function () {
@@ -51,7 +43,7 @@ test_that("the reserving tool fits the chain ladder, leaves out a link ratio the
 
   app_goto(app, "development")
   rsv_wait_for_text(app, "development_stats", "/52,135/")
-  rsv_wait_for_plot(app, "development_plot")
+  app_wait_for_chart(app, "development_plot")
 
   #leaving out the 1982 ratio from 1 to 2 (40.4) changes the first factor, as chain_ladder() does
   exclude <- matrix(FALSE, 10, 9)
@@ -65,7 +57,7 @@ test_that("the reserving tool fits the chain ladder, leaves out a link ratio the
 
   #the link ratio chart, and every ratio back in
   app$set_inputs(development_tabs = "Link ratios", wait_ = FALSE)
-  rsv_wait_for_plot(app, "link_ratio_plot")
+  app_wait_for_chart(app, "link_ratio_plot")
   app_click(app, "include_all")
   rsv_wait_for_text(app, "development_stats", "/52,135/")
 
@@ -75,7 +67,7 @@ test_that("the reserving tool fits the chain ladder, leaves out a link ratio the
   expect_match(app_text(app, "#development_stats"), netsimr_amount(chain_ladder(raa_triangle, tail = "exponential")$total[["ibnr"]]),
                fixed = TRUE)
   app$set_inputs(development_tabs = "Tail curve", wait_ = FALSE)
-  rsv_wait_for_plot(app, "tail_plot")
+  app_wait_for_chart(app, "tail_plot")
   expect_app_logs_clean(app)
 })
 
@@ -113,9 +105,9 @@ test_that("the ultimates follow each origin's method, premium and a priori loss 
   rsv_wait_for_text(app, "ultimate_stats", "/Cape Cod/")
   expect_identical(rsv_row(app, "ultimate_table", "2025")[8], "Cape Cod")
 
-  rsv_wait_for_plot(app, "ultimate_plot")
+  app_wait_for_chart(app, "ultimate_plot")
   app$set_inputs(ultimate_tabs = "Loss ratios", wait_ = FALSE)
-  rsv_wait_for_plot(app, "loss_ratio_plot")
+  app_wait_for_chart(app, "loss_ratio_plot")
 
   results <- utils::read.csv(app_download(app, "download_results"))
   expect_equal(nrow(results), 12)
@@ -139,9 +131,9 @@ test_that("the bootstrap with a seed gives bootstrap_chain_ladder()'s reserves",
   row <- rsv_row(app, "bootstrap_table", "Total")
   expect_identical(row[2:3], netsimr_amount(unname(expected$total[c("ibnr", "se")])))
   expect_identical(row[9], netsimr_amount(expected$total[["p99.5"]]))
-  rsv_wait_for_plot(app, "bootstrap_plot")
+  app_wait_for_chart(app, "bootstrap_plot")
   app$set_inputs(uncertainty_tabs = "by calendar period", wait_ = FALSE)
-  rsv_wait_for_plot(app, "residual_calendar_plot")
+  app_wait_for_chart(app, "residual_calendar_plot")
 
   simulations <- utils::read.csv(app_download(app, "download_bootstrap"), check.names = FALSE)
   expect_equal(nrow(simulations), 1000)
@@ -224,9 +216,9 @@ test_that("the Paid & incurred tab gives the Munich chain ladder, and the Uncert
   mcl <- munich_chain_ladder(quarg_mack_paid, quarg_mack_incurred)
   row <- rsv_row(app, "munich_table", "7")
   expect_identical(row[c(7, 8)], netsimr_amount(unlist(mcl$by_origin[7, c("ultimate_paid", "ultimate_incurred")], use.names = FALSE)))
-  rsv_wait_for_plot(app, "munich_plot")
+  app_wait_for_chart(app, "munich_plot")
   app$set_inputs(munich_tabs = "Paid to incurred", wait_ = FALSE)
-  rsv_wait_for_plot(app, "munich_ratio_plot")
+  app_wait_for_chart(app, "munich_ratio_plot")
   expect_equal(nrow(utils::read.csv(app_download(app, "download_munich"))), 7)
   expect_app_logs_clean(app)
 })

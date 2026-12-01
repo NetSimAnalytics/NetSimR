@@ -39,7 +39,6 @@ reserving_tool_UI <- function(request) {
     header = tagList(
       netsimr_tool_head("netsimr-reserving-theme", netsimr_css(c("tools", "analysis", "reserving")), tags$script(HTML(rsv_ratio_js))),
       #tells the server which theme is showing, so the charts are drawn in matching colours
-      tags$script(HTML(netsimr_theme_input_js("app_theme"))),
       netsimr_busy_indicators("#fdba74", "#ea580c")
     ),
 
