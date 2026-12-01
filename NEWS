@@ -114,10 +114,21 @@ Changes in Version 0.4.0
     whole amounts, as its key results do, unless the totals are small.
   o NetSimR no longer imports base64enc, which embedded the reports' charts
     as images.
-  o The claims simulator's Compare tab draws its chart of losses by return
-    period in the same way, with the losses of every run at the return
-    period under the pointer. In the Report tab the report's contents stay
-    in view as the page scrolls.
+  o The tools draw all their charts in the same way, where they were
+    pictures drawn by R: the pointer shows the values under it, and the
+    charts follow the page's width and light or dark theme at once, without
+    asking R to draw them again. The claims simulator's Compare tab shows the
+    losses of every run at the return period under the pointer. In the
+    simulator's Report tab the report's contents stay in view as the page
+    scrolls.
+  o The reserving tool's chart of link ratios keeps outliers (beyond three
+    interquartile ranges of the quartiles) at the edge of its axis, so a
+    ratio of 40 among ratios under 3 no longer flattens the others.
+  o Amounts are written in whole units in the tools and their reports, unless
+    they are small: the distribution fitting tool's claim sizes, fitted
+    means, conditional tail expectations and thresholds were rounded to four
+    significant digits (12,350 for 12,345.67). A column of a table is written
+    with the decimals of its largest amounts.
   o The download buttons of the tools on the website work in Chrome and
     Edge, where they failed with "File wasn't available on site": Chrome
     asked the website for the files, which only the R in the page makes.

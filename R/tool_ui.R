@@ -246,35 +246,6 @@ netsimr_theme_js_template <- "
 })();
 "
 
-#' Script that tells the server which theme the page is showing
-#'
-#' The charts are drawn on the server with colours for that theme, on a transparent
-#' background, and redrawn when the theme changes.
-#' @param input_id The namespaced id of the theme input.
-#' @noRd
-netsimr_theme_input_js <- function(input_id) {
-  paste0("
-(function () {
-  var inputId = '", input_id, "';
-  function send() {
-    if (!window.Shiny || !window.Shiny.setInputValue) return;
-    var theme = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
-    window.Shiny.setInputValue(inputId, theme);
-  }
-  if (window.jQuery) {
-    window.jQuery(document).on('shiny:connected shiny:sessioninitialized', send);
-  }
-  if (window.MutationObserver) {
-    new MutationObserver(send).observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-bs-theme']
-    });
-  }
-  send();
-})();
-")
-}
-
 #' Page title and subtitle
 #'
 #' @noRd
@@ -339,11 +310,12 @@ netsimr_result_tabs <- function(...) {
 
 #' A chart output in the tools' style
 #'
-#' The chart is an image drawn on the server to the width of its card, and
-#' drawn again when the card or the theme changes.
+#' The page draws the chart (netsimr_chart(), R/chart_output.R) to the width of its card, in
+#' the colours of the theme it shows, with the values under the pointer.
+#' @param height The height of the plot in pixels at full width.
 #' @noRd
-netsimr_plot_output <- function(id, height = "440px") {
-  div(class = "dft-plot", plotOutput(id, height = height))
+netsimr_plot_output <- function(id, height = 440) {
+  div(class = "dft-plot", netsimr_chart_output(id, height = height))
 }
 
 # Maximum upload size (in bytes) accepted by the file inputs of the tools. Shiny's default is 5 MB, which is too small for

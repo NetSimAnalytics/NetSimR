@@ -208,10 +208,9 @@ test_that("GLM fitting tool labels the chart by whether the offset is an exposur
       session$setInputs(response_variable = "y", glm_distribution = family, link_function = link, offset = "e",
                         offset_log = offset_log, weights = "None", formula = "x1", fit_model = k,
                         visualize_variable = "grp", number_of_bands_input = 10, execute_visualization = k)
-      plot <- output$fitness_plot
-      expect_match(plot$src, "^data:image/png;base64,")
+      spec <- expect_chart(output$fitness_plot)
       expect_equal(fitness_labels()$x, "grp")
-      paste(c(unlist(fitness_labels()), plot$alt), collapse = " | ")
+      paste(c(unlist(fitness_labels()), spec$alt), collapse = " | ")
     }
     #a raw offset with the identity link is not an exposure: the chart shows row counts and plain averages
     labels <- chart("identity", FALSE, 1)
@@ -269,7 +268,7 @@ test_that("the mean excess chart explains that it needs three different claim si
     expect_error(output$mean_excess_func_plot, "at least three different claim sizes")
     fit_upload(session, fit_csv(data.frame(s = c(1, 2, 3))))
     session$setInputs(execute_sliced_sev_analysis = 2)
-    expect_match(output$mean_excess_func_plot$src, "^data:image/png;base64,")
+    expect_chart(output$mean_excess_func_plot)
   })
 })
 
@@ -299,7 +298,7 @@ test_that("GLM fitting tool labels bands readably and refuses text with too many
     #a numeric variable with few values: one bar each, with thousands separators
     session$setInputs(visualize_variable = "si", execute_visualization = 4)
     expect_equal(fitness_data()$band, c("1,000", "25,000", "250,000"))
-    expect_match(output$fitness_plot$src, "^data:image/png;base64,")
+    expect_chart(output$fitness_plot)
   })
 })
 

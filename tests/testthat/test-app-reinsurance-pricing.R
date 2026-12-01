@@ -10,14 +10,6 @@ xlp_wait_for_text <- function(app, id, regex) {
   )
 }
 
-xlp_wait_for_plot <- function(app, id) {
-  app$wait_for_js(sprintf("(function () { var img = document.querySelector('#%s img'); return !!img && img.naturalWidth > 0; })()", id),
-                  timeout = 60 * 1000)
-  image <- app_plot_image(app, id)
-  expect_gt(image$opaque + image$partial, 1000)
-  expect_false(app$get_js(sprintf("document.getElementById('%s').classList.contains('shiny-output-error')", id)))
-}
-
 #the burning cost of the example for a layer, as the server finds it
 xlp_expected_rate <- function(deductible, limit, reinstatements = 1) {
   burning_cost(xl_large_losses, xl_premium[, c("year", "premium")], deductible, limit,
@@ -34,16 +26,16 @@ test_that("the reinsurance pricing tool rates the experience and the exposure, a
   app_goto(app, "experience")
   xlp_wait_for_text(app, "experience_stats", netsimr_percent(xlp_expected_rate(1e6, 4e6), 2))
   expect_match(app_text(app, "#burning_cost_table"), "2015")
-  xlp_wait_for_plot(app, "burning_cost_plot")
+  app_wait_for_chart(app, "burning_cost_plot")
   app$set_inputs(experience_tabs = "Pareto fit", wait_ = FALSE)
-  xlp_wait_for_plot(app, "pareto_plot")
+  app_wait_for_chart(app, "pareto_plot")
 
   #another layer, set on the Layer tab, rates again
   app_goto(app, "layer")
   app_set(app, deductible = 2e6)
   xlp_wait_for_text(app, "layer_stats", "4,000,000 xs 2,000,000")
   xlp_wait_for_text(app, "glance_table", netsimr_percent(xlp_expected_rate(2e6, 4e6), 2))
-  xlp_wait_for_plot(app, "layer_losses_plot")
+  app_wait_for_chart(app, "layer_losses_plot")
 
   #the casualty example, on its claim size distribution
   app_goto(app, "exposure")
@@ -53,7 +45,7 @@ test_that("the reinsurance pricing tool rates the experience and the exposure, a
   expected <- casualty_exposure_rating(xl_casualty_profile, 2e6, 4e6, "LogNormal", c(10, 2), 0.55)
   xlp_wait_for_text(app, "exposure_stats", netsimr_percent(expected$rate, 2))
   app$set_inputs(exposure_tabs = "Curve", wait_ = FALSE)
-  xlp_wait_for_plot(app, "curve_plot")
+  app_wait_for_chart(app, "curve_plot")
 
   #the pricing: the credibility button sets the weight of the experience
   app_goto(app, "pricing")
@@ -63,7 +55,7 @@ test_that("the reinsurance pricing tool rates the experience and the exposure, a
   app_wait_for(function() !identical(app_inputs(app, "experience_weight")$experience_weight, 50L) &&
                  !identical(app_inputs(app, "experience_weight")$experience_weight, 50),
                "the credibility weight", timeout = 30)
-  xlp_wait_for_plot(app, "method_plot")
+  app_wait_for_chart(app, "method_plot")
   expect_match(app_text(app, "#pricing_table"), "Blended")
   expect_app_logs_clean(app)
 })

@@ -65,7 +65,7 @@ test_that("a clicked link ratio is left out, and brought back", {
     expect_false(any(excluded()))
     #reading the same triangle again keeps them
     session$setInputs(ratio_toggle = list(row = 3, col = 2))
-    session$setInputs(app_theme = "dark")
+    session$setInputs(example = "taylor_ashe")
     expect_true(excluded()[3, 2])
   })
 })
@@ -287,12 +287,12 @@ test_that("a loaded settings file for the triangle showing sets its link ratios 
 test_that("the charts of the reserving tool render", {
   skip_server_on_cran()
   shiny::testServer(reserving_tool_Server, {
-    session$setInputs(data_source = "example", example = "motor", app_theme = "light", tail_method = "exponential",
+    session$setInputs(data_source = "example", example = "motor", tail_method = "exponential",
                       prior_loss_ratio = 70, method_all = "cl", decay = 1, boot_n = 200, boot_seed = 1, run_bootstrap = 1)
     for (id in c("development_plot", "link_ratio_plot", "tail_plot", "ultimate_plot", "loss_ratio_plot",
                  "munich_plot", "munich_ratio_plot", "bootstrap_plot", "residual_origin_plot",
                  "residual_development_plot", "residual_calendar_plot")) {
-      expect_match(output[[id]]$src, "^data:image/png;base64,", label = id)
+      expect_chart(output[[id]])
     }
     #without a tail curve, the tail chart explains itself
     session$setInputs(tail_method = "none")
@@ -306,11 +306,11 @@ test_that("the More methods tab gives the actual vs expected, Clark's curve and 
     session$setInputs(data_source = "example", example = "raa")
     expect_equal(ave()$total, actual_vs_expected(raa_triangle)$total)
     expect_match(ui_text(output$ave_table), "Actual / expected")
-    expect_match(output$ave_plot$src, "^data:image/png;base64,")
+    expect_chart(output$ave_plot)
     #Clark's LDF method, then the Cape Cod method, which needs premiums the RAA example lacks
     expect_equal(clark()$total, clark_growth(raa_triangle)$total)
     expect_match(ui_text(output$clark_table), "omega")
-    expect_match(output$clark_plot$src, "^data:image/png;base64,")
+    expect_chart(output$clark_plot)
     session$setInputs(clark_curve = "weibull", clark_truncation = 20)
     expect_equal(clark()$total, clark_growth(raa_triangle, "weibull", truncation = 20)$total)
     session$setInputs(clark_method = "cape cod")

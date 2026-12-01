@@ -153,7 +153,7 @@ test_that("the tool fits to the training rows, predicts the test rows and valida
     expect_equal(validation_measures(v, !v$test)$deviance, deviance(result$model) / 3200)
     expect_identical(validation_set()$used, "test")
     expect_equal(sum(lift_table()$exposure), sum(d$exposure[result$test]))
-    for (id in c("lift_plot", "lorenz_plot")) expect_match(output[[id]]$src, "^data:image/png;base64,")
+    for (id in c("lift_plot", "lorenz_plot")) expect_chart(output[[id]])
     session$setInputs(validation_rows = "training", validation_bands = "5")
     expect_identical(nrow(lift_table()), 5L)
     expect_equal(sum(lift_table()$exposure), sum(d$exposure[!result$test]))
@@ -176,7 +176,7 @@ test_that("the tool fits to the training rows, predicts the test rows and valida
     session$setInputs(validation_rows = "test", validation_compare = "1")
     table <- double_lift()$table
     expect_true(all(c("actual", "predicted", "other") %in% names(table)))
-    expect_match(output$double_lift_plot$src, "^data:image/png;base64,")
+    expect_chart(output$double_lift_plot)
     expect_gt(validation_measures(validation_rows(), validation_rows()$test)$gini,
               glm_gini_curve(d$claim_count[result$test], predicted[result$test], d$exposure[result$test])$gini)
     #the stored model holds the split, and a model with other rows held out is not comparable
@@ -279,7 +279,7 @@ test_that("the tool's selection card runs the lasso and puts its terms in the fo
     html <- output$selection_result$html
     expect_match(html, "Within one standard error", fixed = TRUE)
     expect_match(html, "selection_plot", fixed = TRUE)
-    expect_match(output$selection_plot$src, "^data:image/png;base64,")
+    expect_chart(output$selection_plot)
     session$setInputs(use_selection = 1)
     expect_identical(spec_value("formula"), s$terms)
   })

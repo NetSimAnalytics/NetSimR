@@ -55,7 +55,6 @@ GLMFittingToolUI <- function(request) {
     header = tagList(
       netsimr_tool_head("netsimr-glm-fitting-theme", netsimr_css(c("tools", "analysis", "glm")), code = TRUE, amount_inputs = FALSE),
       #tells the server which theme is showing, so the chart is drawn in matching colours
-      tags$script(HTML(netsimr_theme_input_js("app_theme"))),
       tags$script(HTML(glm_formula_chips_js)),
       netsimr_busy_indicators("#2dd4bf", "#0d9488")
     ),
@@ -336,7 +335,7 @@ GLMFittingToolUI <- function(request) {
         ),
         bslib::card(
           netsimr_card_header("chart-column", "Actual vs predicted", "Per band of the explanatory variable, for the fitted model."),
-          bslib::card_body(netsimr_plot_output("fitness_plot", height = "520px"), uiOutput("fitness_note"))
+          bslib::card_body(netsimr_plot_output("fitness_plot", height = 520), uiOutput("fitness_note"))
         )
       )
     ),
@@ -365,9 +364,9 @@ GLMFittingToolUI <- function(request) {
         uiOutput("validation_stats"),
         netsimr_result_tabs(
           id = "validation_tabs",
-          bslib::nav_panel("Lift", netsimr_plot_output("lift_plot", height = "460px"), uiOutput("lift_note")),
-          bslib::nav_panel("Lorenz curve", netsimr_plot_output("lorenz_plot", height = "460px")),
-          bslib::nav_panel("Double lift", netsimr_plot_output("double_lift_plot", height = "460px"), uiOutput("double_lift_note"))
+          bslib::nav_panel("Lift", netsimr_plot_output("lift_plot", height = 460), uiOutput("lift_note")),
+          bslib::nav_panel("Lorenz curve", netsimr_plot_output("lorenz_plot", height = 460)),
+          bslib::nav_panel("Double lift", netsimr_plot_output("double_lift_plot", height = 460), uiOutput("double_lift_note"))
         )
       )
     ),
@@ -406,7 +405,7 @@ GLMFittingToolUI <- function(request) {
         ),
         bslib::card(
           netsimr_card_header("chart-column", "Chart", "The relativity of each value of the rating factor."),
-          bslib::card_body(netsimr_plot_output("rate_plot", height = "420px"))
+          bslib::card_body(netsimr_plot_output("rate_plot", height = 420))
         )
       )
     ),

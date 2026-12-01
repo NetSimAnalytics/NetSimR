@@ -1,7 +1,5 @@
 #the distribution fitting and GLM fitting tools, driven through shiny::testServer()
 
-#a chart output is a PNG image in a data URI
-expect_chart <- function(x) expect_match(x$src, "^data:image/png;base64,")
 
 write_claims_csv <- function() {
   set.seed(10)
@@ -44,7 +42,7 @@ test_that("distribution fitting tool fits frequency and severity distributions",
     expect_true(freq_nb_fit()$capped)
     expect_match(output$selected_freq_params$html, "tends to the Poisson")
     #the charts are drawn again in the dark theme
-    session$setInputs(app_theme = "dark", FreqDistri = "NegativeBinomial")
+    session$setInputs(FreqDistri = "NegativeBinomial")
     expect_chart(output$freq_fit_plot)
     expect_chart(output$count_hist)
     expect_match(output$selected_distribution_summary, "Negative Binomial distribution")
@@ -204,8 +202,6 @@ test_that("GLM fitting tool fits the same model as glm()", {
     session$setInputs(save_formula_1 = 1)
     expect_match(output$aic_output_1$html, netsimr_fmt(AIC(reference), 7), fixed = TRUE)
     session$setInputs(visualize_variable = "x1", number_of_bands_input = 10, execute_visualization = 1)
-    expect_chart(output$fitness_plot)
-    session$setInputs(app_theme = "dark")
     expect_chart(output$fitness_plot)
     #the preview shows the first 100 rows
     expect_match(output$selected_input_data_table$html, "Showing the first 100 of 200 rows.", fixed = TRUE)

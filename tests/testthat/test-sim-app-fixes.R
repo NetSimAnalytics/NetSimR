@@ -1,15 +1,6 @@
 #regression tests for the claims simulator app: charts, undefined totals, number formats,
 #remembered inputs, loaded settings, Pareto slices, report edge cases and documented figures
 
-#the text of a report without its embedded images
-sim_report_words <- function(settings, results) {
-  file <- tempfile(fileext = ".html")
-  on.exit(unlink(file), add = TRUE)
-  write_simulation_report(file, settings, results)
-  html <- paste(readLines(file, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-  gsub("data:image/png;base64,[A-Za-z0-9+/=]+", "", html)
-}
-
 compare_entry_of <- function(id, settings, data = do.call(simulate_function, settings)) {
   sim_tab_compare_entry(list(id = id, settings = settings, data = data, finished = Sys.time()))
 }
@@ -83,7 +74,7 @@ test_that("undefined (NaN) totals are counted and reported, not dropped silently
   #the claim counts of every simulation are defined, so the frequency uses them all
   expect_equal(sm$frequency$mean, mean(results$claim_counts))
 
-  words <- sim_report_words(settings, results)
+  words <- simulation_report_words(settings, results)
   fmt <- function(x) formatC(x, format = "d", big.mark = ",")
   expect_match(words, paste(fmt(n_nan), "of 1,000 simulations had undefined (NaN) totals"), fixed = TRUE)
   expect_match(words, paste(fmt(n_nan), "simulations had undefined (NaN) totals and are left out of the charts"), fixed = TRUE)
@@ -114,14 +105,14 @@ test_that("totals of both +Inf and -Inf with a structure give a report and a com
   sm <- summarise_simulation(exclude, results)
   expect_true(is.na(sm$gross$table$Gross[2]))
   expect_true(is.nan(sm$stats$mean))
-  expect_match(sim_report_words(exclude, results), "Gross, ceded and net", fixed = TRUE)
+  expect_match(simulation_report_words(exclude, results), "Gross, ceded and net", fixed = TRUE)
   expect_true(is.nan(compare_entry_of(1, exclude, results)$metrics$mean))
   #every other mix of finite, infinite and undefined totals, with and without the structure
   for (settings in list(base_settings(), exclude)) {
     for (mix in list(c(1:200, rep(-Inf, 100)), c(1:200, rep(Inf, 100), rep(-Inf, 100)),
                      c(rep(Inf, 100), rep(-Inf, 100)), c(1:200, rep(NaN, 100), rep(Inf, 100)))) {
       data <- data.frame(claim_counts = 1L, total_claims = mix, gross_claims = mix)
-      expect_no_error(sim_report_words(settings, data))
+      expect_no_error(simulation_report_words(settings, data))
       expect_no_error(compare_entry_of(1, settings, data))
     }
   }
@@ -133,7 +124,7 @@ test_that("totals of both +Inf and -Inf with a structure give a report and a com
   data <- do.call(simulate_function, app)
   expect_true(any(data$total_claims == Inf, na.rm = TRUE) && any(data$total_claims == -Inf, na.rm = TRUE))
   expect_true(anyNA(data$total_claims))
-  words <- sim_report_words(app, data)
+  words <- simulation_report_words(app, data)
   expect_match(words, "the claims overflowed to both +Inf and -Inf, whose sum is undefined", fixed = TRUE)
   expect_match(words, "or undefined (shown as a dash) where they add +Inf to -Inf, as the mean does", fixed = TRUE)
   expect_no_error(compare_entry_of(2, app, data))
@@ -143,30 +134,30 @@ test_that("the report explains undefined totals by their cause", {
   plain <- base_settings()
   totals <- c(1:200, NaN, NaN, NaN)
   #claims of +Inf and -Inf in one simulation: its gross total is undefined too
-  claims_words <- sim_report_words(plain, data.frame(claim_counts = 1L, total_claims = totals, gross_claims = totals))
+  claims_words <- simulation_report_words(plain, data.frame(claim_counts = 1L, total_claims = totals, gross_claims = totals))
   expect_match(claims_words, paste("3 of 203 simulations had undefined (NaN) totals: the claims overflowed to both",
                                    "+Inf and -Inf, whose sum is undefined. They are left out"), fixed = TRUE)
   expect_false(grepl("infinite limit", claims_words, fixed = TRUE))
   #a run without layers gives only the totals, which are its gross totals
-  expect_match(sim_report_words(plain, totals), "NaN) totals: the claims overflowed to both +Inf and -Inf", fixed = TRUE)
+  expect_match(simulation_report_words(plain, totals), "NaN) totals: the claims overflowed to both +Inf and -Inf", fixed = TRUE)
 
   #a structure turned infinite gross totals into infinity minus infinity
   exclude <- base_settings(reinsuranceStructureEEL = "Exclude Layer", reinsurance_structure_eel_deductible_amount = 1000,
                            reinsurance_structure_eel_limit_amount = Inf)
-  structure_words <- sim_report_words(exclude, data.frame(claim_counts = 1L, total_claims = totals,
+  structure_words <- simulation_report_words(exclude, data.frame(claim_counts = 1L, total_claims = totals,
                                                           gross_claims = c(1:200, Inf, Inf, Inf)))
   expect_match(structure_words, paste("3 of 203 simulations had undefined (NaN) totals: an infinite amount met a layer",
                                       "with an infinite deductible or an excluded layer with an infinite limit"), fixed = TRUE)
   expect_false(grepl("overflowed", structure_words, fixed = TRUE))
   #both causes, counted apart
-  both <- sim_report_words(exclude, data.frame(claim_counts = 1L, total_claims = totals, gross_claims = c(1:200, NaN, Inf, Inf)))
+  both <- simulation_report_words(exclude, data.frame(claim_counts = 1L, total_claims = totals, gross_claims = c(1:200, NaN, Inf, Inf)))
   expect_match(both, paste("In 1 of them the claims overflowed to both +Inf and -Inf, whose sum is undefined; in 2",
                            "an infinite amount met a layer"), fixed = TRUE)
   #without the gross totals the cause for a run with layers is not known, so both are given
-  expect_match(sim_report_words(exclude, totals), "for example because claims overflowed to both +Inf and -Inf", fixed = TRUE)
+  expect_match(simulation_report_words(exclude, totals), "for example because claims overflowed to both +Inf and -Inf", fixed = TRUE)
 
   #one undefined total is counted in the singular
-  one <- sim_report_words(plain, c(1:200, NaN))
+  one <- simulation_report_words(plain, c(1:200, NaN))
   expect_match(one, "1 of 201 simulations had an undefined (NaN) total: the claims overflowed", fixed = TRUE)
   expect_match(one, "It is left out of every figure and chart in this report, which describe the other 200 simulations.",
                fixed = TRUE)
@@ -174,13 +165,13 @@ test_that("the report explains undefined totals by their cause", {
 })
 
 test_that("the report counts one simulation in the singular", {
-  one <- sim_report_words(base_settings(numOfSimulations = 1), 250)
+  one <- simulation_report_words(base_settings(numOfSimulations = 1), 250)
   expect_false(grepl("\\b1 simulations\\b", one))
   expect_match(one, "<div class=\"kpi-note\">1 simulation</div>", fixed = TRUE)
-  expect_match(sim_report_words(base_settings(), c(1:200, NaN)), "<div class=\"kpi-note\">200 of 201 simulations</div>",
+  expect_match(simulation_report_words(base_settings(), c(1:200, NaN)), "<div class=\"kpi-note\">200 of 201 simulations</div>",
                fixed = TRUE)
   #one infinite total
-  infinite <- sim_report_words(base_settings(), c(1:99, Inf))
+  infinite <- simulation_report_words(base_settings(), c(1:99, Inf))
   expect_match(infinite, "1 of 100 simulations had an infinite total, so the figures that include it are infinite.",
                fixed = TRUE)
   expect_match(infinite, "1 simulation (1.0%) had an infinite total and is left out of the charts.", fixed = TRUE)
@@ -464,13 +455,13 @@ test_that("count axes have whole-number ticks and single values are drawn in the
 
 test_that("reports of one simulation or of equal totals are built", {
   one <- base_settings(numOfSimulations = 1)
-  words <- sim_report_words(one, do.call(simulate_function, one))
+  words <- simulation_report_words(one, do.call(simulate_function, one))
   expect_match(words, "TVaR 99.5% is the average of only 1 simulation", fixed = TRUE)
   equal <- base_settings(numOfSimulations = 300, freqDistr = "Fixed_number_of_Counts", freq_params = 2,
                          sevDistr = "Fixed_Severity", sev_params = 100)
   results <- do.call(simulate_function, equal)
   expect_true(all(results$total_claims == 200))
-  expect_match(sim_report_words(equal, results), "Key results", fixed = TRUE)
+  expect_match(simulation_report_words(equal, results), "Key results", fixed = TRUE)
 })
 
 test_that("the 95% range for the mean does not go below zero for totals that cannot be negative", {
@@ -484,7 +475,7 @@ test_that("the 95% range for the mean does not go below zero for totals that can
   #totals that can be negative keep the plain normal approximation
   negative <- summarise_simulation(base_settings(), c(-1000, 0, 0, 0, 1000))
   expect_equal(negative$stats$mean_ci, c(-1, 1) * 1.96 * negative$stats$se)
-  expect_match(sim_report_words(pareto, do.call(simulate_function, pareto)), "normal approximation", fixed = TRUE)
+  expect_match(simulation_report_words(pareto, do.call(simulate_function, pareto)), "normal approximation", fixed = TRUE)
 })
 
 # ---------------------------------------------------------------- documented figures
@@ -525,7 +516,7 @@ test_that("the tail counts and TVaR follow their documented definitions", {
   expect_equal(sum(zeros$totals >= zeros$stats$var995), zeros$stats$beyond_var995)
 
   settings <- base_settings(numOfSimulations = 1000)
-  words <- sim_report_words(settings, do.call(simulate_function, settings))
+  words <- simulation_report_words(settings, do.call(simulate_function, settings))
   expect_match(words, "Simulations at or beyond VaR 99.5%", fixed = TRUE)
   expect_false(grepl("Simulations beyond VaR", words, fixed = TRUE))
   expect_match(words, "Average of the worst 0.5%", fixed = TRUE)

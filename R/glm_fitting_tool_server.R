@@ -13,12 +13,8 @@
 #' @import shiny
 GLMFittingToolServer <- function(input, output, session) {
 
-  # the chart is drawn in the colours of the theme the page reports
-  dark <- netsimr_dark(input)
-
   # the tabs, each a function of its own (below), in the order of what they use of each other
-  tool <- list(dark = dark)
-  tool <- c(tool, glm_server_data(input, output, session, tool))
+  tool <- glm_server_data(input, output, session, list())
   tool <- c(tool, glm_server_columns(input, output, session, tool))
   tool <- c(tool, glm_server_model(input, output, session, tool))
   tool <- c(tool, glm_server_stored(input, output, session, tool))
@@ -677,7 +673,6 @@ glm_server_downloads <- function(input, output, session, tool) {
 # The visualisation tab of the GLM fitting tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 glm_server_charts <- function(input, output, session, tool) {
-  dark <- tool$dark
   fit_result <- tool$fit_result
   fitted_model <- tool$fitted_model
   has_holdout <- tool$has_holdout
@@ -771,9 +766,8 @@ glm_server_charts <- function(input, output, session, tool) {
   })
 
   # actual and predicted on the left axis, and the exposure (or weight, or rows) of each band
-  # as bars on a secondary axis on the right; redrawn in the other theme's colours when it changes,
-  # and when the chart is resized, so that the legend is laid out for the new width
-  output$fitness_plot <- netsimr_render_plot({
+  # as bars on a secondary axis on the right
+  output$fitness_plot <- netsimr_chart(function(dark) {
     validate(need(input$execute_visualization, "Choose a variable and click Draw chart."))
     plot_data <- fitness_data()
     labels <- fitness_labels()
@@ -782,9 +776,9 @@ glm_server_charts <- function(input, output, session, tool) {
       bars = list(name = labels$bars, values = plot_data$exposure, colour = "band_bar", y2 = labels$bars),
       lines = list(list(name = "Actual", values = plot_data$actual, colour = "empirical"),
                    list(name = "Predicted", values = plot_data$predicted, colour = netsimr_palette[2])),
-      x_title = labels$x, y_title = labels$y, dark = dark()
+      x_title = labels$x, y_title = labels$y, dark = dark
     )
-  }, bg = "transparent", res = 96, alt = function() {
+  }, alt = function() {
     labels <- tryCatch(fitness_labels(), error = function(e) NULL)
     if (is.null(labels)) return("Actual and predicted chart")
     paste0("Actual and predicted by band of ", labels$x, ". Left axis: ", labels$y, ". Bars on the right axis: ", labels$bars, ".")
@@ -808,7 +802,6 @@ glm_server_charts <- function(input, output, session, tool) {
 # The validation tab of the GLM fitting tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 glm_server_validation <- function(input, output, session, tool) {
-  dark <- tool$dark
   fit_result <- tool$fit_result
   has_holdout <- tool$has_holdout
   imported <- tool$imported
@@ -903,7 +896,7 @@ glm_server_validation <- function(input, output, session, tool) {
     table
   })
 
-  output$lift_plot <- netsimr_render_plot({
+  output$lift_plot <- netsimr_chart(function(dark) {
     v <- validation_rows()
     table <- lift_table()
     netsimr_category_chart(
@@ -912,9 +905,9 @@ glm_server_validation <- function(input, output, session, tool) {
       lines = list(list(name = "Actual", values = table$actual, colour = "empirical"),
                    list(name = "Predicted", values = table$predicted, colour = netsimr_palette[2])),
       x_title = paste0("Band of predicted rate, lowest to highest (", validation_label(validation_set()$used), ")"),
-      y_title = validation_y_title(v), dark = dark()
+      y_title = validation_y_title(v), dark = dark
     )
-  }, bg = "transparent", res = 96, alt = "Lift chart: actual and predicted per band of the predicted rate")
+  }, alt = "Lift chart: actual and predicted per band of the predicted rate")
 
   output$lift_note <- renderUI({
     tagList(
@@ -925,7 +918,7 @@ glm_server_validation <- function(input, output, session, tool) {
     )
   })
 
-  output$lorenz_plot <- netsimr_render_plot({
+  output$lorenz_plot <- netsimr_chart(function(dark) {
     v <- validation_rows()
     r <- validation_set()$rows
     curve <- glm_gini_curve(v$actual[r], v$predicted[r], v$exposure[r], v$weight[r])
@@ -935,9 +928,9 @@ glm_server_validation <- function(input, output, session, tool) {
       list(list(x = curve$x, y = curve$y, name = paste0("Model (Gini ", netsimr_fmt(curve$gini, 3), ")"), colour = netsimr_palette[2]),
            list(x = c(0, 1), y = c(0, 1), name = "No better than chance", colour = "muted", lwd = 1.4)),
       x_title = paste0("Share of exposure, lowest predicted rate first (", validation_label(validation_set()$used), ")"),
-      y_title = paste("Share of", v$result$spec$response), dark = dark(), ylim = c(0, 1)
+      y_title = paste("Share of", v$result$spec$response), dark = dark, ylim = c(0, 1), x_percent = TRUE, y_percent = TRUE
     )
-  }, bg = "transparent", res = 96, alt = "Lorenz curve of the model's predictions, with its Gini coefficient")
+  }, alt = "Lorenz curve of the model's predictions, with its Gini coefficient")
 
   # the stored model to compare with, fitted again to the same rows
   double_lift <- reactive({
@@ -961,7 +954,7 @@ glm_server_validation <- function(input, output, session, tool) {
     list(table = table, name = paste("Model", choice))
   })
 
-  output$double_lift_plot <- netsimr_render_plot({
+  output$double_lift_plot <- netsimr_chart(function(dark) {
     v <- validation_rows()
     d <- double_lift()
     table <- d$table
@@ -972,9 +965,9 @@ glm_server_validation <- function(input, output, session, tool) {
                    list(name = "This model", values = table$predicted, colour = netsimr_palette[2]),
                    list(name = d$name, values = table$other, colour = netsimr_palette[1])),
       x_title = paste0("Band of the ratio to ", d$name, " (", validation_label(validation_set()$used), ")"),
-      y_title = validation_y_title(v), dark = dark()
+      y_title = validation_y_title(v), dark = dark
     )
-  }, bg = "transparent", res = 96, alt = "Double lift chart: actual and both models' predictions per band of their ratio")
+  }, alt = "Double lift chart: actual and both models' predictions per band of their ratio")
 
   output$double_lift_note <- renderUI({
     tagList(
@@ -994,7 +987,6 @@ glm_server_validation <- function(input, output, session, tool) {
 # The rates and scoring tab of the GLM fitting tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 glm_server_rates <- function(input, output, session, tool) {
-  dark <- tool$dark
   downloadable_model <- tool$downloadable_model
   fit_result <- tool$fit_result
   fitted_model <- tool$fitted_model
@@ -1088,10 +1080,10 @@ glm_server_rates <- function(input, output, session, tool) {
                    class = "dft-table-scroll")
   })
 
-  output$rate_plot <- netsimr_render_plot({
+  output$rate_plot <- netsimr_chart(function(dark) {
     chosen <- chosen_rate_factor()
-    glm_rate_chart(chosen$table, chosen$rates, dark())
-  }, bg = "transparent", res = 96, alt = "The relativity of each value of the chosen rating factor")
+    glm_rate_chart(chosen$table, chosen$rates, dark)
+  }, alt = "The relativity of each value of the chosen rating factor")
 
   output$download_rate_table <- downloadHandler(
     filename = function() "glm_rate_table.csv",
@@ -1193,7 +1185,6 @@ glm_server_rates <- function(input, output, session, tool) {
 # The variable selection tab of the GLM fitting tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 glm_server_selection <- function(input, output, session, tool) {
-  dark <- tool$dark
   fit_result <- tool$fit_result
   has_holdout <- tool$has_holdout
   hold_spec_input <- tool$hold_spec_input
@@ -1230,7 +1221,7 @@ glm_server_selection <- function(input, output, session, tool) {
   })
 
   # the cross-validated deviance of a penalised fit along its penalties
-  output$selection_plot <- netsimr_render_plot({
+  output$selection_plot <- netsimr_chart(function(dark) {
     s <- selection()
     req(identical(s$kind, "penalised"))
     path <- s$path
@@ -1238,10 +1229,10 @@ glm_server_selection <- function(input, output, session, tool) {
       list(list(x = path$log_lambda, y = path$cv_deviance, name = "Cross-validated deviance", colour = netsimr_palette[2]),
            list(x = path$log_lambda, y = path$upper, name = "One standard error", colour = "muted", lwd = 1),
            list(x = path$log_lambda, y = path$lower, name = "One standard error", colour = "muted", lwd = 1)),
-      x_title = "log(lambda), the penalty: weaker to the left", y_title = "Deviance per row", dark = dark(),
+      x_title = "log(lambda), the penalty: weaker to the left", y_title = "Deviance per row", dark = dark,
       ylim = range(c(path$lower, path$upper), finite = TRUE), vlines = log(unname(s$lambda))
     )
-  }, bg = "transparent", res = 96, alt = "Cross-validated deviance of the penalised fit by the size of its penalty")
+  }, alt = "Cross-validated deviance of the penalised fit by the size of its penalty")
 
   output$selection_result <- renderUI({
     s <- selection()
@@ -1282,7 +1273,7 @@ glm_server_selection <- function(input, output, session, tool) {
     tagList(
       netsimr_html_table(c("Penalty", "lambda", "Terms", "CV deviance per row", if (with_test) "Test deviance per row"), rows,
                      align = c("left", "right", "right", "right", "right")),
-      netsimr_plot_output("selection_plot", height = "320px"),
+      netsimr_plot_output("selection_plot", height = 320),
       div(class = "sim-section-label mt-2", "Suggested terms (within one standard error)"),
       div(class = "glm-slot-formula", s$terms),
       if (length(s$dropped) > 0) div(class = "sim-muted", paste("Dropped:", paste(s$dropped, collapse = ", "))),

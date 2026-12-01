@@ -58,13 +58,6 @@ test_that("a numeric vector of totals is accepted", {
   expect_false(has_section(html, "frequency"))
 })
 
-#the report's text without its scripts (whose code says isNaN) and any embedded images, whose
-#base64 could contain any letters
-report_words <- function(html) {
-  html <- gsub("(?s)<script[^>]*>.*?</script>", "", html, perl = TRUE)
-  gsub("data:image/png;base64,[A-Za-z0-9+/=]+", "", html)
-}
-
 test_that("infinite totals are left out of the charts with a note, and the tables show them", {
   #a Pareto alpha this small passes the checks, but half of the totals overflow to Inf;
   #the report used to fail with "need finite 'ylim' values"
@@ -165,8 +158,7 @@ test_that("the report shows the largest single claim (OEP) beside the period tot
   expect_match(html, paste0(">", formatC(round(oep_99), format = "d", big.mark = ","), "<"), fixed = TRUE)
   #without the column, nothing about OEP
   plain <- report_text(layered_settings(numOfSimulations = 3000), do.call(simulate_function, layered_settings(numOfSimulations = 3000)))
-  #(the visible text: the charts are embedded as base64, where any three letters can occur)
-  expect_false(grepl("(OEP)", gsub("<[^>]+>", " ", plain), fixed = TRUE))
+  expect_false(grepl("(OEP)", gsub("<[^>]+>", " ", report_words(plain)), fixed = TRUE))
 })
 
 test_that("the report says how a run was processed", {

@@ -85,7 +85,7 @@ test_that("the GLM tool's model download holds no password or session, and its s
   app_goto(app, "validation")
   app$wait_for_js("(document.getElementById('validation_stats') || {innerText: ''}).innerText.includes('1,600 / 400')",
                   timeout = 60 * 1000)
-  app$wait_for_js("!!document.querySelector('#lift_plot img')", timeout = 60 * 1000)
+  app_wait_for_chart(app, "lift_plot")
 
   expect_app_logs_clean(app)
 })

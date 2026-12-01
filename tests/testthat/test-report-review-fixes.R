@@ -2,15 +2,6 @@
 #the decimals of the headline figures, small parameters, the seed, the axis titles, the
 #"truncated at zero" description and the curve of a run of 20 simulations
 
-#the text of a report without its embedded images
-review_report_words <- function(settings, results = do.call(simulate_function, settings)) {
-  file <- tempfile(fileext = ".html")
-  on.exit(unlink(file), add = TRUE)
-  write_simulation_report(file, settings, results)
-  html <- paste(readLines(file, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-  gsub("data:image/png;base64,[A-Za-z0-9+/=]+", "", html)
-}
-
 #the first match of a pattern's capture group ("" when there is none)
 first_capture <- function(text, pattern) {
   match <- regmatches(text, regexec(pattern, text))[[1]]
@@ -63,7 +54,7 @@ test_that("the histogram leaves out only the zero totals, not the negative ones"
   expect_true(shown$zeros_dropped)
   expect_equal(sum(shown$values < 0), n_negative)
   expect_false(any(shown$values == 0))
-  words <- review_report_words(settings, results)
+  words <- simulation_report_words(settings, results)
   expect_match(words, "72.6% of simulations had zero total claims and are left out of this chart", fixed = TRUE)
   expect_lt(report_number(report_cell(words, "Minimum")), 0)
 })
@@ -80,7 +71,7 @@ test_that("the headline figures of a rarely hit layer agree with the statistics 
   results <- do.call(simulate_function, settings)
   expect_lt(max(results$total_claims), 1000)
   expect_gt(max(results$gross_claims), 1000)
-  words <- review_report_words(settings, results)
+  words <- simulation_report_words(settings, results)
 
   expect_identical(report_tile(words, "Mean"), "1.90")
   expect_identical(report_tile(words, "Median"), "0.00")
@@ -103,7 +94,7 @@ test_that("the headline figures of a rarely hit layer agree with the statistics 
 
   #totals in the thousands: the tiles show whole numbers, the statistics two decimals, and
   #they agree to the rounding
-  words <- review_report_words(base_settings(numOfSimulations = 1000))
+  words <- simulation_report_words(base_settings(numOfSimulations = 1000))
   for (metric in c("Mean", "Median", "Standard deviation", "Maximum")) {
     tile <- report_tile(words, metric)
     expect_match(tile, "^[0-9,]+$", label = metric)
@@ -116,7 +107,7 @@ test_that("the headline figures of a rarely hit layer agree with the statistics 
 test_that("small distribution parameters and large seeds are shown in full", {
   #an Exponential rate of 1e-5 (a mean claim of 100,000) used to show as "Rate = 0"
   settings <- base_settings(numOfSimulations = 200, sevDistr = "Exponential", sev_params = 1e-5, seedValue = 100000)
-  words <- review_report_words(settings)
+  words <- simulation_report_words(settings)
   expect_match(words, paste0("Rate", intToUtf8(160), "=", intToUtf8(160), "0.00001<"), fixed = TRUE)
   expect_match(words, paste0("lambda (mean claims)", intToUtf8(160), "=", intToUtf8(160), "3<"), fixed = TRUE)
   description <- sim_tab_describe_settings(settings)
@@ -128,7 +119,7 @@ test_that("small distribution parameters and large seeds are shown in full", {
   #the seed used to be shown in scientific notation ("Fixed at 1e+05")
   expect_match(words, "<dt>Seed</dt>\\s*<dd>Fixed at 100,000</dd>")
   expect_match(description, "seed 100,000", fixed = TRUE)
-  expect_match(review_report_words(base_settings(numOfSimulations = 200, seedSetBinary = FALSE)), "Random")
+  expect_match(simulation_report_words(base_settings(numOfSimulations = 200, seedSetBinary = FALSE)), "Random")
 })
 
 test_that("the Compare description says when a Normal severity is truncated at zero", {

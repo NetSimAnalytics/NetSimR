@@ -26,13 +26,29 @@ netsimr_fmt_count <- function(x) {
   if (is.finite(x) && abs(x) < 1e15) formatC(x, format = "f", digits = 0, big.mark = ",") else netsimr_fmt(x)
 }
 
-# Formats amounts in full with thousands separators, ratios with three decimals and
-# shares as percentages; a dash for a missing value.
-netsimr_amount <- function(x) {
+# Formats amounts (claims, premiums, reserves, capital) with thousands separators, as whole
+# amounts unless they are small: the amounts of `scale` (by default `x` itself, so a column is
+# written alike) set the decimals, none for whole numbers or from 1,000 up, otherwise those of
+# display_digits() (two from 0.1, more below, so amounts in millions do not show as zero). A
+# dash for a missing or infinite value; from 1e15 up in scientific notation.
+netsimr_amount <- function(x, scale = x) {
   out <- rep(netsimr_dash, length(x))
   ok <- is.finite(x)
-  out[ok] <- formatC(round(x[ok]), format = "f", digits = 0, big.mark = ",")
+  huge <- ok & abs(x) >= 1e15
+  digits <- netsimr_amount_digits(scale)
+  plain <- ok & !huge
+  # adding zero writes -0 as 0
+  out[plain] <- formatC(round(x[plain], digits) + 0, format = "f", digits = digits, big.mark = ",")
+  out[huge] <- formatC(x[huge], format = "e", digits = 3)
   out
+}
+
+# The decimals of amounts written like `scale` (see netsimr_amount()).
+netsimr_amount_digits <- function(scale) {
+  scale <- suppressWarnings(as.numeric(scale))
+  scale <- scale[is.finite(scale)]
+  if (length(scale) == 0 || all(scale == round(scale))) return(0)
+  display_digits(scale)
 }
 
 netsimr_percent <- function(x, digits = 1) {

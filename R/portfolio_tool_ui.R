@@ -32,7 +32,6 @@ portfolio_tool_UI <- function(request) {
     header = tagList(
       netsimr_tool_head("netsimr-portfolio-theme", netsimr_css(c("tools", "analysis", "portfolio"))),
       #tells the server which theme is showing, so the charts are drawn in matching colours
-      tags$script(HTML(netsimr_theme_input_js("app_theme"))),
       netsimr_busy_indicators("#86efac", "#15803d")
     ),
 
@@ -241,7 +240,7 @@ portfolio_tool_UI <- function(request) {
                            div(class = "param-grid-2 mt-2",
                                selectInput("rank_x", "Line across", choices = NULL, selectize = FALSE),
                                selectInput("rank_y", "Line up", choices = NULL, selectize = FALSE)),
-                           netsimr_plot_output("rank_plot", height = "480px"),
+                           netsimr_plot_output("rank_plot", height = 480),
                            p(class = "dft-table-note",
                              "Each point is a simulated year, at the ranks of the two lines' losses. The square at the top",
                              "right holds the years in the worst 5% of both."))

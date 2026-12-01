@@ -71,7 +71,6 @@ distribution_fitting_tool_UI <- function(request) {
     header = tagList(
       netsimr_tool_head("netsimr-distribution-fitting-theme", netsimr_css(c("tools", "analysis"))),
       #tells the server which theme is showing, so the charts are drawn in matching colours
-      tags$script(HTML(netsimr_theme_input_js("app_theme"))),
       netsimr_busy_indicators("#a78bfa", "#7c3aed")
     ),
 

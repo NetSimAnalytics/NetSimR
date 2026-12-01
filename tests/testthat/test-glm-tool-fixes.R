@@ -498,23 +498,18 @@ test_that("GLM fitting tool chooses a response and a chart variable that suit th
   })
 })
 
-test_that("GLM fitting tool draws its chart with the tools' plot device and redraws it on resize", {
+test_that("GLM fitting tool sends its chart to the page, with both themes' colours", {
   skip_server_on_cran()
-  expect_false(any(grepl("(^|[^_[:alnum:]])renderPlot\\(", deparse(GLMFittingToolServer))))
   d <- glm_claims_data(300)
   shiny::testServer(GLMFittingToolServer, {
     session$setInputs(data_source = "CSV File", csv_file = list(datapath = glm_write_csv(d), name = "claims.csv"), submit = 1)
     session$setInputs(response_variable = "claim_count", glm_distribution = "poisson", link_function = "log",
                       offset = "None", weights = "None", formula = "age", fit_model = 1)
-    session$setInputs(visualize_variable = "region", number_of_bands_input = 10, execute_visualization = 1,
-                      .clientdata_output_fitness_plot_width = 900, .clientdata_output_fitness_plot_height = 520)
-    wide <- output$fitness_plot
-    expect_match(wide$src, "^data:image/png;base64,")
-    expect_match(wide$alt, "region")
-    session$setInputs(app_theme = "dark", .clientdata_output_fitness_plot_width = 400)
-    narrow <- output$fitness_plot
-    expect_match(narrow$src, "^data:image/png;base64,")
-    expect_false(identical(narrow$src, wide$src))
+    session$setInputs(visualize_variable = "region", number_of_bands_input = 10, execute_visualization = 1)
+    spec <- expect_chart(output$fitness_plot, alt = "region")
+    #the page draws it at its width and in its theme: the bars have a colour for each theme
+    expect_named(spec$layers[[1]]$color, c("l", "d"))
+    expect_identical(spec$xcats[[1]], as.character(fitness_data()$band[1]))
   })
 })
 

@@ -155,7 +155,7 @@ xlp_pareto_chart <- function(losses, threshold, alpha, dark = FALSE) {
          colour = xlp_chart_colours(dark)$accent)
   )
   netsimr_line_chart(series, "Loss in the money of the rating year", "Share of large losses above", dark, x_log = TRUE,
-                 ylim = c(0, 1.02))
+                 ylim = c(0, 1.02), y_percent = TRUE)
 }
 
 # The exposure curve of the property rating: the share of the expected loss below a
@@ -167,7 +167,7 @@ xlp_property_curve_chart <- function(curve, dark = FALSE) {
     list(name = "Total losses only", x = x, y = x, colour = "muted", lwd = 1.5)
   )
   netsimr_line_chart(series, "Deductible as a share of the sum insured", "Share of the expected loss below it", dark,
-                 ylim = c(0, 1.02))
+                 ylim = c(0, 1.02), x_percent = TRUE, y_percent = TRUE)
 }
 
 # The limited expected value of the casualty claim size distribution, with the layer.

@@ -17,15 +17,10 @@ reinsurance_pricing_tool_Server <- function(input, output, session) {
   # a single number from an input, NA when it is empty or not a number
   number <- function(x) if (length(x) == 1 && is.numeric(x)) as.numeric(x) else NA_real_
 
-  # the charts are drawn in the colours of the theme the page reports
-  dark <- netsimr_dark(input)
-  # each chart is drawn for a theme: on the page in the colours of the theme showing, and in
-  # the report in both
-  charts <- new.env(parent = emptyenv())
-  add_chart <- function(id, draw, alt) {
-    charts[[id]] <- list(draw = draw, alt = alt)
-    output[[id]] <- netsimr_chart(function() draw(isTRUE(dark())), alt)
-  }
+  # each chart is drawn for a theme (netsimr_chart()), on the page and in the report
+  chart_set <- netsimr_chart_set(output)
+  charts <- chart_set$charts
+  add_chart <- chart_set$add
 
   # the value of an expression with its warnings, or an error; `netsimr_checked()` shows the
   # error in place of the outputs that use it
@@ -54,7 +49,7 @@ reinsurance_pricing_tool_Server <- function(input, output, session) {
   own_updates <- netsimr_own_updates()
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
-  tool <- list(number = number, dark = dark, charts = charts, add_chart = add_chart, attempt = attempt,
+  tool <- list(number = number, charts = charts, add_chart = add_chart, attempt = attempt,
                loaded = loaded, loaded_by_year = loaded_by_year, own_updates = own_updates)
   tool <- c(tool, xlp_server_layer(input, output, session, tool))
   tool <- c(tool, xlp_server_experience(input, output, session, tool))
@@ -318,8 +313,8 @@ xlp_server_experience <- function(input, output, session, tool) {
     b <- bc()
     y <- b$by_year
     rows <- lapply(seq_len(nrow(y)), function(i) {
-      list(as.character(y$year[i]), format(y$losses[i]), format(y$layer_count[i]), netsimr_amount(y$layer_losses[i]),
-           netsimr_amount(y$aggregate_losses[i]), netsimr_amount(y$onlevel_premium[i]), netsimr_percent(y$burning_cost[i], 2))
+      list(as.character(y$year[i]), format(y$losses[i]), format(y$layer_count[i]), netsimr_amount(y$layer_losses[i], scale = y$layer_losses),
+           netsimr_amount(y$aggregate_losses[i], scale = y$aggregate_losses), netsimr_amount(y$onlevel_premium[i], scale = y$onlevel_premium), netsimr_percent(y$burning_cost[i], 2))
     })
     used <- y[y$included, ]
     total <- list("Total", format(sum(used$losses)), format(sum(used$layer_count)), netsimr_amount(sum(used$layer_losses)),
@@ -538,11 +533,11 @@ xlp_server_exposure <- function(input, output, session, tool) {
     # the loss ratio has a column only when the bands' differ
     one_ratio <- length(unique(bands$loss_ratio)) == 1
     rows <- lapply(seq_len(nrow(bands)), function(i) {
-      c(list(label[i], netsimr_amount(size[i]), netsimr_amount(bands$premium[i])),
+      c(list(label[i], netsimr_amount(size[i], scale = size), netsimr_amount(bands$premium[i], scale = bands$premium)),
         if (!one_ratio) list(netsimr_percent(bands$loss_ratio[i])),
-        list(netsimr_amount(bands$expected_loss[i])),
+        list(netsimr_amount(bands$expected_loss[i], scale = bands$expected_loss)),
         if (property) list(paste(netsimr_percent(bands$deductible_share[i], 0), "to", netsimr_percent(bands$exhaustion_share[i], 0))),
-        list(netsimr_percent(bands$layer_share[i], 2), netsimr_amount(bands$layer_loss[i])))
+        list(netsimr_percent(bands$layer_share[i], 2), netsimr_amount(bands$layer_loss[i], scale = bands$layer_loss)))
     })
     total <- c(list("Total", "", netsimr_amount(e$subject_premium)),
                if (!one_ratio) list(netsimr_percent(e$ground_up_loss / e$subject_premium)),
@@ -728,8 +723,8 @@ xlp_server_pricing <- function(input, output, session, tool) {
 
   pricing_rows <- function(p, full = TRUE) {
     lapply(seq_len(nrow(p)), function(i) {
-      cells <- list(p$method[i], netsimr_percent(p$rate[i], 2), netsimr_amount(p$expected_loss[i]))
-      if (full) cells <- c(cells, list(netsimr_amount(p$upfront_premium[i]), netsimr_amount(p$reinstatement_premium[i])))
+      cells <- list(p$method[i], netsimr_percent(p$rate[i], 2), netsimr_amount(p$expected_loss[i], scale = p$expected_loss))
+      if (full) cells <- c(cells, list(netsimr_amount(p$upfront_premium[i], scale = p$upfront_premium), netsimr_amount(p$reinstatement_premium[i], scale = p$reinstatement_premium)))
       c(cells, list(netsimr_percent(p$rate_on_line[i], 2)))
     })
   }
@@ -1088,9 +1083,9 @@ xlp_server_programmes <- function(input, output, session, tool) {
     cmp <- current_programmes()
     s <- cmp$summary
     rows <- lapply(seq_len(nrow(s)), function(i) {
-      list(s$programme[i], netsimr_amount(s$expected_ceded[i]), netsimr_amount(s$reinsurance_premium[i]), netsimr_amount(s$margin[i]),
-           netsimr_amount(s$mean_result[i]), netsimr_percent(s$p_loss[i]), netsimr_amount(s$capital[i]), netsimr_amount(s$capital_relief[i]),
-           netsimr_amount(s$value[i]))
+      list(s$programme[i], netsimr_amount(s$expected_ceded[i], scale = s$expected_ceded), netsimr_amount(s$reinsurance_premium[i], scale = s$reinsurance_premium), netsimr_amount(s$margin[i], scale = s$margin),
+           netsimr_amount(s$mean_result[i], scale = s$mean_result), netsimr_percent(s$p_loss[i]), netsimr_amount(s$capital[i], scale = s$capital), netsimr_amount(s$capital_relief[i], scale = s$capital_relief),
+           netsimr_amount(s$value[i], scale = s$value))
     })
     list(header = c("Programme", "Expected ceded", "Reinsurance premium", "Margin", "Mean result", "Loss-making years", "Capital",
                     "Capital relief", "Value"), rows = rows, stack = TRUE,

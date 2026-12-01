@@ -5,13 +5,30 @@
 # The pieces every tool's server builds the same way: the theme its page shows, its chart
 # outputs, results that stop with a message, and a data file read with the options of its page.
 
-# Whether the page shows its dark theme, as netsimr_theme_input_js() reports it (input$app_theme):
-# the charts are drawn in the colours of that theme, and redrawn when it changes.
-netsimr_dark <- function(input) reactive(identical(input$app_theme, "dark"))
+# A chart output of a tool (netsimr_plot_output()): `draw(dark)` returns the chart
+# (netsimr_chart_model()) in the colours of a theme, as for the reports, and the page draws it
+# (R/chart_output.R) in the colours of the theme it shows, at its width, with the values under
+# the pointer. `alt` describes it for screen readers: a string, or a function that returns one.
+netsimr_chart <- function(draw, alt) {
+  netsimr_render_chart({
+    spec <- netsimr_chart_spec_of(draw)
+    spec$alt <- if (is.function(alt)) alt() else alt
+    spec
+  })
+}
 
-# A chart output: `draw()` draws the chart, on a transparent background so that it sits on the
-# card of either theme.
-netsimr_chart <- function(draw, alt) netsimr_render_plot(draw(), bg = "transparent", res = 96, alt = alt)
+# The charts of a tool that its report draws too: `add(id, draw, alt)` puts the chart on the
+# page (netsimr_chart()), drawn by `page_draw` when the page needs more than `draw` (a message
+# until its analysis has run), and keeps it under `id` in `charts`, where the report finds it
+# (as netsimr_report_chart_rows() takes it, with a title and a note).
+netsimr_chart_set <- function(output) {
+  charts <- new.env(parent = emptyenv())
+  add <- function(id, draw, alt, page_draw = draw) {
+    charts[[id]] <- list(draw = draw, alt = alt)
+    output[[id]] <- netsimr_chart(page_draw, alt)
+  }
+  list(charts = charts, add = add)
+}
 
 # The value of an expression or, when it stops (or is an error), its message shown in place of
 # the outputs that use it.

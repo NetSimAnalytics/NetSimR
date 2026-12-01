@@ -136,3 +136,32 @@ test_that("the reports' charts are drawn by the page, from the charts of the too
   grDevices::dev.off()
   unlink(file)
 })
+
+test_that("an axis of shares shows percentages, on the axis and in the tooltip", {
+  chart <- function(dark) {
+    netsimr_line_chart(list(list(name = "Fit", x = c(0, 0.5, 1), y = c(0, 0.7, 1), colour = "muted")),
+                       "Empirical probability", "Fitted probability", dark, x_percent = TRUE, y_percent = TRUE)
+  }
+  spec <- netsimr_chart_spec(chart(FALSE), chart(TRUE))
+  expect_true(all(grepl("%$", unlist(spec$xticks$labels))))
+  expect_true(all(grepl("%$", unlist(spec$yticks$labels))))
+  expect_identical(spec$xfmt, list(type = "pct", digits = 1))
+  expect_identical(spec$yfmt, list(type = "pct", digits = 1))
+  #print() draws it too
+  expect_gt(drawn_size(chart(FALSE)), 1000)
+  #other axes are unchanged
+  plain <- netsimr_line_chart(list(list(name = "A", x = 1:3, y = 1:3, colour = "muted")), "x", "y")
+  expect_identical(netsimr_chart_spec(plain, plain)$xfmt, list(type = "num"))
+})
+
+test_that("an outlying link ratio sits at the edge of the axis instead of flattening the others", {
+  #RAA's 1982 ratio of 40.4 from period 1 to 2, among ratios under 9
+  cl <- chain_ladder(raa_triangle)
+  expect_gt(max(cl$link_ratios, na.rm = TRUE), 40)
+  chart <- rsv_link_ratio_chart(cl)
+  expect_lt(chart$ylim[2], 15)
+  edge <- Filter(function(l) l$type == "points" && isTRUE(l$edge), chart$layers)
+  expect_true(any(vapply(edge, function(l) any(l$values > 40), logical(1))))
+  #the factors stay on the axis
+  expect_true(all(cl$factors >= chart$ylim[1] & cl$factors <= chart$ylim[2]))
+})
