@@ -257,6 +257,12 @@ h3 {
   margin-top: 16px;
 }
 
+/* side by side, the cards start level: the space between stacked cards is the grid's gap */
+.two-col > .table-card,
+.two-col > .chart-card {
+  margin-top: 0;
+}
+
 .report-table {
   width: 100%;
   border-collapse: collapse;

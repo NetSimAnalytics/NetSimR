@@ -39,9 +39,12 @@
   overflow: visible;
 }
 
+/* the tooltip stays inside the plot: beyond it, it would make a card that scrolls show a
+   scrollbar, which narrows the plot and redraws it without the tooltip, over and over */
 .ichart-plot {
   position: relative;
   min-height: 40px;
+  overflow: hidden;
 }
 
 .ichart-plot svg text {

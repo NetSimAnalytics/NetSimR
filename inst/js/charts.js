@@ -176,8 +176,11 @@
     /* taller on wide screens, so a chart across a wide page is not flat, up to 1.3 times its height */
     var base = spec.height || 360;
     var H = Math.round(Math.min(base * 1.3, Math.max(base, W * 0.3)));
+    /* exactly H pixels high: from its width, a plot a fraction of a pixel wider than W would
+       be a fraction of a pixel taller than H, and a card that scrolls would show a scrollbar
+       for it, narrowing the plot and redrawing it, again and again */
     var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', 'aria-hidden': 'true', focusable: 'false' },
-                    plot, 'display:block;height:auto');
+                    plot, 'display:block;height:' + H + 'px');
     var hasAxes = isNum(spec.xmin) && isNum(spec.xmax) && isNum(spec.ymin) && isNum(spec.ymax);
     if (!hasAxes) {
       svgEl('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' }, svg, 'fill:var(--r-muted);font-size:13px')
