@@ -153,7 +153,7 @@ test_that("the tool fits to the training rows, predicts the test rows and valida
     expect_equal(validation_measures(v, !v$test)$deviance, deviance(result$model) / 3200)
     expect_identical(validation_set()$used, "test")
     expect_equal(sum(lift_table()$exposure), sum(d$exposure[result$test]))
-    for (id in c("lift_plot", "lorenz_plot")) expect_chart(output[[id]])
+    for (id in c("lift_plot", "lorenz_plot")) expect_equal(expect_chart(output[[id]])$ymin, 0)
     session$setInputs(validation_rows = "training", validation_bands = "5")
     expect_identical(nrow(lift_table()), 5L)
     expect_equal(sum(lift_table()$exposure), sum(d$exposure[!result$test]))
