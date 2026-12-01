@@ -320,84 +320,6 @@ h3 {
   box-shadow: var(--r-shadow);
 }
 
-/* charts the page draws itself (inst/js/report-charts.js), with the values under the pointer */
-.ichart-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  margin: 2px 0 6px 0;
-  color: var(--r-label);
-  font-size: 0.82rem;
-}
-
-.ichart-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
-/* the key of a legend entry or tooltip row: a small SVG of a line, a bar or a marker */
-.ichart-swatch {
-  display: inline-flex;
-  flex: none;
-  width: 20px;
-  height: 12px;
-}
-
-.ichart-swatch svg {
-  display: block;
-  overflow: visible;
-}
-
-.ichart-plot {
-  position: relative;
-  min-height: 40px;
-}
-
-.ichart-plot svg text {
-  font-family: inherit;
-  font-variant-numeric: tabular-nums;
-}
-
-.ichart-tip {
-  display: none;
-  position: absolute;
-  z-index: 2;
-  pointer-events: none;
-  min-width: 150px;
-  padding: 8px 11px;
-  background: var(--r-card-bg);
-  border: 1px solid var(--r-border);
-  border-radius: 10px;
-  box-shadow: var(--r-shadow);
-  color: var(--r-text);
-  font-size: 0.8rem;
-  line-height: 1.45;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.ichart-tip-head {
-  font-weight: 700;
-  margin-bottom: 3px;
-}
-
-.ichart-tip-row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.ichart-tip-name {
-  color: var(--r-muted);
-  flex: 1;
-}
-
-.ichart-tip-value {
-  font-weight: 600;
-  margin-left: 12px;
-}
-
 .two-col .chart-card {
   margin-bottom: 0;
 }
@@ -484,6 +406,97 @@ h3 {
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
   .report-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}/* The interactive charts of the reports and the tools (inst/js/charts.js), with the values
+   under the pointer. Their colours are the --r-* variables: a report sets them for its theme
+   (netsimr_report_theme_css, R/report_page.R), and in a tool they follow its Bootstrap theme. */
+
+.netsimr-chart {
+  --r-text: var(--bs-body-color);
+  --r-label: var(--bs-emphasis-color);
+  --r-muted: var(--bs-secondary-color);
+  --r-border: var(--bs-border-color);
+  --r-card-bg: var(--bs-card-bg, var(--bs-body-bg));
+  --r-shadow: var(--bs-box-shadow);
+}
+
+.ichart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 2px 0 6px 0;
+  color: var(--r-label);
+  font-size: 0.82rem;
+}
+
+.ichart-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* the key of a legend entry or tooltip row: a small SVG of a line, a bar or a marker */
+.ichart-swatch {
+  display: inline-flex;
+  flex: none;
+  width: 20px;
+  height: 12px;
+}
+
+.ichart-swatch svg {
+  display: block;
+  overflow: visible;
+}
+
+.ichart-plot {
+  position: relative;
+  min-height: 40px;
+}
+
+.ichart-plot svg text {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.ichart-tip {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  min-width: 150px;
+  padding: 8px 11px;
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-radius: 10px;
+  box-shadow: var(--r-shadow);
+  color: var(--r-text);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ichart-tip-head {
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.ichart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ichart-tip-name {
+  color: var(--r-muted);
+  flex: 1;
+}
+
+.ichart-tip-value {
+  font-weight: 600;
+  margin-left: 12px;
+}
+
+@media print {
   .ichart-tip { display: none !important; }
 }
 :root {
@@ -679,10 +692,11 @@ body {
   });
 })();
 </script>
-<script>/* The interactive charts of NetSimR's reports. Each .ichart element holds its chart as JSON
-   (its spec, described in R/report_charts.R), which this script draws as SVG in the colours of
-   the page's theme, with the values under the pointer. The report stays one file that loads
-   nothing from elsewhere. */
+<script>/* The interactive charts of NetSimR's reports and tools. Each chart is JSON (its spec, described
+   in R/report_charts.R), which this script draws as SVG in the colours of the page's theme, with
+   the values under the pointer. In a report each .ichart element holds its spec, and the report
+   stays one file that loads nothing from elsewhere; in a tool, a Shiny output
+   (netsimr_chart_output(), R/chart_output.R) receives it from the server. */
 (function () {
   'use strict';
 
@@ -713,12 +727,16 @@ body {
 
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
 
-  /* the theme the charts draw in: light when printing, otherwise the page's */
+  /* the theme the charts draw in: light when printing, otherwise the page's (data-theme in a
+     report, data-bs-theme in a tool) */
   var printing = false;
+  var THEME_ATTRIBUTES = ['data-theme', 'data-bs-theme'];
   function darkTheme() {
     if (printing) return false;
-    var theme = document.documentElement.getAttribute('data-theme');
-    if (theme) return theme === 'dark';
+    for (var i = 0; i < THEME_ATTRIBUTES.length; i++) {
+      var theme = document.documentElement.getAttribute(THEME_ATTRIBUTES[i]);
+      if (theme) return theme === 'dark';
+    }
     return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   }
 
@@ -1192,30 +1210,57 @@ body {
     for (var i = 0; i < boxes.length; i++) if (boxes[i].ichartSpec) fn(boxes[i]);
   }
 
+  function parse(json) {
+    try { return JSON.parse(json || '{}'); } catch (e) { return { message: 'The chart could not be read.' }; }
+  }
+
+  /* draws the chart of `spec` in the .ichart element `box`, and again whenever its width changes */
+  function mount(box, spec) {
+    box.ichartSpec = spec;
+    box.ichartLegend = htmlEl('div', 'ichart-legend', box);
+    box.ichartPlot = htmlEl('div', 'ichart-plot', box);
+    draw(box, true);
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () { draw(box); }).observe(box.ichartPlot);
+    }
+  }
+
+  /* the charts of a report, whose specs are in the page */
   function setup() {
     var boxes = document.querySelectorAll('.ichart');
     for (var i = 0; i < boxes.length; i++) {
       var box = boxes[i];
       if (box.ichartSpec) continue;
       var data = box.querySelector('script[type="application/json"]');
-      var spec;
-      try { spec = JSON.parse(data ? data.textContent : '{}'); } catch (e) { spec = { message: 'The chart could not be read.' }; }
-      box.ichartSpec = spec;
-      box.ichartLegend = htmlEl('div', 'ichart-legend', box);
-      box.ichartPlot = htmlEl('div', 'ichart-plot', box);
-      draw(box, true);
-      if (window.ResizeObserver) {
-        (function (b) { new ResizeObserver(function () { draw(b); }).observe(b.ichartPlot); })(box);
-      }
+      mount(box, parse(data ? data.textContent : null));
     }
+  }
+
+  /* the charts of a tool: a Shiny output, whose value is the spec as JSON (or null for none) */
+  if (window.Shiny && window.Shiny.OutputBinding && window.Shiny.outputBindings) {
+    var binding = new window.Shiny.OutputBinding();
+    binding.find = function (scope) {
+      return window.jQuery(scope).find('.netsimr-chart');
+    };
+    binding.renderValue = function (el, json) {
+      clear(el);
+      if (json === null || json === undefined) return;
+      var box = htmlEl('div', 'ichart', el);
+      box.setAttribute('role', 'img');
+      var alt = el.getAttribute('data-alt');
+      if (alt) box.setAttribute('aria-label', alt);
+      mount(box, parse(json));
+    };
+    window.Shiny.outputBindings.register(binding, 'netsimr.chart');
   }
 
   window.addEventListener('resize', function () { each(function (b) { draw(b); }); });
 
-  /* the theme switch, or the app the report sits in, sets data-theme: redraw in its colours */
+  /* the theme switch, or the app the report sits in, sets data-theme, and a tool's theme switch
+     sets data-bs-theme: redraw in its colours */
   if (window.MutationObserver) {
     new MutationObserver(function () { each(function (b) { draw(b, true); }); })
-      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      .observe(document.documentElement, { attributes: true, attributeFilter: THEME_ATTRIBUTES });
   }
 
   /* printing uses the light theme */
@@ -1276,7 +1321,7 @@ body {
           </div>
         </div>
         <h1>GLM Report</h1>
-        <p class="report-date">Generated 30 November 2026, 08:00</p>
+        <p class="report-date">Generated 01 December 2026, 00:05</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1897,7 +1942,7 @@ body {
       <footer class="report-footer">
         Generated with NetSimR 0.4.0 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 30 November 2026, 08:00
+         · 01 December 2026, 00:05
       </footer>
     </main>
   </div>
