@@ -507,6 +507,8 @@ test_that("GLM fitting tool sends its chart to the page, with both themes' colou
                       offset = "None", weights = "None", formula = "age", fit_model = 1)
     session$setInputs(visualize_variable = "region", number_of_bands_input = 10, execute_visualization = 1)
     spec <- expect_chart(output$fitness_plot, alt = "region")
+    #the claim counts start at zero, where the axis used to start near the lowest band
+    expect_equal(spec$ymin, 0)
     #the page draws it at its width and in its theme: the bars have a colour for each theme
     expect_named(spec$layers[[1]]$color, c("l", "d"))
     expect_identical(spec$xcats[[1]], as.character(fitness_data()$band[1]))

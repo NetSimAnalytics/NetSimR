@@ -88,6 +88,8 @@ test_that("the Severity tab draws the P-P plot and gives the CTEs", {
                       dec = ".")
     session$setInputs(severity_var = "sev", severity_hist_bins = 20, sev_fit_log_scale = FALSE, execute_sev_analysis = 1)
     expect_chart(output$sev_pp_plot)
+    #the claim sizes' quantiles start at zero on a linear scale
+    expect_equal(expect_chart(output$sev_qq_plot)$ymin, 0)
     html <- output$sev_cte_table$html
     expect_match(html, "CTE 99.5%", fixed = TRUE)
     expect_match(html, "CTE 90%", fixed = TRUE)

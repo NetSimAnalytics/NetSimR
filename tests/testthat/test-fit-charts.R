@@ -177,7 +177,26 @@ test_that("the data preview of a wide file shows its first 50 columns, quickly",
   expect_match(as.character(netsimr_data_preview(wide[1:3, 1:60])), "All 3 rows and the first 50 of 60 columns.", fixed = TRUE)
 })
 
-test_that("with the bars on the right axis, the left axis follows the lines", {
+test_that("the left axis of a chart by category starts at zero, with or without bars on the right", {
+  left_axis <- function(bars, values) netsimr_category_chart(c("a", "b"), bars = bars,
+                                                            lines = list(list(name = "Actual", values = values, colour = "empirical")),
+                                                            x_title = "x", y_title = "y")$ylim
+  #actual and predicted against the exposure on the right axis (the GLM tool's charts): claims,
+  #frequencies and severities from zero, where the axis used to start near the lowest band
+  expect_equal(left_axis(list(name = "Exposure", values = c(300, 300), colour = "band_bar", y2 = "Exposure"), c(999.3, 1003.5)),
+               netsimr_zero_range(c(999.3, 1003.5)))
+  expect_equal(left_axis(list(name = "Exposure", values = c(300, 300), colour = "band_bar", y2 = "Exposure"), c(0.08, 0.11))[1], 0)
+  #negative values keep zero in view, below it
+  expect_lt(left_axis(list(name = "Exposure", values = c(1, 1), colour = "band_bar", y2 = "Exposure"), c(-5, 3))[1], -5)
+  #the bars' axis on the right starts at zero too, and bars on the left axis do as before
+  chart <- netsimr_category_chart(c("a", "b"), bars = list(name = "Exposure", values = c(300, 600), colour = "band_bar", y2 = "Exposure"),
+                                  lines = list(list(name = "Actual", values = c(5, 6), colour = "empirical")), x_title = "x", y_title = "y")
+  expect_equal(chart$y2$lim[1], 0)
+  expect_equal(left_axis(list(name = "Observed", values = c(0.4, 0.6), colour = "bar"), c(0.5, 0.5))[1], 0)
+})
+
+test_that("ratios have an axis that need not start at zero", {
+  #link ratios and development factors around 1 would draw as a flat line at the top of an axis from zero
   expect_equal(netsimr_line_range(c(999.3, 1003.5)), c(999.3 - 0.336, 1003.5 + 0.336))
   expect_equal(netsimr_line_range(c(-5, -4.8)), c(-5.016, -4.784))
   expect_equal(netsimr_line_range(c(2, 2)), c(1.984, 2.016))
@@ -186,19 +205,6 @@ test_that("with the bars on the right axis, the left axis follows the lines", {
   expect_equal(netsimr_line_range(c(-1, 2)), netsimr_zero_range(c(-1, 2)))
   expect_equal(netsimr_line_range(c(-3, -1)), netsimr_zero_range(c(-3, -1)))
   expect_equal(netsimr_line_range(c(NA, Inf)), c(0, 1))
-  left_axis <- function(bars, values) {
-    file <- tempfile(fileext = ".png")
-    grDevices::png(file, width = 600, height = 440)
-    on.exit(grDevices::dev.off())
-    print(netsimr_category_chart(c("a", "b"), bars = bars, lines = list(list(name = "Actual", values = values, colour = "empirical")),
-                       x_title = "x", y_title = "y"))
-    graphics::par("usr")[3:4]
-  }
-  #a gaussian response around 1,000 drew as a flat line at the top of an axis from zero
-  expect_equal(left_axis(list(name = "Rows", values = c(300, 300), colour = "band_bar", y2 = "Rows"), c(999.3, 1003.5)),
-               netsimr_line_range(c(999.3, 1003.5)))
-  #bars on the left axis still start at zero
-  expect_equal(left_axis(list(name = "Observed", values = c(0.4, 0.6), colour = "bar"), c(0.5, 0.5))[1], 0)
 })
 
 test_that("GLM chart bands have readable labels and hold the rows cut() puts in them", {

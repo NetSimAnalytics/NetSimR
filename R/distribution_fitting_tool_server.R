@@ -668,11 +668,13 @@ dft_server_severity <- function(input, output, session, tool) {
         list(x = x, y = axis(q$fitted[[i]][keep]), name = names(q$fitted)[i], colour = models$colours[i])
       })
     )
-    # the axes follow the claims: a model whose quantiles run far beyond them would hide the rest
+    # the axes follow the claims: a model whose quantiles run far beyond them would hide the rest;
+    # claim sizes start at zero, but for their logarithms
     span <- diff(range(x))
+    low <- if (log_scale) min(x) - 0.1 * span else min(0, min(x))
     netsimr_line_chart(series, if (log_scale) "Claim size quantile (log10)" else "Claim size quantile",
                    if (log_scale) "Fitted quantile (log10)" else "Fitted quantile", in_dark,
-                   ylim = c(min(x) - 0.1 * span, max(x) + 0.25 * span))
+                   ylim = c(low, max(x) + 0.25 * span))
   }, alt = "Q-Q plot: the quantiles of each fitted distribution against those of the claim sizes")
 
   # the probabilities of each fitted distribution against those of the claims: where the Q-Q

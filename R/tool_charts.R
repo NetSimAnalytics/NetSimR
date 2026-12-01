@@ -70,10 +70,11 @@ netsimr_zero_range <- function(values) {
   c(if (low < 0) low - 0.06 * (high - low) else 0, high + 0.08 * (high - low))
 }
 
-# A range for lines that need not start at zero: from zero while zero is near
-# the values (they cross it, or the smallest is within half of the largest from
-# it, as for rates and frequencies), otherwise the values with 8% either side,
-# so that a response around 1,000 does not draw as a flat line at the top.
+# A range for ratios, which need not start at zero (link ratios and development
+# factors around 1): from zero while zero is near the values (they cross it, or
+# the smallest is within half of the largest from it), otherwise the values with
+# 8% either side, so that factors around 1.05 do not draw as a flat line at the
+# top. Amounts, frequencies and severities start at zero (netsimr_zero_range()).
 netsimr_line_range <- function(values) {
   values <- values[is.finite(values)]
   if (length(values) == 0) return(c(0, 1))
@@ -283,14 +284,14 @@ netsimr_line_chart <- function(series, x_title, y_title, dark = FALSE, x_log = F
 
 # Chart by category: bars (a list with name, values, colour, and optionally a
 # border colour and y2, the title of a secondary axis on the right for them)
-# and lines with markers (lists with name, values and colour). With the bars on
-# the right axis, the left axis follows the lines (netsimr_line_range()).
-# Returns the chart (netsimr_chart_model()).
+# and lines with markers (lists with name, values and colour). Both axes start
+# at zero: the lines are claims, frequencies, severities or rates, whose size a
+# cut axis would exaggerate. Returns the chart (netsimr_chart_model()).
 netsimr_category_chart <- function(labels, bars = NULL, lines = list(), x_title, y_title, dark = FALSE, y_percent = FALSE) {
   n <- length(labels)
   on_y2 <- !is.null(bars) && !is.null(bars$y2)
   line_values <- unlist(lapply(lines, function(l) l$values))
-  ylim <- if (on_y2) netsimr_line_range(line_values) else netsimr_zero_range(c(line_values, if (!is.null(bars)) bars$values))
+  ylim <- netsimr_zero_range(c(line_values, if (!is.null(bars) && !on_y2) bars$values))
   y2 <- if (on_y2) list(lim = netsimr_zero_range(bars$values), title = bars$y2)
   legend <- c(if (!is.null(bars)) list(list(label = bars$name, colour = bars$colour, type = "bar")),
               lapply(lines, function(l) list(label = l$name, colour = l$colour, type = "point")))
