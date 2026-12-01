@@ -97,6 +97,14 @@ test_that("the simulator runs an example, builds the report and compares the run
   app_wait_for(function() abs(nav_top() - 16) < 2, "the report's contents to follow the page down")
   app$run_js("window.scrollTo({top: 0, behavior: 'instant'});")
   app_wait_for(function() abs(nav_top() - start) < 2, "the report's contents to go back to their place")
+  #the two tables of the statistics, side by side, start level (the second was 16 pixels lower)
+  tops <- app$get_js("(function () {
+    var doc = document.querySelector('iframe.sim-report-frame').contentDocument;
+    return Array.prototype.map.call(doc.querySelectorAll('#statistics .two-col > .table-card'),
+                                    function (c) { return c.getBoundingClientRect().top; });
+  })()")
+  expect_length(tops, 2)
+  expect_lt(abs(tops[[1]] - tops[[2]]), 1)
 
   #both runs are stored, and the table and the chart compare them
   app_goto(app, "compare")
@@ -112,6 +120,16 @@ test_that("the simulator runs an example, builds the report and compares the run
   tip <- sim_chart_hover(app, 0.5)
   expect_match(tip, "^1 in [0-9,]+ \\([0-9.]+%\\)")
   expect_equal(runs_named(tip), 2)
+  #and it stays: the tooltip made the card show a scrollbar, which narrowed the chart and redrew it
+  #without the tooltip, over and over, so the chart flickered and never showed it
+  expect_identical(app$get_js(sprintf("new Promise(function (done) { setTimeout(function () {
+    var tip = document.querySelector('#%s .ichart-tip');
+    done(!!tip && tip.style.display === 'block');
+  }, 500); })", sim_chart_id)), TRUE)
+  expect_identical(app$get_js(sprintf("(function () {
+    var plot = document.querySelector('#%s .ichart-plot');
+    return plot.querySelector('svg').getBoundingClientRect().height === plot.getBoundingClientRect().height;
+  })()", sim_chart_id)), TRUE)
 
   #switching the theme redraws the chart in the other theme's colours, in the page
   app_theme(app, "light")
