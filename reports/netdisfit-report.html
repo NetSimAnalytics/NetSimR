@@ -263,6 +263,12 @@ h3 {
   margin-top: 16px;
 }
 
+/* side by side, the cards start level: the space between stacked cards is the grid's gap */
+.two-col > .table-card,
+.two-col > .chart-card {
+  margin-top: 0;
+}
+
 .report-table {
   width: 100%;
   border-collapse: collapse;
@@ -447,9 +453,12 @@ h3 {
   overflow: visible;
 }
 
+/* the tooltip stays inside the plot: beyond it, it would make a card that scrolls show a
+   scrollbar, which narrows the plot and redraws it without the tooltip, over and over */
 .ichart-plot {
   position: relative;
   min-height: 40px;
+  overflow: hidden;
 }
 
 .ichart-plot svg text {
@@ -870,8 +879,11 @@ body {
     /* taller on wide screens, so a chart across a wide page is not flat, up to 1.3 times its height */
     var base = spec.height || 360;
     var H = Math.round(Math.min(base * 1.3, Math.max(base, W * 0.3)));
+    /* exactly H pixels high: from its width, a plot a fraction of a pixel wider than W would
+       be a fraction of a pixel taller than H, and a card that scrolls would show a scrollbar
+       for it, narrowing the plot and redrawing it, again and again */
     var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', 'aria-hidden': 'true', focusable: 'false' },
-                    plot, 'display:block;height:auto');
+                    plot, 'display:block;height:' + H + 'px');
     var hasAxes = isNum(spec.xmin) && isNum(spec.xmax) && isNum(spec.ymin) && isNum(spec.ymax);
     if (!hasAxes) {
       svgEl('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' }, svg, 'fill:var(--r-muted);font-size:13px')
@@ -1320,7 +1332,7 @@ body {
           </div>
         </div>
         <h1>Distribution Fitting Report</h1>
-        <p class="report-date">Generated 01 December 2026, 06:18</p>
+        <p class="report-date">Generated 01 December 2026, 10:20</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1627,7 +1639,7 @@ body {
       <footer class="report-footer">
         Generated with NetSimR 0.4.0 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 01 December 2026, 06:18
+         · 01 December 2026, 10:20
       </footer>
     </main>
   </div>
