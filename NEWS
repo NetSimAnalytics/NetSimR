@@ -103,44 +103,39 @@ Changes in Version 0.4.0
     out with the reason, such as the Munich chain ladder without incurred
     claims, where before a part the tool could not work out was left out
     without a word.
-  o The reports of all six tools draw their charts in the page, where they
-    were pictures: the pointer shows the values under it, such as the gross,
-    ceded and net losses at a return period, each origin's claims at a
-    development period, a link ratio and its origin, or the simulations in a
-    bar of a histogram. The charts follow the report's light or dark theme
-    and print in the light one, and the reports are a fraction of their
-    size. The reports fill the window, where they kept to a column in the
-    middle. The claims simulator's summary statistics and percentiles give
-    whole amounts, as its key results do, unless the totals are small.
-  o NetSimR no longer imports base64enc, which embedded the reports' charts
-    as images.
-  o The tools draw all their charts in the same way, where they were
-    pictures drawn by R: the pointer shows the values under it, and the
-    charts follow the page's width and light or dark theme at once, without
-    asking R to draw them again. The claims simulator's Compare tab shows the
-    losses of every run at the return period under the pointer. In the
-    simulator's Report tab the report's contents stay in view as the page
-    scrolls.
-  o The charts of the tools and their reports work as interactive charts do:
-    an entry of the legend under the pointer highlights its lines, bars or
-    markers, and a click (or Enter) hides or shows them; dragging across the
-    plot zooms into that part (across: the x axis, up or down: the y axis),
-    with axes to suit, and a double click or the Reset zoom button zooms
-    out.
+  o The charts of the six tools and their reports are drawn in the page,
+    where they were pictures drawn by R. The pointer shows the values under
+    it, such as the gross, ceded and net losses at a return period, each
+    origin's claims at a development period, a link ratio and its origin, or
+    the simulations in a bar of a histogram. An entry of the legend under the
+    pointer highlights its lines, bars or markers, and a click (or Enter)
+    hides or shows them. Dragging across the plot zooms into that part
+    (across: the x axis, up or down: the y axis), with axes to suit, and a
+    double click or the Reset zoom button zooms out. The charts follow the
+    page's width and its light or dark theme at once, and the reports print
+    them in the light one. The claims simulator's Compare tab shows the losses
+    of every run at the return period under the pointer.
   o Charts of claims, frequencies and severities start their axis at zero,
     so a difference between bands is not exaggerated: the GLM tool's actual
-    and predicted, lift and double lift charts, whose left axis started near
-    their lowest band when the exposure was drawn on the right, and the
-    distribution fitting tool's Q-Q plot on a linear scale. Ratios (link
-    ratios, development factors) keep an axis around their values.
-  o The reserving tool's chart of link ratios keeps outliers (beyond three
-    interquartile ranges of the quartiles) at the edge of its axis, so a
-    ratio of 40 among ratios under 3 no longer flattens the others.
+    and predicted, lift and double lift charts started near their lowest band
+    when the exposure was drawn on the right, and so did the distribution
+    fitting tool's Q-Q plot on a linear scale. Ratios (link ratios,
+    development factors) keep an axis around their values, and the reserving
+    tool's chart of link ratios keeps outliers (beyond three interquartile
+    ranges of the quartiles) at the edge of its axis, so a ratio of 40 among
+    ratios under 3 no longer flattens the others. Axes of shares show
+    percentages.
+  o The reports fill the window, where they kept to a column in the middle,
+    and are a fraction of their size; their contents stay in view as the page
+    scrolls, in the claims simulator's Report tab too. NetSimR no longer
+    imports base64enc, which embedded the reports' charts as images.
   o Amounts are written in whole units in the tools and their reports, unless
-    they are small: the distribution fitting tool's claim sizes, fitted
-    means, conditional tail expectations and thresholds were rounded to four
-    significant digits (12,350 for 12,345.67). A column of a table is written
-    with the decimals of its largest amounts.
+    they are small: the claims simulator's summary statistics and
+    percentiles, and the distribution fitting tool's claim sizes, fitted
+    means, conditional tail expectations, thresholds and parameters in the
+    units of the claims, which were rounded to four significant digits (12,350
+    for 12,345.67). A column of a table is written with the decimals of its
+    largest amounts.
   o The download buttons of the tools on the website work in Chrome and
     Edge, where they failed with "File wasn't available on site": Chrome
     asked the website for the files, which only the R in the page makes.

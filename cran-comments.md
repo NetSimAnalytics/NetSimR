@@ -56,10 +56,14 @@ See NEWS for details.
 The incoming checks on CRAN's machines may give two notes:
 
 * Possibly misspelled words in DESCRIPTION: Benktander, Bernegger,
-  Bornhuetter, MBBEFD, Merz, Wuthrich. These are the surnames of the authors
-  of the reserving and pricing methods (Benktander, Bernegger, Bornhuetter and
-  Ferguson, Merz and Wuthrich), and MBBEFD is the name of Bernegger's class of
-  distributions, all spelled correctly.
+  Bornhuetter, Buhlmann, Merz, Straub, Tweedie, Wuthrich, MBBEFD, IBNR,
+  LogNormal, reinstatements, generalised and programmes. These are the
+  surnames of the authors of the methods (Benktander, Bernegger, Bornhuetter
+  and Ferguson, Buhlmann and Straub, Merz and Wuthrich, Tweedie); MBBEFD is
+  the name of Bernegger's class of distributions, IBNR (incurred but not
+  reported) and reinstatements are terms of insurance, LogNormal is the name
+  the package gives the distribution, and generalised and programmes are
+  British spellings, all as intended.
 * The references in the Description field point to articles on
   www.theactuary.com. The site answers automated requests with HTTP 403 (a
   Cloudflare browser check), so the URL check may flag them; the links open
