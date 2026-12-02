@@ -440,6 +440,60 @@ h3 {
   gap: 7px;
 }
 
+/* an entry that hides or shows its layers when clicked, and highlights them under the pointer */
+.ichart-key-toggle {
+  cursor: pointer;
+  user-select: none;
+  border-radius: 6px;
+  padding: 1px 4px;
+  margin: -1px -4px;
+}
+
+.ichart-key-toggle:hover {
+  background: var(--r-border);
+}
+
+.ichart-key-toggle:focus-visible {
+  outline: 2px solid var(--r-muted);
+  outline-offset: 1px;
+}
+
+.ichart-key-off {
+  opacity: 0.45;
+}
+
+.ichart-key-off span:last-child {
+  text-decoration: line-through;
+}
+
+/* how to zoom, where a mouse can, or the button that zooms out: at the end of the legend's row */
+.ichart-hint {
+  margin-left: auto;
+  color: var(--r-muted);
+  font-size: 0.75rem;
+}
+
+@media (hover: none) {
+  .ichart-hint { display: none; }
+}
+
+.ichart-reset {
+  margin-left: auto;
+  padding: 1px 10px;
+  border: 1px solid var(--r-border);
+  border-radius: 8px;
+  background: var(--r-card-bg);
+  color: var(--r-label);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ichart-reset:hover {
+  border-color: var(--r-muted);
+}
+
 /* the key of a legend entry or tooltip row: a small SVG of a line, a bar or a marker */
 .ichart-swatch {
   display: inline-flex;
@@ -506,7 +560,7 @@ h3 {
 }
 
 @media print {
-  .ichart-tip { display: none !important; }
+  .ichart-tip, .ichart-hint, .ichart-reset { display: none !important; }
 }
 :root {
   color-scheme: light;
@@ -703,7 +757,9 @@ body {
 </script>
 <script>/* The interactive charts of NetSimR's reports and tools. Each chart is JSON (its spec, described
    in R/report_charts.R), which this script draws as SVG in the colours of the page's theme, with
-   the values under the pointer. In a report each .ichart element holds its spec, and the report
+   the values under the pointer. A legend entry highlights the layers it names under the pointer,
+   and a click hides or shows them; dragging across the plot zooms in, and a double click (or the
+   Reset zoom button) zooms out. In a report each .ichart element holds its spec, and the report
    stays one file that loads nothing from elsewhere; in a tool, a Shiny output
    (netsimr_chart_output(), R/chart_output.R) receives it from the server. */
 (function () {
@@ -775,6 +831,51 @@ body {
   }
 
   function fmtPct(p, digits) { return fmtNumber(100 * p, digits) + '%'; }
+
+  /* ---------- the ticks of a zoomed axis (the spec's are R's, for the whole range) ---------- */
+
+  /* the decimals a tick needs: those of the step between ticks (0.25 needs two) */
+  function decimalsOf(x) {
+    var s = String(+Math.abs(x).toPrecision(6));
+    if (s.indexOf('e') >= 0) return Math.min(10, Math.max(0, Math.ceil(-Math.log(Math.abs(x)) / Math.LN10)));
+    var dot = s.indexOf('.');
+    return dot < 0 ? 0 : s.length - dot - 1;
+  }
+
+  /* a tick's label in the axis's format: a share, a return period or a number */
+  function tickLabel(v, f, step) {
+    f = f || {};
+    if (f.type === 'pct') return fmtNumber(100 * v, decimalsOf(100 * step)) + '%';
+    if (f.type === 'rp') return '1 in ' + fmtNumber(v, decimalsOf(step));
+    return fmtNumber(v, decimalsOf(step));
+  }
+
+  /* about n ticks from lo to hi, at steps of 1, 2, 2.5 or 5 times a power of ten, or on a
+     log axis at the powers of ten (with 2 and 5 times each when there are fewer than three) */
+  function autoTicks(lo, hi, log, f, n) {
+    var at = [], labels = [], i, v;
+    if (log && lo > 0) {
+      var p0 = Math.floor(Math.log(lo) / Math.LN10), p1 = Math.ceil(Math.log(hi) / Math.LN10);
+      var mult = p1 - p0 < 3 ? [1, 2, 5] : [1];
+      for (i = p0; i <= p1; i++) {
+        for (var m = 0; m < mult.length; m++) {
+          v = mult[m] * Math.pow(10, i);
+          if (v >= lo * (1 - 1e-9) && v <= hi * (1 + 1e-9)) { at.push(v); labels.push(tickLabel(v, f, v)); }
+        }
+      }
+      if (at.length >= 2) return { at: at, labels: labels };
+      at = [];
+      labels = [];
+    }
+    var raw = (hi - lo) / n, power = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), r = raw / power;
+    var step = (r <= 1 ? 1 : r <= 2 ? 2 : r <= 2.5 ? 2.5 : r <= 5 ? 5 : 10) * power;
+    for (v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) {
+      var t = Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12);
+      at.push(t);
+      labels.push(tickLabel(t, f, step));
+    }
+    return { at: at, labels: labels };
+  }
 
   /* a value in a format of the spec: an amount, a share, a count, a return period or a number */
   function fmtValue(v, f, digits) {
@@ -855,6 +956,9 @@ body {
 
   /* ---------- drawing ---------- */
 
+  /* the legend entry a layer belongs to: its key, or its name */
+  function keyOf(layer) { return layer.key || layer.name || ''; }
+
   var clipCount = 0;
 
   function draw(box, force) {
@@ -868,12 +972,25 @@ body {
     clear(plot);
     clear(box.ichartLegend);
 
-    /* the legend, above the plot */
+    /* the legend, above the plot; an entry that names layers (keyOf()) is a button that hides
+       or shows them, and highlights them under the pointer */
     var legend = spec.legend || [];
+    var layers = spec.layers || [];
+    var hidden = box.ichartHidden || (box.ichartHidden = {});
+    var named = {}, keys = [];
+    for (var ki = 0; ki < layers.length; ki++) named[keyOf(layers[ki])] = true;
     for (var li = 0; li < legend.length; li++) {
-      var key = htmlEl('span', 'ichart-key', box.ichartLegend);
+      var key = htmlEl('span', 'ichart-key', box.ichartLegend), entry = legend[li].name;
       swatch(key, legend[li].type, colour(legend[li].color, dark), legend[li].dash, legend[li].shape);
-      htmlEl('span', null, key, legend[li].name);
+      htmlEl('span', null, key, entry);
+      if (!entry || !named[entry]) continue;
+      key.className = 'ichart-key ichart-key-toggle' + (hidden[entry] ? ' ichart-key-off' : '');
+      key.setAttribute('role', 'button');
+      key.setAttribute('tabindex', '0');
+      key.setAttribute('aria-pressed', hidden[entry] ? 'false' : 'true');
+      key.title = (hidden[entry] ? 'Show ' : 'Hide ') + entry;
+      keys.push({ el: key, name: entry });
+      if (box.ichartFocus === entry) key.focus();
     }
 
     /* taller on wide screens, so a chart across a wide page is not flat, up to 1.3 times its height */
@@ -890,12 +1007,28 @@ body {
         .textContent = spec.message || 'Nothing to draw.';
       return;
     }
+    /* the range shown: the spec's, or the part of it zoomed into; at the end of the legend's row,
+       how to zoom, or the button that zooms out */
+    var zoom = box.ichartZoom || null;
+    if (zoom) {
+      var reset = htmlEl('button', 'ichart-reset', box.ichartLegend, 'Reset zoom');
+      reset.type = 'button';
+      reset.addEventListener('click', function () { box.ichartZoom = null; draw(box, true); });
+    } else {
+      htmlEl('span', 'ichart-hint', box.ichartLegend, 'Drag to zoom');
+    }
+    var vx0 = zoom ? zoom.x0 : spec.xmin, vx1 = zoom ? zoom.x1 : spec.xmax;
+    var vy0 = zoom ? zoom.y0 : spec.ymin, vy1 = zoom ? zoom.y1 : spec.ymax;
 
     /* margins from the widest tick labels and the category labels */
     var xt = spec.xticks || { at: [], labels: [] };
     var yt = spec.yticks || { at: [], labels: [] };
     var y2t = spec.y2ticks || null;
     var cats = spec.xcats || null;
+    if (zoom) {
+      if (!cats) xt = autoTicks(vx0, vx1, spec.xlog, spec.xfmt, Math.max(3, Math.round(W / 130)));
+      yt = autoTicks(vy0, vy1, false, spec.yfmt, Math.max(3, Math.round(H / 70)));
+    }
     var charW = 6.6;
     function widest(labels) {
       var w = 0;
@@ -916,14 +1049,15 @@ body {
       }
     }
     var ph = Math.max(20, H - T - B);
-    var lx0 = spec.xlog ? Math.log(spec.xmin) : spec.xmin, lx1 = spec.xlog ? Math.log(spec.xmax) : spec.xmax;
+    var lx0 = spec.xlog ? Math.log(vx0) : vx0, lx1 = spec.xlog ? Math.log(vx1) : vx1;
     if (lx1 === lx0) lx1 = lx0 + 1;
-    var y0 = spec.ymin, y1 = spec.ymax === spec.ymin ? spec.ymin + 1 : spec.ymax;
+    var y0 = vy0, y1 = vy1 === vy0 ? vy0 + 1 : vy1;
     function sx(v) { return L + ((spec.xlog ? Math.log(v) : v) - lx0) / (lx1 - lx0) * pw; }
     function sy(v) { return T + ph - (v - y0) / (y1 - y0) * ph; }
     function ix(px) { var t = lx0 + (px - L) / pw * (lx1 - lx0); return spec.xlog ? Math.exp(t) : t; }
-    var tol = 1e-9 * Math.abs(spec.xmax - spec.xmin);
-    function inX(v) { return isNum(v) && v >= spec.xmin - tol && v <= spec.xmax + tol; }
+    function iy(py) { return y0 + (T + ph - py) / ph * (y1 - y0); }
+    var tol = 1e-9 * Math.abs(vx1 - vx0);
+    function inX(v) { return isNum(v) && v >= vx0 - tol && v <= vx1 + tol; }
     function inY(v) { return isNum(v) && v >= y0 - 1e-9 * (y1 - y0) && v <= y1 + 1e-9 * (y1 - y0); }
 
     var clipId = 'ichart-clip-' + (++clipCount);
@@ -948,6 +1082,7 @@ body {
     }
     if (cats) {
       for (i = 0; i < cats.length; i += every) {
+        if (!inX(i + 1)) continue;
         var cx = sx(i + 1), label = String(cats[i]);
         if (slanted) {
           svgEl('text', { x: cx, y: T + ph + 14, 'text-anchor': 'end', transform: 'rotate(-40 ' + cx + ' ' + (T + ph + 14) + ')' },
@@ -983,12 +1118,15 @@ body {
     }
 
     /* the layers, in order; markers are not clipped, so those at the edge show whole */
-    var clipped = svgEl('g', { 'clip-path': 'url(#' + clipId + ')' }, svg);
-    var free = svgEl('g', {}, svg);
-    var layers = spec.layers || [];
+    var clippedAll = svgEl('g', { 'clip-path': 'url(#' + clipId + ')' }, svg);
+    var freeAll = svgEl('g', {}, svg);
     var drawn = [];
     for (var n = 0; n < layers.length; n++) {
-      var layer = layers[n], c = colour(layer.color, dark), d = { layer: layer };
+      var layer = layers[n], c = colour(layer.color, dark), d = { layer: layer, key: keyOf(layer) };
+      if (d.key && hidden[d.key]) continue;
+      /* each layer in groups of its own, which the legend highlights */
+      var clipped = svgEl('g', {}, clippedAll), free = svgEl('g', {}, freeAll);
+      d.groups = [clipped, free];
       if (layer.type === 'line') {
         var path = '', pen = false, xs = [];
         for (i = 0; i < layer.y.length; i++) {
@@ -1007,7 +1145,9 @@ body {
         }
         if (layer.markers) {
           for (i = 0; i < layer.y.length; i++) {
-            if (isNum(xs[i]) && inY(layer.y[i])) marker(free, 'dot', xs[i], sy(layer.y[i]), 3.6 * (layer.msize || 0.95), c);
+            if (isNum(xs[i]) && inX(layer.x[i]) && inY(layer.y[i])) {
+              marker(free, 'dot', xs[i], sy(layer.y[i]), 3.6 * (layer.msize || 0.95), c);
+            }
           }
         }
         d.px = xs;
@@ -1024,7 +1164,7 @@ body {
         var stroke = colour(layer.border, dark);
         for (i = 0; i < layer.x0.length; i++) {
           if (!isNum(layer.y0[i]) || !isNum(layer.y1[i])) { d.rects.push(null); continue; }
-          var xa = sx(Math.max(layer.x0[i], spec.xmin)), xb = sx(Math.min(layer.x1[i], spec.xmax));
+          var xa = sx(Math.max(layer.x0[i], vx0)), xb = sx(Math.min(layer.x1[i], vx1));
           var ya = sy(Math.min(Math.max(layer.y0[i], y0), y1)), yb = sy(Math.min(Math.max(layer.y1[i], y0), y1));
           /* a border separates bars while they are wide enough */
           var bordered = layer.border && (!layer.border_auto || xb - xa > 6);
@@ -1210,9 +1350,72 @@ body {
       tip.style.top = Math.max(0, (T + 8) / k) + 'px';
     }
 
-    hit.addEventListener('pointermove', show);
-    hit.addEventListener('pointerdown', show);
-    hit.addEventListener('pointerleave', hide);
+    /* the legend: the layers of an entry stand out under the pointer, and a click (or Enter or
+       Space) hides or shows them */
+    function highlight(name) {
+      for (var k = 0; k < drawn.length; k++) {
+        var dim = name !== null && drawn[k].key !== name;
+        drawn[k].groups[0].style.opacity = dim ? '0.15' : '';
+        drawn[k].groups[1].style.opacity = dim ? '0.15' : '';
+      }
+    }
+    keys.forEach(function (k) {
+      function toggle() {
+        if (hidden[k.name]) delete hidden[k.name]; else hidden[k.name] = true;
+        box.ichartFocus = document.activeElement === k.el ? k.name : null;
+        draw(box, true);
+      }
+      k.el.addEventListener('mouseenter', function () { if (!hidden[k.name]) highlight(k.name); });
+      k.el.addEventListener('mouseleave', function () { highlight(null); });
+      k.el.addEventListener('click', toggle);
+      k.el.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); }
+      });
+    });
+
+    /* zooming: dragging with a mouse marks the part to show (across: the x axis, up or down:
+       the y axis, or both); a double click or the button shows it all again */
+    function zoomTo(z) {
+      box.ichartZoom = z;
+      draw(box, true);
+    }
+    var drag = null, band = null;
+    function plotPoint(ev) {
+      var rect = svg.getBoundingClientRect(), k = W / rect.width;
+      return { x: Math.min(L + pw, Math.max(L, (ev.clientX - rect.left) * k)),
+               y: Math.min(T + ph, Math.max(T, (ev.clientY - rect.top) * k)) };
+    }
+    hit.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType === 'touch' || ev.button !== 0) { show(ev); return; }
+      drag = plotPoint(ev);
+      if (hit.setPointerCapture) hit.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+    });
+    hit.addEventListener('pointermove', function (ev) {
+      if (!drag) { show(ev); return; }
+      var p = plotPoint(ev), wide = Math.abs(p.x - drag.x) >= 6, tall = Math.abs(p.y - drag.y) >= 6;
+      if (!wide && !tall) return;
+      hide();
+      if (!band) band = svgEl('rect', {}, svg, 'fill:var(--r-muted);fill-opacity:0.15;stroke:var(--r-muted);stroke-width:1;pointer-events:none');
+      band.setAttribute('x', wide ? Math.min(p.x, drag.x) : L);
+      band.setAttribute('width', wide ? Math.abs(p.x - drag.x) : pw);
+      band.setAttribute('y', tall ? Math.min(p.y, drag.y) : T);
+      band.setAttribute('height', tall ? Math.abs(p.y - drag.y) : ph);
+    });
+    hit.addEventListener('pointerup', function (ev) {
+      if (!drag) return;
+      var p = plotPoint(ev), start = drag;
+      drag = null;
+      if (band) { band.parentNode.removeChild(band); band = null; }
+      var wide = Math.abs(p.x - start.x) >= 6, tall = Math.abs(p.y - start.y) >= 6;
+      if (!wide && !tall) { show(ev); return; }
+      zoomTo({
+        x0: wide ? ix(Math.min(p.x, start.x)) : vx0, x1: wide ? ix(Math.max(p.x, start.x)) : vx1,
+        y0: tall ? iy(Math.max(p.y, start.y)) : vy0, y1: tall ? iy(Math.min(p.y, start.y)) : vy1
+      });
+    });
+    hit.addEventListener('dblclick', function () { if (zoom) zoomTo(null); });
+    hit.addEventListener('pointerleave', function () { if (!drag) hide(); });
   }
 
   /* ---------- setting up ---------- */
@@ -1338,7 +1541,7 @@ body {
           </div>
         </div>
         <h1>GLM Report</h1>
-        <p class="report-date">Generated 01 December 2026, 12:40</p>
+        <p class="report-date">Generated 02 December 2026, 21:53</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1959,7 +2162,7 @@ body {
       <footer class="report-footer">
         Generated with NetSimR 0.4.0 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 01 December 2026, 12:40
+         · 02 December 2026, 21:53
       </footer>
     </main>
   </div>

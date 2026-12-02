@@ -440,6 +440,60 @@ h3 {
   gap: 7px;
 }
 
+/* an entry that hides or shows its layers when clicked, and highlights them under the pointer */
+.ichart-key-toggle {
+  cursor: pointer;
+  user-select: none;
+  border-radius: 6px;
+  padding: 1px 4px;
+  margin: -1px -4px;
+}
+
+.ichart-key-toggle:hover {
+  background: var(--r-border);
+}
+
+.ichart-key-toggle:focus-visible {
+  outline: 2px solid var(--r-muted);
+  outline-offset: 1px;
+}
+
+.ichart-key-off {
+  opacity: 0.45;
+}
+
+.ichart-key-off span:last-child {
+  text-decoration: line-through;
+}
+
+/* how to zoom, where a mouse can, or the button that zooms out: at the end of the legend's row */
+.ichart-hint {
+  margin-left: auto;
+  color: var(--r-muted);
+  font-size: 0.75rem;
+}
+
+@media (hover: none) {
+  .ichart-hint { display: none; }
+}
+
+.ichart-reset {
+  margin-left: auto;
+  padding: 1px 10px;
+  border: 1px solid var(--r-border);
+  border-radius: 8px;
+  background: var(--r-card-bg);
+  color: var(--r-label);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ichart-reset:hover {
+  border-color: var(--r-muted);
+}
+
 /* the key of a legend entry or tooltip row: a small SVG of a line, a bar or a marker */
 .ichart-swatch {
   display: inline-flex;
@@ -506,7 +560,7 @@ h3 {
 }
 
 @media print {
-  .ichart-tip { display: none !important; }
+  .ichart-tip, .ichart-hint, .ichart-reset { display: none !important; }
 }
 :root {
   color-scheme: light;
@@ -703,7 +757,9 @@ body {
 </script>
 <script>/* The interactive charts of NetSimR's reports and tools. Each chart is JSON (its spec, described
    in R/report_charts.R), which this script draws as SVG in the colours of the page's theme, with
-   the values under the pointer. In a report each .ichart element holds its spec, and the report
+   the values under the pointer. A legend entry highlights the layers it names under the pointer,
+   and a click hides or shows them; dragging across the plot zooms in, and a double click (or the
+   Reset zoom button) zooms out. In a report each .ichart element holds its spec, and the report
    stays one file that loads nothing from elsewhere; in a tool, a Shiny output
    (netsimr_chart_output(), R/chart_output.R) receives it from the server. */
 (function () {
@@ -775,6 +831,51 @@ body {
   }
 
   function fmtPct(p, digits) { return fmtNumber(100 * p, digits) + '%'; }
+
+  /* ---------- the ticks of a zoomed axis (the spec's are R's, for the whole range) ---------- */
+
+  /* the decimals a tick needs: those of the step between ticks (0.25 needs two) */
+  function decimalsOf(x) {
+    var s = String(+Math.abs(x).toPrecision(6));
+    if (s.indexOf('e') >= 0) return Math.min(10, Math.max(0, Math.ceil(-Math.log(Math.abs(x)) / Math.LN10)));
+    var dot = s.indexOf('.');
+    return dot < 0 ? 0 : s.length - dot - 1;
+  }
+
+  /* a tick's label in the axis's format: a share, a return period or a number */
+  function tickLabel(v, f, step) {
+    f = f || {};
+    if (f.type === 'pct') return fmtNumber(100 * v, decimalsOf(100 * step)) + '%';
+    if (f.type === 'rp') return '1 in ' + fmtNumber(v, decimalsOf(step));
+    return fmtNumber(v, decimalsOf(step));
+  }
+
+  /* about n ticks from lo to hi, at steps of 1, 2, 2.5 or 5 times a power of ten, or on a
+     log axis at the powers of ten (with 2 and 5 times each when there are fewer than three) */
+  function autoTicks(lo, hi, log, f, n) {
+    var at = [], labels = [], i, v;
+    if (log && lo > 0) {
+      var p0 = Math.floor(Math.log(lo) / Math.LN10), p1 = Math.ceil(Math.log(hi) / Math.LN10);
+      var mult = p1 - p0 < 3 ? [1, 2, 5] : [1];
+      for (i = p0; i <= p1; i++) {
+        for (var m = 0; m < mult.length; m++) {
+          v = mult[m] * Math.pow(10, i);
+          if (v >= lo * (1 - 1e-9) && v <= hi * (1 + 1e-9)) { at.push(v); labels.push(tickLabel(v, f, v)); }
+        }
+      }
+      if (at.length >= 2) return { at: at, labels: labels };
+      at = [];
+      labels = [];
+    }
+    var raw = (hi - lo) / n, power = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), r = raw / power;
+    var step = (r <= 1 ? 1 : r <= 2 ? 2 : r <= 2.5 ? 2.5 : r <= 5 ? 5 : 10) * power;
+    for (v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) {
+      var t = Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12);
+      at.push(t);
+      labels.push(tickLabel(t, f, step));
+    }
+    return { at: at, labels: labels };
+  }
 
   /* a value in a format of the spec: an amount, a share, a count, a return period or a number */
   function fmtValue(v, f, digits) {
@@ -855,6 +956,9 @@ body {
 
   /* ---------- drawing ---------- */
 
+  /* the legend entry a layer belongs to: its key, or its name */
+  function keyOf(layer) { return layer.key || layer.name || ''; }
+
   var clipCount = 0;
 
   function draw(box, force) {
@@ -868,12 +972,25 @@ body {
     clear(plot);
     clear(box.ichartLegend);
 
-    /* the legend, above the plot */
+    /* the legend, above the plot; an entry that names layers (keyOf()) is a button that hides
+       or shows them, and highlights them under the pointer */
     var legend = spec.legend || [];
+    var layers = spec.layers || [];
+    var hidden = box.ichartHidden || (box.ichartHidden = {});
+    var named = {}, keys = [];
+    for (var ki = 0; ki < layers.length; ki++) named[keyOf(layers[ki])] = true;
     for (var li = 0; li < legend.length; li++) {
-      var key = htmlEl('span', 'ichart-key', box.ichartLegend);
+      var key = htmlEl('span', 'ichart-key', box.ichartLegend), entry = legend[li].name;
       swatch(key, legend[li].type, colour(legend[li].color, dark), legend[li].dash, legend[li].shape);
-      htmlEl('span', null, key, legend[li].name);
+      htmlEl('span', null, key, entry);
+      if (!entry || !named[entry]) continue;
+      key.className = 'ichart-key ichart-key-toggle' + (hidden[entry] ? ' ichart-key-off' : '');
+      key.setAttribute('role', 'button');
+      key.setAttribute('tabindex', '0');
+      key.setAttribute('aria-pressed', hidden[entry] ? 'false' : 'true');
+      key.title = (hidden[entry] ? 'Show ' : 'Hide ') + entry;
+      keys.push({ el: key, name: entry });
+      if (box.ichartFocus === entry) key.focus();
     }
 
     /* taller on wide screens, so a chart across a wide page is not flat, up to 1.3 times its height */
@@ -890,12 +1007,28 @@ body {
         .textContent = spec.message || 'Nothing to draw.';
       return;
     }
+    /* the range shown: the spec's, or the part of it zoomed into; at the end of the legend's row,
+       how to zoom, or the button that zooms out */
+    var zoom = box.ichartZoom || null;
+    if (zoom) {
+      var reset = htmlEl('button', 'ichart-reset', box.ichartLegend, 'Reset zoom');
+      reset.type = 'button';
+      reset.addEventListener('click', function () { box.ichartZoom = null; draw(box, true); });
+    } else {
+      htmlEl('span', 'ichart-hint', box.ichartLegend, 'Drag to zoom');
+    }
+    var vx0 = zoom ? zoom.x0 : spec.xmin, vx1 = zoom ? zoom.x1 : spec.xmax;
+    var vy0 = zoom ? zoom.y0 : spec.ymin, vy1 = zoom ? zoom.y1 : spec.ymax;
 
     /* margins from the widest tick labels and the category labels */
     var xt = spec.xticks || { at: [], labels: [] };
     var yt = spec.yticks || { at: [], labels: [] };
     var y2t = spec.y2ticks || null;
     var cats = spec.xcats || null;
+    if (zoom) {
+      if (!cats) xt = autoTicks(vx0, vx1, spec.xlog, spec.xfmt, Math.max(3, Math.round(W / 130)));
+      yt = autoTicks(vy0, vy1, false, spec.yfmt, Math.max(3, Math.round(H / 70)));
+    }
     var charW = 6.6;
     function widest(labels) {
       var w = 0;
@@ -916,14 +1049,15 @@ body {
       }
     }
     var ph = Math.max(20, H - T - B);
-    var lx0 = spec.xlog ? Math.log(spec.xmin) : spec.xmin, lx1 = spec.xlog ? Math.log(spec.xmax) : spec.xmax;
+    var lx0 = spec.xlog ? Math.log(vx0) : vx0, lx1 = spec.xlog ? Math.log(vx1) : vx1;
     if (lx1 === lx0) lx1 = lx0 + 1;
-    var y0 = spec.ymin, y1 = spec.ymax === spec.ymin ? spec.ymin + 1 : spec.ymax;
+    var y0 = vy0, y1 = vy1 === vy0 ? vy0 + 1 : vy1;
     function sx(v) { return L + ((spec.xlog ? Math.log(v) : v) - lx0) / (lx1 - lx0) * pw; }
     function sy(v) { return T + ph - (v - y0) / (y1 - y0) * ph; }
     function ix(px) { var t = lx0 + (px - L) / pw * (lx1 - lx0); return spec.xlog ? Math.exp(t) : t; }
-    var tol = 1e-9 * Math.abs(spec.xmax - spec.xmin);
-    function inX(v) { return isNum(v) && v >= spec.xmin - tol && v <= spec.xmax + tol; }
+    function iy(py) { return y0 + (T + ph - py) / ph * (y1 - y0); }
+    var tol = 1e-9 * Math.abs(vx1 - vx0);
+    function inX(v) { return isNum(v) && v >= vx0 - tol && v <= vx1 + tol; }
     function inY(v) { return isNum(v) && v >= y0 - 1e-9 * (y1 - y0) && v <= y1 + 1e-9 * (y1 - y0); }
 
     var clipId = 'ichart-clip-' + (++clipCount);
@@ -948,6 +1082,7 @@ body {
     }
     if (cats) {
       for (i = 0; i < cats.length; i += every) {
+        if (!inX(i + 1)) continue;
         var cx = sx(i + 1), label = String(cats[i]);
         if (slanted) {
           svgEl('text', { x: cx, y: T + ph + 14, 'text-anchor': 'end', transform: 'rotate(-40 ' + cx + ' ' + (T + ph + 14) + ')' },
@@ -983,12 +1118,15 @@ body {
     }
 
     /* the layers, in order; markers are not clipped, so those at the edge show whole */
-    var clipped = svgEl('g', { 'clip-path': 'url(#' + clipId + ')' }, svg);
-    var free = svgEl('g', {}, svg);
-    var layers = spec.layers || [];
+    var clippedAll = svgEl('g', { 'clip-path': 'url(#' + clipId + ')' }, svg);
+    var freeAll = svgEl('g', {}, svg);
     var drawn = [];
     for (var n = 0; n < layers.length; n++) {
-      var layer = layers[n], c = colour(layer.color, dark), d = { layer: layer };
+      var layer = layers[n], c = colour(layer.color, dark), d = { layer: layer, key: keyOf(layer) };
+      if (d.key && hidden[d.key]) continue;
+      /* each layer in groups of its own, which the legend highlights */
+      var clipped = svgEl('g', {}, clippedAll), free = svgEl('g', {}, freeAll);
+      d.groups = [clipped, free];
       if (layer.type === 'line') {
         var path = '', pen = false, xs = [];
         for (i = 0; i < layer.y.length; i++) {
@@ -1007,7 +1145,9 @@ body {
         }
         if (layer.markers) {
           for (i = 0; i < layer.y.length; i++) {
-            if (isNum(xs[i]) && inY(layer.y[i])) marker(free, 'dot', xs[i], sy(layer.y[i]), 3.6 * (layer.msize || 0.95), c);
+            if (isNum(xs[i]) && inX(layer.x[i]) && inY(layer.y[i])) {
+              marker(free, 'dot', xs[i], sy(layer.y[i]), 3.6 * (layer.msize || 0.95), c);
+            }
           }
         }
         d.px = xs;
@@ -1024,7 +1164,7 @@ body {
         var stroke = colour(layer.border, dark);
         for (i = 0; i < layer.x0.length; i++) {
           if (!isNum(layer.y0[i]) || !isNum(layer.y1[i])) { d.rects.push(null); continue; }
-          var xa = sx(Math.max(layer.x0[i], spec.xmin)), xb = sx(Math.min(layer.x1[i], spec.xmax));
+          var xa = sx(Math.max(layer.x0[i], vx0)), xb = sx(Math.min(layer.x1[i], vx1));
           var ya = sy(Math.min(Math.max(layer.y0[i], y0), y1)), yb = sy(Math.min(Math.max(layer.y1[i], y0), y1));
           /* a border separates bars while they are wide enough */
           var bordered = layer.border && (!layer.border_auto || xb - xa > 6);
@@ -1210,9 +1350,72 @@ body {
       tip.style.top = Math.max(0, (T + 8) / k) + 'px';
     }
 
-    hit.addEventListener('pointermove', show);
-    hit.addEventListener('pointerdown', show);
-    hit.addEventListener('pointerleave', hide);
+    /* the legend: the layers of an entry stand out under the pointer, and a click (or Enter or
+       Space) hides or shows them */
+    function highlight(name) {
+      for (var k = 0; k < drawn.length; k++) {
+        var dim = name !== null && drawn[k].key !== name;
+        drawn[k].groups[0].style.opacity = dim ? '0.15' : '';
+        drawn[k].groups[1].style.opacity = dim ? '0.15' : '';
+      }
+    }
+    keys.forEach(function (k) {
+      function toggle() {
+        if (hidden[k.name]) delete hidden[k.name]; else hidden[k.name] = true;
+        box.ichartFocus = document.activeElement === k.el ? k.name : null;
+        draw(box, true);
+      }
+      k.el.addEventListener('mouseenter', function () { if (!hidden[k.name]) highlight(k.name); });
+      k.el.addEventListener('mouseleave', function () { highlight(null); });
+      k.el.addEventListener('click', toggle);
+      k.el.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); }
+      });
+    });
+
+    /* zooming: dragging with a mouse marks the part to show (across: the x axis, up or down:
+       the y axis, or both); a double click or the button shows it all again */
+    function zoomTo(z) {
+      box.ichartZoom = z;
+      draw(box, true);
+    }
+    var drag = null, band = null;
+    function plotPoint(ev) {
+      var rect = svg.getBoundingClientRect(), k = W / rect.width;
+      return { x: Math.min(L + pw, Math.max(L, (ev.clientX - rect.left) * k)),
+               y: Math.min(T + ph, Math.max(T, (ev.clientY - rect.top) * k)) };
+    }
+    hit.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType === 'touch' || ev.button !== 0) { show(ev); return; }
+      drag = plotPoint(ev);
+      if (hit.setPointerCapture) hit.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+    });
+    hit.addEventListener('pointermove', function (ev) {
+      if (!drag) { show(ev); return; }
+      var p = plotPoint(ev), wide = Math.abs(p.x - drag.x) >= 6, tall = Math.abs(p.y - drag.y) >= 6;
+      if (!wide && !tall) return;
+      hide();
+      if (!band) band = svgEl('rect', {}, svg, 'fill:var(--r-muted);fill-opacity:0.15;stroke:var(--r-muted);stroke-width:1;pointer-events:none');
+      band.setAttribute('x', wide ? Math.min(p.x, drag.x) : L);
+      band.setAttribute('width', wide ? Math.abs(p.x - drag.x) : pw);
+      band.setAttribute('y', tall ? Math.min(p.y, drag.y) : T);
+      band.setAttribute('height', tall ? Math.abs(p.y - drag.y) : ph);
+    });
+    hit.addEventListener('pointerup', function (ev) {
+      if (!drag) return;
+      var p = plotPoint(ev), start = drag;
+      drag = null;
+      if (band) { band.parentNode.removeChild(band); band = null; }
+      var wide = Math.abs(p.x - start.x) >= 6, tall = Math.abs(p.y - start.y) >= 6;
+      if (!wide && !tall) { show(ev); return; }
+      zoomTo({
+        x0: wide ? ix(Math.min(p.x, start.x)) : vx0, x1: wide ? ix(Math.max(p.x, start.x)) : vx1,
+        y0: tall ? iy(Math.max(p.y, start.y)) : vy0, y1: tall ? iy(Math.min(p.y, start.y)) : vy1
+      });
+    });
+    hit.addEventListener('dblclick', function () { if (zoom) zoomTo(null); });
+    hit.addEventListener('pointerleave', function () { if (!drag) hide(); });
   }
 
   /* ---------- setting up ---------- */
@@ -1347,7 +1550,7 @@ body {
           </div>
         </div>
         <h1>Reserving Report</h1>
-        <p class="report-date">Generated 01 December 2026, 12:40</p>
+        <p class="report-date">Generated 02 December 2026, 21:53</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1565,7 +1768,7 @@ body {
           <h3>Development</h3>
           <p class="chart-note">Each line is an origin, from the oldest (lightest) to the latest (darkest).</p>
           <div class="ichart" role="img" aria-label="Cumulative claims by development period">
-            <script type="application/json">{"height":378,"xmin":0.7,"xmax":12.3,"ymin":0,"ymax":10467451.4233,"xlog":false,"xcats":["1","2","3","4","5","6","7","8","9","10","11","12"],"xgrid":false,"yticks":{"at":[0,2000000,4000000,6000000,8000000,10000000],"labels":["0","2,000,000","4,000,000","6,000,000","8,000,000","10,000,000"]},"xlabel":"Development period","ylabel":"Cumulative claims","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"Observed","color":{"l":"#9a3412","d":"#ea580c"},"type":"line","shape":"dot"},{"name":"Projected","color":{"l":"#9a3412","d":"#ea580c"},"type":"line","dash":"6 4","shape":"dot"}],"layers":[{"type":"line","name":"2014","color":{"l":"#FDBA74","d":"#FED7AA"},"tip":true,"x":[1,2,3,4,5,6,7,8,9,10,11,12],"y":[1644095,3146476,3861062,4353011,4715679,4965655,5063891,5165111,5192337,5305019,5314769,5322407],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2015","color":{"l":"#F4AD6B","d":"#FCCB9B"},"tip":true,"x":[1,2,3,4,5,6,7,8,9,10,11],"y":[1879754,3451386,4286565,4805419,5109496,5419496,5546421,5649666,5727854,5741459,5743751],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2015","color":{"l":"#F4AD6B","d":"#FCCB9B"},"tip":true,"x":[11,12],"y":[5743751,5752005.50177],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2016","color":{"l":"#EBA162","d":"#FABF8D"},"tip":true,"x":[1,2,3,4,5,6,7,8,9,10],"y":[1948022,3576956,4752049,5456660,5792357,6080841,6193474,6315756,6386889,6457627],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2016","color":{"l":"#EBA162","d":"#FABF8D"},"tip":true,"x":[10,11,12],"y":[6457627,6464666.59618,6473957.14549],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2017","color":{"l":"#E29559","d":"#F8B47E"},"tip":true,"x":[1,2,3,4,5,6,7,8,9],"y":[2248011,3842756,5095157,5668707,6200949,6579528,6766657,6840101,6930336],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2017","color":{"l":"#E29559","d":"#F8B47E"},"tip":true,"x":[9,10,11,12],"y":[6930336,7009231.42606,7016872.33792,7026956.47722],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2018","color":{"l":"#D98950","d":"#F6A870"},"tip":true,"x":[1,2,3,4,5,6,7,8],"y":[1871802,3485889,4409419,4995844,5421575,5599291,5767056,5865110],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2018","color":{"l":"#D98950","d":"#F6A870"},"tip":true,"x":[8,9,10,11,12],"y":[5865110,5930385.94456,5997897.86978,6004436.30548,6013065.44524],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2019","color":{"l":"#D07D47","d":"#F49D62"},"tip":true,"x":[1,2,3,4,5,6,7],"y":[2230676,4045938,4938286,5677863,6027131,6336038,6621118],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2019","color":{"l":"#D07D47","d":"#F49D62"},"tip":true,"x":[7,8,9,10,11,12],"y":[6621118,6733565.85856,6808507.31262,6886015.83245,6893522.42438,6903429.29414],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2020","color":{"l":"#C7703E","d":"#F39153"},"tip":true,"x":[1,2,3,4,5,6],"y":[1841708,3187405,4408760,5136075,5644214,5908704],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2020","color":{"l":"#C7703E","d":"#F39153"},"tip":true,"x":[6,7,8,9,10,11,12],"y":[5908704,6073861.27485,6177014.95577,6245762.25732,6316864.44837,6323750.59631,6332838.63138],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2021","color":{"l":"#BE6435","d":"#F18645"},"tip":true,"x":[1,2,3,4,5],"y":[2260170,4708704,6187873,7194278,7639503],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2021","color":{"l":"#BE6435","d":"#F18645"},"tip":true,"x":[5,6,7,8,9,10,11,12],"y":[7639503,8027874.98739,8252266.3185,8392416.3167,8485820.0043,8582423.16823,8591779.04979,8604126.53062],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2022","color":{"l":"#B4582C","d":"#EF7A37"},"tip":true,"x":[1,2,3,4],"y":[1994480,3882850,4916375,5615887],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2022","color":{"l":"#B4582C","d":"#EF7A37"},"tip":true,"x":[4,5,6,7,8,9,10,11,12],"y":[5615887,6039213.64395,6346231.18229,6523618.00817,6634410.00357,6708247.89912,6784615.05883,6792011.11163,6801772.0967],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2023","color":{"l":"#AB4C23","d":"#ED6F28"},"tip":true,"x":[1,2,3],"y":[2160218,4289123,5290187],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2023","color":{"l":"#AB4C23","d":"#ED6F28"},"tip":true,"x":[3,4,5,6,7,8,9,10,11,12],"y":[5290187,6036790.44855,6491844.87554,6821872.98026,7012554.71872,7131650.43052,7211022.3806,7293113.1599,7301063.53726,7311556.09551],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2024","color":{"l":"#A3401A","d":"#EB631A"},"tip":true,"x":[1,2],"y":[2764604,5479114],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2024","color":{"l":"#A3401A","d":"#EB631A"},"tip":true,"x":[2,3,4,5,6,7,8,9,10,11,12],"y":[5479114,7012589.32504,8002275.20444,8605488.25098,9042968.35597,9295733.09257,9453604.50944,9558818.72773,9667636.9836,9678175.87976,9692084.65122],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2025","color":{"l":"#9A3412","d":"#EA580C"},"tip":true,"x":[1],"y":[2420850],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2025","color":{"l":"#9A3412","d":"#EA580C"},"tip":true,"x":[1,2,3,4,5,6,7,8,9,10,11,12],"y":[2420850,4567172.90085,5845417.33026,6670380.36786,7173194.92503,7537861.05173,7748555.74713,7880151.12131,7967853.5357,8058560.1334,8067344.94075,8078938.74298],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95}]}</script>
+            <script type="application/json">{"height":378,"xmin":0.7,"xmax":12.3,"ymin":0,"ymax":10467451.4233,"xlog":false,"xcats":["1","2","3","4","5","6","7","8","9","10","11","12"],"xgrid":false,"yticks":{"at":[0,2000000,4000000,6000000,8000000,10000000],"labels":["0","2,000,000","4,000,000","6,000,000","8,000,000","10,000,000"]},"xlabel":"Development period","ylabel":"Cumulative claims","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"Observed","color":{"l":"#9a3412","d":"#ea580c"},"type":"line","shape":"dot"},{"name":"Projected","color":{"l":"#9a3412","d":"#ea580c"},"type":"line","dash":"6 4","shape":"dot"}],"layers":[{"type":"line","name":"2014","key":"Observed","color":{"l":"#FDBA74","d":"#FED7AA"},"tip":true,"x":[1,2,3,4,5,6,7,8,9,10,11,12],"y":[1644095,3146476,3861062,4353011,4715679,4965655,5063891,5165111,5192337,5305019,5314769,5322407],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2015","key":"Observed","color":{"l":"#F4AD6B","d":"#FCCB9B"},"tip":true,"x":[1,2,3,4,5,6,7,8,9,10,11],"y":[1879754,3451386,4286565,4805419,5109496,5419496,5546421,5649666,5727854,5741459,5743751],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2015","key":"Projected","color":{"l":"#F4AD6B","d":"#FCCB9B"},"tip":true,"x":[11,12],"y":[5743751,5752005.50177],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2016","key":"Observed","color":{"l":"#EBA162","d":"#FABF8D"},"tip":true,"x":[1,2,3,4,5,6,7,8,9,10],"y":[1948022,3576956,4752049,5456660,5792357,6080841,6193474,6315756,6386889,6457627],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2016","key":"Projected","color":{"l":"#EBA162","d":"#FABF8D"},"tip":true,"x":[10,11,12],"y":[6457627,6464666.59618,6473957.14549],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2017","key":"Observed","color":{"l":"#E29559","d":"#F8B47E"},"tip":true,"x":[1,2,3,4,5,6,7,8,9],"y":[2248011,3842756,5095157,5668707,6200949,6579528,6766657,6840101,6930336],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2017","key":"Projected","color":{"l":"#E29559","d":"#F8B47E"},"tip":true,"x":[9,10,11,12],"y":[6930336,7009231.42606,7016872.33792,7026956.47722],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2018","key":"Observed","color":{"l":"#D98950","d":"#F6A870"},"tip":true,"x":[1,2,3,4,5,6,7,8],"y":[1871802,3485889,4409419,4995844,5421575,5599291,5767056,5865110],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2018","key":"Projected","color":{"l":"#D98950","d":"#F6A870"},"tip":true,"x":[8,9,10,11,12],"y":[5865110,5930385.94456,5997897.86978,6004436.30548,6013065.44524],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2019","key":"Observed","color":{"l":"#D07D47","d":"#F49D62"},"tip":true,"x":[1,2,3,4,5,6,7],"y":[2230676,4045938,4938286,5677863,6027131,6336038,6621118],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2019","key":"Projected","color":{"l":"#D07D47","d":"#F49D62"},"tip":true,"x":[7,8,9,10,11,12],"y":[6621118,6733565.85856,6808507.31262,6886015.83245,6893522.42438,6903429.29414],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2020","key":"Observed","color":{"l":"#C7703E","d":"#F39153"},"tip":true,"x":[1,2,3,4,5,6],"y":[1841708,3187405,4408760,5136075,5644214,5908704],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2020","key":"Projected","color":{"l":"#C7703E","d":"#F39153"},"tip":true,"x":[6,7,8,9,10,11,12],"y":[5908704,6073861.27485,6177014.95577,6245762.25732,6316864.44837,6323750.59631,6332838.63138],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2021","key":"Observed","color":{"l":"#BE6435","d":"#F18645"},"tip":true,"x":[1,2,3,4,5],"y":[2260170,4708704,6187873,7194278,7639503],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2021","key":"Projected","color":{"l":"#BE6435","d":"#F18645"},"tip":true,"x":[5,6,7,8,9,10,11,12],"y":[7639503,8027874.98739,8252266.3185,8392416.3167,8485820.0043,8582423.16823,8591779.04979,8604126.53062],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2022","key":"Observed","color":{"l":"#B4582C","d":"#EF7A37"},"tip":true,"x":[1,2,3,4],"y":[1994480,3882850,4916375,5615887],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2022","key":"Projected","color":{"l":"#B4582C","d":"#EF7A37"},"tip":true,"x":[4,5,6,7,8,9,10,11,12],"y":[5615887,6039213.64395,6346231.18229,6523618.00817,6634410.00357,6708247.89912,6784615.05883,6792011.11163,6801772.0967],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2023","key":"Observed","color":{"l":"#AB4C23","d":"#ED6F28"},"tip":true,"x":[1,2,3],"y":[2160218,4289123,5290187],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2023","key":"Projected","color":{"l":"#AB4C23","d":"#ED6F28"},"tip":true,"x":[3,4,5,6,7,8,9,10,11,12],"y":[5290187,6036790.44855,6491844.87554,6821872.98026,7012554.71872,7131650.43052,7211022.3806,7293113.1599,7301063.53726,7311556.09551],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2024","key":"Observed","color":{"l":"#A3401A","d":"#EB631A"},"tip":true,"x":[1,2],"y":[2764604,5479114],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2024","key":"Projected","color":{"l":"#A3401A","d":"#EB631A"},"tip":true,"x":[2,3,4,5,6,7,8,9,10,11,12],"y":[5479114,7012589.32504,8002275.20444,8605488.25098,9042968.35597,9295733.09257,9453604.50944,9558818.72773,9667636.9836,9678175.87976,9692084.65122],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95},{"type":"line","name":"2025","key":"Observed","color":{"l":"#9A3412","d":"#EA580C"},"tip":true,"x":[1],"y":[2420850],"width":2,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"2025","key":"Projected","color":{"l":"#9A3412","d":"#EA580C"},"tip":true,"x":[1,2,3,4,5,6,7,8,9,10,11,12],"y":[2420850,4567172.90085,5845417.33026,6670380.36786,7173194.92503,7537861.05173,7748555.74713,7880151.12131,7967853.5357,8058560.1334,8067344.94075,8078938.74298],"width":2,"dash":"6 4","step":false,"markers":false,"msize":0.95}]}</script>
           </div>
         </div>
         <div class="chart-card">
@@ -2135,7 +2338,7 @@ body {
         <div class="chart-card">
           <h3>Distribution of the total IBNR</h3>
           <div class="ichart" role="img" aria-label="Distribution of the simulated total IBNR">
-            <script type="application/json">{"height":378,"xmin":11540000,"xmax":18560000,"ymin":0,"ymax":0.049248,"xlog":false,"xticks":{"at":[12000000,13000000,14000000,15000000,16000000,17000000,18000000],"labels":["12,000,000","13,000,000","14,000,000","15,000,000","16,000,000","17,000,000","18,000,000"]},"xgrid":true,"yticks":{"at":[0,0.01,0.02,0.03,0.04],"labels":["0%","1%","2%","3%","4%"]},"xlabel":"Total IBNR","ylabel":"Share of simulations","xname":"Total IBNR","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Simulated total IBNR","color":{"l":"#ea580c66","d":"#fb923c8c"},"type":"bar","shape":"dot"},{"name":"Mean 15,032,506","color":"#3b82f6","type":"line","shape":"dot"},{"name":"75th percentile 15,652,033","color":"#10b981","type":"line","dash":"6 4","shape":"dot"},{"name":"99.5th percentile 17,456,496","color":"#ec4899","type":"line","dash":"6 4","shape":"dot"}],"layers":[{"type":"rects","name":"Simulations","color":{"l":"#ea580c66","d":"#fb923c8c"},"tip":true,"x0":[11800000,11900000,12000000,12100000,12200000,12300000,12400000,12500000,12600000,12700000,12800000,12900000,13000000,13100000,13200000,13300000,13400000,13500000,13600000,13700000,13800000,13900000,14000000,14100000,14200000,14300000,14400000,14500000,14600000,14700000,14800000,14900000,15000000,15100000,15200000,15300000,15400000,15500000,15600000,15700000,15800000,15900000,16000000,16100000,16200000,16300000,16400000,16500000,16600000,16700000,16800000,16900000,17000000,17100000,17200000,17300000,17400000,17500000,17600000,17700000,17800000,17900000,18000000,18100000,18200000],"x1":[11900000,12000000,12100000,12200000,12300000,12400000,12500000,12600000,12700000,12800000,12900000,13000000,13100000,13200000,13300000,13400000,13500000,13600000,13700000,13800000,13900000,14000000,14100000,14200000,14300000,14400000,14500000,14600000,14700000,14800000,14900000,15000000,15100000,15200000,15300000,15400000,15500000,15600000,15700000,15800000,15900000,16000000,16100000,16200000,16300000,16400000,16500000,16600000,16700000,16800000,16900000,17000000,17100000,17200000,17300000,17400000,17500000,17600000,17700000,17800000,17900000,18000000,18100000,18200000,18300000],"y0":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"y1":[0.0002,0.0002,0.0004,0.0002,0.0004,0.0008,0.0006,0.0006,0.0008,0.0014,0.004,0.0022,0.0044,0.0046,0.0056,0.01,0.0102,0.0154,0.015,0.017,0.0188,0.022,0.0266,0.0246,0.0308,0.0324,0.0356,0.0384,0.042,0.043,0.0396,0.0404,0.04,0.039,0.0418,0.0456,0.0374,0.0372,0.036,0.0304,0.027,0.0248,0.0242,0.0244,0.0178,0.0176,0.0146,0.0088,0.011,0.0068,0.0054,0.0022,0.0046,0.0048,0.0028,0.0016,0.0012,0.001,0.0018,0.0002,0.0006,0.0002,0.0006,0,0.0004],"border":{"l":"#ffffff","d":"#111a2b"},"border_auto":true},{"type":"vline","color":"#3b82f6","tip":false,"at":[15032505.7349],"width":2},{"type":"vline","color":"#10b981","tip":false,"at":[15652033.3838],"width":2,"dash":"6 4"},{"type":"vline","color":"#ec4899","tip":false,"at":[17456495.6611],"width":2,"dash":"6 4"}]}</script>
+            <script type="application/json">{"height":378,"xmin":11540000,"xmax":18560000,"ymin":0,"ymax":0.049248,"xlog":false,"xticks":{"at":[12000000,13000000,14000000,15000000,16000000,17000000,18000000],"labels":["12,000,000","13,000,000","14,000,000","15,000,000","16,000,000","17,000,000","18,000,000"]},"xgrid":true,"yticks":{"at":[0,0.01,0.02,0.03,0.04],"labels":["0%","1%","2%","3%","4%"]},"xlabel":"Total IBNR","ylabel":"Share of simulations","xname":"Total IBNR","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Simulated total IBNR","color":{"l":"#ea580c66","d":"#fb923c8c"},"type":"bar","shape":"dot"},{"name":"Mean 15,032,506","color":"#3b82f6","type":"line","shape":"dot"},{"name":"75th percentile 15,652,033","color":"#10b981","type":"line","dash":"6 4","shape":"dot"},{"name":"99.5th percentile 17,456,496","color":"#ec4899","type":"line","dash":"6 4","shape":"dot"}],"layers":[{"type":"rects","name":"Simulations","key":"Simulated total IBNR","color":{"l":"#ea580c66","d":"#fb923c8c"},"tip":true,"x0":[11800000,11900000,12000000,12100000,12200000,12300000,12400000,12500000,12600000,12700000,12800000,12900000,13000000,13100000,13200000,13300000,13400000,13500000,13600000,13700000,13800000,13900000,14000000,14100000,14200000,14300000,14400000,14500000,14600000,14700000,14800000,14900000,15000000,15100000,15200000,15300000,15400000,15500000,15600000,15700000,15800000,15900000,16000000,16100000,16200000,16300000,16400000,16500000,16600000,16700000,16800000,16900000,17000000,17100000,17200000,17300000,17400000,17500000,17600000,17700000,17800000,17900000,18000000,18100000,18200000],"x1":[11900000,12000000,12100000,12200000,12300000,12400000,12500000,12600000,12700000,12800000,12900000,13000000,13100000,13200000,13300000,13400000,13500000,13600000,13700000,13800000,13900000,14000000,14100000,14200000,14300000,14400000,14500000,14600000,14700000,14800000,14900000,15000000,15100000,15200000,15300000,15400000,15500000,15600000,15700000,15800000,15900000,16000000,16100000,16200000,16300000,16400000,16500000,16600000,16700000,16800000,16900000,17000000,17100000,17200000,17300000,17400000,17500000,17600000,17700000,17800000,17900000,18000000,18100000,18200000,18300000],"y0":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"y1":[0.0002,0.0002,0.0004,0.0002,0.0004,0.0008,0.0006,0.0006,0.0008,0.0014,0.004,0.0022,0.0044,0.0046,0.0056,0.01,0.0102,0.0154,0.015,0.017,0.0188,0.022,0.0266,0.0246,0.0308,0.0324,0.0356,0.0384,0.042,0.043,0.0396,0.0404,0.04,0.039,0.0418,0.0456,0.0374,0.0372,0.036,0.0304,0.027,0.0248,0.0242,0.0244,0.0178,0.0176,0.0146,0.0088,0.011,0.0068,0.0054,0.0022,0.0046,0.0048,0.0028,0.0016,0.0012,0.001,0.0018,0.0002,0.0006,0.0002,0.0006,0,0.0004],"border":{"l":"#ffffff","d":"#111a2b"},"border_auto":true},{"type":"vline","key":"Mean 15,032,506","color":"#3b82f6","tip":false,"at":[15032505.7349],"width":2},{"type":"vline","key":"75th percentile 15,652,033","color":"#10b981","tip":false,"at":[15652033.3838],"width":2,"dash":"6 4"},{"type":"vline","key":"99.5th percentile 17,456,496","color":"#ec4899","tip":false,"at":[17456495.6611],"width":2,"dash":"6 4"}]}</script>
           </div>
         </div>
       </section>
@@ -2532,7 +2735,7 @@ body {
       <footer class="report-footer">
         Generated with NetSimR 0.4.0 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 01 December 2026, 12:40
+         · 02 December 2026, 21:53
       </footer>
     </main>
   </div>
