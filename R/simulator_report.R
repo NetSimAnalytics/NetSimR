@@ -71,8 +71,8 @@ sim_report_count_axis <- function(top) {
 # A dashed marker at `value` (`colour` a name of sim_report_colours) and its legend entry: the
 # marker is left out when the value is infinite, but the legend still gives it.
 sim_report_marker <- function(value, name, colour) {
-  list(layer = if (is.finite(value)) list(type = "vline", at = I(value), color = sim_report_colours[[colour]], width = 1.8,
-                                          dash = "6 4"),
+  list(layer = if (is.finite(value)) list(type = "vline", key = name, at = I(value), color = sim_report_colours[[colour]],
+                                          width = 1.8, dash = "6 4"),
        key = list(name = name, color = sim_report_colours[[colour]], type = "line", dash = "6 4"))
 }
 

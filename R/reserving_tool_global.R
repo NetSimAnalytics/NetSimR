@@ -243,9 +243,9 @@ rsv_development_chart <- function(cl, dark = FALSE) {
                  list(label = "Projected", colour = colours$newest, type = "line", lty = 2))
   layers <- unlist(lapply(seq_len(m), function(i) {
     observed <- seq_len(latest[i])
-    list(netsimr_layer_line(observed, full[i, observed], lines_colours[i], name = origins[i], lwd = 2),
+    list(netsimr_layer_line(observed, full[i, observed], lines_colours[i], name = origins[i], lwd = 2, key = "Observed"),
          if (latest[i] < d) netsimr_layer_line(latest[i]:d, full[i, latest[i]:d], lines_colours[i], name = origins[i],
-                                               lwd = 2, lty = 2))
+                                               lwd = 2, lty = 2, key = "Projected"))
   }), recursive = FALSE)
   netsimr_chart_model(c(0.7, d + 0.3), netsimr_zero_range(full), "Development period", "Cumulative claims", layers,
                       legend, dark, x_labels = colnames(full))
@@ -330,8 +330,8 @@ rsv_tail_chart <- function(cl, dark = FALSE) {
   layers <- list(
     netsimr_layer_vline(d + 0.5, plot_colours$muted),
     netsimr_layer_line(periods, fitted, netsimr_palette[1], curve_name, lwd = 2.2),
-    factors(used & inside, colours$accent, "Factor the curve is fitted to", 19, 1),
-    factors(!used & inside, plot_colours$muted, "Other factor", 1, 1.5)
+    factors(used & inside, colours$accent, "Factors the curve is fitted to", 19, 1),
+    factors(!used & inside, plot_colours$muted, "Other factors", 1, 1.5)
   )
   netsimr_chart_model(c(0.5, d + 10.5), ylim, "Development factor (period)", "Factor", layers, legend, dark,
                       y_format = list(type = "amount", digits = 4))
@@ -370,15 +370,18 @@ rsv_bootstrap_chart <- function(totals, mean_ibnr, percentiles, dark = FALSE) {
   share <- h$counts / sum(h$counts)
   marks <- c(Mean = mean_ibnr, percentiles)
   marker_colours <- c(netsimr_palette[1], netsimr_palette[c(3, 4, 2, 5, 6)])[seq_along(marks)]
+  mark_keys <- paste0(names(marks), " ", netsimr_amount(marks))
   legend <- c(list(list(label = "Simulated total IBNR", colour = colours$accent_soft, type = "bar")),
-              unname(Map(function(name, value, colour) {
-                list(label = paste0(name, " ", netsimr_amount(value)), colour = colour, type = "line", lty = if (name == "Mean") 1 else 2)
-              }, names(marks), marks, marker_colours)))
+              unname(Map(function(key, name, colour) {
+                list(label = key, colour = colour, type = "line", lty = if (name == "Mean") 1 else 2)
+              }, mark_keys, names(marks), marker_colours)))
   k <- length(h$breaks)
   layers <- c(
     list(netsimr_layer_rects(h$breaks[-k], h$breaks[-1], 0, share, colours$accent_soft, "Simulations",
-                             border = plot_colours$bar_border)),
-    lapply(seq_along(marks), function(i) netsimr_layer_vline(marks[i], marker_colours[i], lty = if (i == 1) 1 else 2, lwd = 2))
+                             border = plot_colours$bar_border, key = "Simulated total IBNR")),
+    lapply(seq_along(marks), function(i) {
+      netsimr_layer_vline(marks[i], marker_colours[i], lty = if (i == 1) 1 else 2, lwd = 2, key = mark_keys[i])
+    })
   )
   netsimr_chart_model(range(h$breaks), netsimr_zero_range(share), "Total IBNR", "Share of simulations", layers, legend,
                       dark, y_percent = TRUE)

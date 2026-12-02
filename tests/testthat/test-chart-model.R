@@ -106,8 +106,16 @@ test_that("every chart function of the tools returns a chart that draws and beco
     expect_s3_class(light, "netsimr_chart")
     expect_gt(drawn_size(light), 1000)
     expect_gt(drawn_size(charts[[name]](TRUE)), 1000)
-    expect_type(netsimr_chart_spec(light, charts[[name]](TRUE)), "list")
+    spec <- netsimr_chart_spec(light, charts[[name]](TRUE))
+    expect_type(spec, "list")
+    #every legend entry names the layers it hides, shows and highlights in the page
+    layer_keys <- vapply(spec$layers, function(l) if (!is.null(l$key)) l$key else if (!is.null(l$name)) l$name else "", "")
+    for (entry in vapply(spec$legend, `[[`, "", "name")) expect_true(entry %in% layer_keys, label = paste(name, entry))
   }
+  #the development lines are named by origin, and belong to the legend's Observed and Projected
+  development <- netsimr_chart_spec(charts$development(FALSE), charts$development(TRUE))
+  expect_setequal(unique(vapply(development$layers, `[[`, "", "key")), c("Observed", "Projected"))
+  expect_true(all(vapply(development$layers, `[[`, "", "name") %in% rownames(raa_triangle)))
   #the link ratios name each ratio by its origin, and those beyond the axis keep their values
   ratios <- rsv_link_ratio_chart(cl)
   used <- Filter(function(l) identical(l$name, "Used") && l$pch == 19, ratios$layers)[[1]]

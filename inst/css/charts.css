@@ -26,6 +26,60 @@
   gap: 7px;
 }
 
+/* an entry that hides or shows its layers when clicked, and highlights them under the pointer */
+.ichart-key-toggle {
+  cursor: pointer;
+  user-select: none;
+  border-radius: 6px;
+  padding: 1px 4px;
+  margin: -1px -4px;
+}
+
+.ichart-key-toggle:hover {
+  background: var(--r-border);
+}
+
+.ichart-key-toggle:focus-visible {
+  outline: 2px solid var(--r-muted);
+  outline-offset: 1px;
+}
+
+.ichart-key-off {
+  opacity: 0.45;
+}
+
+.ichart-key-off span:last-child {
+  text-decoration: line-through;
+}
+
+/* how to zoom, where a mouse can, or the button that zooms out: at the end of the legend's row */
+.ichart-hint {
+  margin-left: auto;
+  color: var(--r-muted);
+  font-size: 0.75rem;
+}
+
+@media (hover: none) {
+  .ichart-hint { display: none; }
+}
+
+.ichart-reset {
+  margin-left: auto;
+  padding: 1px 10px;
+  border: 1px solid var(--r-border);
+  border-radius: 8px;
+  background: var(--r-card-bg);
+  color: var(--r-label);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ichart-reset:hover {
+  border-color: var(--r-muted);
+}
+
 /* the key of a legend entry or tooltip row: a small SVG of a line, a bar or a marker */
 .ichart-swatch {
   display: inline-flex;
@@ -92,5 +146,5 @@
 }
 
 @media print {
-  .ichart-tip { display: none !important; }
+  .ichart-tip, .ichart-hint, .ichart-reset { display: none !important; }
 }
