@@ -1,8 +1,8 @@
 # Draw a chart of the tools
 
-Draws the chart on the current graphics device, with base graphics: the
-page's charts are drawn this way (shiny's renderPlot() prints the chart
-a plot expression returns).
+Draws the chart on the current graphics device, with base graphics, to
+look at a chart of the tools in R (the pages and the reports draw it
+themselves, R/chart_output.R).
 
 ## Usage
 
