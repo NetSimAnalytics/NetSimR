@@ -40,15 +40,17 @@ netsimr_chart_model <- function(xlim, ylim, x_title, y_title, layers = list(), l
 }
 
 # The layers of a chart. `colour` is a colour, or the name of a colour of the theme
-# (netsimr_plot_colours(), e.g. "muted" or "bar"); `name` is what the tooltip and the legend
-# call the layer; `tip = FALSE` leaves it out of the tooltip.
+# (netsimr_plot_colours(), e.g. "muted" or "bar"); `name` is what the tooltip calls the layer;
+# `key` names the legend entry it belongs to, which highlights it, and hides or shows it, in
+# the page (by default its name: the lines of a chart named by origin belong to "Observed");
+# `tip = FALSE` leaves it out of the tooltip.
 
 # A line through the points (x, y); NA breaks it. `step` draws a step line (an empirical cdf),
 # `markers` a dot at each point (the lines of a chart by category).
 netsimr_layer_line <- function(x, y, colour, name = NULL, lwd = 2, lty = 1, step = FALSE, markers = FALSE,
-                               marker_size = 0.95, tip = TRUE) {
+                               marker_size = 0.95, tip = TRUE, key = name) {
   list(type = "line", x = as.numeric(x), y = as.numeric(y), colour = colour, name = name, lwd = lwd, lty = lty,
-       step = isTRUE(step), markers = isTRUE(markers), marker_size = marker_size, tip = isTRUE(tip))
+       step = isTRUE(step), markers = isTRUE(markers), marker_size = marker_size, tip = isTRUE(tip), key = key)
 }
 
 # Markers at the points (x, y), of symbol `pch` (19 a dot, 1 a ring, 2 and 6 triangles up and
@@ -56,9 +58,9 @@ netsimr_layer_line <- function(x, y, colour, name = NULL, lwd = 2, lty = 1, step
 # `values` are what the tooltip shows for y, when the markers stand in for values beyond the
 # axis, and `labels` name each point in it.
 netsimr_layer_points <- function(x, y, colour, name = NULL, pch = 19, size = 0.85, lwd = 1.5, edge = FALSE,
-                                 values = NULL, labels = NULL, tip = TRUE) {
+                                 values = NULL, labels = NULL, tip = TRUE, key = name) {
   list(type = "points", x = as.numeric(x), y = as.numeric(y), colour = colour, name = name, pch = pch, size = size,
-       lwd = lwd, edge = isTRUE(edge), values = values, labels = labels, tip = isTRUE(tip))
+       lwd = lwd, edge = isTRUE(edge), values = values, labels = labels, tip = isTRUE(tip), key = key)
 }
 
 # Rectangles from (x0, y0) to (x1, y1): bars, the bins of a histogram, a band. `colour` fills
@@ -68,18 +70,18 @@ netsimr_layer_points <- function(x, y, colour, name = NULL, pch = 19, size = 0.8
 # in it (a histogram's bins are named by their range); with a `total`, it also gives each
 # value's share of it.
 netsimr_layer_rects <- function(x0, x1, y0, y1, colour, name = NULL, border = NA, border_auto = TRUE, lwd = 1,
-                                values = NULL, labels = NULL, total = NULL, format = NULL, tip = TRUE) {
+                                values = NULL, labels = NULL, total = NULL, format = NULL, tip = TRUE, key = name) {
   list(type = "rects", x0 = as.numeric(x0), x1 = as.numeric(x1), y0 = as.numeric(y0), y1 = as.numeric(y1),
        colour = colour, name = name, border = border, border_auto = isTRUE(border_auto), lwd = lwd,
-       values = values, labels = labels, total = total, format = format, tip = isTRUE(tip))
+       values = values, labels = labels, total = total, format = format, tip = isTRUE(tip), key = key)
 }
 
 # Reference lines across the plot, at the y values `at` or the x values `at`.
-netsimr_layer_hline <- function(at, colour, lty = 2, lwd = 1.2) {
-  list(type = "hline", at = as.numeric(at), colour = colour, lty = lty, lwd = lwd, tip = FALSE)
+netsimr_layer_hline <- function(at, colour, lty = 2, lwd = 1.2, key = NULL) {
+  list(type = "hline", at = as.numeric(at), colour = colour, lty = lty, lwd = lwd, tip = FALSE, key = key)
 }
-netsimr_layer_vline <- function(at, colour, lty = 2, lwd = 1.2) {
-  list(type = "vline", at = as.numeric(at), colour = colour, lty = lty, lwd = lwd, tip = FALSE)
+netsimr_layer_vline <- function(at, colour, lty = 2, lwd = 1.2, key = NULL) {
+  list(type = "vline", at = as.numeric(at), colour = colour, lty = lty, lwd = lwd, tip = FALSE, key = key)
 }
 
 # Draws a layer with base graphics on a chart opened by netsimr_plot_frame(), whose theme

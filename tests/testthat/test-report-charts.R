@@ -107,3 +107,35 @@ test_that("the reports fill the window", {
   layout <- regmatches(css, regexpr("[.]report-layout \\{[^}]*\\}", css))
   expect_false(grepl("max-width", layout, fixed = TRUE))
 })
+
+test_that("every legend entry of the simulator's charts names the layers it hides and highlights", {
+  #the dashed markers (the mean, the VaR, 1 in 200) used to have no name, so their legend entries
+  #could not hide them
+  settings <- layered_settings(numOfSimulations = 2000)
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(file), add = TRUE)
+  write_simulation_report(file, settings, do.call(simulate_function, settings))
+  html <- paste(readLines(file, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  specs <- regmatches(html, gregexpr("<script type=\"application/json\">.*?</script>", html, perl = TRUE))[[1]]
+  specs <- lapply(sub("</script>$", "", sub("^<script type=\"application/json\">", "", specs)), function(s) {
+    jsonlite::fromJSON(gsub("\u003c", "<", s, fixed = TRUE), simplifyVector = FALSE)
+  })
+  entry <- function(x) if (!is.null(x$key)) x$key else if (!is.null(x$name)) x$name else ""
+  entries <- 0
+  for (spec in specs) {
+    keys <- vapply(spec$layers, entry, "")
+    for (l in spec$legend) {
+      expect_true(l$name %in% keys, label = paste(spec$ylabel, l$name))
+      entries <- entries + 1
+    }
+  }
+  expect_gt(entries, 5)
+  #and the Compare tab's
+  runs <- lapply(1:2, function(id) {
+    s <- base_settings(numOfSimulations = 2500, seedValue = id)
+    sim_tab_compare_entry(list(id = id, settings = s, data = do.call(simulate_function, s), finished = Sys.time()))
+  })
+  compare <- sim_tab_return_period_spec(runs, c("Run 1", "Run 2"))
+  keys <- vapply(compare$layers, entry, "")
+  expect_true(all(vapply(compare$legend, `[[`, "", "name") %in% keys))
+})

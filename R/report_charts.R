@@ -103,7 +103,8 @@ netsimr_chart_spec <- function(light, dark, height = 380) {
   }
   each <- function(x, n) I(rep_len(as.numeric(x), n))
   layer_spec <- function(a, b) {
-    common <- list(type = a$type, name = a$name, color = colour(a$colour, b$colour), tip = a$tip)
+    common <- list(type = a$type, name = a$name, key = if (!identical(a$key, a$name)) a$key,
+                   color = colour(a$colour, b$colour), tip = a$tip)
     extra <- switch(
       a$type,
       line = list(x = I(a$x), y = I(a$y), width = a$lwd, dash = netsimr_dash_pattern(a$lty), step = a$step,

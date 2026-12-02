@@ -114,12 +114,13 @@ pfo_total_chart <- function(total, var, tvar, dark = FALSE) {
   colours <- pfo_chart_colours(dark)
   h <- graphics::hist(total, breaks = 80, plot = FALSE)
   chart <- netsimr_histogram_chart(h$breaks, h$counts, "Total annual loss", "Simulations", dark)
-  chart$layers <- c(chart$layers, list(netsimr_layer_vline(mean(total), colours$muted, lty = 2, lwd = 1.5),
-                                       netsimr_layer_vline(var, colours$var, lty = 2, lwd = 1.8),
-                                       netsimr_layer_vline(tvar, colours$var, lty = 3, lwd = 1.8)))
-  chart$legend <- list(list(label = paste("Mean", netsimr_amount(mean(total))), colour = colours$muted, type = "line", lty = 2),
-                       list(label = paste("VaR", netsimr_amount(var)), colour = colours$var, type = "line", lty = 2),
-                       list(label = paste("TVaR", netsimr_amount(tvar)), colour = colours$var, type = "line", lty = 3))
+  keys <- c(paste("Mean", netsimr_amount(mean(total))), paste("VaR", netsimr_amount(var)), paste("TVaR", netsimr_amount(tvar)))
+  chart$layers <- c(chart$layers, list(netsimr_layer_vline(mean(total), colours$muted, lty = 2, lwd = 1.5, key = keys[1]),
+                                       netsimr_layer_vline(var, colours$var, lty = 2, lwd = 1.8, key = keys[2]),
+                                       netsimr_layer_vline(tvar, colours$var, lty = 3, lwd = 1.8, key = keys[3])))
+  chart$legend <- list(list(label = keys[1], colour = colours$muted, type = "line", lty = 2),
+                       list(label = keys[2], colour = colours$var, type = "line", lty = 2),
+                       list(label = keys[3], colour = colours$var, type = "line", lty = 3))
   chart$y_format <- list(type = "count")
   chart
 }

@@ -58,3 +58,65 @@ test_that("the page draws every chart of a report and shows the values under the
       new Promise(function (r) { setTimeout(r, 100); })")
   expect_false(identical(js(fill), light))
 })
+
+test_that("the legend highlights, hides and shows its layers, and the plot zooms in and out", {
+  skip_if_no_app_browser()
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(file), add = TRUE)
+  chart <- netsimr_report_chart(function(dark) {
+    netsimr_line_chart(list(list(name = "Gross", x = 1:100, y = (1:100) * 1000, colour = netsimr_palette[1]),
+                            list(name = "Net", x = 1:100, y = (1:100) * 600, colour = netsimr_palette[2])),
+                       "Year", "Loss", dark)
+  }, "Gross and net", title = "Gross and net")
+  netsimr_write_report(file, "Legend Test", "NetSimR", list(list(id = "charts", title = "Charts", content = chart)))
+
+  session <- chromote::ChromoteSession$new(width = 1200, height = 900)
+  on.exit(session$close(), add = TRUE)
+  loaded <- session$Page$loadEventFired(wait_ = FALSE)
+  session$Page$navigate(paste0("file:///", normalizePath(file, winslash = "/")), wait_ = FALSE)
+  session$wait_for(loaded)
+  js <- function(code) session$Runtime$evaluate(code, returnByValue = TRUE, awaitPromise = TRUE)$result$value
+  lines_drawn <- "document.querySelectorAll('.ichart-plot > svg path[style*=\"stroke-width:2\"]').length"
+
+  #the entries are buttons; one under the pointer fades the other layers
+  expect_equal(js("document.querySelectorAll('.ichart-key-toggle[role=button]').length"), 2)
+  expect_equal(js(lines_drawn), 2)
+  faded <- js("(function () {
+    var keys = document.querySelectorAll('.ichart-key-toggle');
+    keys[0].dispatchEvent(new MouseEvent('mouseenter'));
+    var opacity = Array.prototype.map.call(document.querySelectorAll('.ichart-plot > svg g[clip-path] > g'),
+                                           function (g) { return g.style.opacity; });
+    keys[0].dispatchEvent(new MouseEvent('mouseleave'));
+    return opacity;
+  })()")
+  expect_equal(unlist(faded), c("", "0.15"))
+  #a click hides Gross, and another shows it again
+  js("document.querySelectorAll('.ichart-key-toggle')[0].click()")
+  expect_equal(js(lines_drawn), 1)
+  expect_equal(js("document.querySelectorAll('.ichart-key-toggle')[0].getAttribute('aria-pressed')"), "false")
+  expect_true(js("document.querySelectorAll('.ichart-key-toggle')[0].classList.contains('ichart-key-off')"))
+  js("document.querySelectorAll('.ichart-key-toggle')[0].click()")
+  expect_equal(js(lines_drawn), 2)
+
+  #dragging across the plot zooms into years 25 to 75, with ticks of its own and a button to zoom out
+  zoomed <- js("(function () {
+    var hit = document.querySelector('rect[style*=\"crosshair\"]'), r = hit.getBoundingClientRect();
+    function send(type, share) {
+      hit.dispatchEvent(new PointerEvent(type, {clientX: r.left + r.width * share, clientY: r.top + r.height / 2,
+                                                bubbles: true, pointerType: 'mouse', button: 0, pointerId: 1}));
+    }
+    send('pointerdown', 0.25); send('pointermove', 0.75); send('pointerup', 0.75);
+    var box = document.querySelector('.ichart');
+    return {x0: box.ichartZoom.x0, x1: box.ichartZoom.x1, y0: box.ichartZoom.y0,
+            reset: !!document.querySelector('.ichart-reset')};
+  })()")
+  expect_gt(zoomed$x0, 20)
+  expect_lt(zoomed$x1, 80)
+  #(a drag across leaves the y axis as it was)
+  expect_equal(zoomed$y0, 0)
+  expect_true(zoomed$reset)
+  #a double click zooms out
+  js("document.querySelector('rect[style*=\"crosshair\"]').dispatchEvent(new MouseEvent('dblclick', {bubbles: true}))")
+  expect_null(js("document.querySelector('.ichart').ichartZoom"))
+  expect_false(js("!!document.querySelector('.ichart-reset')"))
+})

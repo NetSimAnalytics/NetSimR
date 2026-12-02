@@ -134,7 +134,7 @@ xlp_losses_chart <- function(detail, years, deductible, limit, dark = FALSE) {
   year_names <- as.character(detail$year)
   layers <- list(
     netsimr_layer_rects(0, length(years) + 1, deductible, min(top, ylim[2]), colours$layer, "Layer", tip = FALSE),
-    netsimr_layer_hline(c(deductible, if (is.finite(top) && top <= ylim[2]) top), colours$accent),
+    netsimr_layer_hline(c(deductible, if (is.finite(top) && top <= ylim[2]) top), colours$accent, key = "Layer"),
     netsimr_layer_points(x[!inside] + offset[!inside], values[!inside], plot_colours$muted, "Below the layer", pch = 1,
                          size = 0.9, labels = year_names[!inside]),
     netsimr_layer_points(x[inside] + offset[inside], values[inside], colours$accent, "Loss in the layer", pch = 19,

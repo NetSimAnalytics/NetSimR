@@ -121,6 +121,12 @@ Changes in Version 0.4.0
     losses of every run at the return period under the pointer. In the
     simulator's Report tab the report's contents stay in view as the page
     scrolls.
+  o The charts of the tools and their reports work as interactive charts do:
+    an entry of the legend under the pointer highlights its lines, bars or
+    markers, and a click (or Enter) hides or shows them; dragging across the
+    plot zooms into that part (across: the x axis, up or down: the y axis),
+    with axes to suit, and a double click or the Reset zoom button zooms
+    out.
   o Charts of claims, frequencies and severities start their axis at zero,
     so a difference between bands is not exaggerated: the GLM tool's actual
     and predicted, lift and double lift charts, whose left axis started near
