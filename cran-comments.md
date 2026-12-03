@@ -45,7 +45,12 @@ See NEWS for details.
 ## Test environments
 
 * local Windows 11 x64, R 4.6.2 (ucrt), R CMD check --as-cran
-* win-builder: R-devel and R-release (to be run before submitting)
+* win-builder: R-devel (2026-11-17 r90926 ucrt), R-release (4.6.2 ucrt) and
+  R-oldrelease: the notes below. R-devel and R-release also ran
+  tests/testthat/test-plot-device.R, a test file left in win-builder's folder
+  by an earlier upload of this version; the file is not in the package (it
+  was removed with the code it tested), and R-oldrelease, which had no
+  earlier upload, passed the tests.
 * GitHub Actions: macOS (release), Windows (release), Ubuntu (devel, release
   and oldrel-1)
 
@@ -53,7 +58,7 @@ See NEWS for details.
 
 0 errors | 0 warnings | 0 notes
 
-The incoming checks on CRAN's machines may give two notes:
+The incoming checks on CRAN's machines may give three notes:
 
 * Possibly misspelled words in DESCRIPTION: Benktander, Bernegger,
   Bornhuetter, Buhlmann, Merz, Straub, Tweedie, Wuthrich, MBBEFD, IBNR,
@@ -67,6 +72,12 @@ The incoming checks on CRAN's machines may give two notes:
 * The references in the Description field point to articles on
   www.theactuary.com. The site answers automated requests with HTTP 403 (a
   Cloudflare browser check), so the URL check may flag them; the links open
+  normally in a web browser.
+* The package's website, https://netsimr.netsimanalytics.com/, moved to this
+  domain in November 2026 and is served by GitHub Pages with a valid
+  certificate. win-builder could not connect to it ("SSL connect error ...
+  Connection was reset"), while other URLs passed; some networks filter
+  domains that are new and not yet categorised. The site and its pages open
   normally in a web browser.
 
 ## Reverse dependencies
