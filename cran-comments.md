@@ -46,7 +46,7 @@ See NEWS for details.
 
 * local Windows 11 x64, R 4.6.2 (ucrt), R CMD check --as-cran
 * win-builder: R-devel (2026-11-17 r90926 ucrt), R-release (4.6.2 ucrt) and
-  R-oldrelease: the notes below. R-devel and R-release also ran
+  R-oldrelease (4.5.3 ucrt): the notes below. R-devel and R-release also ran
   tests/testthat/test-plot-device.R, a test file left in win-builder's folder
   by an earlier upload of this version; the file is not in the package (it
   was removed with the code it tested), and R-oldrelease, which had no
