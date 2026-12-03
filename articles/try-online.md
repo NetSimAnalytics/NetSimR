@@ -29,7 +29,8 @@ layers, with return periods, run comparison and a report.
 [Open NetSimulator](https://netsimr.netsimanalytics.com/apps/simulator/)
 
 Example: a motor excess of loss layer, 1m xs 1m with two reinstatements.
-[Download its
+[Watch it priced in two
+minutes](https://www.youtube.com/watch?v=7emgGps20Eo), or [download its
 settings](https://netsimr.netsimanalytics.com/examples/motor-xol-layer-settings.txt)
 and open them with Load settings.
 
