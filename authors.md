@@ -15,7 +15,7 @@
 ## Citation
 
 Source:
-[`inst/CITATION`](https://github.com/NetSimAnalytics/NetSimR/blob/main/inst/CITATION)
+[`inst/CITATION`](https://github.com/NetSimAnalytics/NetSimR/blob/v0.4.0/inst/CITATION)
 
 Parizas, Y. (2026). NetSimR: Non-Life Actuarial Pricing, Reserving,
 Reinsurance and Capital. R package version 0.4.0.
