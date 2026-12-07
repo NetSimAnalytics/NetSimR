@@ -75,6 +75,72 @@ page_head <- function(tool) {
             gsub("[\"<>\\\\]", "", titles[[tool]])))
 }
 
+# Counts a click on a contact link as a GoatCounter event, named by the link: the email address,
+# the author's LinkedIn page, or the company website. Like the page views, it records no personal
+# data; the page the click was on goes as the event's referrer. The same function is in
+# _pkgdown.yml for the rest of the site.
+count_clicks_js <- paste0(
+  "function netsimrCountClick(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');",
+  "if(!a)return;var h=a.getAttribute('href')||'',n=null;",
+  "if(h.indexOf('mailto:')===0)n='contact-email';",
+  "else if(h.indexOf('linkedin.com/in/')>-1)n='contact-linkedin';",
+  "else if(h.indexOf('https://netsimanalytics.com')===0)n='to-netsimanalytics';",
+  "var g=window.goatcounter;if(n&&g&&g.count)g.count({path:n,title:a.textContent.trim().slice(0,80),",
+  "referrer:location.href,event:true});}")
+
+# A message over the page until the tool is ready. shinylive shows its own status while webR
+# starts, then nothing for several seconds while the app installs NetSimR and builds the
+# tool's page (bslib's Sass is compiled in the browser), and visitors left during that blank
+# wait. The message repeats shinylive's status while there is one, and goes when the tool's
+# Shiny session connects. The frames are the page's own, so the script can look inside them.
+loading_cover <- function(tool) {
+  css <- paste0(
+    "#netsimr-loading{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;",
+    "justify-content:center;background:#fff;font-family:system-ui,-apple-system,'Segoe UI',",
+    "Roboto,sans-serif;color:#1f2937;text-align:center;padding:1.5rem}",
+    "#netsimr-loading .box{max-width:30rem}",
+    "#netsimr-loading h1{font-size:1.35rem;font-weight:600;margin:1.1rem 0 .4rem}",
+    "#netsimr-loading p{margin:.35rem 0;line-height:1.45}",
+    "#netsimr-loading .step{color:#374151;font-weight:500;min-height:1.5em}",
+    "#netsimr-loading .note{color:#595959;font-size:.92rem}",
+    "#netsimr-loading .spin{width:2.6rem;height:2.6rem;margin:0 auto;border-radius:50%;",
+    "border:.3rem solid #e5e7eb;border-top-color:#2563eb;animation:netsimr-spin 1s linear infinite}",
+    "@keyframes netsimr-spin{to{transform:rotate(360deg)}}",
+    "@media (prefers-reduced-motion:reduce){#netsimr-loading .spin{animation-duration:3s}}",
+    # the tools follow the system's dark mode, so the message does too
+    "@media (prefers-color-scheme:dark){#netsimr-loading{background:#0b1220;color:#e5e7eb}",
+    "#netsimr-loading .step{color:#d1d5db}#netsimr-loading .note{color:#a3aab5}",
+    "#netsimr-loading .spin{border-color:#374151;border-top-color:#60a5fa}}")
+  js <- paste0(
+    "(function(){",
+    "var t0=Date.now(),seen=false;",
+    "function app(w){try{if(w.Shiny&&w.Shiny.shinyapp&&w.Shiny.shinyapp.isConnected&&",
+    "w.Shiny.shinyapp.isConnected())return w;}catch(e){}",
+    "for(var i=0;i<w.frames.length;i++){var a=app(w.frames[i]);if(a)return a;}return null;}",
+    "function tick(){var c=document.getElementById('netsimr-loading');if(!c)return;",
+    # when the tool is ready: count clicks on its contact links (the About section), then go
+    "var w=app(window);if(w){try{w.document.addEventListener('click',netsimrCountClick,true);",
+    "w.document.addEventListener('auxclick',netsimrCountClick,true);}catch(e){}c.remove();return;}",
+    "var s=document.querySelector('.loading-status .loading-stage')||",
+    "document.querySelector('.loading-status');",
+    "var text;if(s&&s.textContent.trim()){seen=true;text=s.textContent.trim();}",
+    # once shinylive's status has gone, the app is installing NetSimR and building its page
+    "else text=seen?'Building the tool\u2026':'Starting R\u2026';",
+    "if(Date.now()-t0>90000)text='This is taking longer than usual. Reloading the page usually helps.';",
+    "var p=c.querySelector('.step');if(p.textContent!==text)p.textContent=text;",
+    "setTimeout(tick,300);}",
+    "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();",
+    "})();")
+  list(head = c(sprintf("<style>%s</style>", css), sprintf("<script>%s</script>", count_clicks_js)),
+       body = c(paste0("<div id=\"netsimr-loading\" role=\"status\" aria-live=\"polite\"><div class=\"box\">",
+           "<div class=\"spin\" aria-hidden=\"true\"></div>",
+           sprintf("<h1>Loading %s</h1>", html_escape(titles[[tool]])),
+           "<p class=\"step\">Starting R&hellip;</p>",
+           "<p class=\"note\">R runs in your browser, so the first visit takes 10 to 20 seconds. ",
+           "Your data stays on your computer.</p></div></div>"),
+                sprintf("<script>%s</script>", js)))
+}
+
 source_dir <- file.path(tempdir(), "netsimr-shinylive")
 for (tool in names(tools)) {
   dir <- file.path(source_dir, tool)
@@ -104,7 +170,12 @@ for (tool in names(tools)) {
   html <- readLines(page, warn = FALSE)
   head_end <- grep("</head>", html, fixed = TRUE)[1]
   if (is.na(head_end)) stop("no </head> in ", page)
-  html <- append(html, c(page_head(tool), goatcounter), after = head_end - 1)
+  cover <- loading_cover(tool)
+  html <- append(html, c(page_head(tool), cover$head, goatcounter), after = head_end - 1)
+  # the message goes first in the body, so it shows before shinylive's script runs
+  body_start <- grep("<body", html, fixed = TRUE)[1]
+  if (is.na(body_start)) stop("no <body> in ", page)
+  html <- append(html, cover$body, after = body_start)
   writeLines(html, page)
 }
 

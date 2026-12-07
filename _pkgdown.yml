@@ -22,7 +22,8 @@ template:
     # Google Search Console's proof that the site is ours (it is public in every page)
     google_site_verification: AKlPkBAn-vsvVKpt5cN47ZEQHXtdrM5_FtSX6NEI0Dc
   # page views, counted by GoatCounter without cookies or personal data
-  # (https://netsimanalytics.goatcounter.com); the browser tools get the same script from
+  # (https://netsimanalytics.goatcounter.com), and clicks on contact links (the email address,
+  # LinkedIn, the company website) as events; the browser tools get the same scripts from
   # pkgdown/shinylive-apps.R. The company website counts into the same GoatCounter site, so
   # this site's pages are counted under /NetSimR/..., the paths they had before the site moved
   # from netsimanalytics.github.io/NetSimR/
@@ -30,6 +31,7 @@ template:
     in_header: |
       <script>window.goatcounter = {path: function(p) { return "/NetSimR" + p }};</script>
       <script data-goatcounter="https://netsimanalytics.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+      <script>function netsimrCountClick(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href')||'',n=null;if(h.indexOf('mailto:')===0)n='contact-email';else if(h.indexOf('linkedin.com/in/')>-1)n='contact-linkedin';else if(h.indexOf('https://netsimanalytics.com')===0)n='to-netsimanalytics';var g=window.goatcounter;if(n&&g&&g.count)g.count({path:n,title:a.textContent.trim().slice(0,80),referrer:location.href,event:true});}document.addEventListener('click',netsimrCountClick,true);document.addEventListener('auxclick',netsimrCountClick,true);</script>
       <meta name="twitter:card" content="summary_large_image">
       <meta name="msvalidate.01" content="81143FE784BFBFD304B0AB4F2EC23785">
 
