@@ -75,6 +75,19 @@ page_head <- function(tool) {
             gsub("[\"<>\\\\]", "", titles[[tool]])))
 }
 
+# Counts a click on a contact link as a GoatCounter event, named by the link: the email address,
+# the author's LinkedIn page, or the company website. Like the page views, it records no personal
+# data; the page the click was on goes as the event's referrer. The same function is in
+# _pkgdown.yml for the rest of the site.
+count_clicks_js <- paste0(
+  "function netsimrCountClick(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');",
+  "if(!a)return;var h=a.getAttribute('href')||'',n=null;",
+  "if(h.indexOf('mailto:')===0)n='contact-email';",
+  "else if(h.indexOf('linkedin.com/in/')>-1)n='contact-linkedin';",
+  "else if(h.indexOf('https://netsimanalytics.com')===0)n='to-netsimanalytics';",
+  "var g=window.goatcounter;if(n&&g&&g.count)g.count({path:n,title:a.textContent.trim().slice(0,80),",
+  "referrer:location.href,event:true});}")
+
 # A message over the page until the tool is ready. shinylive shows its own status while webR
 # starts, then nothing for several seconds while the app installs NetSimR and builds the
 # tool's page (bslib's Sass is compiled in the browser), and visitors left during that blank
@@ -101,11 +114,13 @@ loading_cover <- function(tool) {
   js <- paste0(
     "(function(){",
     "var t0=Date.now(),seen=false;",
-    "function ready(w){try{if(w.Shiny&&w.Shiny.shinyapp&&w.Shiny.shinyapp.isConnected&&",
-    "w.Shiny.shinyapp.isConnected())return true;}catch(e){}",
-    "for(var i=0;i<w.frames.length;i++){if(ready(w.frames[i]))return true;}return false;}",
+    "function app(w){try{if(w.Shiny&&w.Shiny.shinyapp&&w.Shiny.shinyapp.isConnected&&",
+    "w.Shiny.shinyapp.isConnected())return w;}catch(e){}",
+    "for(var i=0;i<w.frames.length;i++){var a=app(w.frames[i]);if(a)return a;}return null;}",
     "function tick(){var c=document.getElementById('netsimr-loading');if(!c)return;",
-    "if(ready(window)){c.remove();return;}",
+    # when the tool is ready: count clicks on its contact links (the About section), then go
+    "var w=app(window);if(w){try{w.document.addEventListener('click',netsimrCountClick,true);",
+    "w.document.addEventListener('auxclick',netsimrCountClick,true);}catch(e){}c.remove();return;}",
     "var s=document.querySelector('.loading-status .loading-stage')||",
     "document.querySelector('.loading-status');",
     "var text;if(s&&s.textContent.trim()){seen=true;text=s.textContent.trim();}",
@@ -116,7 +131,7 @@ loading_cover <- function(tool) {
     "setTimeout(tick,300);}",
     "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();",
     "})();")
-  list(head = sprintf("<style>%s</style>", css),
+  list(head = c(sprintf("<style>%s</style>", css), sprintf("<script>%s</script>", count_clicks_js)),
        body = c(paste0("<div id=\"netsimr-loading\" role=\"status\" aria-live=\"polite\"><div class=\"box\">",
            "<div class=\"spin\" aria-hidden=\"true\"></div>",
            sprintf("<h1>Loading %s</h1>", html_escape(titles[[tool]])),
