@@ -45,16 +45,29 @@ per development period, with `NA` for the future.
 
 ## Details
 
-In the long form, the origin and development periods are each sorted and
-taken to be consecutive: the development periods can be numbered (1, 2,
-...) or ages (12, 24, ... months). Incremental values of the same origin
-and development period are added up, so claim transactions can be given
-as they are; a cell of the past with no value is then zero. The past is
-every cell on or before the latest calendar diagonal in the data.
-Cumulative values must have one value per cell of the past.
+The origins are put in time order: numbers in number order; dates in
+date order; labels with a year and a quarter, half year or month (such
+as `"Q1 2024"`, `"2024-3"` or `"Mar 2024"`) in period order; a factor in
+the order of its levels; and other text in natural order (`"AY9"` before
+`"AY10"`). To give the order yourself, make the origin a factor.
+
+In the long form, the origin and development periods are taken to be
+consecutive: the development periods can be numbered (1, 2, ...) or ages
+(12, 24, ... months). When evenly spaced numbers skip a few (origins
+2019 and 2021, or ages 12, 24 and 48), the missing ones are added: with
+incremental values they have no claims, with a warning, and with
+cumulative values they are an error. Period labels that skip a period
+are an error, as are values or development periods that are text but not
+numbers (text such as `"1,234"` is read as a number; blank cells are
+left out). Incremental values of the same origin and development period
+are added up, so claim transactions can be given as they are; a cell of
+the past with no value is then zero. The past is every cell on or before
+the latest calendar diagonal in the data. Cumulative values must have
+one value per cell of the past.
 
 In the wide form, the values of each origin run from the first
-development period, with `NA` (or empty) for the future.
+development period, with `NA` (or empty) for the future. Each origin
+needs one row.
 
 ## Examples
 

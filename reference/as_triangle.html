@@ -112,15 +112,26 @@ or <code>NULL</code> for the row names.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>In the long form, the origin and development periods are each sorted
-  and taken to be consecutive: the development periods can be numbered (1, 2,
-  ...) or ages (12, 24, ... months). Incremental values of the same origin and
-  development period are added up, so claim transactions can be given as they
-  are; a cell of the past with no value is then zero. The past is every cell on
-  or before the latest calendar diagonal in the data. Cumulative values must have
-  one value per cell of the past.</p>
+    <p>The origins are put in time order: numbers in number order; dates in
+  date order; labels with a year and a quarter, half year or month (such as
+  <code>"Q1 2024"</code>, <code>"2024-3"</code> or <code>"Mar 2024"</code>) in period order; a
+  factor in the order of its levels; and other text in natural order
+  (<code>"AY9"</code> before <code>"AY10"</code>). To give the order yourself, make the
+  origin a factor.</p>
+<p>In the long form, the origin and development periods are taken to be
+  consecutive: the development periods can be numbered (1, 2, ...) or ages (12,
+  24, ... months). When evenly spaced numbers skip a few (origins 2019 and 2021,
+  or ages 12, 24 and 48), the missing ones are added: with incremental values
+  they have no claims, with a warning, and with cumulative values they are an
+  error. Period labels that skip a period are an error, as are values or
+  development periods that are text but not numbers (text such as
+  <code>"1,234"</code> is read as a number; blank cells are left out). Incremental
+  values of the same origin and development period are added up, so claim
+  transactions can be given as they are; a cell of the past with no value is
+  then zero. The past is every cell on or before the latest calendar diagonal in
+  the data. Cumulative values must have one value per cell of the past.</p>
 <p>In the wide form, the values of each origin run from the first development
-  period, with <code>NA</code> (or empty) for the future.</p>
+  period, with <code>NA</code> (or empty) for the future. Each origin needs one row.</p>
     </div>
 
     <div class="section level2">
