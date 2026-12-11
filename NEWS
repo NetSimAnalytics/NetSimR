@@ -19,6 +19,11 @@ Changes in Version 0.4.1
     file with the development year first ("development_year, accident_year")
     is no longer read transposed, and a column such as "payments" is no longer
     taken for the origin.
+  o simulate_portfolio() refuses a line called "total", the name of the
+    portfolio's total, which used to be written over the line's losses. The
+    portfolio tool asks for another name, refuses an uploaded total column and
+    no longer picks one as a line, so its own simulated losses can be uploaded
+    again.
 
 Changes in Version 0.4.0
 

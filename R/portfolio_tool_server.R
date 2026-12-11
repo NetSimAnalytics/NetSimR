@@ -129,7 +129,8 @@ pfo_server_lines <- function(input, output, session, tool) {
       list(name = name, frequency = frequency, frequency_params = fp, severity = severity, severity_params = sp)
     })
     names <- vapply(lines, function(l) l$name, character(1))
-    validate(need(!anyDuplicated(names), "Give each line its own name."))
+    validate(need(!anyDuplicated(names), "Give each line its own name."),
+             need(!any(tolower(names) == "total"), "A line cannot be called Total: the portfolio's total has that name."))
     stats::setNames(lines, names)
   })
 
@@ -155,9 +156,7 @@ pfo_server_lines <- function(input, output, session, tool) {
     numbers <- netsimr_numeric_columns(df, or_default(input$upload_dec, "."))
     wanted <- if (!is.null(loaded$columns)) intersect(loaded$columns, names(df)) else intersect(input$upload_columns, names(df))
     loaded$columns <- NULL
-    # without a choice, every numeric column but a simulation number, at most the most lines
-    guess <- setdiff(numbers, numbers[grepl("^(sim|simulation|year|id|index|row)", numbers, ignore.case = TRUE)])
-    selected <- if (length(wanted) > 0) wanted else utils::head(guess, pfo_max_lines)
+    selected <- if (length(wanted) > 0) wanted else pfo_guess_columns(numbers)
     updateSelectizeInput(session, "upload_columns", choices = names(df), selected = selected)
   })
   upload_lines <- reactive({
