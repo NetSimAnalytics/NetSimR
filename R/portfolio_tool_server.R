@@ -324,7 +324,9 @@ pfo_server_capital <- function(input, output, session, tool) {
     lines <- if (uploading()) upload_lines() else lapply(model_lines(), function(l) l[c("frequency", "frequency_params", "severity",
                                                                                          "severity_params")])
     n <- if (uploading()) length(lines[[1]]) else number(input$n_sims)
-    validate(need(is.finite(n) && n >= 1000 && n <= 1e6 && n == round(n), "The number of simulations must be a whole number from 1,000 to 1,000,000."))
+    validate(need(!uploading() || n >= 1000, paste0("The uploaded file has ", format(n, big.mark = ","),
+                                                   " rows: the capital needs at least 1,000 simulations, one per row.")),
+             need(is.finite(n) && n >= 1000 && n <= 1e6 && n == round(n), "The number of simulations must be a whole number from 1,000 to 1,000,000."))
     cs <- copula_settings()
     list(lines = lines, correlation = correlation(), copula = cs$copula, df = cs$df, n = n, level = level,
          seed = if (is.finite(seed)) round(seed) else NULL, source = if (uploading()) input$upload_file$name else "Frequency and severity",
@@ -486,8 +488,13 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
         div(class = "pfo-corr-name", name),
         netsimr_hidden_label(netsimr_amount_input(sf_id("premium", s), paste("Premium volume of", name), value = sf_value("premium", s), min = 0)),
         netsimr_hidden_label(netsimr_amount_input(sf_id("reserve", s), paste("Reserve volume of", name), value = sf_value("reserve", s), min = 0)),
-        netsimr_hidden_label(numericInput(sf_id("div", s), paste("Geographical diversification of", name), value = sf_value("div", s),
-                                      min = 0, max = 1, step = 0.05, width = "100%")),
+        # (segments 6, 10, 11 and 12 have no geographical diversification, Annex III)
+        if (s %in% c(6, 10, 11, 12)) {
+          div(class = "pfo-corr-one", title = "No geographical diversification for this segment (Annex III)", "1")
+        } else {
+          netsimr_hidden_label(numericInput(sf_id("div", s), paste("Geographical diversification of", name), value = sf_value("div", s),
+                                            min = round(1 / 18, 4), max = 1, step = 0.05, width = "100%"))
+        },
         if (s %in% c(1, 4, 5)) {
           checkboxInput(sf_id("np", s), span(class = "visually-hidden", paste("Non-proportional reinsurance adjustment for", name)),
                         value = isTRUE(sf_value("np", s)))
@@ -504,15 +511,19 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
 
   sf_result <- reactive({
     rows <- lapply(1:12, function(s) {
-      p <- number(sf_value("premium", s))
-      r <- number(sf_value("reserve", s))
-      d <- number(sf_value("div", s))
-      data.frame(segment = s, premium = if (is.finite(p)) p else 0, reserve = if (is.finite(r)) r else 0,
-                 diversification = if (is.finite(d)) d else 1, np = isTRUE(sf_value("np", s)))
+      data.frame(segment = s, premium = number(sf_value("premium", s)), reserve = number(sf_value("reserve", s)),
+                 diversification = if (s %in% c(6, 10, 11, 12)) 1 else number(sf_value("div", s)), np = isTRUE(sf_value("np", s)))
     })
     v <- do.call(rbind, rows)
-    validate(need(all(v$premium >= 0 & v$reserve >= 0), "The volumes must be at least 0."),
-             need(all(v$diversification >= 0 & v$diversification <= 1), "The geographical diversification must be from 0 to 1."))
+    # (a volume the tool cannot read, such as "40m" or "40.000.000", is not taken for 0)
+    unread <- !is.finite(v$premium) | !is.finite(v$reserve)
+    validate(need(!any(unread), paste0("Enter the volumes as numbers, such as 40,000,000, and 0 for a segment not written: ",
+                                       "the tool cannot read those of segment ", paste(v$segment[unread], collapse = ", "), ".")),
+             need(all(is.finite(v$diversification)), paste0("Enter the geographical diversification of segment ",
+                                                             paste(v$segment[!is.finite(v$diversification)], collapse = ", "), ", from 0.0556 to 1.")),
+             need(all(v$premium >= 0 & v$reserve >= 0), "The volumes must be at least 0."),
+             need(all(v$diversification >= 1 / 18 - 1e-9 & v$diversification <= 1),
+                  "The geographical diversification must be from 1/18 (0.0556) to 1."))
     used <- v[v$premium + v$reserve > 0, ]
     validate(need(nrow(used) > 0, "Enter the premium or reserve volume of at least one segment."))
     np <- used$segment[used$np]

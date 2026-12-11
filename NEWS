@@ -49,6 +49,18 @@ Changes in Version 0.4.1
     incurred column changes and the triangle stays the same.
   o munich_chain_ladder() makes no correction in a development period where
     paid equals incurred for every origin, instead of giving missing ultimates.
+  o simulate_portfolio() measures the TVaR as the mean of the worst 1 - level of
+    the simulations. For a line that is zero in most years, the mean of the
+    values at or above the VaR took every year and gave the line's mean; the
+    capitals still add up to the total's TVaR. A correlation matrix with row
+    and column names is matched to the lines by name, not position.
+  o sii_premium_reserve_risk() applies Annex III to the geographical
+    diversification: from 1/18 to 1, and 1 for segments 6, 10, 11 and 12 and
+    for a segment with undertaking-specific standard deviations. Those must be
+    numbers above 0, named by segment: unnamed ones used to be left out
+    without a word. The portfolio tool's Standard formula tab refuses a volume
+    it cannot read (such as "40.000.000"), which it used to take for 0, and an
+    uploaded file needs the 1,000 rows the capital needs.
 
 Changes in Version 0.4.0
 

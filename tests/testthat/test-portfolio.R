@@ -37,7 +37,7 @@ test_that("the risk measures and the capital allocation add up", {
   total <- p$losses$total
   var99 <- stats::quantile(total, 0.99, names = FALSE)
   expect_equal(s$var[3], var99)
-  expect_equal(s$tvar[3], mean(total[total >= var99]))
+  expect_equal(s$tvar[3], mean(sort(total, decreasing = TRUE)[1:200]))
   #the lines' capitals add up to the total's TVaR, their shares to 1
   expect_equal(sum(s$capital[1:2]), s$capital[3])
   expect_equal(s$capital[3], s$tvar[3])
@@ -85,4 +85,32 @@ test_that("the lines and the correlation are checked", {
   #a matrix with the lines' names works as one number would
   R <- matrix(c(1, 0.4, 0.4, 1), 2)
   expect_equal(simulate_portfolio(lines, R, n = 2000, seed = 5)$losses, simulate_portfolio(lines, 0.4, n = 2000, seed = 5)$losses)
+})
+
+test_that("the TVaR of a line that is zero in most years is the mean of its worst outcomes", {
+  set.seed(5)
+  n <- 20000
+  cat_line <- ifelse(stats::runif(n) < 0.003, stats::rlnorm(n, 15, 1), 0)
+  attr_line <- stats::rgamma(n, 50, 1 / 2e5)
+  p <- simulate_portfolio(list(attr = attr_line, cat = cat_line), correlation = 0, n = n, seed = 6)
+  s <- p$summary
+  expect_equal(s$tvar[2], mean(sort(p$losses$cat, decreasing = TRUE)[1:100]))
+  expect_gt(s$tvar[2], 10 * mean(cat_line))
+  # no line's capital is above its own TVaR, and the capitals still add up
+  expect_true(all(s$capital[1:2] <= s$tvar[1:2] + 1e-6))
+  expect_equal(sum(s$capital[1:2]), s$tvar[3])
+})
+
+test_that("a correlation matrix with names is matched to the lines by name", {
+  set.seed(1)
+  n <- 20000
+  lines <- list(c = stats::rexp(n), a = stats::rlnorm(n), b = stats::rgamma(n, 2))
+  R <- matrix(c(1, 0.9, 0, 0.9, 1, 0, 0, 0, 1), 3, dimnames = list(c("a", "b", "c"), c("a", "b", "c")))
+  p <- simulate_portfolio(lines, correlation = R, n = n, seed = 7)
+  expect_gt(stats::cor(p$losses$a, p$losses$b, method = "spearman"), 0.8)
+  expect_lt(abs(stats::cor(p$losses$c, p$losses$a, method = "spearman")), 0.05)
+  expect_equal(p$correlation["a", "b"], 0.9)
+  wrong <- R
+  dimnames(wrong) <- list(c("a", "b", "d"), c("a", "b", "d"))
+  expect_error(simulate_portfolio(lines, correlation = wrong, n = 1000), "names of the lines: c, a, b")
 })

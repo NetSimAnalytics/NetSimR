@@ -307,7 +307,9 @@ sii_nonlife_correlation <- matrix(c(
 #' @param volumes A data frame with a row per segment the undertaking writes: its
 #'   \code{segment} (the number, 1 to 12, of \code{\link{sii_nonlife_segments}}), its
 #'   \code{premium} and \code{reserve} volume measures, and optionally its geographical
-#'   \code{diversification} (1 when not given).
+#'   \code{diversification} (1 when not given): from 1/18 to 1, and 1 for segments 6,
+#'   10, 11 and 12 and for a segment with undertaking-specific standard deviations
+#'   (Annex III).
 #' @param np_adjustment The segments whose premium standard deviation takes the 80\%
 #'   adjustment for non-proportional reinsurance: \code{NULL} (the default) for none, or
 #'   some of 1, 4 and 5.
@@ -344,8 +346,13 @@ sii_premium_reserve_risk <- function(volumes, np_adjustment = NULL, premium_sd =
     stop("The premium and reserve volumes must be amounts of at least 0.", call. = FALSE)
   }
   div <- if (!is.null(volumes$diversification)) volumes$diversification else rep(1, length(seg))
-  if (!is.numeric(div) || any(!is.finite(div)) || any(div < 0 | div > 1)) {
-    stop("The geographical diversification must be from 0 to 1.", call. = FALSE)
+  # (a Herfindahl index over the 18 regions of Annex III, so at least 1/18)
+  if (!is.numeric(div) || any(!is.finite(div)) || any(div < 1 / 18 - 1e-12 | div > 1)) {
+    stop("The geographical diversification must be from 1/18 (0.0556) to 1.", call. = FALSE)
+  }
+  if (any(div < 1 & seg %in% c(6, 10, 11, 12))) {
+    stop("Segments 6, 10, 11 and 12 have no geographical diversification (Annex III): set it to 1 for segment ",
+         paste(seg[div < 1 & seg %in% c(6, 10, 11, 12)], collapse = ", "), ".", call. = FALSE)
   }
   if (!is.null(np_adjustment) && !all(np_adjustment %in% c(1, 4, 5))) {
     stop("The adjustment for non-proportional reinsurance applies to segments 1, 4 and 5 only.", call. = FALSE)
@@ -354,11 +361,22 @@ sii_premium_reserve_risk <- function(volumes, np_adjustment = NULL, premium_sd =
   sd_of <- function(given, column) {
     out <- standard[[column]]
     if (!is.null(given)) {
+      if (!is.numeric(given) || any(!is.finite(given)) || any(given <= 0)) {
+        stop("Undertaking-specific standard deviations must be numbers above 0.", call. = FALSE)
+      }
       at <- match(names(given), as.character(seg))
-      if (anyNA(at)) stop("Undertaking-specific standard deviations must be named by a segment in volumes.", call. = FALSE)
+      if (is.null(names(given)) || anyNA(at) || anyDuplicated(at)) {
+        stop("Undertaking-specific standard deviations must be named by a segment in volumes, once each, ",
+             "such as c(\"4\" = 0.06).", call. = FALSE)
+      }
       out[at] <- given
     }
     out
+  }
+  specific <- seg[as.character(seg) %in% c(names(premium_sd), names(reserve_sd))]
+  if (any(div[seg %in% specific] < 1)) {
+    stop("A segment with undertaking-specific standard deviations has no geographical diversification (Annex III): ",
+         "set it to 1 for segment ", paste(seg[seg %in% specific & div < 1], collapse = ", "), ".", call. = FALSE)
   }
   sp <- sd_of(premium_sd, "premium_sd") * ifelse(seg %in% np_adjustment, 0.8, 1)
   sr <- sd_of(reserve_sd, "reserve_sd")

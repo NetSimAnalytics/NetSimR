@@ -15,7 +15,9 @@ sii_premium_reserve_risk(
 \item{volumes}{A data frame with a row per segment the undertaking writes: its
 \code{segment} (the number, 1 to 12, of \code{\link{sii_nonlife_segments}}), its
 \code{premium} and \code{reserve} volume measures, and optionally its geographical
-\code{diversification} (1 when not given).}
+\code{diversification} (1 when not given): from 1/18 to 1, and 1 for segments 6,
+10, 11 and 12 and for a segment with undertaking-specific standard deviations
+(Annex III).}
 
 \item{np_adjustment}{The segments whose premium standard deviation takes the 80\%
 adjustment for non-proportional reinsurance: \code{NULL} (the default) for none, or

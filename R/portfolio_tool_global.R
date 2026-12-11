@@ -86,7 +86,12 @@ pfo_correlation_matrix <- function(k, upper) {
 # but a simulation number or a total (such as the total column of this tool's own
 # simulated losses), at most the most lines.
 pfo_guess_columns <- function(numbers) {
-  utils::head(numbers[!grepl("^(sim|simulation|year|id|index|row)|^total$", numbers, ignore.case = TRUE)], pfo_max_lines)
+  # (not counts, largest claims or reinstatements, as in the claims simulator's download, and
+  # its gross claims beside its total claims, the same line before the layers)
+  losses <- numbers[!grepl("^(sim|simulation|year|id|index|row)|^total$|count|number_of|largest|reinstatement",
+                           numbers, ignore.case = TRUE)]
+  if ("total_claims" %in% losses) losses <- setdiff(losses, "gross_claims")
+  utils::head(losses, pfo_max_lines)
 }
 
 pfo_upload_lines <- function(df, columns, dec = ".") {
@@ -103,7 +108,7 @@ pfo_upload_lines <- function(df, columns, dec = ".") {
     stop("Every row needs a loss in each line's column: ", paste0("'", bad, "'", collapse = ", "),
          if (length(bad) == 1) " has" else " have", " missing or non-numeric values.", call. = FALSE)
   }
-  if (nrow(df) < 100) stop("The file needs at least 100 simulations, one per row.", call. = FALSE)
+  if (nrow(df) < 1000) stop("The file has ", format(nrow(df), big.mark = ","), " rows: the capital needs at least 1,000 simulations, one per row.", call. = FALSE)
   stats::setNames(values, columns)
 }
 
