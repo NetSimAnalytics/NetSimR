@@ -80,6 +80,7 @@ xlp_server_layer <- function(input, output, session, tool) {
     rate <- number(input$reinstatement_rate)
     validate(need(is.finite(rate) && rate >= 0, "Enter the reinstatement rate, at least 0%."))
     aggregate_deductible <- number(input$aggregate_deductible)
+    validate(netsimr_need_amount(input, "aggregate_deductible", "the annual aggregate deductible"))
     if (is.na(aggregate_deductible)) aggregate_deductible <- 0
     validate(need(aggregate_deductible >= 0, "The annual aggregate deductible must be at least 0."))
     list(deductible = deductible, limit = limit, reinstatements = reinstatements, reinstatement_rate = rate / 100,
@@ -267,6 +268,7 @@ xlp_server_experience <- function(input, output, session, tool) {
     lay <- layer()
     r <- rating()
     threshold <- number(input$threshold)
+    validate(netsimr_need_amount(input, "threshold", "the reporting threshold"))
     netsimr_checked(attempt(burning_cost(
       ex$losses, ex$premium, lay$deductible, lay$limit, aggregate_deductible = lay$aggregate_deductible,
       aggregate_limit = lay$aggregate_limit, inflation = ex$inflation, rating_year = r$year, development = ex$development,

@@ -664,6 +664,12 @@ pfo_server_settings <- function(input, output, session, tool) {
           if (!is.na(lines[[field]][i])) {
             assign(paste(field, i), lines[[field]][i], envir = shown_distribution)
             updateSelectInput(session, line_id(field, i), selected = lines[[field]][i])
+            # the labels of its parameters (the observer that sets them on a change of the
+            # distribution leaves alone a line whose distribution is remembered as the file's)
+            d <- if (field == "frequency") pfo_frequencies[[lines[[field]][i]]] else pfo_severities[[lines[[field]][i]]]
+            params <- if (field == "frequency") c("f1", "f2") else c("s1", "s2")
+            updateNumericInput(session, line_id(params[1], i), label = d$params[1])
+            if (length(d$params) > 1) updateNumericInput(session, line_id(params[2], i), label = d$params[2])
           }
         }
         updateTextInput(session, line_id("name", i), value = lines$name[i])

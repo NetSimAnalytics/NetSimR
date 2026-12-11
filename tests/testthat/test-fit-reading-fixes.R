@@ -140,3 +140,33 @@ test_that("a file too large for the memory says so, not that its separator is wr
   expect_error(netsimr_read_upload(input, file, list(header = "h", sep = "s", dec = "d"), "Upload a file"),
                "Check the separator.", fixed = TRUE, class = "shiny.silent.error")
 })
+
+test_that("an unclosed quote mark stops the read instead of losing rows, and a closed one over two lines is read", {
+  q <- "\""
+  lines <- c("id,desc,loss", sprintf("%d,claim %d,%d", 1:10, 1:10, (1:10) * 100))
+  lines[4] <- paste0("3,pipe 5", q, " burst,300")
+  path <- tempfile(fileext = ".csv")
+  writeLines(lines, path)
+  expect_error(netsimr_read_data(path), "Line 4 has a quote mark")
+  expect_equal(nrow(netsimr_read_data(path, quote = "")), 10)
+  two_lines <- tempfile(fileext = ".csv")
+  writeLines(c("id,desc,loss", paste0("1,", q, "two"), paste0("lines", q, ",100"), "2,b,200"), two_lines)
+  expect_equal(nrow(netsimr_read_data(two_lines)), 2)
+})
+
+test_that("the distribution tool refuses a threshold it cannot read, and leaves analyses of replaced data out of the report", {
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(amount = c(120, 250, 900, 1500, 4000, 7000, 12000), limit = 1e6), path, row.names = FALSE)
+  shiny::testServer(distribution_fitting_tool_Server, {
+    session$setInputs(data_source = "example", example = "liability", dec = ".", sev_limit_source = "none", severity_var = "amount")
+    session$setInputs(sev_threshold = NA, sev_threshold_unread = TRUE, execute_sev_analysis = 1)
+    expect_error(sev_input(), "cannot read what is typed")
+    session$setInputs(sev_threshold_unread = FALSE, execute_sev_analysis = 2)
+    expect_gt(length(sev_input()$claims), 2)
+    expect_true(current_run("execute_sev_analysis"))
+    session$setInputs(file1 = list(datapath = path, name = "other.csv"), data_source = "upload", data_includes_header = TRUE,
+                      sep = ",", quote = "\"")
+    expect_false(current_run("execute_sev_analysis"))
+  })
+})

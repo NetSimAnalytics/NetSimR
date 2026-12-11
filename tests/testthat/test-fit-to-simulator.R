@@ -129,3 +129,19 @@ test_that("a settings file with a frequency only leaves the simulator's severity
   truncation <- plan[[which(vapply(plan, `[[`, character(1), "id") == "sevTruncateAtZero")]]
   expect_false(truncation$value)
 })
+
+test_that("a settings file without a premium empties the simulator's premium and sets the rate to 100%", {
+  inputs <- list(freqDistr = "Poisson", sevDistr = "LogNormal", reinsuranceStructureEEL = "Limited Layer",
+                 reinsurance_structure_eel_deductible_amount = 1e5, reinsurance_structure_eel_limit_amount = 1e6,
+                 reinsuranceStructureLimitedReinstatements = TRUE, reinsuranceStructureReinstatementLimit = 2,
+                 reinsurance_structure_eel_premium = NA)
+  plan <- sim_settings_plan(inputs)
+  value_of <- function(id) plan[[which(vapply(plan, `[[`, character(1), "id") == id)]]$value
+  expect_true(is.na(value_of("reinsurance_structure_eel_premium")))
+  expect_equal(value_of("reinsurance_structure_eel_reinstatement_rate_pct"), 100)
+  inputs$reinsurance_structure_eel_premium <- 450000
+  inputs$reinsurance_structure_eel_reinstatement_rate_pct <- 50
+  plan <- sim_settings_plan(inputs)
+  expect_equal(value_of("reinsurance_structure_eel_premium"), 450000)
+  expect_equal(value_of("reinsurance_structure_eel_reinstatement_rate_pct"), 50)
+})

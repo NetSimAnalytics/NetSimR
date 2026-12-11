@@ -99,3 +99,15 @@ netsimr_own_updates <- function() {
     waiting = function(id) expected[[id]]
   )
 }
+
+# Whether an amount field (netsimr_amount_input()) holds text it cannot read, such as "50k"
+# or "2.500,00": its value is then NA, as an empty field's, which an optional field would
+# take for "none". The field is marked as invalid on the page.
+netsimr_amount_unread <- function(input, id) isTRUE(input[[paste0(id, "_unread")]])
+
+# The validate() check of an optional amount field: a message when it holds text that is not
+# a number, so that it is not taken for an empty field.
+netsimr_need_amount <- function(input, id, what) {
+  need(!netsimr_amount_unread(input, id), paste0("Enter ", what, " as a number, such as 500,000, or leave it empty: ",
+                                                 "the tool cannot read what is typed."))
+}
