@@ -89,9 +89,10 @@ Changes in Version 0.4.1
     which it took for FALSE, and reads named parameters as simulate_claims()
     does.
   o The reinsurance tool refuses an uploaded loss ratio column in percent,
-    says the blend weight it used when one rating is not available, and
-    states the claim size parameters and each year's premium, rate index and
-    development in its report and downloads.
+    says the blend weight it used when one rating is not available, states
+    the claim size parameters and each year's premium, rate index and
+    development in its report and downloads, and keeps the values typed in
+    the By year card for the years still shown when the years change.
   o The tools stop on a file with a quote mark that is never closed, which
     lost the rows after it without a word, and mark an amount they cannot read
     (such as "50k"): an optional threshold, deductible or premium typed so is
@@ -101,6 +102,8 @@ Changes in Version 0.4.1
     an upfront premium it does not have, and one loaded in the portfolio tool
     gives the parameters their labels. The reserving tool keeps the last link
     ratio of a factor, whose loss took the table away.
+  o The selected option of a group of buttons is readable in every tool and
+    theme, and the menu on a phone closes once a tab is chosen.
 
 Changes in Version 0.4.0
 

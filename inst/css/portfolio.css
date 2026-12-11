@@ -4,6 +4,8 @@
 :root, [data-bs-theme='light'] {
   --dft-accent: #15803d;
   --dft-accent-strong: #166534;
+  --dft-pill-bg: #166534;
+  --dft-pill-text: #ffffff;
   --dft-accent-shadow: rgba(21, 128, 61, 0.26);
   --sim-accent-soft: #f0fdf4;
   --sim-accent-text: #166534;
@@ -14,6 +16,8 @@
 [data-bs-theme='dark'] {
   --dft-accent: #4ade80;
   --dft-accent-strong: #22c55e;
+  --dft-pill-bg: #4ade80;
+  --dft-pill-text: #0f172a;
   --dft-accent-shadow: rgba(74, 222, 128, 0.28);
   --sim-accent-soft: rgba(74, 222, 128, 0.14);
   --sim-accent-text: #86efac;

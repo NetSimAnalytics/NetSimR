@@ -220,6 +220,21 @@ netsimr_results_scroll_js <- "
     busy = false;
   });
 
+  /* the phone menu closes once a tab is chosen, which Bootstrap's collapse does not do: it
+     would stay open, over half the screen, with the chosen tab's content below it */
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest) return;
+    var link = event.target.closest('.navbar-collapse .nav-link:not(.dropdown-toggle), .navbar-collapse .dropdown-item');
+    if (!link) return;
+    var menu = link.closest('.navbar-collapse');
+    if (!menu || !menu.classList.contains('show')) return;
+    if (window.bootstrap && window.bootstrap.Collapse) {
+      window.bootstrap.Collapse.getOrCreateInstance(menu, {toggle: false}).hide();
+    } else {
+      menu.classList.remove('show');
+    }
+  });
+
   document.addEventListener('DOMContentLoaded', function () {
     if (!window.jQuery) return;
     window.jQuery(document).on('shiny:busy', function () { if (target) busy = true; });

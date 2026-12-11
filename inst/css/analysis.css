@@ -6,6 +6,8 @@
 :root, [data-bs-theme='light'] {
   --dft-accent: #7c3aed;
   --dft-accent-strong: #6d28d9;
+  --dft-pill-bg: #6d28d9;
+  --dft-pill-text: #ffffff;
   --dft-accent-shadow: rgba(124, 58, 237, 0.28);
   --sim-accent-soft: #f5f3ff;
   --sim-accent-text: #6d28d9;
@@ -20,6 +22,8 @@
 [data-bs-theme='dark'] {
   --dft-accent: #8b5cf6;
   --dft-accent-strong: #7c3aed;
+  --dft-pill-bg: #7c3aed;
+  --dft-pill-text: #ffffff;
   --dft-slider-edge: #94a3b8;
   --dft-accent-shadow: rgba(139, 92, 246, 0.30);
   --sim-accent-soft: rgba(139, 92, 246, 0.18);
@@ -80,9 +84,12 @@
 }
 
 @supports selector(:has(*)) {
+  /* (the selected option's text keeps a contrast of at least 4.5:1: each tool sets the
+     colours, a dark text on its bright accents in dark mode) */
   .pill-radio .radio-inline:has(input:checked) {
-    background: var(--dft-accent);
-    border-color: var(--dft-accent);
+    background: var(--dft-pill-bg, var(--dft-accent));
+    border-color: var(--dft-pill-bg, var(--dft-accent));
+    color: var(--dft-pill-text, #ffffff);
     box-shadow: 0 4px 12px var(--dft-accent-shadow);
   }
 }

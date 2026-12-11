@@ -44,13 +44,16 @@ reinsurance_pricing_tool_Server <- function(input, output, session) {
   loaded$years <- NULL
   # each year's premium, rate index, development and inclusion from a loaded settings file
   loaded_by_year <- reactiveVal(NULL)
+  # each year's values typed in the By year card, by year, so that a change of the years keeps
+  # those of the years still shown
+  typed_by_year <- new.env()
   # the distributions a loaded file sets (the claim sizes, and those of the gross portfolio),
   # whose defaults must then not overwrite the file's parameters
   own_updates <- netsimr_own_updates()
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
   tool <- list(number = number, charts = charts, add_chart = add_chart, attempt = attempt,
-               loaded = loaded, loaded_by_year = loaded_by_year, own_updates = own_updates)
+               loaded = loaded, loaded_by_year = loaded_by_year, typed_by_year = typed_by_year, own_updates = own_updates)
   tool <- c(tool, xlp_server_layer(input, output, session, tool))
   tool <- c(tool, xlp_server_experience(input, output, session, tool))
   tool <- c(tool, xlp_server_exposure(input, output, session, tool))
@@ -109,6 +112,7 @@ xlp_server_experience <- function(input, output, session, tool) {
   layer <- tool$layer
   loaded <- tool$loaded
   loaded_by_year <- tool$loaded_by_year
+  typed_by_year <- tool$typed_by_year
   number <- tool$number
   rating <- tool$rating
 
@@ -175,14 +179,18 @@ xlp_server_experience <- function(input, output, session, tool) {
   })
 
   # the inputs of each year get new ids with each set of years, so values typed for other
-  # years are never read for these
+  # years are never read for these; what was typed is kept by year (below) instead
   generation <- reactiveVal(0)
-  observeEvent(years(), generation(isolate(generation()) + 1))
+  shown_years <- reactiveVal(NULL)
+  observeEvent(years(), {
+    shown_years(years())
+    generation(isolate(generation()) + 1)
+  })
   year_id <- function(kind, i) paste0("year_", kind, "_", generation(), "_", i)
 
-  # the defaults of each year's inputs: those of a loaded settings file for a year it names,
-  # otherwise the example's (or no premium, and factors of 1)
-  year_defaults <- function(ys) {
+  # the defaults of each year's inputs: what was typed for the year, then those of a loaded
+  # settings file for a year it names, otherwise the example's (or no premium, and factors of 1)
+  year_defaults <- function(ys, typed = TRUE) {
     n <- length(ys)
     defaults <- list(premium = rep(NA_real_, n), index = rep(1, n), development = rep(1, n), include = rep(TRUE, n))
     if (!identical(input$loss_source, "upload")) {
@@ -199,8 +207,36 @@ xlp_server_experience <- function(input, output, session, tool) {
       known <- !is.na(at)
       for (kind in names(defaults)) defaults[[kind]][known] <- saved[[kind]][at[known]]
     }
+    if (typed) {
+      for (kind in names(defaults)) for (i in seq_len(n)) {
+        key <- paste(kind, ys[i])
+        if (exists(key, envir = typed_by_year, inherits = FALSE)) defaults[[kind]][i] <- get(key, envir = typed_by_year)
+      }
+    }
     defaults
   }
+
+  # a value of the card that differs from its year's default is remembered by year (and
+  # forgotten when it is set back to the default)
+  observe({
+    ys <- shown_years()
+    req(length(ys) > 0)
+    base <- isolate(year_defaults(ys, typed = FALSE))
+    for (kind in names(base)) for (i in seq_along(ys)) {
+      x <- input[[year_id(kind, i)]]
+      if (is.null(x)) next
+      key <- paste(kind, ys[i])
+      default <- base[[kind]][i]
+      same <- if (is.logical(default)) identical(isTRUE(x), isTRUE(default)) else {
+        (is.na(x) && is.na(default)) || isTRUE(all.equal(as.numeric(x), default))
+      }
+      if (same) {
+        if (exists(key, envir = typed_by_year, inherits = FALSE)) rm(list = key, envir = typed_by_year)
+      } else {
+        assign(key, x, envir = typed_by_year)
+      }
+    }
+  })
 
   output$year_inputs <- renderUI({
     ys <- years()
@@ -1317,6 +1353,7 @@ xlp_server_report <- function(input, output, session, tool) {
 xlp_server_settings <- function(input, output, session, tool) {
   loaded <- tool$loaded
   loaded_by_year <- tool$loaded_by_year
+  typed_by_year <- tool$typed_by_year
   loaded_programmes <- tool$loaded_programmes
   number <- tool$number
   own_updates <- tool$own_updates
@@ -1395,6 +1432,8 @@ xlp_server_settings <- function(input, output, session, tool) {
       }
       saved <- list(year = labels, premium = take(v$year_premium), index = take(v$year_index),
                     development = take(v$year_development), include = take(v$year_include, logical = TRUE))
+      # (a file's values replace those typed before)
+      rm(list = ls(typed_by_year, all.names = TRUE), envir = typed_by_year)
       loaded_by_year(saved)
       if (!new_losses) {
         # the years showing may be the file's: set their inputs now
