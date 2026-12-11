@@ -40,7 +40,7 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
            `Chain ladder IBNR` = list(value = amount(cl$total[["ibnr"]]),
                                       note = paste0("Mack standard error ", amount(cl$total[["se"]]), ", CV ", pct(cl$total[["cv"]])))),
       if (ok(r$one_year)) list(`One-year standard error` = list(value = amount(r$one_year$total[["one_year_se"]]),
-                                                                note = "Merz-W\u00fcthrich")),
+                                                                note = "Merz-W\u00fcthrich, plain chain ladder")),
       if (!is.null(boot)) list(`Bootstrap 99.5%` = list(value = amount(boot$total[["p99.5"]]),
                                                        note = paste("Mean", amount(boot$total[["ibnr"]]))))
     ), tail = "Bootstrap 99.5%")
@@ -108,7 +108,10 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
       frame(Origin = mw$by_origin$origin, `One-year standard error` = amount(mw$by_origin$one_year_se),
             `Until ultimate` = amount(mw$by_origin$mack_se)),
       list("Total", amount(mw$total[["one_year_se"]]), amount(mw$total[["mack_se"]]))),
-      title = "One-year view", note = "Merz and W\u00fcthrich: how much the ultimate can move over the next year.")
+      title = "One-year view",
+      note = paste("Merz and W\u00fcthrich: how much the ultimate can move over the next year. Their formulas use the",
+                   "volume-weighted chain ladder of every link ratio without a tail, whatever the Development tab's choices,",
+                   "so the until-ultimate column can differ from Mack's standard errors above."))
   }
   boot_part <- if (!is.null(boot)) {
     shares <- paste0("p", formatC(100 * boot$probs, format = "fg"))

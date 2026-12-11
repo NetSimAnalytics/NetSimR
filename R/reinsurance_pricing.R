@@ -406,7 +406,14 @@ pricing_experience <- function(losses, premium, inflation, rating_year, developm
   at <- match(losses$year, years)
   detail <- data.frame(year = losses$year, amount = losses$amount, index = index[at], indexed = losses$amount * index[at])
   extra <- setdiff(names(losses), c("year", "amount"))
-  if (length(extra) > 0) detail <- cbind(losses[extra], detail)
+  if (length(extra) > 0) {
+    # a column of the losses named as one the functions add keeps its values, under another name
+    kept <- losses[extra]
+    clash <- names(kept) %in% c("index", "indexed", "layer")
+    names(kept)[clash] <- paste0(names(kept)[clash], "_input")
+    names(kept) <- make.unique(names(kept))
+    detail <- cbind(kept, detail)
+  }
   list(years = years, premium = p$premium, rating_year = rating_year, index = index, development = development,
        premium_index = premium_index, onlevel = p$premium * premium_index, included = included, detail = detail, at = at)
 }
@@ -433,7 +440,8 @@ pricing_experience <- function(losses, premium, inflation, rating_year, developm
 #'   deductible; a warning names the years where it does.
 #' @param losses A data frame of the large losses with the columns \code{year} and
 #'   \code{amount} (in the money of their year); other columns, such as a claim
-#'   number, are kept.
+#'   number, are kept (one named \code{index}, \code{indexed} or \code{layer},
+#'   like a column the function adds, with \code{_input} added to its name).
 #' @param premium The subject premium of each year: a data frame with the columns
 #'   \code{year} and \code{premium}, or numbers named by year. Its years are those of
 #'   the experience; a year without losses has none in the layer.

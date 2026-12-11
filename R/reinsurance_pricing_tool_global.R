@@ -290,3 +290,9 @@ xlp_exposure_download <- function(e) {
   if (!identical(e$type, "property")) bands$claim_sizes <- xlp_severity_text(e$severity)
   bands
 }
+
+# The payback of a layer in years, or "none" when the layer is expected to have no losses
+# (the premium is then never paid back by the losses: technical_premium() gives Inf)
+xlp_payback_text <- function(payback) {
+  if (length(payback) != 1 || !is.finite(payback)) "none (no expected loss)" else paste(formatC(payback, format = "f", digits = 1), "years")
+}

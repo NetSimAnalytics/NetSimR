@@ -91,7 +91,11 @@ The development factor from period \eqn{j} to \eqn{j + 1} is the weighted
   \eqn{\sigma} are extrapolated by log-linear regressions to where a curve
   through the factors reaches the tail factor. These choices are those of the
   ChainLadder package's \code{MackChainLadder()}, whose results the function
-  reproduces.
+  reproduces with an entered tail or none. A fitted tail curve differs in one
+  respect: it is extrapolated from the period after the triangle's last, where
+  \code{MackChainLadder()} extrapolates from the period after the last factor
+  above 1. Both give a tail of 1 when the last two factors multiply to 1.0001
+  or less, as the development has stopped.
 }
 \examples{
 cl <- chain_ladder(raa_triangle)

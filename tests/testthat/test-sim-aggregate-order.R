@@ -93,7 +93,8 @@ test_that("the summary capacity is the reinstatement capacity within the aggrega
   layer <- summarise_simulation(settings, res)$layer
   expect_equal(layer$capacity, 100)
   expect_equal(layer$exhaust_prob, 1)
-  expect_equal(layer$reinstatements_all_used_prob, 1)
+  #(with no reinstatements there are none to use up: the chance the layer is exhausted says it)
+  expect_true(is.na(layer$reinstatements_all_used_prob))
   html_file <- tempfile(fileext = ".html")
   on.exit(unlink(html_file), add = TRUE)
   write_simulation_report(html_file, settings, res)

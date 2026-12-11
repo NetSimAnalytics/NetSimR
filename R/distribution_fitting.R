@@ -579,13 +579,14 @@ dft_truncated_severity_models <- function(x, d, censored = NULL) {
   }), error = function(e) failed_model("Gamma", c(Scale = NA_real_, Shape = NA_real_), e))
 
   # a Pareto from the threshold (or from the smallest claim without one), whose claims all
-  # exceed it; each claim at its limit adds to the sum of logs, but no event
+  # exceed it; each claim at its limit adds to the sum of logs, but no event. At the
+  # threshold xm is fixed, so only alpha is estimated (and counted in the AIC)
   xm <- if (truncated) d else min(x)
   alpha <- nu / sum(log(x / xm))
   pareto <- model("Pareto", c(xm = xm, alpha = alpha),
                   function(q) ifelse(q <= xm, 0, alpha * (log(xm) - log(q))),
                   function(q) log(alpha) + alpha * log(xm) - (alpha + 1) * log(q),
-                  if (alpha > 1) alpha * xm / (alpha - 1) else Inf, optimised = FALSE)
+                  if (alpha > 1) alpha * xm / (alpha - 1) else Inf, k = if (truncated) 1 else 2, optimised = FALSE)
 
   weibull <- tryCatch(local({
     start <- dft_fit_weibull(x)$estimate

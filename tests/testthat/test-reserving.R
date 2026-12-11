@@ -101,7 +101,11 @@ test_that("the tail curves fit the factors above 1 and extrapolate them", {
   #factors that do not fall towards 1, or a tail over 2, are refused
   expect_error(reserving_tail_curve(1 + 0.01 * (1:9)), "do not fall towards 1")
   expect_error(reserving_tail_curve(1 + 2 * exp(-0.05 * (1:9))), "over 2")
-  expect_error(reserving_tail_curve(c(1.5, 0.9, 0.95)), "at least two development factors above 1")
+  expect_error(reserving_tail_curve(c(0.9, 0.95, 1.2)), "at least two development factors above 1")
+  #last factors at or below 1: the development has stopped, and the tail is 1
+  stopped <- reserving_tail_curve(c(1.5, 0.9, 0.95))
+  expect_equal(stopped$tail, 1)
+  expect_true(stopped$stopped)
   #an entered tail factor scales every ultimate
   expect_equal(chain_ladder(raa_triangle, tail = 1.05)$by_origin$ultimate,
                chain_ladder(raa_triangle)$by_origin$ultimate * 1.05)

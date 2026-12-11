@@ -59,6 +59,9 @@ The origins are put in time order: numbers in number order; dates in
 
   In the wide form, the values of each origin run from the first development
   period, with \code{NA} (or empty) for the future. Each origin needs one row.
+  With incremental values, as in the long form, the past is every cell on or
+  before the latest calendar diagonal, and an empty cell of the past is a period
+  with no claims (an empty cell at the end of a row is not the future).
 }
 \examples{
 head(simulated_motor_claims)

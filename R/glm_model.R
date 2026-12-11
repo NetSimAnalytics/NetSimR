@@ -193,6 +193,10 @@ glm_relativity_table <- function(model) {
     if (!length(in_term)) next
     variable <- gsub("^`|`$", "", labels[t])
     levels <- levels_of[[variable]]
+    # glm() keeps no levels for a TRUE/FALSE column, whose column is named like 'youngTRUE'
+    if (is.null(levels) && is.logical(model$model[[variable]]) && identical(in_term, paste0(labels[t], "TRUE"))) {
+      levels <- c("FALSE", "TRUE")
+    }
     if (!is.null(levels) && length(in_term) == length(levels) - 1) {
       #treatment contrasts: the columns are the levels after the base level, in order
       rows[[length(rows) + 1]] <- row(variable, levels[1], TRUE, 0, NA_real_)

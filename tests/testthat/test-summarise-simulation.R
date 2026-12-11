@@ -232,7 +232,7 @@ test_that("the layer block reports capacity, loss on line and reinstatements", {
   )
   layer <- summarise_simulation(settings, results)$layer
   expect_type(layer, "list")
-  expect_named(layer, c("hit_prob", "avg_loss_when_hit", "expected_loss", "loss_on_line", "line_limit",
+  expect_named(layer, c("partial", "hit_prob", "avg_loss_when_hit", "expected_loss", "loss_on_line", "line_limit",
                         "line_limit_name", "capacity", "exhaust_prob", "reinstatements_avg",
                         "reinstatements_all_used_prob", "reinstatement_limit", "upfront_premium", "rate_on_line",
                         "reinstatement_rates", "expected_reinstatement_premium", "expected_total_premium",
@@ -281,10 +281,14 @@ test_that("the layer block reports capacity, loss on line and reinstatements", {
   expect_true(is.na(unlimited$line_limit))
   expect_true(is.na(unlimited$loss_on_line))
 
-  #no layer block unless the totals are ceded losses
+  #no layer block unless the totals are ceded losses; with an aggregate exclusion as well, only the
+  #each-and-every-loss layer's reinstatements
   expect_null(summarise_simulation(base_settings(), results)$layer)
   expect_null(summarise_simulation(base_settings(reinsuranceStructureEEL = "Exclude Layer"), results)$layer)
-  expect_null(summarise_simulation(layered_settings(reinsuranceStructureAL = "Exclude Layer"), results)$layer)
+  partial <- summarise_simulation(layered_settings(reinsuranceStructureAL = "Exclude Layer"), results)$layer
+  expect_true(partial$partial)
+  expect_true(is.na(partial$hit_prob))
+  expect_equal(partial$reinstatements_avg, mean(results$number_of_reinstatements_used))
 })
 
 test_that("the frequency block is present only with claim counts", {

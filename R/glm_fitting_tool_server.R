@@ -1074,7 +1074,7 @@ glm_server_rates <- function(input, output, session, tool) {
     base <- which(f$base)
     note <- c(
       paste0("Terms: ", paste(attr(f, "terms"), collapse = ", "), ". The base is ",
-             paste(vapply(vars, function(v) paste0(v, " = ", format(rates$base[[v]])), character(1)), collapse = ", "), "."),
+             paste(vapply(vars, function(v) paste0(v, " = ", if (is.numeric(rates$base[[v]])) netsimr_fmt(rates$base[[v]], 6) else as.character(rates$base[[v]])), character(1)), collapse = ", "), "."),
       if (has_relativity && rates$relativity == "relativity") {
         "A policy's prediction is the base rate times its relativity in every rating factor (times its exposure)."
       } else if (has_relativity) {

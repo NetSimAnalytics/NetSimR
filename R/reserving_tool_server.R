@@ -270,7 +270,8 @@ rsv_server_development <- function(input, output, session, tool) {
     fit <- cl()
     left_out <- sum(!is.na(fit$link_ratios) & !fit$used)
     tail_note <- if (!is.null(fit$tail_curve)) {
-      paste(if (fit$tail_curve$curve == "exponential") "Exponential" else "Inverse power", "curve")
+      paste(if (fit$tail_curve$curve == "exponential") "Exponential" else "Inverse power", "curve",
+            if (isTRUE(fit$tail_curve$stopped)) "(the development has stopped)")
     } else if (fit$tail == 1) "No tail" else "Entered"
     div(
       class = "dft-stats",
@@ -705,7 +706,10 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
     seed <- if (is.numeric(seed) && length(seed) == 1 && is.finite(seed)) round(seed) else NULL
     tri <- triangle()
     tail <- if (isTRUE(input$boot_tail)) cl()$tail else 1
-    result <- checked(bootstrap_chain_ladder(tri, n = n, process = or_default(input$boot_process, "gamma"), tail = tail, seed = seed))
+    process <- or_default(input$boot_process, "gamma")
+    result <- checked(bootstrap_chain_ladder(tri, n = n, process = process, tail = tail, seed = seed))
+    # (what the run was, for the report)
+    attr(result, "run") <- list(n = n, process = process, seed = seed)
     result
   })
 
@@ -729,7 +733,7 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
       netsimr_stat_tile("Mack standard error", netsimr_amount(fit$total[["se"]]), icon_name = "arrows-left-right",
                     note = paste("CV", netsimr_percent(fit$total[["cv"]]))),
       netsimr_stat_tile("One-year standard error", tryCatch(netsimr_amount(one_year()$total[["one_year_se"]]), error = function(e) netsimr_dash),
-                    icon_name = "calendar-check", note = "Merz-W\u00fcthrich"),
+                    icon_name = "calendar-check", note = "Merz-W\u00fcthrich, plain chain ladder"),
       netsimr_stat_tile("Bootstrap mean", percentile("ibnr"), icon_name = "bullseye",
                     note = if (!is.null(b)) paste("Standard deviation", netsimr_amount(b$total[["se"]])) else "Not run yet"),
       netsimr_stat_tile("75th percentile", percentile("p75"), icon_name = "chart-simple"),
@@ -1029,9 +1033,34 @@ rsv_server_report <- function(input, output, session, tool) {
                          `Single link ratio sigma` = if (identical(input$sigma, "Mack")) "Mack's rule" else "Log-linear"),
       Ultimates = list(Methods = paste(paste(counts, names(counts)), collapse = ", "),
                        `Cape Cod decay` = format(or_default(input$decay, 1)),
-                       `Cape Cod loss ratio` = netsimr_percent(attr(r, "cape_cod_loss_ratio")))
+                       `Cape Cod loss ratio` = netsimr_percent(attr(r, "cape_cod_loss_ratio"))),
+      # the choices behind the More methods, Uncertainty and IFRS figures
+      `More methods` = list(`Clark curve` = c(loglogistic = "Log-logistic", weibull = "Weibull")[[or_default(input$clark_curve, "loglogistic")]],
+                            `Clark truncation` = if (is_number(input$clark_truncation)) format(input$clark_truncation) else "None",
+                            `Past claims inflation` = percent_input(input$inflation_past),
+                            `Future claims inflation` = percent_input(input$inflation_future)),
+      Bootstrap = {
+        b <- tryCatch(current_boot(), error = function(e) NULL)
+        run <- attr(b, "run")
+        if (is.null(b)) list(Bootstrap = "Not run") else {
+          list(Simulations = netsimr_amount(run$n), Process = run$process,
+               Tail = if (b$tail == 1) "None" else rsv_ratio(b$tail, 4),
+               Seed = if (is.null(run$seed)) "None" else format(run$seed))
+        }
+      },
+      `IFRS 17` = {
+        method <- or_default(input$ra_method, "percentile")
+        c(list(`Spot rates` = paste0(or_default(input$yield_curve, "0"), "%"),
+               `Risk adjustment` = if (method == "percentile") "Percentile" else "Cost of capital"),
+          if (method == "percentile") list(`Confidence level` = percent_input(input$ra_level)) else {
+            list(`Cost of capital rate` = percent_input(input$coc_rate),
+                 Capital = if (identical(input$ra_capital, "bootstrap")) "Bootstrap 99.5%" else "Standard formula")
+          })
+      }
     )
   }
+  is_number <- function(x) is.numeric(x) && length(x) == 1 && is.finite(x)
+  percent_input <- function(x) if (is_number(x)) paste0(format(x), "%") else "Not set"
 
   output$download_report <- downloadHandler(
     filename = function() "reserving_report.html",
@@ -1066,7 +1095,12 @@ rsv_server_report <- function(input, output, session, tool) {
         Clark = quiet(clark()$by_origin),
         `Claims inflation` = quiet(inflation()$by_origin),
         `Tail factors` = quiet(tail_options()),
-        `One-year view` = quiet(one_year()$by_origin),
+        `One-year view` = quiet({
+          b <- one_year()$by_origin
+          # (the figures are of the plain chain ladder, which the sheet says beside them)
+          b$basis <- "Volume-weighted chain ladder of every link ratio, no tail, whatever the Development tab's choices"
+          b
+        }),
         Bootstrap = if (!is.null(boot)) boot$by_origin,
         `Discounted reserves` = quiet(discounted()$by_origin),
         `Cash flows` = quiet(discounted()$cash_flows)
