@@ -73,9 +73,11 @@ rsv_server_data <- function(input, output, session, tool) {
       current <- input[[id]]
       if (!is.null(current) && current %in% columns) current else guess
     }
-    origin <- keep("origin_col", or_default(netsimr_guess_column(columns, "origin|accident|underwriting|year|period|cohort|uwy|ay"), columns[1]))
-    development <- keep("development_col", or_default(netsimr_guess_column(numbers, "dev|age|lag|delay|month", origin),
-                                                      setdiff(numbers, origin)[1]))
+    guess <- rsv_guess_columns(columns, numbers)
+    origin <- keep("origin_col", guess[["origin"]])
+    development <- keep("development_col", or_default(
+      if (!is.na(guess[["development"]]) && !identical(guess[["development"]], origin)) guess[["development"]], setdiff(numbers, origin)[1]
+    ))
     value <- keep("value_col", or_default(netsimr_guess_column(numbers, "paid|incurred|amount|claim|loss|value|cost", c(origin, development)),
                                           setdiff(numbers, c(origin, development))[1]))
     premium_guess <- or_default(netsimr_guess_column(numbers, "prem|exposure|epi", c(origin, development, value)), "none")

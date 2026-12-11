@@ -704,16 +704,28 @@ print.netsimr_reserve <- function(x, ...) {
 #'   payments by accident year and development year), or from a table with a row
 #'   per origin and a column per development period.
 #'
-#' @details In the long form, the origin and development periods are each sorted
-#'   and taken to be consecutive: the development periods can be numbered (1, 2,
-#'   ...) or ages (12, 24, ... months). Incremental values of the same origin and
-#'   development period are added up, so claim transactions can be given as they
-#'   are; a cell of the past with no value is then zero. The past is every cell on
-#'   or before the latest calendar diagonal in the data. Cumulative values must have
-#'   one value per cell of the past.
+#' @details The origins are put in time order: numbers in number order; dates in
+#'   date order; labels with a year and a quarter, half year or month (such as
+#'   \code{"Q1 2024"}, \code{"2024-3"} or \code{"Mar 2024"}) in period order; a
+#'   factor in the order of its levels; and other text in natural order
+#'   (\code{"AY9"} before \code{"AY10"}). To give the order yourself, make the
+#'   origin a factor.
+#'
+#'   In the long form, the origin and development periods are taken to be
+#'   consecutive: the development periods can be numbered (1, 2, ...) or ages (12,
+#'   24, ... months). When evenly spaced numbers skip a few (origins 2019 and 2021,
+#'   or ages 12, 24 and 48), the missing ones are added: with incremental values
+#'   they have no claims, with a warning, and with cumulative values they are an
+#'   error. Period labels that skip a period are an error, as are values or
+#'   development periods that are text but not numbers (text such as
+#'   \code{"1,234"} is read as a number; blank cells are left out). Incremental
+#'   values of the same origin and development period are added up, so claim
+#'   transactions can be given as they are; a cell of the past with no value is
+#'   then zero. The past is every cell on or before the latest calendar diagonal in
+#'   the data. Cumulative values must have one value per cell of the past.
 #'
 #'   In the wide form, the values of each origin run from the first development
-#'   period, with \code{NA} (or empty) for the future.
+#'   period, with \code{NA} (or empty) for the future. Each origin needs one row.
 #' @param data A data frame: in the long form with origin, development and value
 #'   columns; in the wide form with a row per origin and a column per development
 #'   period (and the origin in the column named by \code{origin}, or in the row
@@ -749,7 +761,7 @@ as_triangle <- function(data, origin = "origin", development = "development", va
     values <- data
   } else {
     if (!(origin %in% names(data))) stop("data has no column ", origin, ".", call. = FALSE)
-    labels <- as.character(data[[origin]])
+    labels <- data[[origin]]
     values <- data[setdiff(names(data), origin)]
   }
   numbers <- vapply(values, function(column) is.numeric(column) || all(is.na(column)), logical(1))
@@ -757,28 +769,44 @@ as_triangle <- function(data, origin = "origin", development = "development", va
   reserving_wide_triangle(as.matrix(values), labels, names(values), cumulative)
 }
 
-# The triangle of a table with a row per origin and development period.
-reserving_long_triangle <- function(origin, development, value, cumulative) {
-  development <- suppressWarnings(as.numeric(development))
-  value <- suppressWarnings(as.numeric(value))
-  keep <- !is.na(origin) & !is.na(development) & !is.na(value)
+# The triangle of a table with a row per origin and development period. The
+# development periods and values can be numbers or text such as "1,234" (`dec` is
+# the decimal mark). A row with a blank origin, development period or value is
+# left out, but text with digits that is not a number is an error. The origins are
+# put in time order (reserving_origin_levels()), and an origin or development
+# period missing from evenly spaced numbers is added: with incremental values it
+# has no claims (with a warning), with cumulative values it is an error.
+reserving_long_triangle <- function(origin, development, value, cumulative, dec = ".") {
+  if (inherits(development, c("Date", "POSIXt"))) {
+    stop("The development periods must be numbers (1, 2, ... or ages such as 12, 24, ...), not dates.", call. = FALSE)
+  }
+  development <- reserving_numbers(development, "development period", dec)
+  value <- reserving_numbers(value, "value", dec)
+  blank_origin <- is.na(origin) | !nzchar(trimws(as.character(origin)))
+  keep <- !blank_origin & !is.na(development) & !is.na(value)
   if (!any(keep)) stop("The table has no rows with an origin, a numeric development period and a numeric value.", call. = FALSE)
   if (any(!is.finite(value[keep]))) stop("The values must be finite numbers.", call. = FALSE)
   origin <- origin[keep]
   development <- development[keep]
   value <- value[keep]
-  origins <- reserving_sorted_levels(origin)
-  ages <- sort(unique(development))
+  origins <- reserving_origin_levels(origin)
+  ages <- reserving_fill_numbers(sort(unique(development)))
   i <- match(as.character(origin), origins)
   j <- match(development, ages)
   m <- length(origins)
   d <- length(ages)
   if (d < 2) stop("The table needs at least two development periods.", call. = FALSE)
+  no_origin <- origins[!(seq_len(m) %in% i)]
+  no_age <- ages[!(seq_len(d) %in% j)]
   newest <- max(i + j)
   past <- outer(seq_len(m), seq_len(d), "+") <= newest
   cell <- (j - 1) * m + i
   triangle <- matrix(NA_real_, m, d, dimnames = list(origin = origins, development = format(ages, trim = TRUE)))
   if (cumulative) {
+    if (length(no_origin) > 0) {
+      stop("Origin ", no_origin[1], " has no rows: cumulative values need a value in every cell of the past ",
+           "(give incremental values if it has no claims).", call. = FALSE)
+    }
     duplicated_cells <- duplicated(cell)
     if (any(duplicated_cells)) {
       k <- which(duplicated_cells)[1]
@@ -792,6 +820,13 @@ reserving_long_triangle <- function(origin, development, value, cumulative) {
            ", which is in the past.", call. = FALSE)
     }
   } else {
+    if (length(no_origin) > 0) {
+      warning("Origin ", paste(no_origin, collapse = ", "), " has no rows, so it is taken to have no claims.", call. = FALSE)
+    }
+    if (length(no_age) > 0) {
+      warning("Development period ", paste(format(no_age, trim = TRUE), collapse = ", "),
+              " has no rows, so its increments are taken to be zero.", call. = FALSE)
+    }
     sums <- tapply(value, cell, sum)
     increments <- matrix(0, m, d)
     increments[as.integer(names(sums))] <- sums
@@ -801,7 +836,8 @@ reserving_long_triangle <- function(origin, development, value, cumulative) {
   reserving_trim_triangle(triangle)
 }
 
-# The triangle of a table with a row per origin and a column per development period.
+# The triangle of a table with a row per origin and a column per development
+# period. The rows are put in time order (reserving_origin_levels()).
 reserving_wide_triangle <- function(values, labels, ages, cumulative) {
   storage.mode(values) <- "double"
   d <- ncol(values)
@@ -813,6 +849,19 @@ reserving_wide_triangle <- function(values, labels, ages, cumulative) {
   latest <- latest[rows]
   labels <- labels[rows]
   if (nrow(values) == 0) stop("The table has no values.", call. = FALSE)
+  text <- as.character(labels)
+  repeated <- duplicated(text)
+  if (any(repeated)) stop("Origin ", text[repeated][1], " has more than one row.", call. = FALSE)
+  origins <- reserving_origin_levels(if (is.factor(labels)) droplevels(labels) else labels)
+  missing_origins <- setdiff(origins, text)
+  if (length(missing_origins) > 0) {
+    stop("Origin ", missing_origins[1], " has no row: give a row for every origin, with zeros if it has no claims.",
+         call. = FALSE)
+  }
+  in_order <- order(match(text, origins))
+  values <- values[in_order, , drop = FALSE]
+  latest <- latest[in_order]
+  labels <- text[in_order]
   past <- col(values) <= latest
   if (cumulative) {
     gaps <- which(past & is.na(values), arr.ind = TRUE)
@@ -829,15 +878,123 @@ reserving_wide_triangle <- function(values, labels, ages, cumulative) {
   reserving_trim_triangle(values)
 }
 
+# A column of development periods or values as numbers. Text such as "1,234" is
+# read as netsimr_as_numeric() reads it; text with digits that is still not a
+# number is an error, so that a row is never dropped without a word. Blank cells
+# and text without digits (such as "-" or "n/a") are NA.
+reserving_numbers <- function(x, what, dec = ".") {
+  if (is.factor(x)) x <- as.character(x)
+  numbers <- netsimr_as_numeric(x, dec)
+  if (!is.numeric(x) && !is.logical(x)) {
+    text <- trimws(as.character(x))
+    bad <- which(is.na(numbers) & !is.na(text) & grepl("[0-9]", text))
+    if (length(bad) > 0) {
+      stop("The ", what, " \"", text[bad[1]], "\" (row ", bad[1], ") is not a number.", call. = FALSE)
+    }
+  }
+  numbers
+}
+
+# Sorted, evenly spaced numbers with the few that are missing added (2019, 2021
+# gains 2020; 12, 24, 48 gains 36). Numbers that are not evenly spaced, or that
+# would need many added (such as 202401 ... 202512, months as year and month),
+# are returned as they are.
+reserving_fill_numbers <- function(x) {
+  n <- length(x)
+  if (n < 2) return(x)
+  steps <- diff(x)
+  step <- min(steps)
+  k <- steps / step
+  if (!(step > 0) || any(abs(k - round(k)) > 1e-8)) return(x)
+  missing <- sum(round(k)) - (n - 1)
+  if (missing == 0 || missing > max(1, floor(n / 4))) return(x)
+  full <- x[1] + step * (0:(n - 1 + missing))
+  full[round((x - x[1]) / step) + 1] <- x
+  full
+}
+
+# The origins in time order, as text: a factor's levels (all of them, in their
+# order); dates in date order; numbers in number order, with any missing from
+# evenly spaced numbers added (reserving_fill_numbers()); labels with a year and
+# a quarter, half year or month ("Q1 2024", "2024-03", "Mar 2024") in period
+# order, which must have no gaps; other text in natural order ("AY9" before
+# "AY10").
+reserving_origin_levels <- function(x) {
+  if (is.factor(x)) return(levels(x))
+  if (inherits(x, c("Date", "POSIXt"))) return(as.character(sort(unique(x))))
+  labels <- unique(as.character(x))
+  numbers <- suppressWarnings(as.numeric(labels))
+  if (!anyNA(numbers)) {
+    o <- order(numbers)
+    full <- reserving_fill_numbers(numbers[o])
+    out <- vapply(full, function(v) format(v, trim = TRUE, scientific = FALSE, digits = 15), character(1))
+    out[match(numbers[o], full)] <- labels[o]
+    return(out)
+  }
+  key <- reserving_period_key(labels)
+  if (!is.null(key)) {
+    o <- order(key)
+    skip <- which(diff(key[o]) > 1)
+    if (length(skip) > 0) {
+      stop("The origins skip a period after ", labels[o][skip[1]], ": give every origin period a row ",
+           "(with a zero amount if it has no claims).", call. = FALSE)
+    }
+    return(labels[o])
+  }
+  labels[order(reserving_natural_key(labels), method = "radix")]
+}
+
+# The position in time of period labels with one four-digit year and the same kind
+# of part beside it: a quarter (Q1, 1Q), a half year (H1), a month (a name such as
+# Jan or January, or a number from 1 to 12) or nothing. NULL when the labels are
+# not all of one such kind.
+reserving_period_key <- function(labels) {
+  year_pattern <- "(?<![0-9])(1[89]|2[01])[0-9]{2}(?![0-9])"
+  years <- regmatches(labels, gregexpr(year_pattern, labels, perl = TRUE))
+  if (any(lengths(years) != 1)) return(NULL)
+  year <- as.numeric(unlist(years))
+  rest <- tolower(sub(year_pattern, " ", labels, perl = TRUE))
+  rest <- gsub("^[[:space:][:punct:]]+|[[:space:][:punct:]]+$", "", rest)
+  n <- length(rest)
+  kind <- rep(NA_character_, n)
+  part <- rep(NA_real_, n)
+  digits <- function(r) as.numeric(gsub("[^0-9]", "", r))
+  whole_year <- rest == ""
+  kind[whole_year] <- "year"
+  part[whole_year] <- 1
+  quarter <- grepl("^(q[1-4]|[1-4]q)$", rest)
+  kind[quarter] <- "quarter"
+  part[quarter] <- digits(rest[quarter])
+  half <- grepl("^(h[12]|[12]h)$", rest)
+  kind[half] <- "half"
+  part[half] <- digits(rest[half])
+  month_number <- grepl("^m?[0-9]{1,2}$", rest)
+  month_number[month_number] <- digits(rest[month_number]) %in% 1:12
+  kind[month_number] <- "month"
+  part[month_number] <- digits(rest[month_number])
+  name <- match(substr(rest, 1, 3), tolower(month.abb))
+  month_name <- !is.na(name) & nchar(rest) >= 3 & startsWith(tolower(month.name[name]), rest)
+  month_name[is.na(month_name)] <- FALSE
+  kind[month_name] <- "month"
+  part[month_name] <- name[month_name]
+  if (anyNA(kind) || length(unique(kind)) != 1) return(NULL)
+  per_year <- c(year = 1, half = 2, quarter = 4, month = 12)[[kind[1]]]
+  key <- year * per_year + part - 1
+  if (anyDuplicated(key)) return(NULL)
+  key
+}
+
+# Text with each run of digits padded, so that sorting it puts "AY9" before "AY10".
+reserving_natural_key <- function(x) {
+  x <- tolower(x)
+  runs <- gregexpr("[0-9]+", x)
+  regmatches(x, runs) <- lapply(regmatches(x, runs), function(d) paste0(strrep("0", pmax(0, 20 - nchar(d))), d))
+  x
+}
+
 # Drops development periods after the last one with a value.
 reserving_trim_triangle <- function(triangle) {
   last <- max(which(colSums(!is.na(triangle)) > 0))
   triangle[, seq_len(last), drop = FALSE]
 }
 
-# Origins sorted as numbers when they all are, otherwise as text.
-reserving_sorted_levels <- function(x) {
-  levels <- unique(as.character(x))
-  numbers <- suppressWarnings(as.numeric(levels))
-  if (!anyNA(numbers)) levels[order(numbers)] else sort(levels)
-}

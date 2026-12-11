@@ -248,6 +248,81 @@ test_that("a triangle is built from a long or a wide table", {
   expect_equal(unname(as_triangle(raa, "origin", NULL, NULL)), unname(raa_triangle))
 })
 
+test_that("a triangle's origins are in time order and its gaps are kept", {
+  # period labels sort by period, not alphabetically
+  labels <- c("Q1 2024", "Q2 2024", "Q3 2024", "Q4 2024", "Q1 2025", "Q2 2025")
+  cells <- expand.grid(i = 1:6, j = 1:6)
+  cells <- cells[cells$i + cells$j <= 7, ]
+  claims <- data.frame(quarter = labels[cells$i], dev = cells$j, paid = 100 * (7 - cells$j))
+  quarterly <- as_triangle(claims, "quarter", "dev", "paid", cumulative = FALSE)
+  expect_identical(rownames(quarterly), labels)
+  expect_equal(chain_ladder(quarterly)$total[["ibnr"]], 3500)
+  months <- c("2025-7", "2025-8", "2025-9", "2025-10", "2025-11", "2025-12")
+  expect_identical(rownames(as_triangle(transform(claims, quarter = months[cells$i]), "quarter", "dev", "paid", cumulative = FALSE)),
+                   months)
+  expect_error(as_triangle(transform(claims, quarter = c("2025-1", "2025-2", "2025-3", "2025-5", "2025-6", "2025-7")[cells$i]),
+                           "quarter", "dev", "paid", cumulative = FALSE), "skip a period after 2025-3")
+  named <- c("Nov 2024", "Dec 2024", "Jan 2025", "Feb 2025", "Mar 2025", "Apr 2025")
+  expect_identical(rownames(as_triangle(transform(claims, quarter = named[cells$i]), "quarter", "dev", "paid", cumulative = FALSE)), named)
+  # a factor keeps its levels' order; other text is in natural order
+  expect_identical(rownames(as_triangle(transform(claims, quarter = factor(quarter, levels = rev(labels))), "quarter", "dev", "paid",
+                                        cumulative = FALSE)), rev(labels))
+  expect_identical(rownames(as_triangle(transform(claims, quarter = paste0("AY", cells$i + 7)), "quarter", "dev", "paid",
+                                        cumulative = FALSE)), paste0("AY", 8:13))
+  # an origin or a development period without rows is kept, with no claims
+  motor <- simulated_motor_claims
+  expect_warning(gap <- as_triangle(motor[motor$accident_year != 2020, ], "accident_year", "development_year", "paid",
+                                    cumulative = FALSE), "Origin 2020 has no rows")
+  expect_identical(rownames(gap), as.character(2014:2025))
+  expect_equal(unname(gap["2020", 1:6]), rep(0, 6))
+  expect_equal(unname(rowSums(!is.na(gap))), 12:1)
+  cumulative <- transform(motor, paid = ave(paid, accident_year, FUN = cumsum))
+  expect_error(as_triangle(cumulative[cumulative$accident_year != 2020, ], "accident_year", "development_year", "paid"),
+               "Origin 2020 has no rows")
+  long <- expand.grid(ay = 2018:2022, dy = 1:5)
+  long <- long[long$ay + long$dy <= 2023 & long$dy != 3, ]
+  long$paid <- 100
+  expect_warning(no_three <- as_triangle(long, "ay", "dy", "paid", cumulative = FALSE), "Development period 3 has no rows")
+  expect_identical(colnames(no_three), as.character(1:5))
+  expect_equal(unname(no_three["2019", ]), c(100, 200, 200, 300, NA))
+  # unevenly spaced ages and year-month numbers are taken as they are
+  uneven <- data.frame(o = c(1, 1, 1, 1, 2, 2, 2, 3, 3, 4), a = c(3, 6, 12, 24, 3, 6, 12, 3, 6, 3), v = 1)
+  expect_identical(colnames(as_triangle(uneven, "o", "a", "v", cumulative = FALSE)), c("3", "6", "12", "24"))
+  monthly <- data.frame(o = rep(c(202311, 202312, 202401, 202402), 2), dev = rep(1:2, each = 4), v = 1)
+  expect_identical(rownames(as_triangle(monthly, "o", "dev", "v", cumulative = FALSE)), c("202311", "202312", "202401", "202402"))
+})
+
+test_that("a triangle's values and development periods are read as numbers or refused", {
+  motor <- simulated_motor_claims
+  plain <- as_triangle(motor, "accident_year", "development_year", "paid", cumulative = FALSE)
+  # text with thousands separators, and a factor of ages, are read by their labels
+  text <- transform(motor, paid = format(paid, big.mark = ",", trim = TRUE))
+  expect_equal(as_triangle(text, "accident_year", "development_year", "paid", cumulative = FALSE), plain)
+  ages <- transform(motor, development_year = factor(as.character(development_year * 12)))
+  aged <- as_triangle(ages, "accident_year", "development_year", "paid", cumulative = FALSE)
+  expect_identical(colnames(aged), as.character(seq(12, 144, by = 12)))
+  expect_equal(unname(aged), unname(plain))
+  # text that is not a number is an error, not a dropped row; blanks are left out
+  bad <- transform(motor, development_year = as.character(development_year))
+  bad$development_year[5] <- "5+"
+  expect_error(as_triangle(bad, "accident_year", "development_year", "paid", cumulative = FALSE), "\"5\\+\" \\(row 5\\) is not a number")
+  blank <- transform(motor, paid = as.character(paid))
+  blank$paid[5] <- ""
+  expect_silent(as_triangle(blank, "accident_year", "development_year", "paid", cumulative = FALSE))
+  expect_error(as_triangle(transform(motor, development_year = as.Date("2020-01-01") + development_year), "accident_year",
+                           "development_year", "paid", cumulative = FALSE), "not dates")
+})
+
+test_that("a wide triangle's rows are put in time order", {
+  newest_first <- data.frame(origin = rownames(raa_triangle), raa_triangle, check.names = FALSE)[10:1, ]
+  expect_equal(as_triangle(newest_first, "origin", NULL, NULL), raa_triangle, ignore_attr = TRUE)
+  expect_identical(rownames(as_triangle(newest_first, "origin", NULL, NULL)), rownames(raa_triangle))
+  expect_error(as_triangle(data.frame(origin = c(2019, 2021, 2022), d1 = 1:3, d2 = c(1, 2, NA)), "origin", NULL, NULL),
+               "Origin 2020 has no row")
+  expect_error(as_triangle(data.frame(origin = c(2019, 2019), d1 = 1:2, d2 = c(1, NA)), "origin", NULL, NULL),
+               "Origin 2019 has more than one row")
+})
+
 test_that("a reserving result prints its table with a total", {
   printed <- utils::capture.output(print(chain_ladder(raa_triangle)))
   expect_match(printed[1], "Chain ladder")
@@ -255,4 +330,15 @@ test_that("a reserving result prints its table with a total", {
   premium <- seq(50000, 68000, by = 2000)
   expect_match(utils::capture.output(print(cape_cod(raa_triangle, premium))), "Total", all = FALSE)
   expect_match(utils::capture.output(print(bootstrap_chain_ladder(raa_triangle, n = 100, seed = 1))), "Total", all = FALSE)
+})
+
+test_that("the reserving tool guesses the origin and development columns from their names", {
+  guess <- function(columns) unname(rsv_guess_columns(columns, columns))
+  expect_identical(guess(c("development_year", "accident_year", "paid")), c("accident_year", "development_year"))
+  expect_identical(guess(c("Development Year", "Accident Year", "paid")), c("Accident Year", "Development Year"))
+  expect_identical(guess(c("dev_period", "origin_period", "paid")), c("origin_period", "dev_period"))
+  expect_identical(guess(c("payments", "accident_year", "dev")), c("accident_year", "dev"))
+  expect_identical(guess(c("AY", "lag", "paid")), c("AY", "lag"))
+  expect_identical(guess(c("uwy", "age", "paid")), c("uwy", "age"))
+  expect_identical(guess(c("a", "b", "c")), c("a", NA_character_))
 })
