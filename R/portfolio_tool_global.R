@@ -82,9 +82,21 @@ pfo_correlation_matrix <- function(k, upper) {
 
 # Each line's losses from an uploaded table: the chosen columns, as numbers; a line must
 # have a finite loss in every row.
+# The columns of uploaded losses taken for lines without a choice: every numeric column
+# but a simulation number or a total (such as the total column of this tool's own
+# simulated losses), at most the most lines.
+pfo_guess_columns <- function(numbers) {
+  utils::head(numbers[!grepl("^(sim|simulation|year|id|index|row)|^total$", numbers, ignore.case = TRUE)], pfo_max_lines)
+}
+
 pfo_upload_lines <- function(df, columns, dec = ".") {
   columns <- intersect(columns, names(df))
   if (length(columns) < 2) stop("Choose at least two columns, one per line.", call. = FALSE)
+  total <- columns[tolower(columns) == "total"]
+  if (length(total) > 0) {
+    stop("Leave out the column '", total[1], "': a total of the lines would count them twice, and the tool adds them up itself.",
+         call. = FALSE)
+  }
   values <- lapply(columns, function(column) netsimr_as_numeric(df[[column]], dec))
   bad <- columns[vapply(values, function(v) anyNA(v) || any(!is.finite(v)), logical(1))]
   if (length(bad) > 0) {

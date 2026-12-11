@@ -80,3 +80,17 @@ test_that("the correlations above the diagonal make a symmetric matrix, by row",
   expect_error(pfo_upload_lines(data.frame(a = 1:200, b = c(NA, 2:200)), c("a", "b")), "'b' has")
   expect_error(pfo_upload_lines(data.frame(a = 1:200), "a"), "at least two columns")
 })
+
+test_that("a total column or a line named total is not taken for a line", {
+  # the tool's own simulated losses come back without their total
+  expect_identical(pfo_guess_columns(c("simulation", "Motor", "Property", "Liability", "total")), c("Motor", "Property", "Liability"))
+  expect_identical(pfo_guess_columns(c("id", "a", "Total")), "a")
+  expect_error(pfo_upload_lines(data.frame(a = 1:200, b = 1:200, Total = 2 * (1:200)), c("a", "b", "Total")), "Leave out the column 'Total'")
+  skip_server_on_cran()
+  testServer(portfolio_tool_Server, {
+    session$setInputs(line_source = "model", n_lines = 2, line_name_1 = "Home", line_frequency_1 = "Poisson", line_f1_1 = 12,
+                      line_severity_1 = "Gamma", line_s1_1 = 2, line_s2_1 = 3000, line_name_2 = "total", line_frequency_2 = "Poisson",
+                      line_f1_2 = 5, line_severity_2 = "Gamma", line_s1_2 = 2, line_s2_2 = 1000)
+    expect_error(model_lines(), "cannot be called Total")
+  })
+})

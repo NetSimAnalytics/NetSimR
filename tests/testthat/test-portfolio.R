@@ -69,6 +69,8 @@ test_that("the lines and the correlation are checked", {
   lines <- portfolio_lines()
   expect_error(simulate_portfolio(lines[1], n = 100), "at least two lines")
   expect_error(simulate_portfolio(unname(lines), n = 100), "own name")
+  expect_error(simulate_portfolio(stats::setNames(lines, c(names(lines)[1], "total")), n = 100), "cannot be called 'total'")
+  expect_error(simulate_portfolio(stats::setNames(lines, c("Total", names(lines)[2])), n = 100), "cannot be called 'Total'")
   expect_error(simulate_portfolio(lines, correlation = 1, n = 100), "below 1")
   three <- c(lines, list(other = stats::rexp(100)))
   expect_error(simulate_portfolio(three, correlation = -0.6, n = 100), "above -0.5")

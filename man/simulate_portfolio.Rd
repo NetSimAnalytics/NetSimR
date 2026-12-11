@@ -18,7 +18,8 @@ simulate_portfolio(
 \item{lines}{A named list with one element per line: a list of arguments of
 \code{\link{simulate_claims}} (without \code{n_sims} and \code{seed}), whose
 \code{total_claims} are the line's losses, or a numeric vector of \code{n}
-simulated losses.}
+simulated losses. A line may not be called \code{"total"} (in any case), the
+name of the portfolio's total.}
 
 \item{correlation}{The correlation between the lines' copula draws: a matrix with a
 row and a column per line, symmetric and positive definite with ones on the

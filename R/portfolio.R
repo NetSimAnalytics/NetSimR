@@ -29,7 +29,8 @@
 #' @param lines A named list with one element per line: a list of arguments of
 #'   \code{\link{simulate_claims}} (without \code{n_sims} and \code{seed}), whose
 #'   \code{total_claims} are the line's losses, or a numeric vector of \code{n}
-#'   simulated losses.
+#'   simulated losses. A line may not be called \code{"total"} (in any case), the
+#'   name of the portfolio's total.
 #' @param correlation The correlation between the lines' copula draws: a matrix with a
 #'   row and a column per line, symmetric and positive definite with ones on the
 #'   diagonal, or one number for every pair of lines.
@@ -72,6 +73,10 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
   if (!is.list(lines) || length(lines) < 2 || is.null(names(lines)) || any(!nzchar(names(lines))) ||
       anyDuplicated(names(lines))) {
     stop("lines must be a list of at least two lines, each with its own name.", call. = FALSE)
+  }
+  if (any(tolower(names(lines)) == "total")) {
+    stop("A line cannot be called '", names(lines)[tolower(names(lines)) == "total"][1],
+         "': the portfolio's total has that name.", call. = FALSE)
   }
   if (!is.numeric(n) || length(n) != 1 || !is.finite(n) || n < 2 || n != round(n)) {
     stop("n must be a whole number of at least 2.", call. = FALSE)
