@@ -183,9 +183,13 @@ simulate_claims(
 
   TRUE to add the column `largest_claim`: each simulation's largest
   single claim after the each-and-every-loss layer (the gross claim
-  without one), for occurrence exceedance (OEP). Defaults to FALSE;
-  every claim is then drawn, so it can be slower for very high
-  frequencies.
+  without one), for occurrence exceedance (OEP). Defaults to FALSE. With
+  TRUE every claim is drawn, so it can be slower for very high
+  frequencies; and with a Gamma, Exponential or Normal severity and no
+  layer, cap, slices or truncation (whose totals are otherwise drawn in
+  one step) a seeded run gives other, equally valid, results. The Claims
+  Simulator app sets it to TRUE (up to 20 million expected claims): use
+  `largest_claims = TRUE` to reproduce its results.
 
 ## Value
 

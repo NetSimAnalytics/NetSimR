@@ -187,7 +187,11 @@ the first few periods.</p></dd>
   \(\sigma\) are extrapolated by log-linear regressions to where a curve
   through the factors reaches the tail factor. These choices are those of the
   ChainLadder package's <code>MackChainLadder()</code>, whose results the function
-  reproduces.</p>
+  reproduces with an entered tail or none. A fitted tail curve differs in one
+  respect: it is extrapolated from the period after the triangle's last, where
+  <code>MackChainLadder()</code> extrapolates from the period after the last factor
+  above 1. Both give a tail of 1 when the last two factors multiply to 1.0001
+  or less, as the development has stopped.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

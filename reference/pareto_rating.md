@@ -33,7 +33,8 @@ pareto_rating(
 
   A data frame of the large losses with the columns `year` and `amount`
   (in the money of their year); other columns, such as a claim number,
-  are kept.
+  are kept (one named `index`, `indexed` or `layer`, like a column the
+  function adds, with `_input` added to its name).
 
 - premium:
 

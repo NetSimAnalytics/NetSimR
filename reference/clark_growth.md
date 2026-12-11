@@ -41,7 +41,8 @@ clark_growth(
 - truncation:
 
   The age, in development periods, at which the curve is cut off and the
-  claims are taken to be fully developed: `Inf` (the default) for none.
+  claims are taken to be fully developed: at least the triangle's number
+  of development periods, or `Inf` (the default) for none.
 
 - offset:
 

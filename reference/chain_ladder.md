@@ -133,7 +133,12 @@ falling back to Mack's rule when that regression is not significant at
 tail factor, the tail's standard error and \\\sigma\\ are extrapolated
 by log-linear regressions to where a curve through the factors reaches
 the tail factor. These choices are those of the ChainLadder package's
-`MackChainLadder()`, whose results the function reproduces.
+`MackChainLadder()`, whose results the function reproduces with an
+entered tail or none. A fitted tail curve differs in one respect: it is
+extrapolated from the period after the triangle's last, where
+`MackChainLadder()` extrapolates from the period after the last factor
+above 1. Both give a tail of 1 when the last two factors multiply to
+1.0001 or less, as the development has stopped.
 
 ## References
 

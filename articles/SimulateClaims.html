@@ -513,7 +513,12 @@ processes:</p>
 <span><span class="fu">parallel</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/parallel/makeCluster.html" class="external-link">stopCluster</a></span><span class="op">(</span><span class="va">workers</span><span class="op">)</span></span></code></pre></div>
 <p>Results with a seed depend on <code>chunk_size</code>, which by
 default is chosen from the expected number of claims (about a million
-claims per chunk). Keep it the same to reproduce a run exactly.</p>
+claims per chunk). Keep it the same to reproduce a run exactly. They
+also depend on <code>largest_claims</code> for a Gamma, Exponential or
+Normal severity with no layer, cap, slices or truncation: without it
+each simulation’s total is drawn in one step, with it every claim is
+drawn. The Claims Simulator app keeps the largest claims, so its results
+are those of <code>largest_claims = TRUE</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="further-options">11. Further options<a class="anchor" aria-label="anchor" href="#further-options"></a>

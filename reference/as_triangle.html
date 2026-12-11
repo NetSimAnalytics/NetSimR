@@ -131,7 +131,10 @@ or <code>NULL</code> for the row names.</p></dd>
   then zero. The past is every cell on or before the latest calendar diagonal in
   the data. Cumulative values must have one value per cell of the past.</p>
 <p>In the wide form, the values of each origin run from the first development
-  period, with <code>NA</code> (or empty) for the future. Each origin needs one row.</p>
+  period, with <code>NA</code> (or empty) for the future. Each origin needs one row.
+  With incremental values, as in the long form, the past is every cell on or
+  before the latest calendar diagonal, and an empty cell of the past is a period
+  with no claims (an empty cell at the end of a row is not the future).</p>
     </div>
 
     <div class="section level2">
