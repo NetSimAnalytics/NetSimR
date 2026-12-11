@@ -10,7 +10,9 @@ actual_vs_expected(triangle, ...)
 \item{triangle}{A triangle of cumulative claims, as for \code{\link{chain_ladder}}.}
 
 \item{...}{Arguments passed to \code{chain_ladder()} for the earlier triangle,
-such as \code{average} or \code{periods}.}
+such as \code{average} or \code{periods}. An \code{exclude} matrix is given for
+the link ratios of \code{triangle}, as for \code{chain_ladder(triangle)}: the
+ratios of the earlier triangle are taken from it.}
 }
 \value{
 An object of class \code{netsimr_reserve}: a list with \code{by_origin}, a
@@ -27,8 +29,8 @@ Checks the chain ladder against the claims of the latest calendar
   reported.
 }
 \details{
-The triangle without its latest diagonal (each origin's latest value
-  left out) gives development factors \eqn{f_k} and Mack's \eqn{\sigma_k} and
+The triangle without its latest calendar diagonal gives development
+  factors \eqn{f_k} and Mack's \eqn{\sigma_k} and
   factor standard errors. An origin with \eqn{C} claims at its previous age
   \eqn{k} was expected to develop by \eqn{C (f_k - 1)}, with a standard error
   \eqn{\sqrt{C^{2 - \alpha} \sigma_k^2 + C^2 se(f_k)^2}} (process and parameter
@@ -36,9 +38,11 @@ The triangle without its latest diagonal (each origin's latest value
   difference (actual less expected, over its standard error) shows which origins
   moved more than the method allows for: beyond about 2 in either direction is
   worth a look. The total's standard error adds that the origins at the same age
-  share a factor. An origin that has a single value, or whose previous age has no
-  development factor in the earlier triangle (the oldest origin, at the end of the
-  triangle), has no expected development and is left out of the total.
+  share a factor. An origin that has a single value, whose latest value is not on
+  the latest diagonal (an old origin already fully developed, in a triangle with
+  more origins than development periods), or whose previous age has no development
+  factor in the earlier triangle, has no expected development and is left out of
+  the total.
 }
 \examples{
 ave <- actual_vs_expected(raa_triangle)

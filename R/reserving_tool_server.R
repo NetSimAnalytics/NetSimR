@@ -150,13 +150,14 @@ rsv_server_development <- function(input, output, session, tool) {
 
   # each new triangle starts with every link ratio included (or those of a loaded settings
   # file left out), with the period choices it allows, and with new inputs for its origins;
-  # the same triangle read again (another premium column) keeps them
+  # the same triangle read again (another premium column) keeps them, unless a settings file
+  # loaded meanwhile has choices for it
   excluded <- reactiveVal(NULL)
   last_triangle <- NULL
   generation <- reactiveVal(0)
   observeEvent(triangle(), {
     tri <- triangle()
-    if (identical(tri, last_triangle)) return()
+    if (identical(tri, last_triangle) && is.null(loaded$pending)) return()
     last_triangle <<- tri
     generation(isolate(generation()) + 1)
     ratios <- reserving_link_ratios(tri)
@@ -503,14 +504,22 @@ rsv_server_ultimates <- function(input, output, session, tool) {
 rsv_server_more_methods <- function(input, output, session, tool) {
   checked <- tool$checked
   cl <- tool$cl
+  excluded <- tool$excluded
   origin_values <- tool$origin_values
   periods_used <- tool$periods_used
   triangle <- tool$triangle
 
+  # the link ratios left out on the Development tab, when they belong to the triangle showing
+  excluded_now <- reactive({
+    ex <- excluded()
+    if (identical(dim(ex), dim(reserving_link_ratios(triangle())))) ex
+  })
+
   # the latest calendar period against the chain ladder of the triangle before it, with the
   # averaging and periods of the Development tab
+  # and the link ratios left out there
   ave <- reactive(checked(actual_vs_expected(triangle(), average = or_default(input$average, "volume"),
-                                             periods = periods_used())))
+                                             periods = periods_used(), exclude = excluded_now())))
 
   clark <- reactive({
     method <- or_default(input$clark_method, "ldf")
@@ -528,7 +537,8 @@ rsv_server_more_methods <- function(input, output, session, tool) {
     rate <- function(x) if (is.numeric(x) && length(x) == 1 && is.finite(x)) x / 100 else 0
     tail <- cl()$tail
     checked(inflation_adjusted_chain_ladder(triangle(), past = rate(input$inflation_past), future = rate(input$inflation_future),
-                                            average = or_default(input$average, "volume"), periods = periods_used(), tail = tail))
+                                            average = or_default(input$average, "volume"), periods = periods_used(), tail = tail,
+                                            exclude = excluded_now()))
   })
 
   output$more_stats <- renderUI({
@@ -696,6 +706,8 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
     validate(need(isTruthy(input$run_bootstrap), "Click Run bootstrap to simulate the reserves."))
     b <- boot()
     validate(need(identical(unname(b$triangle), unname(triangle())), "The triangle has changed: run the bootstrap again."))
+    tail <- if (isTRUE(input$boot_tail)) tryCatch(cl()$tail, error = function(e) NA_real_) else 1
+    validate(need(isTRUE(all.equal(b$tail, tail)), "The tail has changed: run the bootstrap again."))
     b
   })
 
@@ -760,6 +772,7 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
 rsv_server_ifrs17 <- function(input, output, session, tool) {
   checked <- tool$checked
   cl <- tool$cl
+  results <- tool$results
   current_boot <- tool$current_boot
 
   # the spot rates typed, as shares
@@ -775,7 +788,14 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
   discounted <- reactive({
     period <- suppressWarnings(as.numeric(or_default(input$period_length, "1")))
     timing <- suppressWarnings(as.numeric(or_default(input$payment_timing, "0.5")))
-    checked(discount_reserves(cl(), yield_curve = yield_curve(), period = period, timing = timing))
+    # the selected reserves of the Ultimates tab, paid as the chain ladder pays them (the
+    # chain ladder's own when an origin has no selected ultimate)
+    selected <- tryCatch(results()$ibnr, error = function(e) NULL)
+    use_selected <- length(selected) == nrow(cl()$triangle) && all(is.finite(selected))
+    d <- checked(discount_reserves(cl(), yield_curve = yield_curve(), period = period, timing = timing,
+                                   reserves = if (use_selected) selected))
+    d$basis <- if (use_selected) "selected" else "chain ladder"
+    d
   })
 
   # the standard formula's reserve risk of the reserves, on their own in the chosen segment
@@ -813,7 +833,9 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     s <- sii_reserve()
     div(
       class = "dft-stats",
-      netsimr_stat_tile("Reserve", netsimr_amount(t[["reserve"]]), icon_name = "hourglass-half", note = "Undiscounted"),
+      netsimr_stat_tile("Reserve", netsimr_amount(t[["reserve"]]), icon_name = "hourglass-half",
+                    note = if (identical(d$basis, "selected")) "Selected IBNR, undiscounted" else
+                      "Chain ladder IBNR (not every origin has a selected ultimate)"),
       netsimr_stat_tile("Best estimate", netsimr_amount(t[["discounted"]]), icon_name = "percent", accent = TRUE,
                     note = paste0("Discounted; mean term ", netsimr_fmt(t[["mean_term"]], 3), " years")),
       netsimr_stat_tile("Risk adjustment", if (is.null(r)) netsimr_dash else netsimr_amount(r$risk_adjustment), icon_name = "scale-balanced",

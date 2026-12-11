@@ -17,6 +17,12 @@
 #'   claims of a tail factor beyond the triangle are paid evenly over the
 #'   \code{tail_periods} periods after its last development period.
 #'
+#'   By default each origin's reserve is the chain ladder's IBNR. Other reserves, such
+#'   as the ultimates selected by Bornhuetter-Ferguson or Cape Cod less the latest
+#'   claims, can be given in \code{reserves}: each is paid in the same proportions as
+#'   the chain ladder pays that origin (an origin the chain ladder has nothing left to
+#'   pay pays its reserve in the next period).
+#'
 #'   The spot rates of the yield curve are given for terms of 1, 2, 3, ... years; a
 #'   term between two is interpolated linearly, one before the first takes the first
 #'   rate and one beyond the last the last rate. One rate gives a flat curve.
@@ -28,8 +34,12 @@
 #' @param timing When the payments of a period are made, as a share of the period: 0.5
 #'   (the default) for the middle, 0 for its start, 1 for its end.
 #' @param tail_periods The number of periods over which the claims of a tail factor are
-#'   paid.
-#' @param ... Arguments of \code{\link{chain_ladder}} when \code{x} is a triangle.
+#'   paid. (To extrapolate a tail curve over another number of periods than
+#'   \code{chain_ladder()}'s default, give \code{x} as a \code{chain_ladder()} result.)
+#' @param reserves Each origin's reserve, in the order of the triangle's origins, or
+#'   \code{NULL} (the default) for the chain ladder's IBNR.
+#' @param ... Arguments of \code{\link{chain_ladder}} when \code{x} is a triangle,
+#'   such as \code{tail}; they must be named.
 #' @return An object of class \code{netsimr_discounted}, a list with:
 #'   \item{by_origin}{a data frame with each origin's reserve (its IBNR: the
 #'     undiscounted future payments), the reserve discounted, the discount and the
@@ -48,7 +58,9 @@
 #' be <- discount_reserves(paid, yield_curve = c(0.030, 0.032, 0.034, 0.036, 0.038))
 #' be$total
 #' head(be$cash_flows)
-discount_reserves <- function(x, yield_curve = 0, period = 1, timing = 0.5, tail_periods = 1, ...) {
+# (the arguments after ... are matched only by their full names, so that chain_ladder()'s
+# tail is not taken for tail_periods)
+discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5, tail_periods = 1, reserves = NULL) {
   cl <- reserving_development(x, ...)
   if (!is.numeric(yield_curve) || length(yield_curve) == 0 || any(!is.finite(yield_curve)) || any(yield_curve <= -1)) {
     stop("yield_curve must be one or more spot rates above -1, as shares (0.03 for 3%).", call. = FALSE)
@@ -79,6 +91,19 @@ discount_reserves <- function(x, yield_curve = 0, period = 1, timing = 0.5, tail
     if (tail != 0) {
       offset <- n - latest[i]
       payments[i, offset + seq_len(tail_periods)] <- payments[i, offset + seq_len(tail_periods)] + tail / tail_periods
+    }
+  }
+  if (!is.null(reserves)) {
+    if (!is.numeric(reserves) || length(reserves) != m || any(!is.finite(reserves))) {
+      stop("reserves must be ", m, " finite numbers, one per origin.", call. = FALSE)
+    }
+    for (i in seq_len(m)) {
+      own <- sum(payments[i, ])
+      if (own != 0) {
+        payments[i, ] <- payments[i, ] * reserves[i] / own
+      } else {
+        payments[i, 1] <- reserves[i]
+      }
     }
   }
   used <- which(colSums(abs(payments)) > 0)

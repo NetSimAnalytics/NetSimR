@@ -335,7 +335,7 @@ reserving_tool_UI <- function(request) {
       netsimr_layout(
         div(class = "rsv-settings-stack",
           netsimr_settings_card(
-            "percent", "Discounting", "The payments of the chain ladder, discounted.",
+            "percent", "Discounting", "The selected reserves, paid as the chain ladder pays them, discounted.",
             textInput("yield_curve", "Spot rates for 1, 2, 3, ... years (%)", value = "3.0, 3.1, 3.2, 3.3, 3.4"),
             netsimr_help("One rate for a flat curve. Terms between them are interpolated, beyond the last the last rate is used."),
             selectInput("period_length", "Length of a development period", selectize = FALSE,

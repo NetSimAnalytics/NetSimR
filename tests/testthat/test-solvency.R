@@ -63,6 +63,17 @@ test_that("the discounted reserves are the chain ladder's payments, discounted a
   # (an endless tail would spread its payments over infinitely many periods)
   expect_error(discount_reserves(paid, 0, tail = 1.05, tail_periods = Inf), "whole number of at least 1")
   expect_error(discount_reserves(paid, 0, tail = 1.05, tail_periods = 1.5), "whole number of at least 1")
+  # a tail goes to the chain ladder without tail_periods, whole or not
+  expect_equal(discount_reserves(raa_triangle, 0.03, tail = 2)$chain_ladder$tail, 2)
+  expect_equal(discount_reserves(raa_triangle, 0, tail = 1.1)$total[["reserve"]], chain_ladder(raa_triangle, tail = 1.1)$total[["ibnr"]])
+  # other reserves are paid in the chain ladder's proportions
+  plain <- discount_reserves(cl, 0.03)
+  doubled <- discount_reserves(cl, 0.03, reserves = 2 * plain$by_origin$reserve)
+  expect_equal(doubled$total[["discounted"]], 2 * plain$total[["discounted"]])
+  expect_equal(doubled$total[["mean_term"]], plain$total[["mean_term"]])
+  settled <- c(100, rep(0, nrow(cl$triangle) - 1))
+  expect_equal(discount_reserves(cl, 0, reserves = settled)$cash_flows$payments[1], 100)
+  expect_error(discount_reserves(cl, 0.03, reserves = 1:2), "one per origin")
 })
 
 test_that("the risk adjustment is a percentile of the bootstrap, or the cost of capital over the run-off", {
