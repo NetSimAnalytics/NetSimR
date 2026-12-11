@@ -1,3 +1,25 @@
+Changes in Version 0.4.1
+
+  o as_triangle() puts the origins in time order. Labels such as "Q1 2024",
+    "2025-10" or "Mar 2025" were sorted as text, which scrambled the triangle
+    without a word; they are now in period order, a factor keeps the order of
+    its levels and other text is in natural order ("AY9" before "AY10"). A wide
+    table's rows are sorted too, so a table with the newest origin first gives
+    the same triangle.
+  o as_triangle() keeps an origin or development period with no rows. An
+    accident year missing from a payment listing used to shift every later
+    origin up a row; now a few periods missing from evenly spaced numbers are
+    added, with no claims and a warning (an error for cumulative values), and
+    period labels that skip a period are an error.
+  o as_triangle() reads values written with thousands separators ("1,234"), a
+    factor of development periods by its labels rather than its codes, and
+    stops at text that is not a number instead of dropping the row. Dates as
+    development periods are an error.
+  o The reserving tool guesses the development column before the origin, so a
+    file with the development year first ("development_year, accident_year")
+    is no longer read transposed, and a column such as "payments" is no longer
+    taken for the origin.
+
 Changes in Version 0.4.0
 
   o IFRS 17 and Solvency II. New discount_reserves(): the chain ladder's

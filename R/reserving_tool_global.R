@@ -94,9 +94,9 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
     if (anyDuplicated(chosen)) {
       stop("Choose a different column for each of the origin, development period, amounts and premium.", call. = FALSE)
     }
-    triangle <- reserving_long_triangle(df[[origin]], number(development), number(value), cumulative)
+    triangle <- reserving_long_triangle(df[[origin]], df[[development]], df[[value]], cumulative, dec)
     if (!is.null(incurred_column)) {
-      incurred_triangle <- reserving_long_triangle(df[[origin]], number(development), number(incurred_column), cumulative)
+      incurred_triangle <- reserving_long_triangle(df[[origin]], df[[development]], df[[incurred_column]], cumulative, dec)
       if (!identical(dimnames(incurred_triangle), dimnames(triangle)) ||
           !identical(is.na(incurred_triangle), is.na(triangle))) {
         stop("The incurred amounts must cover the same origins and development periods as the paid amounts.", call. = FALSE)
@@ -110,7 +110,7 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
     values <- vapply(columns, function(column) number(column), numeric(nrow(df)))
     if (!is.matrix(values)) values <- matrix(values, nrow = 1, dimnames = list(NULL, columns))
     keep <- !is.na(df[[origin]]) & nzchar(trimws(as.character(df[[origin]])))
-    triangle <- reserving_wide_triangle(values[keep, , drop = FALSE], as.character(df[[origin]])[keep], columns, cumulative)
+    triangle <- reserving_wide_triangle(values[keep, , drop = FALSE], df[[origin]][keep], columns, cumulative)
   }
   premiums <- NULL
   if (!is.null(premium_column)) {
@@ -123,6 +123,19 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
     }, numeric(1), USE.NAMES = FALSE)
   }
   list(triangle = triangle, incurred = incurred_triangle, premium = premiums)
+}
+
+# A guess at an uploaded file's origin and development period columns from their names
+# (`numbers` are its numeric columns). The development column is guessed first, so that
+# "development_year" or "dev_period" is not taken for the origin, and "ay" or "uwy" count only
+# as words, so that "payments" is not the origin.
+rsv_guess_columns <- function(columns, numbers) {
+  development <- netsimr_guess_column(numbers, "dev|lag|delay")
+  origin <- or_default(netsimr_guess_column(
+    columns, "origin|accident|underwriting|year|period|cohort|(^|[^a-z])(uwy|ay)([^a-z]|$)", development
+  ), or_default(setdiff(columns, development)[1], columns[1]))
+  if (is.null(development)) development <- netsimr_guess_column(numbers, "age|month", origin)
+  c(origin = origin, development = or_default(development, NA_character_))
 }
 
 rsv_ratio <- function(x, digits = 3) {
