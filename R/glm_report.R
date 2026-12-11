@@ -106,8 +106,15 @@ write_glm_report <- function(file, r, generated = Sys.time()) {
     })
     list(id = "rates", title = "Rate table", content = tagList(
       tags$p(class = "section-intro", paste0(
-        if (is.na(rates$relativity)) "Base prediction " else "Base rate ", netsimr_fmt(rates$base_rate, 5),
-        if (identical(rates$relativity, "relativity")) ": a policy's prediction is the base rate times its relativity in every rating factor (times its exposure)." else ".")),
+        if (identical(rates$link, "logit")) {
+          paste0("Base odds ", netsimr_fmt(rates$base_odds, 5), " (a probability of ", netsimr_fmt(rates$base_rate, 4),
+                 "): a policy's odds are the base odds times its odds ratio in every rating factor, and its probability ",
+                 "is its odds over one plus its odds.")
+        } else {
+          paste0(if (is.na(rates$relativity)) "Base prediction " else "Base rate ", netsimr_fmt(rates$base_rate, 5),
+                 if (identical(rates$relativity, "relativity")) ": a policy's prediction is the base rate times its relativity in every rating factor (times its exposure)." else
+                   ": the effects add up on the scale of the link.")
+        })),
       factor_cards
     ))
   }

@@ -78,8 +78,12 @@ glm_family_object <- function(family, link, power = 1.5) {
 
 # The variance power of a Tweedie model: a number between 1 and 2, 1.5 when there is none.
 glm_tweedie_power <- function(power) {
+  if (is.null(power) || length(power) == 0 || (length(power) == 1 && is.na(power))) return(1.5)
   power <- suppressWarnings(as.numeric(power))
-  if (length(power) != 1 || !is.finite(power) || power <= 1 || power >= 2) 1.5 else power
+  if (length(power) != 1 || !is.finite(power) || power <= 1 || power >= 2) {
+    stop("The Tweedie variance power must be a number between 1 and 2, such as 1.5.", call. = FALSE)
+  }
+  power
 }
 
 # The family as the tool writes it: "poisson", or "Tweedie, power 1.5".
@@ -281,6 +285,8 @@ glm_fit_model <- function(spec, model_data) {
         "a single value"
       } else if (glm_many_values(x)) {
         paste(format(length(unique(present)), big.mark = ",", scientific = FALSE), "different values")
+      } else if (glm_leaks_response(x, model_data[[spec$response]])) {
+        "zero exactly where the response is: part of the outcome, not a predictor"
       }
       if (!is.null(reason)) stats::setNames(reason, column)
     }))
@@ -365,13 +371,26 @@ glm_fit_model <- function(spec, model_data) {
   fit_env <- new.env(parent = globalenv())
   fit_env$model_data <- model_data[!test, , drop = FALSE]
   fit_env$family_object <- glm_family_object(spec$family, link, spec$power)
+  hint <- if (identical(spec$family, "tweedie")) " For a Tweedie model, a lower variance power often helps." else ""
   model <- withCallingHandlers(
-    eval(fit_call, fit_env),
+    tryCatch(eval(fit_call, fit_env), error = function(e) {
+      # the estimates grew without limit: glm()'s own message does not say so
+      if (grepl("NA/NaN/Inf in 'x'|no valid set of coefficients|inner loop", conditionMessage(e))) {
+        stop("the fit diverged: the estimates grew without limit before they settled.", hint,
+             " Fewer terms, or a column with fewer levels, can help too.", call. = FALSE)
+      }
+      stop(e)
+    }),
     warning = function(w) {
       warnings <<- c(warnings, conditionMessage(w))
       invokeRestart("muffleWarning")
     }
   )
+  # a model that has not converged has estimates that mean nothing: it is not shown as a fit
+  if (!isTRUE(model$converged)) {
+    stop("the fit did not converge in ", model$iter, " iterations, so its estimates are not reliable.", hint,
+         " Fewer terms, or a column with fewer levels, can help too.", call. = FALSE)
+  }
   model$call$family <- family_call
   spec$link <- link
   list(model = model, spec = spec, data = model_data, test = test, warnings = unique(warnings), left_out = left_out, error = NULL)

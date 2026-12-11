@@ -61,6 +61,20 @@ Changes in Version 0.4.1
     without a word. The portfolio tool's Standard formula tab refuses a volume
     it cannot read (such as "40.000.000"), which it used to take for 0, and an
     uploaded file needs the 1,000 rows the capital needs.
+  o The GLM tool's rate table is measured at the base it states: the one-way
+    table of a variable in an interaction holds the other at its base (not at
+    its first level, or at 0 for a number), the interaction's table is 1
+    along its base row and column, and the tables multiply back to every
+    prediction. A number made a factor in the formula (factor(age)) shows each
+    level. With the logit link the table starts from the base odds.
+  o Tweedie fits start halfway to the mean, so powers from 1.8 converge on
+    the package's own example. The GLM tool refuses a model that did not
+    converge, or a variance power outside 1 to 2 (it used 1.5 in its place),
+    and says to compare Tweedie models by deviance only at the same power.
+  o The GLM tool's variable selection and "." leave out a column that is part
+    of the outcome (claim_cost for claim_count), the penalised fits work with a
+    response whose name has a space, and the database import runs a single
+    SELECT statement, read-only.
 
 Changes in Version 0.4.0
 

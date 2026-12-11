@@ -114,3 +114,48 @@ test_that("the tool fits splines and bands, shows the rate table and scores a fi
     expect_null(scored())
   })
 })
+
+test_that("the rate table of an interaction is measured at its base, and the tables multiply back to every prediction", {
+  d <- motor_policies
+  rebuilt <- function(model, rates) {
+    eta <- rates$constant
+    for (f in rates$factors) {
+      vars <- setdiff(names(f), c("effect", "relativity", "base", "rows"))
+      key <- do.call(paste, c(lapply(vars, function(v) as.character(f[[v]])), sep = "|"))
+      eta <- eta + f$effect[match(do.call(paste, c(lapply(vars, function(v) as.character(d[[v]])), sep = "|")), key)]
+    }
+    eta
+  }
+  m <- stats::glm(claim_count ~ offset(log(exposure)) + region * vehicle, stats::poisson(), d)
+  r <- glm_rate_table(m, d)
+  expect_identical(c(r$base$region, r$base$vehicle), c("North", "car"))
+  p <- stats::predict(m, data.frame(region = "North", vehicle = c("car", "motorcycle", "van"), exposure = 1), type = "response")
+  expect_equal(r$factors$vehicle$relativity, unname(p / p[1]))
+  inter <- r$factors[[3]]
+  expect_true(all(inter$relativity[inter$region == "North" | inter$vehicle == "car"] == 1))
+  expect_equal(rebuilt(m, r), unname(stats::predict(m, d) - log(d$exposure)))
+  # an interaction without its main effects still gets a table for each variable
+  only <- stats::glm(claim_count ~ offset(log(exposure)) + region:vehicle, stats::poisson(), d)
+  r_only <- glm_rate_table(only, d)
+  expect_length(r_only$factors, 3)
+  expect_equal(rebuilt(only, r_only), unname(stats::predict(only, d) - log(d$exposure)))
+  # a number in an interaction: the region table is at the base age, not age 0
+  m2 <- stats::glm(claim_count ~ offset(log(exposure)) + age * region, stats::poisson(), d)
+  r2 <- glm_rate_table(m2, d)
+  q <- stats::predict(m2, data.frame(age = r2$base$age, region = c("East", "North"), exposure = 1), type = "response")
+  expect_equal(r2$factors$region$relativity[r2$factors$region$region == "East"], unname(q[1] / q[2]))
+})
+
+test_that("a number made a factor shows every level, and the logit table starts from the base odds", {
+  d <- motor_policies
+  m <- stats::glm(claim_count ~ offset(log(exposure)) + factor(age) + region, stats::poisson(), d)
+  r <- glm_rate_table(m, d, 20)
+  expect_equal(nrow(r$factors$age), length(unique(d$age)))
+  expect_true(r$exact)
+  d$any_claim <- as.integer(d$claim_count > 0)
+  logit <- glm_rate_table(stats::glm(any_claim ~ age + region, stats::binomial(), d), d)
+  expect_equal(logit$base_odds, exp(logit$constant))
+  long <- glm_rate_table_long(logit)
+  expect_identical(long$rating_factor[1], "Base odds")
+  expect_equal(long$odds_ratio[1], logit$base_odds)
+})

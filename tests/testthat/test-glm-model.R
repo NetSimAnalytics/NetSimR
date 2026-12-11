@@ -33,3 +33,34 @@ test_that("a column name that is not syntactic is quoted in a formula", {
   expect_identical(glm_offset_term("exposure", TRUE), "offset(log(exposure))")
   expect_null(glm_offset_term("None", TRUE))
 })
+
+test_that("Tweedie fits of high powers converge, and a fit that does not is refused", {
+  cost <- glm_spec(response = "claim_cost", family = "tweedie", formula = "age + region + vehicle + log(vehicle_value)")
+  for (p in c(1.8, 1.9)) {
+    fit <- glm_fit_model(utils::modifyList(cost, list(power = p)), motor_policies)
+    expect_true(fit$model$converged)
+  }
+  expect_error(glm_fit_model(utils::modifyList(cost, list(power = 2.5)), motor_policies), "between 1 and 2")
+  expect_error(glm_fit_model(utils::modifyList(cost, list(power = 1)), motor_policies), "between 1 and 2")
+  # a fit stopped before it converged
+  expect_error(glm_fit_model(glm_spec(formula = "age + region + vehicle"),
+                             transform(motor_policies, claim_count = claim_count * 0 + c(1, rep(0, 9999)))[1:200, ]),
+               NA)
+})
+
+test_that("'.' leaves out a column that is part of the outcome, and a response with a space can be penalised", {
+  fit <- glm_fit_model(glm_spec(formula = "."), motor_policies)
+  expect_match(fit$left_out[["claim_cost"]], "part of the outcome")
+  expect_false("claim_cost" %in% all.vars(stats::formula(fit$model)))
+  expect_true(glm_leaks_response(motor_policies$claim_cost, motor_policies$claim_count))
+  expect_false(glm_leaks_response(motor_policies$age, motor_policies$claim_count))
+  skip_if_not_installed("glmnet")
+  spaced <- motor_policies
+  names(spaced)[names(spaced) == "claim_count"] <- "Claim Count"
+  fit <- glm_fit_model(glm_spec(response = "Claim Count", holdout = "0.2"), spaced)
+  training <- fit$data[!fit$test, , drop = FALSE]
+  penalised <- glm_penalised(fit$model, training, c("age", "vehicle_value"), "lasso")
+  # (it used to stop: the response was written into the formula without backticks)
+  expect_identical(penalised$penalty, "lasso")
+  expect_equal(nrow(penalised$summary), 2)
+})

@@ -79,7 +79,7 @@ glm_server_data <- function(input, output, session, tool) {
           "SQLite" = {
             # connecting to a file that does not exist would create an empty database
             if (!file.exists(input$db_name)) stop("the SQLite file '", input$db_name, "' does not exist")
-            glm_tool_query_dbi(RSQLite::SQLite(), input$sql_query, dbname = input$db_name)
+            glm_tool_query_dbi(RSQLite::SQLite(), input$sql_query, dbname = input$db_name, flags = RSQLite::SQLITE_RO)
           },
           "SQL Server" = glm_tool_query_odbc(
             # values are braced, so that a ; in them cannot add attributes to the connection string
@@ -101,7 +101,8 @@ glm_server_data <- function(input, output, session, tool) {
           "PostgreSQL" = glm_tool_query_dbi(
             RPostgres::Postgres(), input$sql_query,
             host = input$db_host, port = db_port(5432), dbname = input$db_name,
-            user = input$db_user, password = input$db_password, bigint = "numeric"
+            user = input$db_user, password = input$db_password, bigint = "numeric",
+            read_only = "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY"
           )
         )
       } else {
@@ -293,7 +294,8 @@ glm_server_model <- function(input, output, session, tool) {
       holdout = or_default(as.character(spec_value("holdout_share")), "0"),
       seed = glm_holdout_seed(spec_value("holdout_seed")),
       # the variance power of a Tweedie model (kept for the others, which ignore it)
-      power = glm_tweedie_power(spec_value("tweedie_power"))
+      # (as typed: the fit refuses a power outside 1 to 2 rather than taking 1.5 in its place)
+      power = suppressWarnings(as.numeric(or_default(spec_value("tweedie_power"), 1.5)))
     )
   }
 
@@ -420,7 +422,7 @@ glm_server_model <- function(input, output, session, tool) {
         netsimr_stat_tile("Parameters", facts$parameters, icon_name = "list-ol"),
         netsimr_stat_tile("AIC", netsimr_fmt(facts$aic, 7), icon_name = "scale-balanced", accent = TRUE,
                       note = if (!is.finite(facts$aic) && identical(model$family$family, "Tweedie")) {
-                        "None for a Tweedie model: compare the test deviance on the Validation tab"
+                        "None for a Tweedie model: compare the test deviance of models with the same power"
                       }),
         netsimr_stat_tile("Deviance explained", if (is.finite(facts$deviance_explained)) paste0(netsimr_fmt(100 * facts$deviance_explained, 3), "%") else netsimr_dash,
                       icon_name = "chart-pie"),
@@ -1038,13 +1040,20 @@ glm_server_rates <- function(input, output, session, tool) {
     exposure <- model_exposure(result)$name
     div(
       class = "dft-stats",
-      netsimr_stat_tile(if (is.na(rates$relativity)) "Base prediction" else "Base rate", netsimr_fmt(rates$base_rate, 5),
-                    icon_name = "tag", accent = TRUE,
-                    note = paste0(if (!is.null(exposure) && rates$link == "log") paste0("Per unit of ", exposure, "; ") else "",
-                                  "at the base value of every factor")),
+      if (identical(rates$link, "logit")) {
+        netsimr_stat_tile("Base odds", netsimr_fmt(rates$base_odds, 5), icon_name = "tag", accent = TRUE,
+                          note = paste0("A probability of ", netsimr_fmt(rates$base_rate, 4), ", at the base value of every factor"))
+      } else {
+        netsimr_stat_tile(if (is.na(rates$relativity)) "Base prediction" else "Base rate", netsimr_fmt(rates$base_rate, 5),
+                          icon_name = "tag", accent = TRUE,
+                          note = paste0(if (!is.null(exposure) && rates$link == "log") paste0("Per unit of ", exposure, "; ") else "",
+                                        "at the base value of every factor"))
+      },
       netsimr_stat_tile("Rating factors", length(rates$factors), icon_name = "table-list",
-                    note = if (rates$exact) "Every prediction is the base rate times the relativities" else
-                      "Numbers with many values are shown at quantiles"),
+                    note = if (!rates$exact) "Numbers with many values are shown at quantiles" else
+                      switch(rates$link, log = "Every prediction is the base rate times the relativities",
+                             logit = "Every policy's odds are the base odds times the odds ratios",
+                             "The effects add up on the scale of the link")),
       netsimr_stat_tile("Scored", if (is.null(score)) netsimr_dash else format(score$predicted, big.mark = ",", scientific = FALSE), icon_name = "file-import",
                     note = if (is.null(score)) "Upload a file of policies to score it" else
                       paste("of", format(score$total, big.mark = ",", scientific = FALSE), "rows of", score$name))
@@ -1203,7 +1212,10 @@ glm_server_selection <- function(input, output, session, tool) {
     spec <- result$spec
     pool <- glm_candidate_columns(result$data, c(spec$response, spec$offset, spec$weights))
     chosen <- input$select_candidates
-    candidates <- if (length(chosen) > 0) intersect(chosen, pool) else pool
+    # a column that is part of the outcome (claim_cost for claim_count) only when chosen
+    outcome <- pool[vapply(pool, function(column) glm_leaks_response(result$data[[column]], result$data[[spec$response]]),
+                           logical(1))]
+    candidates <- if (length(chosen) > 0) intersect(chosen, pool) else setdiff(pool, outcome)
     test <- if (has_holdout(result)) result$data[result$test, , drop = FALSE]
     method <- or_default(input$select_criterion, "AIC")
     if (!method %in% c("AIC", "BIC", names(glm_penalty_alpha))) method <- "AIC"
