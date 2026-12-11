@@ -53,7 +53,8 @@ burning_cost(
 - inflation:
 
   An annual rate (0.05 for 5%) or index values named by year, including
-  the rating year.
+  the rating year (unnamed, one per year in the order of `premium`, then
+  the rating year's).
 
 - rating_year:
 
@@ -61,8 +62,9 @@ burning_cost(
 
 - development:
 
-  One factor for all years, one per year, or factors named by year,
-  applied to each year's layer losses. Defaults to 1.
+  One factor for all years, one per year (in the order of the years of
+  `premium`), or factors named by year, applied to each year's layer
+  losses. Defaults to 1.
 
 - premium_index:
 

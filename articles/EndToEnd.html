@@ -183,7 +183,7 @@ two:</p>
 <span>                     data <span class="op">=</span> <span class="va">training</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">tweedie_model</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##       (Intercept)               age       regionNorth       regionSouth </span></span>
-<span><span class="co">##           646.276             0.989             1.197             0.771 </span></span>
+<span><span class="co">##           646.283             0.989             1.197             0.771 </span></span>
 <span><span class="co">##        regionWest vehiclemotorcycle        vehiclevan </span></span>
 <span><span class="co">##             1.022             1.647             1.187</span></span></code></pre>
 <p>On the policies held out, a good model ranks the risks: sorted by
@@ -202,11 +202,11 @@ last, and the predictions should follow it:</p>
 <span><span class="op">)</span></span>
 <span><span class="va">lift</span></span></code></pre></div>
 <pre><code><span><span class="co">##   band   actual predicted</span></span>
-<span><span class="co">## 1    1 220.7138  259.3533</span></span>
-<span><span class="co">## 2    2 335.8976  329.3004</span></span>
-<span><span class="co">## 3    3 548.9395  388.2911</span></span>
-<span><span class="co">## 4    4 415.1352  468.1651</span></span>
-<span><span class="co">## 5    5 538.1689  621.6659</span></span></code></pre>
+<span><span class="co">## 1    1 220.7138  259.3523</span></span>
+<span><span class="co">## 2    2 336.0445  329.2874</span></span>
+<span><span class="co">## 3    3 548.6996  388.2777</span></span>
+<span><span class="co">## 4    4 415.0526  468.1757</span></span>
+<span><span class="co">## 5    5 538.2759  621.6877</span></span></code></pre>
 <p>The GLM fitting tool does this on its Validation tab, with the Gini
 coefficient, the Lorenz curve and a double lift chart against another
 model, and suggests the terms by stepwise AIC or BIC or by the

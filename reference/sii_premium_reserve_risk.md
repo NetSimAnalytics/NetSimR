@@ -24,7 +24,9 @@ sii_premium_reserve_risk(
   `segment` (the number, 1 to 12, of
   [`sii_nonlife_segments`](https://netsimr.netsimanalytics.com/reference/sii_nonlife_segments.md)),
   its `premium` and `reserve` volume measures, and optionally its
-  geographical `diversification` (1 when not given).
+  geographical `diversification` (1 when not given): from 1/18 to 1, and
+  1 for segments 6, 10, 11 and 12 and for a segment with
+  undertaking-specific standard deviations (Annex III).
 
 - np_adjustment:
 

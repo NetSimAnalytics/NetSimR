@@ -91,7 +91,8 @@
 <span>  premium_index <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  exclude <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  alpha <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  rating_premium <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  rating_premium <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  reporting_threshold <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -123,7 +124,8 @@ losses above it, indexed, are used. At most the deductible.</p></dd>
 
 <dt id="arg-inflation">inflation<a class="anchor" aria-label="anchor" href="#arg-inflation"></a></dt>
 <dd><p>An annual rate (0.05 for 5%) or index values named by year,
-including the rating year.</p></dd>
+including the rating year (unnamed, one per year in the order of <code>premium</code>,
+then the rating year's).</p></dd>
 
 
 <dt id="arg-rating-year">rating_year<a class="anchor" aria-label="anchor" href="#arg-rating-year"></a></dt>
@@ -152,6 +154,13 @@ one estimated; NULL (the default) estimates it.</p></dd>
 <dt id="arg-rating-premium">rating_premium<a class="anchor" aria-label="anchor" href="#arg-rating-premium"></a></dt>
 <dd><p>The subject premium of the rating year; the expected layer
 loss is the burning cost times it. NULL (the default) gives no expected loss.</p></dd>
+
+
+<dt id="arg-reporting-threshold">reporting_threshold<a class="anchor" aria-label="anchor" href="#arg-reporting-threshold"></a></dt>
+<dd><p>The reporting threshold of the losses, in the money of
+each year, used for the warning; NULL (the default) for none. Indexed to the rating
+year, it should be at most the Pareto threshold: above it, the losses between the
+two are missing in that year and alpha comes out too low.</p></dd>
 
 </dl></div>
     <div class="section level2">

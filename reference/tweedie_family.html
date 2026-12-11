@@ -104,7 +104,8 @@ Gamma model of the amount.</p></dd>
     <p>The family is quasi-likelihood: the coefficients and their standard errors are those of
 the Tweedie distribution, with the dispersion \(\phi\) estimated from the Pearson
 residuals, but its density has no closed form, so <code><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">AIC()</a></code> is <code>NA</code>. Compare
-Tweedie models by their deviance, ideally on rows they were not fitted to. The unit
+Tweedie models with the same power by their deviance, ideally on rows they were not
+fitted to: the deviance of each power is on a scale of its own. The unit
 deviance is
 $$2 \left( \frac{y^{2-p}}{(1-p)(2-p)} - \frac{y \mu^{1-p}}{1-p} + \frac{\mu^{2-p}}{2-p} \right).$$</p>
     </div>
@@ -123,9 +124,9 @@ $$2 \left( \frac{y^{2-p}}{(1-p)(2-p)} - \frac{y \mu^{1-p}}{1-p} + \frac{\mu^{2-p
 <span class="r-in"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">loss</span> <span class="op">~</span> <span class="va">age</span>, family <span class="op">=</span> <span class="fu">tweedie_family</span><span class="op">(</span><span class="fl">1.5</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)         age </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  165.849246    1.017522 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  165.849242    1.017522 </span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span><span class="op">$</span><span class="va">dispersion</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 80.73336</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 80.73327</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -125,8 +125,10 @@ its share of the premium, such as its premium; equal by default), <code>premium<
 ceded premium); <code>quota_share</code> (the share ceded) and <code>commission</code> (the
 ceding commission, a share of the ceded premium); <code>xl</code>, a list with the
 <code>deductible</code>,
-<code>limit</code>, <code>reinstatements</code> (<code>Inf</code>, the default, for unlimited and free),
-<code>reinstatement_rate</code> (1 by default) and optionally <code>premium</code>; and
+<code>limit</code>, <code>reinstatements</code> (<code>Inf</code>, the default, for unlimited),
+<code>reinstatement_rate</code> (the share of the upfront premium paid for each limit
+reinstated, 1 by default, as in <code><a href="technical_premium.html">technical_premium</a></code>; 0 for free
+reinstatements) and optionally <code>premium</code>; and
 <code>stop_loss</code>, a list with the <code>attachment</code>, <code>limit</code> and optionally
 <code>premium</code>. "No reinsurance" is added as the first programme.</p></dd>
 

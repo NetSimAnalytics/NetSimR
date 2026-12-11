@@ -99,7 +99,7 @@ round(exp(coef(tweedie_model)), 3)
 ```
 
     ##       (Intercept)               age       regionNorth       regionSouth 
-    ##           646.276             0.989             1.197             0.771 
+    ##           646.283             0.989             1.197             0.771 
     ##        regionWest vehiclemotorcycle        vehiclevan 
     ##             1.022             1.647             1.187
 
@@ -123,11 +123,11 @@ lift
 ```
 
     ##   band   actual predicted
-    ## 1    1 220.7138  259.3533
-    ## 2    2 335.8976  329.3004
-    ## 3    3 548.9395  388.2911
-    ## 4    4 415.1352  468.1651
-    ## 5    5 538.1689  621.6659
+    ## 1    1 220.7138  259.3523
+    ## 2    2 336.0445  329.2874
+    ## 3    3 548.6996  388.2777
+    ## 4    4 415.0526  468.1757
+    ## 5    5 538.2759  621.6877
 
 The GLM fitting tool does this on its Validation tab, with the Gini
 coefficient, the Lorenz curve and a double lift chart against another

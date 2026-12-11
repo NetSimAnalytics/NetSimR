@@ -120,7 +120,8 @@ plus the number of reinstatements.</p></dd>
 
 <dt id="arg-inflation">inflation<a class="anchor" aria-label="anchor" href="#arg-inflation"></a></dt>
 <dd><p>An annual rate (0.05 for 5%) or index values named by year,
-including the rating year.</p></dd>
+including the rating year (unnamed, one per year in the order of <code>premium</code>,
+then the rating year's).</p></dd>
 
 
 <dt id="arg-rating-year">rating_year<a class="anchor" aria-label="anchor" href="#arg-rating-year"></a></dt>
@@ -128,8 +129,9 @@ including the rating year.</p></dd>
 
 
 <dt id="arg-development">development<a class="anchor" aria-label="anchor" href="#arg-development"></a></dt>
-<dd><p>One factor for all years, one per year, or factors named by
-year, applied to each year's layer losses. Defaults to 1.</p></dd>
+<dd><p>One factor for all years, one per year (in the order of the
+years of <code>premium</code>), or factors named by year, applied to each year's layer
+losses. Defaults to 1.</p></dd>
 
 
 <dt id="arg-premium-index">premium_index<a class="anchor" aria-label="anchor" href="#arg-premium-index"></a></dt>

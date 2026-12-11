@@ -39,8 +39,9 @@ The family is quasi-likelihood: the coefficients and their standard
 errors are those of the Tweedie distribution, with the dispersion
 \\\phi\\ estimated from the Pearson residuals, but its density has no
 closed form, so [`AIC()`](https://rdrr.io/r/stats/AIC.html) is `NA`.
-Compare Tweedie models by their deviance, ideally on rows they were not
-fitted to. The unit deviance is \$\$2 \left(
+Compare Tweedie models with the same power by their deviance, ideally on
+rows they were not fitted to: the deviance of each power is on a scale
+of its own. The unit deviance is \$\$2 \left(
 \frac{y^{2-p}}{(1-p)(2-p)} - \frac{y \mu^{1-p}}{1-p} +
 \frac{\mu^{2-p}}{2-p} \right).\$\$
 
@@ -60,7 +61,7 @@ loss <- vapply(claims, function(k) sum(rgamma(k, shape = 2, scale = 500)), numer
 fit <- glm(loss ~ age, family = tweedie_family(1.5))
 exp(coef(fit))
 #> (Intercept)         age 
-#>  165.849246    1.017522 
+#>  165.849242    1.017522 
 summary(fit)$dispersion
-#> [1] 80.73336
+#> [1] 80.73327
 ```

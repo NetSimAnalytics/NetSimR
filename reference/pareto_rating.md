@@ -22,7 +22,8 @@ pareto_rating(
   premium_index = 1,
   exclude = NULL,
   alpha = NULL,
-  rating_premium = NULL
+  rating_premium = NULL,
+  reporting_threshold = NULL
 )
 ```
 
@@ -52,7 +53,8 @@ pareto_rating(
 - inflation:
 
   An annual rate (0.05 for 5%) or index values named by year, including
-  the rating year.
+  the rating year (unnamed, one per year in the order of `premium`, then
+  the rating year's).
 
 - rating_year:
 
@@ -81,6 +83,13 @@ pareto_rating(
 
   The subject premium of the rating year; the expected layer loss is the
   burning cost times it. NULL (the default) gives no expected loss.
+
+- reporting_threshold:
+
+  The reporting threshold of the losses, in the money of each year, used
+  for the warning; NULL (the default) for none. Indexed to the rating
+  year, it should be at most the Pareto threshold: above it, the losses
+  between the two are missing in that year and alpha comes out too low.
 
 ## Value
 

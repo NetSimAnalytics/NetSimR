@@ -52,10 +52,13 @@ compare_reinsurance(
   commission, a share of the ceded premium); `quota_share` (the share
   ceded) and `commission` (the ceding commission, a share of the ceded
   premium); `xl`, a list with the `deductible`, `limit`,
-  `reinstatements` (`Inf`, the default, for unlimited and free),
-  `reinstatement_rate` (1 by default) and optionally `premium`; and
-  `stop_loss`, a list with the `attachment`, `limit` and optionally
-  `premium`. "No reinsurance" is added as the first programme.
+  `reinstatements` (`Inf`, the default, for unlimited),
+  `reinstatement_rate` (the share of the upfront premium paid for each
+  limit reinstated, 1 by default, as in
+  [`technical_premium`](https://netsimr.netsimanalytics.com/reference/technical_premium.md);
+  0 for free reinstatements) and optionally `premium`; and `stop_loss`,
+  a list with the `attachment`, `limit` and optionally `premium`. "No
+  reinsurance" is added as the first programme.
 
 - premium:
 
