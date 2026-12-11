@@ -97,6 +97,12 @@ xlp_upload_profile <- function(df, type, size, premium, loss_ratio = NULL, band 
   if (has(loss_ratio)) {
     ratios <- netsimr_as_numeric(df[[loss_ratio]], dec)[keep]
     if (anyNA(ratios) || any(ratios < 0)) stop("Every row needs a loss ratio of at least 0, as a share such as 0.65.", call. = FALSE)
+    # (a column in percent, 65 for 65%, would be read as 6,500%)
+    if (any(ratios > 5)) {
+      stop("The loss ratios are shares, such as 0.65 for 65%: the column has ",
+           paste(utils::head(format(ratios[ratios > 5]), 3), collapse = ", "), ". Divide a column in percent by 100.",
+           call. = FALSE)
+    }
     out$loss_ratio <- ratios
   }
   out
@@ -270,3 +276,17 @@ xlp_settings_inputs <- c(
   prog_s1 = "numeric", prog_s2 = "numeric", prog_s3 = "numeric", prog_n = "numeric", prog_level = "select",
   prog_loading = "numeric", prog_coc = "numeric", prog_seed = "numeric"
 )
+
+# The claim size distribution of a casualty exposure rating with its parameters, as the
+# report and downloads state it: "Gamma (shape = 0.6, scale = 3e+05)".
+xlp_severity_text <- function(severity) {
+  paste0(severity$label, " (", paste(names(severity$params), signif(severity$params, 4), sep = " = ", collapse = ", "), ")")
+}
+
+# The exposure rating's bands for a download, with the claim sizes of a casualty rating.
+xlp_exposure_download <- function(e) {
+  if (is.null(e)) return(NULL)
+  bands <- e$bands
+  if (!identical(e$type, "property")) bands$claim_sizes <- xlp_severity_text(e$severity)
+  bands
+}

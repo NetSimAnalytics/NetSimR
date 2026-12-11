@@ -284,11 +284,13 @@ xlp_server_experience <- function(input, output, session, tool) {
     r <- rating()
     threshold <- number(input$pareto_threshold)
     alpha <- number(input$pareto_alpha)
+    reporting <- number(input$threshold)
     if (!(is.finite(threshold) && threshold > 0)) return(simpleError("Enter the Pareto threshold, above 0."))
     attempt(pareto_rating(
       ex$losses, ex$premium, threshold, lay$deductible, lay$limit, inflation = ex$inflation, rating_year = r$year,
       development = ex$development, premium_index = ex$index, exclude = if (length(ex$exclude) > 0) ex$exclude,
-      alpha = if (is.finite(alpha)) alpha, rating_premium = r$premium
+      alpha = if (is.finite(alpha)) alpha, rating_premium = r$premium,
+      reporting_threshold = if (is.finite(reporting) && reporting > 0) reporting
     ))
   })
 
@@ -386,7 +388,8 @@ xlp_server_experience <- function(input, output, session, tool) {
              paste0(" (estimated ", formatC(p$alpha_estimated, format = "f", digits = 3), ")")
            },
            ". Expected ", formatC(p$expected_count, format = "f", digits = 2), " losses above the threshold in ", p$rating_year,
-           ", each with ", netsimr_amount(p$layer_severity), " in the layer on average.")
+           ", each with ", netsimr_amount(p$layer_severity), " in the layer on average.",
+           if (length(attr(p, "warnings"))) paste0(" ", paste(attr(p, "warnings"), collapse = " ")))
   }
 
   output$pareto_note <- renderUI({
@@ -511,7 +514,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
   output$exposure_stats <- renderUI({
     e <- exposure()
     r <- rating()
-    basis <- if (identical(e$type, "property")) e$curve$label else e$severity$label
+    basis <- if (identical(e$type, "property")) e$curve$label else xlp_severity_text(e$severity)
     div(
       class = "dft-stats",
       netsimr_stat_tile("Bands", nrow(e$bands), icon_name = "table-list",
@@ -552,7 +555,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
                " share is the exposure curve's increase between them (", e$curve$label, ").")
       } else {
         paste0("The layer share is the layer's part of the limited expected value of a claim up to the policy limit (",
-               e$severity$label, ").")
+               xlp_severity_text(e$severity), ").")
       },
       profile()$description
     )
@@ -585,7 +588,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
 
   output$download_exposure <- downloadHandler(
     filename = function() "exposure_rating.csv",
-    content = function(file) utils::write.csv(csv_safe(exposure()$bands), file, row.names = FALSE)
+    content = function(file) utils::write.csv(csv_safe(xlp_exposure_download(exposure())), file, row.names = FALSE)
   )
 
   list(profile_upload = profile_upload, profile = profile, curve = curve, severity = severity,
@@ -626,8 +629,11 @@ xlp_server_pricing <- function(input, output, session, tool) {
     blended <- if (is.finite(experience_rate$rate) && is.finite(expo$rate)) {
       list(rate = weight * experience_rate$rate + (1 - weight) * expo$rate, note = NULL)
     } else if (is.finite(experience_rate$rate)) {
+      # (the weight said everywhere is the one used: all of the rating that is available)
+      weight <- 1
       list(rate = experience_rate$rate, note = "The exposure rating is not available, so the blend is the experience rate.")
     } else if (is.finite(expo$rate)) {
+      weight <- 0
       list(rate = expo$rate, note = "The experience rating is not available, so the blend is the exposure rate.")
     } else {
       list(rate = NA_real_, note = "Neither rating is available.")
@@ -804,7 +810,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
         Pricing = p,
         `Burning cost by year` = quiet(bc()$by_year),
         `Indexed losses` = quiet(bc()$losses),
-        `Exposure rating` = quiet(exposure()$bands)
+        `Exposure rating` = quiet(xlp_exposure_download(exposure()))
       ), file)
     }
   )
@@ -1217,11 +1223,19 @@ xlp_server_report <- function(input, output, session, tool) {
         `Reporting threshold` = if (is.finite(threshold) && threshold > 0) netsimr_amount(threshold) else "None",
         Weights = if (identical(input$weights, "equal")) "Equal" else "By premium",
         `Pareto threshold` = if (is.finite(number(input$pareto_threshold))) netsimr_amount(number(input$pareto_threshold)),
-        `Pareto alpha` = if (is.finite(pareto_alpha)) format(pareto_alpha) else "Estimated"),
+        `Pareto alpha` = if (is.finite(pareto_alpha)) format(pareto_alpha) else "Estimated",
+        # each year's figures, so that the burning cost can be worked out again from the report
+        `By year` = {
+          ex <- quiet(experience())
+          if (!is.null(ex)) {
+            paste0(ex$premium$year, ": premium ", netsimr_amount(ex$premium$premium), ", rate index ",
+                   format(unname(ex$index)), ", development ", format(unname(ex$development)), collapse = "; ")
+          }
+        }),
       Exposure = list(Profile = profile_source,
                       Business = if (!is.null(e)) if (property) "Property" else "Casualty",
                       `Exposure curve` = if (property) e$curve$label,
-                      `Claim sizes` = if (!is.null(e) && !property) e$severity$label,
+                      `Claim sizes` = if (!is.null(e) && !property) xlp_severity_text(e$severity),
                       `Expected loss ratio` = if ("loss_ratio" %in% names(quiet(profile()$profile))) "From the profile" else
                         if (is.finite(number(input$loss_ratio))) paste0(format(number(input$loss_ratio)), "%")),
       Blend = if (!is.null(p)) list(`Experience rate` = attr(p, "experience"),
@@ -1261,7 +1275,7 @@ xlp_server_report <- function(input, output, session, tool) {
     if (!is.null(e)) r$exposure <- part("The exposure section", list(
       tiles = list(Bands = list(value = as.character(nrow(e$bands)),
                                 note = paste0(if (property) "Property" else "Casualty", "; ",
-                                              if (property) e$curve$label else e$severity$label)),
+                                              if (property) e$curve$label else xlp_severity_text(e$severity))),
                    `Ground-up loss` = list(value = netsimr_amount(e$ground_up_loss), note = paste("Of a premium of", netsimr_amount(e$subject_premium))),
                    `Exposure rate` = list(value = netsimr_percent(e$rate, 2), note = "Of subject premium"),
                    `Expected layer loss` = list(value = netsimr_amount(e$rate * rt$premium), note = "At the rating year's premium")),

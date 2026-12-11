@@ -251,3 +251,26 @@ test_that("the credibility weight is the square root of the losses over the full
   expect_error(credibility_weight(-1), "n must be")
   expect_error(credibility_weight(1, full = 0), "full must be")
 })
+
+test_that("unnamed values by year follow the order of the premium, and the Pareto rating checks the reporting threshold", {
+  P <- xl_premium
+  reversed <- P[nrow(P):1, ]
+  a <- burning_cost(xl_large_losses, reversed[, c("year", "premium")], 1e6, 4e6, inflation = 0.04, development = reversed$development)
+  b <- burning_cost(xl_large_losses, P[, c("year", "premium")], 1e6, 4e6, inflation = 0.04, development = P$development)
+  expect_equal(a$rate, b$rate)
+  expect_equal(a$by_year$development, P$development[order(P$year)])
+  expect_warning(pareto_rating(xl_large_losses, P[, c("year", "premium")], threshold = 5e5, deductible = 1e6, limit = 4e6,
+                               inflation = 0.04, reporting_threshold = 5e5), "Raise the Pareto threshold to at least")
+  expect_silent(pareto_rating(xl_large_losses, P[, c("year", "premium")], threshold = 1e6, deductible = 1e6, limit = 4e6,
+                              inflation = 0.04, reporting_threshold = 5e5))
+})
+
+test_that("an uploaded loss ratio in percent is refused, and the claim sizes are stated with their parameters", {
+  df <- data.frame(band = c("small", "mid"), sum_insured = c(5e5, 2e6), premium = c(1e7, 8e6), loss_ratio = c(65, 60))
+  expect_error(xlp_upload_profile(df, "property", size = "sum_insured", premium = "premium", loss_ratio = "loss_ratio", band = "band"),
+               "Divide a column in percent by 100")
+  e <- casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6, severity = "Gamma",
+                                severity_params = c(0.6, 3e-6), loss_ratio = 0.6)
+  expect_match(xlp_severity_text(e$severity), "^Gamma \\(.*0.6")
+  expect_true("claim_sizes" %in% names(xlp_exposure_download(e)))
+})

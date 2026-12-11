@@ -75,6 +75,23 @@ Changes in Version 0.4.1
     of the outcome (claim_cost for claim_count), the penalised fits work with a
     response whose name has a space, and the database import runs a single
     SELECT statement, read-only.
+  o Unnamed values by year in burning_cost() and pareto_rating() follow the
+    order of the premium's years, as the premium was given, not sorted.
+    pareto_rating() takes the reporting threshold and warns when, indexed, it
+    is above the Pareto threshold, which biases alpha; the reinsurance tool
+    passes it.
+  o compare_reinsurance() charges unlimited reinstatements at the
+    reinstatement rate, as technical_premium() and the reinsurance tool's
+    Layer tab do (a rate of 0 makes them free), and refuses a programme part
+    it does not know, such as quotashare, which it used to leave out.
+  o simulate_claims(parallel = "auto") works, as documented.
+    simulate_function() refuses on/off settings that are not TRUE or FALSE,
+    which it took for FALSE, and reads named parameters as simulate_claims()
+    does.
+  o The reinsurance tool refuses an uploaded loss ratio column in percent,
+    says the blend weight it used when one rating is not available, and
+    states the claim size parameters and each year's premium, rate index and
+    development in its report and downloads.
 
 Changes in Version 0.4.0
 

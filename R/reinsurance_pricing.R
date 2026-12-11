@@ -33,7 +33,9 @@ pricing_check_table <- function(x, arg, columns) {
 
 # The value of each year from a single value, values in the order of the years, or
 # values named by year.
-pricing_by_year <- function(x, years, arg, min = 0) {
+# An unnamed vector of one value per year is in the order the premium gave the years
+# (`given`, the positions of the sorted years in it), not in the sorted order.
+pricing_by_year <- function(x, years, arg, min = 0, given = NULL) {
   if (!is.numeric(x) || length(x) == 0 || anyNA(x)) stop(arg, " must be numbers.", call. = FALSE)
   if (!is.null(names(x)) && all(nzchar(names(x)))) {
     at <- match(as.character(years), names(x))
@@ -45,6 +47,8 @@ pricing_by_year <- function(x, years, arg, min = 0) {
     x <- rep(x, length(years))
   } else if (length(x) != length(years)) {
     stop(arg, " must be one number, one per year (", length(years), "), or numbers named by year.", call. = FALSE)
+  } else if (!is.null(given)) {
+    x <- x[given]
   }
   if (any(!is.finite(x)) || any(x < min)) stop(arg, " must be finite numbers of at least ", min, ".", call. = FALSE)
   x
@@ -67,12 +71,12 @@ pricing_premium <- function(premium) {
   if (anyDuplicated(years)) stop("premium has more than one value for a year.", call. = FALSE)
   if (any(!is.finite(values)) || any(values <= 0)) stop("Every year's premium must be a positive number.", call. = FALSE)
   o <- order(years)
-  list(year = years[o], premium = values[o])
+  list(year = years[o], premium = values[o], given = o)
 }
 
 # The factor that brings a loss of each year to the money of the rating year: from an
 # annual rate, (1 + rate)^(rating year - year), or from index values named by year.
-pricing_index_factors <- function(inflation, years, rating_year) {
+pricing_index_factors <- function(inflation, years, rating_year, given = NULL) {
   if (!is.numeric(inflation) || length(inflation) == 0 || anyNA(inflation)) {
     stop("inflation must be an annual rate or index values named by year.", call. = FALSE)
   }
@@ -80,7 +84,8 @@ pricing_index_factors <- function(inflation, years, rating_year) {
     pricing_check_number(inflation, "inflation", min = -1, strict_min = TRUE)
     return((1 + inflation)^(rating_year - years))
   }
-  values <- pricing_by_year(inflation, c(years, rating_year), "inflation (index values)", min = 0)
+  values <- pricing_by_year(inflation, c(years, rating_year), "inflation (index values)", min = 0,
+                            given = if (!is.null(given)) c(given, length(given) + 1))
   if (any(values <= 0)) stop("The index values in inflation must be positive.", call. = FALSE)
   values[length(values)] / values[-length(values)]
 }
@@ -391,9 +396,9 @@ pricing_experience <- function(losses, premium, inflation, rating_year, developm
   losses <- pricing_losses(losses, years)
   if (is.null(rating_year)) rating_year <- max(years) + 1
   pricing_check_number(rating_year, "rating_year")
-  index <- pricing_index_factors(inflation, years, rating_year)
-  development <- pricing_by_year(development, years, "development")
-  premium_index <- pricing_by_year(premium_index, years, "premium_index")
+  index <- pricing_index_factors(inflation, years, rating_year, p$given)
+  development <- pricing_by_year(development, years, "development", given = p$given)
+  premium_index <- pricing_by_year(premium_index, years, "premium_index", given = p$given)
   if (any(premium_index <= 0)) stop("premium_index must be positive.", call. = FALSE)
   if (!is.null(exclude) && (!is.numeric(exclude) || anyNA(exclude))) stop("exclude must be years.", call. = FALSE)
   included <- !(years %in% exclude)
@@ -438,10 +443,12 @@ pricing_experience <- function(losses, premium, inflation, rating_year, developm
 #'   limit of the layer's losses; the aggregate limit is often the limit times one
 #'   plus the number of reinstatements.
 #' @param inflation An annual rate (0.05 for 5\%) or index values named by year,
-#'   including the rating year.
+#'   including the rating year (unnamed, one per year in the order of \code{premium},
+#'   then the rating year's).
 #' @param rating_year The year being priced; by default the year after the last.
-#' @param development One factor for all years, one per year, or factors named by
-#'   year, applied to each year's layer losses. Defaults to 1.
+#' @param development One factor for all years, one per year (in the order of the
+#'   years of \code{premium}), or factors named by year, applied to each year's layer
+#'   losses. Defaults to 1.
 #' @param premium_index The factor that brings each year's premium to the rating
 #'   year's rates and exposure, as \code{development}. Defaults to 1.
 #' @param threshold The reporting threshold of the losses, used for the warning; NULL
@@ -560,6 +567,10 @@ print.netsimr_burning_cost <- function(x, ...) {
 #'   year, applied to each year's number of large losses. Defaults to 1.
 #' @param alpha The Pareto alpha, to use a market or selected alpha instead of the
 #'   one estimated; NULL (the default) estimates it.
+#' @param reporting_threshold The reporting threshold of the losses, in the money of
+#'   each year, used for the warning; NULL (the default) for none. Indexed to the rating
+#'   year, it should be at most the Pareto threshold: above it, the losses between the
+#'   two are missing in that year and alpha comes out too low.
 #' @return An object of class \code{netsimr_pareto_rating}, a list with
 #'   \code{alpha}, \code{alpha_estimated} (the estimate, also when \code{alpha} is
 #'   given), \code{n} (the losses above the threshold in the years included),
@@ -578,7 +589,8 @@ print.netsimr_burning_cost <- function(x, ...) {
 #'               premium_index = setNames(xl_premium$rate_index, xl_premium$year),
 #'               rating_premium = 60e6)
 pareto_rating <- function(losses, premium, threshold, deductible, limit, inflation = 0, rating_year = NULL,
-                          development = 1, premium_index = 1, exclude = NULL, alpha = NULL, rating_premium = NULL) {
+                          development = 1, premium_index = 1, exclude = NULL, alpha = NULL, rating_premium = NULL,
+                          reporting_threshold = NULL) {
   pricing_check_number(threshold, "threshold", min = 0, strict_min = TRUE)
   pricing_check_layer(deductible, limit)
   if (deductible < threshold) stop("The deductible must be at least the threshold of the Pareto.", call. = FALSE)
@@ -598,6 +610,17 @@ pareto_rating <- function(losses, premium, threshold, deductible, limit, inflati
     alpha <- alpha_estimated
   } else {
     pricing_check_number(alpha, "alpha", min = 0, strict_min = TRUE)
+  }
+  if (!is.null(reporting_threshold)) {
+    pricing_check_number(reporting_threshold, "reporting_threshold", min = 0)
+    short <- ex$years[ex$included & reporting_threshold * ex$index > threshold * (1 + 1e-9)]
+    if (length(short) > 0) {
+      warning("The reporting threshold, indexed to ", ex$rating_year, ", is above the Pareto threshold in ",
+              paste(short, collapse = ", "), ": losses between the two are missing, so alpha is too low. ",
+              "Raise the Pareto threshold to at least ",
+              format(ceiling(max(reporting_threshold * ex$index[ex$included])), big.mark = ",", scientific = FALSE), ".",
+              call. = FALSE)
+    }
   }
   developed <- counts * ex$development
   frequency <- sum(developed[ex$included]) / sum(ex$onlevel[ex$included])
