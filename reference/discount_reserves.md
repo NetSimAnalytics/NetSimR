@@ -11,10 +11,11 @@ claims provision under Solvency II (before expenses).
 discount_reserves(
   x,
   yield_curve = 0,
+  ...,
   period = 1,
   timing = 0.5,
   tail_periods = 1,
-  ...
+  reserves = NULL
 )
 ```
 
@@ -30,6 +31,12 @@ discount_reserves(
   The annual spot rates, as shares (0.03 for 3%), for terms of 1, 2, 3,
   ... years, or one rate for all terms.
 
+- ...:
+
+  Arguments of
+  [`chain_ladder`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
+  when `x` is a triangle, such as `tail`; they must be named.
+
 - period:
 
   The length of a development period in years: 1 (the default) for an
@@ -43,12 +50,16 @@ discount_reserves(
 - tail_periods:
 
   The number of periods over which the claims of a tail factor are paid.
+  (To extrapolate a tail curve over another number of periods than
+  [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)'s
+  default, give `x` as a
+  [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
+  result.)
 
-- ...:
+- reserves:
 
-  Arguments of
-  [`chain_ladder`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
-  when `x` is a triangle.
+  Each origin's reserve, in the order of the triangle's origins, or
+  `NULL` (the default) for the chain ladder's IBNR.
 
 ## Value
 
@@ -80,6 +91,13 @@ to be made `timing` of the way through it, at \\(t - 1 + \code{timing})
 term, \\(1 + r)^{-\textrm{term}}\\. The claims of a tail factor beyond
 the triangle are paid evenly over the `tail_periods` periods after its
 last development period.
+
+By default each origin's reserve is the chain ladder's IBNR. Other
+reserves, such as the ultimates selected by Bornhuetter-Ferguson or Cape
+Cod less the latest claims, can be given in `reserves`: each is paid in
+the same proportions as the chain ladder pays that origin (an origin the
+chain ladder has nothing left to pay pays its reserve in the next
+period).
 
 The spot rates of the yield curve are given for terms of 1, 2, 3, ...
 years; a term between two is interpolated linearly, one before the first

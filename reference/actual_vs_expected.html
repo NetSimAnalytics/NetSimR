@@ -86,7 +86,9 @@
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Arguments passed to <code><a href="chain_ladder.html">chain_ladder()</a></code> for the earlier triangle,
-such as <code>average</code> or <code>periods</code>.</p></dd>
+such as <code>average</code> or <code>periods</code>. An <code>exclude</code> matrix is given for
+the link ratios of <code>triangle</code>, as for <code>chain_ladder(triangle)</code>: the
+ratios of the earlier triangle are taken from it.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -100,8 +102,8 @@ such as <code>average</code> or <code>periods</code>.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The triangle without its latest diagonal (each origin's latest value
-  left out) gives development factors \(f_k\) and Mack's \(\sigma_k\) and
+    <p>The triangle without its latest calendar diagonal gives development
+  factors \(f_k\) and Mack's \(\sigma_k\) and
   factor standard errors. An origin with \(C\) claims at its previous age
   \(k\) was expected to develop by \(C (f_k - 1)\), with a standard error
   \(\sqrt{C^{2 - \alpha} \sigma_k^2 + C^2 se(f_k)^2}\) (process and parameter
@@ -109,9 +111,11 @@ such as <code>average</code> or <code>periods</code>.</p></dd>
   difference (actual less expected, over its standard error) shows which origins
   moved more than the method allows for: beyond about 2 in either direction is
   worth a look. The total's standard error adds that the origins at the same age
-  share a factor. An origin that has a single value, or whose previous age has no
-  development factor in the earlier triangle (the oldest origin, at the end of the
-  triangle), has no expected development and is left out of the total.</p>
+  share a factor. An origin that has a single value, whose latest value is not on
+  the latest diagonal (an old origin already fully developed, in a triangle with
+  more origins than development periods), or whose previous age has no development
+  factor in the earlier triangle, has no expected development and is left out of
+  the total.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

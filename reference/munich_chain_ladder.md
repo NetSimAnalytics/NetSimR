@@ -45,6 +45,10 @@ where \\\lambda\\ is the slope of the link ratio residuals on the ratio
 residuals. The \\\sigma\\ of a development period with a single link
 ratio or ratio is extrapolated log-linearly, as in the ChainLadder
 package's `MunichChainLadder()`, whose results the function reproduces.
+A development period whose ratios do not vary (\\\hat\rho_j = 0\\), such
+as one where every origin is settled and paid equals incurred, has no
+correction and no residuals in \\\lambda\\; there `MunichChainLadder()`
+gives infinite or missing ultimates.
 
 ## References
 

@@ -76,10 +76,11 @@
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">discount_reserves</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  yield_curve <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  <span class="va">...</span>,</span>
 <span>  period <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  timing <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  tail_periods <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  reserves <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -96,6 +97,11 @@
 2, 3, ... years, or one rate for all terms.</p></dd>
 
 
+<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
+<dd><p>Arguments of <code><a href="chain_ladder.html">chain_ladder</a></code> when <code>x</code> is a triangle,
+such as <code>tail</code>; they must be named.</p></dd>
+
+
 <dt id="arg-period">period<a class="anchor" aria-label="anchor" href="#arg-period"></a></dt>
 <dd><p>The length of a development period in years: 1 (the default) for an
 annual triangle, 0.25 for a quarterly one.</p></dd>
@@ -108,11 +114,13 @@ annual triangle, 0.25 for a quarterly one.</p></dd>
 
 <dt id="arg-tail-periods">tail_periods<a class="anchor" aria-label="anchor" href="#arg-tail-periods"></a></dt>
 <dd><p>The number of periods over which the claims of a tail factor are
-paid.</p></dd>
+paid. (To extrapolate a tail curve over another number of periods than
+<code><a href="chain_ladder.html">chain_ladder()</a></code>'s default, give <code>x</code> as a <code><a href="chain_ladder.html">chain_ladder()</a></code> result.)</p></dd>
 
 
-<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Arguments of <code><a href="chain_ladder.html">chain_ladder</a></code> when <code>x</code> is a triangle.</p></dd>
+<dt id="arg-reserves">reserves<a class="anchor" aria-label="anchor" href="#arg-reserves"></a></dt>
+<dd><p>Each origin's reserve, in the order of the triangle's origins, or
+<code>NULL</code> (the default) for the chain ladder's IBNR.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -140,6 +148,11 @@ paid.</p></dd>
   and discounted with the spot rate of that term, \((1 + r)^{-\textrm{term}}\). The
   claims of a tail factor beyond the triangle are paid evenly over the
   <code>tail_periods</code> periods after its last development period.</p>
+<p>By default each origin's reserve is the chain ladder's IBNR. Other reserves, such
+  as the ultimates selected by Bornhuetter-Ferguson or Cape Cod less the latest
+  claims, can be given in <code>reserves</code>: each is paid in the same proportions as
+  the chain ladder pays that origin (an origin the chain ladder has nothing left to
+  pay pays its reserve in the next period).</p>
 <p>The spot rates of the yield curve are given for terms of 1, 2, 3, ... years; a
   term between two is interpolated linearly, one before the first takes the first
   rate and one beyond the last the last rate. One rate gives a flat curve.</p>
