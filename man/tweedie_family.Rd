@@ -29,7 +29,8 @@ claim sizes, the Poisson frequency and Gamma severity of a pure premium in one m
 The family is quasi-likelihood: the coefficients and their standard errors are those of
 the Tweedie distribution, with the dispersion \eqn{\phi} estimated from the Pearson
 residuals, but its density has no closed form, so \code{AIC()} is \code{NA}. Compare
-Tweedie models by their deviance, ideally on rows they were not fitted to. The unit
+Tweedie models with the same power by their deviance, ideally on rows they were not
+fitted to: the deviance of each power is on a scale of its own. The unit
 deviance is
 \deqn{2 \left( \frac{y^{2-p}}{(1-p)(2-p)} - \frac{y \mu^{1-p}}{1-p} + \frac{\mu^{2-p}}{2-p} \right).}
 }

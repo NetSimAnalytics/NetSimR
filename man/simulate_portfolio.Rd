@@ -23,7 +23,8 @@ name of the portfolio's total.}
 
 \item{correlation}{The correlation between the lines' copula draws: a matrix with a
 row and a column per line, symmetric and positive definite with ones on the
-diagonal, or one number for every pair of lines.}
+diagonal, or one number for every pair of lines. A matrix with row and column
+names is matched to the lines by name.}
 
 \item{copula}{\code{"gaussian"} (the default) or \code{"t"}.}
 
@@ -66,12 +67,13 @@ Each line is simulated on its own, by \code{\link{simulate_claims}} (or
   dependence). This is the reordering used in capital models (the method of
   Iman and Conover with the copula's ranks).
 
-  The value at risk of the total at level \eqn{p} is its \eqn{p} quantile, and the
-  tail value at risk the mean of the totals at or above it. The diversification
-  benefit is the sum of the lines' VaR less the total's VaR. Each line's capital
-  is its mean loss in the simulations whose total is at or above the total's VaR
-  (co-TVaR, the Euler allocation of the TVaR), so the lines' capitals add up to
-  the total's TVaR.
+  The value at risk at level \eqn{p} is the \eqn{p} quantile, and the tail value
+  at risk the mean of the worst \eqn{1 - p} of the simulations (the expected
+  shortfall: for 0.995, the worst 0.5\%), which for a line that is zero in most
+  years is not its mean. The diversification benefit is the sum of the lines' VaR
+  less the total's VaR. Each line's capital is its mean loss in the simulations
+  with the worst totals (co-TVaR, the Euler allocation of the TVaR), so the lines'
+  capitals add up to the total's TVaR.
 }
 \examples{
 lines <- list(

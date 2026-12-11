@@ -299,3 +299,21 @@ test_that("the report holds the pricing, both ratings and, once run, the program
     expect_no_match(html, "data:image/png", fixed = TRUE)
   })
 })
+
+test_that("a change of the years keeps the values typed for the years still shown", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    ys <- years()
+    at <- match(2024, ys)
+    do.call(session$setInputs, stats::setNames(list(7e7), year_id("premium", at)))
+    expect_equal(year_values()$premium[at], 7e7)
+    session$setInputs(first_year = min(ys) + 1)
+    expect_equal(year_values()$premium[match(2024, years())], 7e7)
+    session$setInputs(first_year = min(ys))
+    expect_equal(year_values()$premium[match(2024, years())], 7e7)
+    # a year set back to its default is not remembered
+    other <- match(2023, years())
+    expect_equal(year_values()$premium[other], NetSimR::xl_premium$premium[NetSimR::xl_premium$year == 2023])
+  })
+})

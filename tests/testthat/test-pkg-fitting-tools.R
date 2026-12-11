@@ -488,6 +488,12 @@ test_that("GLM fitting tool imports a table from SQLite through the DBI helper",
   DBI::dbWriteTable(con, "claims", data.frame(id = 1:5, amount = c(10, 20, 30, 40, 50)))
   DBI::dbDisconnect(con)
   expect_equal(glm_tool_query_dbi(RSQLite::SQLite(), "SELECT * FROM claims", dbname = db), data.frame(id = 1:5, amount = c(10, 20, 30, 40, 50)))
+  # the import reads only: a statement that would change the database is refused
+  expect_error(glm_tool_query_dbi(RSQLite::SQLite(), "DELETE FROM claims", dbname = db), "single SELECT")
+  expect_error(glm_tool_query_dbi(RSQLite::SQLite(), "SELECT 1; DROP TABLE claims", dbname = db), "single SELECT")
+  expect_error(glm_tool_query_dbi(RSQLite::SQLite(), "INSERT INTO claims VALUES (6, 60)", dbname = db, flags = RSQLite::SQLITE_RO),
+               "single SELECT")
+  expect_equal(nrow(glm_tool_query_dbi(RSQLite::SQLite(), "-- the claims\nselect * from claims;", dbname = db, flags = RSQLite::SQLITE_RO)), 5)
   shiny::testServer(GLMFittingToolServer, {
     expect_true(glm_tool_db_package_available("SQLite"))
     session$setInputs(data_source = "Database", db_type = "SQLite", db_name = db, sql_query = "SELECT id, amount FROM claims WHERE amount > 20", submit = 1)

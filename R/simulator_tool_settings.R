@@ -281,9 +281,16 @@ sim_settings_plan <- function(inputs) {
       if (isTRUE(inputs$reinsuranceStructureLimitedReinstatements)) {
         reinstatements_gate <- function(input) eel_gate(input) && isTRUE(input$reinsuranceStructureLimitedReinstatements)
         add("reinsuranceStructureReinstatementLimit", "numeric", gate = reinstatements_gate)
-        #(files saved before reinstatement premiums lack these; add() skips what a file lacks)
-        add("reinsurance_structure_eel_premium", "numeric", gate = reinstatements_gate)
-        add("reinsurance_structure_eel_reinstatement_rate_pct", "numeric", gate = reinstatements_gate)
+        #a premium saved blank (NA), or not in the file (an example, or a file saved before
+        #reinstatement premiums), empties the field, and a missing rate is 100%: the fields
+        #would otherwise keep the values of the settings loaded before
+        premium <- inputs$reinsurance_structure_eel_premium
+        rate <- inputs$reinsurance_structure_eel_reinstatement_rate_pct
+        blank <- function(x) is.null(x) || length(x) == 0 || (length(x) == 1 && is.na(x))
+        entries[[length(entries) + 1]] <- list(id = "reinsurance_structure_eel_premium", kind = "numeric",
+                                               value = if (blank(premium)) NA_real_ else premium, gate = reinstatements_gate)
+        entries[[length(entries) + 1]] <- list(id = "reinsurance_structure_eel_reinstatement_rate_pct", kind = "numeric",
+                                               value = if (blank(rate)) 100 else rate, gate = reinstatements_gate)
       }
     }
   }

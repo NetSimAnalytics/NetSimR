@@ -120,7 +120,7 @@ simulate_claims <- function(
     largest_claims = FALSE
 ) {
   claims_check_flag(truncate_at_zero, "truncate_at_zero")
-  claims_check_flag(parallel, "parallel")
+  if (!identical(parallel, "auto")) claims_check_flag(parallel, "parallel")
   claims_check_flag(gross, "gross")
   claims_check_flag(shortcuts, "shortcuts")
   claims_check_flag(largest_claims, "largest_claims")
@@ -285,7 +285,7 @@ claims_distribution_params <- function(params, object, arg) {
 #' @noRd
 claims_check_flag <- function(x, arg) {
   if (!(is.logical(x) && length(x) == 1 && !is.na(x))) {
-    stop(arg, " must be TRUE or FALSE.", call. = FALSE)
+    stop(arg, " must be TRUE or FALSE", if (identical(arg, "parallel")) ', or "auto"', ".", call. = FALSE)
   }
   invisible(NULL)
 }

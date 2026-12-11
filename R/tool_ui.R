@@ -132,11 +132,21 @@ netsimr_amount_input_js <- "
     var dot = s.indexOf('.');
     return sign + group(dot < 0 ? s : s.slice(0, dot)) + (dot < 0 ? '' : s.slice(dot));
   }
+  /* text that is not a number is marked as invalid, and the server told through the input
+     <id>_unread: the field's value is then NA, as for an empty field, which an optional
+     field would otherwise take for 'none' */
+  function mark(el) {
+    var bad = String(el.value).trim() !== '' && parse(el.value) === null;
+    el.classList.toggle('is-invalid', bad);
+    el.setAttribute('aria-invalid', bad ? 'true' : 'false');
+    if (window.Shiny && Shiny.setInputValue && el.id) Shiny.setInputValue(el.id + '_unread', bad);
+  }
   /* once a number is entered the field shows it with its separators; text that is not a
      number is left as typed, for the user to correct */
   function tidy(el) {
     var n = parse(el.value);
     if (n !== null) el.value = format(n);
+    mark(el);
   }
   var binding = new Shiny.InputBinding();
   $.extend(binding, {
@@ -148,7 +158,7 @@ netsimr_amount_input_js <- "
       el.value = typeof value === 'number' ? format(value) : format(parse(value));
     },
     subscribe: function (el, callback) {
-      $(el).on('input.simAmount', function () { callback(true); });
+      $(el).on('input.simAmount', function () { mark(el); callback(true); });
       $(el).on('change.simAmount', function () { tidy(el); callback(false); });
       /* Enter shows the separators at once, as leaving the field does */
       $(el).on('keydown.simAmount', function (event) { if (event.key === 'Enter') tidy(el); });

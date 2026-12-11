@@ -85,11 +85,14 @@ test_that("the simulator saves, loads and remembers the premium and the rate", {
                  reinsurance_structure_eel_reinstatement_rate_pct = 50)
   expect_true(all(c("reinsurance_structure_eel_premium", "reinsurance_structure_eel_reinstatement_rate_pct") %in%
                     plan_ids(inputs)))
-  #a file saved before reinstatement premiums loads without them
+  #a file saved before reinstatement premiums empties the premium and sets the rate to 100%,
+  #rather than keeping those of the settings loaded before it
   older <- inputs[setdiff(names(inputs), c("reinsurance_structure_eel_premium",
                                            "reinsurance_structure_eel_reinstatement_rate_pct"))]
-  expect_false(any(c("reinsurance_structure_eel_premium", "reinsurance_structure_eel_reinstatement_rate_pct") %in%
-                     plan_ids(older)))
+  plan <- sim_settings_plan(older)
+  value_of <- function(id) plan[[match(id, vapply(plan, `[[`, character(1), "id"))]]$value
+  expect_true(is.na(value_of("reinsurance_structure_eel_premium")))
+  expect_equal(value_of("reinsurance_structure_eel_reinstatement_rate_pct"), 100)
 
   shiny::testServer(shiny_simulator_server, {
     set_page_inputs(session, reinsuranceStructureEEL = "Limited Layer")

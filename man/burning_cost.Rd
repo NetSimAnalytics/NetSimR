@@ -38,12 +38,14 @@ limit of the layer's losses; the aggregate limit is often the limit times one
 plus the number of reinstatements.}
 
 \item{inflation}{An annual rate (0.05 for 5\%) or index values named by year,
-including the rating year.}
+including the rating year (unnamed, one per year in the order of \code{premium},
+then the rating year's).}
 
 \item{rating_year}{The year being priced; by default the year after the last.}
 
-\item{development}{One factor for all years, one per year, or factors named by
-year, applied to each year's layer losses. Defaults to 1.}
+\item{development}{One factor for all years, one per year (in the order of the
+years of \code{premium}), or factors named by year, applied to each year's layer
+losses. Defaults to 1.}
 
 \item{premium_index}{The factor that brings each year's premium to the rating
 year's rates and exposure, as \code{development}. Defaults to 1.}

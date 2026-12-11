@@ -95,3 +95,19 @@ test_that("the risk adjustment is a percentile of the bootstrap, or the cost of 
   expect_error(risk_adjustment("percentile"), "needs the bootstrap")
   expect_error(risk_adjustment("cost of capital", discounted = be), "capital")
 })
+
+test_that("the standard formula checks diversification and undertaking-specific deviations as Annex III does", {
+  v <- data.frame(segment = c(1, 4), premium = c(1e6, 2e6), reserve = c(1e6, 1e6))
+  expect_error(sii_premium_reserve_risk(v, premium_sd = 0.06), "named by a segment")
+  expect_error(sii_premium_reserve_risk(v, premium_sd = c(0.06, 0.07)), "named by a segment")
+  expect_error(sii_premium_reserve_risk(v, premium_sd = c("4" = -1)), "above 0")
+  expect_error(sii_premium_reserve_risk(v, premium_sd = c("4" = NA)), "above 0")
+  expect_error(sii_premium_reserve_risk(v, reserve_sd = c("1" = "a")), "above 0")
+  expect_equal(sii_premium_reserve_risk(v, premium_sd = c("4" = 0.05))$by_segment$premium_sd, c(0.1, 0.05))
+  no_div <- data.frame(segment = c(6, 10, 12), premium = 1e7, reserve = 1e7, diversification = 0.2)
+  expect_error(sii_premium_reserve_risk(no_div), "Segments 6, 10, 11 and 12")
+  expect_error(sii_premium_reserve_risk(data.frame(segment = 1, premium = 1e7, reserve = 1e7, diversification = 0)), "1/18")
+  expect_error(sii_premium_reserve_risk(data.frame(segment = 4, premium = 1e7, reserve = 1e7, diversification = 0.5),
+                                        premium_sd = c("4" = 0.05)), "undertaking-specific")
+  expect_silent(sii_premium_reserve_risk(data.frame(segment = 1, premium = 1e7, reserve = 1e7, diversification = 1 / 18)))
+})

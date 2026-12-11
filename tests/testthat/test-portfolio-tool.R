@@ -79,6 +79,25 @@ test_that("the correlations above the diagonal make a symmetric matrix, by row",
   expect_equal(pfo_correlation_matrix(3, 0.3)[3, 1], 0.3)
   expect_error(pfo_upload_lines(data.frame(a = 1:200, b = c(NA, 2:200)), c("a", "b")), "'b' has")
   expect_error(pfo_upload_lines(data.frame(a = 1:200), "a"), "at least two columns")
+  # the Lines tab asks for the 1,000 rows the capital needs
+  expect_error(pfo_upload_lines(data.frame(a = 1:500, b = 1:500), c("a", "b")), "has 500 rows")
+  expect_length(pfo_upload_lines(data.frame(a = 1:1000, b = 1:1000), c("a", "b")), 2)
+})
+
+test_that("the standard formula refuses volumes it cannot read and fixes the diversification Annex III fixes", {
+  skip_server_on_cran()
+  testServer(portfolio_tool_Server, {
+    session$setInputs(sf_premium_1 = 40e6, sf_reserve_1 = 60e6)
+    expect_gt(sf_result()$total[["capital"]], 0)
+    # "40.000.000" reaches the server as NA
+    session$setInputs(sf_premium_1 = NA)
+    expect_error(sf_result(), "cannot read those of segment 1")
+    session$setInputs(sf_premium_1 = 40e6, sf_div_1 = 0.02)
+    expect_error(sf_result(), "from 1/18")
+    session$setInputs(sf_div_1 = 0.5, sf_premium_10 = 1e7, sf_reserve_10 = 2e7)
+    expect_equal(sf_result()$by_segment$volume[sf_result()$by_segment$segment == 10], 3e7)
+    expect_match(as.character(output$sf_inputs$html), "Annex III", fixed = TRUE)
+  })
 })
 
 test_that("a total column or a line named total is not taken for a line", {
@@ -93,4 +112,9 @@ test_that("a total column or a line named total is not taken for a line", {
                       line_f1_2 = 5, line_severity_2 = "Gamma", line_s1_2 = 2, line_s2_2 = 1000)
     expect_error(model_lines(), "cannot be called Total")
   })
+})
+
+test_that("the claims simulator's download gives its total claims, not its counts, as the line", {
+  expect_identical(pfo_guess_columns(c("simulation", "claim_counts", "total_claims", "gross_claims", "largest_claim",
+                                       "number_of_reinstatements_used")), "total_claims")
 })

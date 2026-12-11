@@ -38,8 +38,10 @@ its share of the premium, such as its premium; equal by default), \code{premium}
 ceded premium); \code{quota_share} (the share ceded) and \code{commission} (the
 ceding commission, a share of the ceded premium); \code{xl}, a list with the
 \code{deductible},
-\code{limit}, \code{reinstatements} (\code{Inf}, the default, for unlimited and free),
-\code{reinstatement_rate} (1 by default) and optionally \code{premium}; and
+\code{limit}, \code{reinstatements} (\code{Inf}, the default, for unlimited),
+\code{reinstatement_rate} (the share of the upfront premium paid for each limit
+reinstated, 1 by default, as in \code{\link{technical_premium}}; 0 for free
+reinstatements) and optionally \code{premium}; and
 \code{stop_loss}, a list with the \code{attachment}, \code{limit} and optionally
 \code{premium}. "No reinsurance" is added as the first programme.}
 

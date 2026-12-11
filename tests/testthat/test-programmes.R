@@ -103,3 +103,18 @@ test_that("a surplus treaty cedes of each claim the share of its risk above the 
   bad(list(retention = 1e6, lines = 2, sum_insured = si, premium = -1), "surplus premium of 'A'")
   bad(list(retention = Inf, lines = 2, sum_insured = si), "must be finite")
 })
+
+test_that("a misspelled programme part is refused, and unlimited reinstatements are paid at the rate", {
+  run <- function(programmes) compare_reinsurance("Poisson", 20, "LogNormal", c(10, 1.5), programmes, premium = 5e6, n = 2000, seed = 1)
+  expect_error(run(list(QS = list(quotashare = 0.3))), "'quotashare'")
+  expect_error(run(list(QS = list(quota_share = 0.3, comission = 0.25))), "'comission'")
+  expect_error(run(list(XL = list(xl = list(deductible = 1e5, limit = 1e6, reinstatement = 1)))), "'reinstatement'")
+  unlimited <- run(list(Paid = list(xl = list(deductible = 1e5, limit = 1e6, reinstatements = Inf, reinstatement_rate = 1)),
+                        Free = list(xl = list(deductible = 1e5, limit = 1e6, reinstatements = Inf, reinstatement_rate = 0)),
+                        Many = list(xl = list(deductible = 1e5, limit = 1e6, reinstatements = 1000, reinstatement_rate = 1))))
+  s <- unlimited$summary
+  # the same as many paid reinstatements; with free ones all the premium is upfront, so the
+  # insurer's result varies less (it pays no reinstatement premium in its worst years)
+  expect_equal(s$sd_result[s$programme == "Paid"], s$sd_result[s$programme == "Many"])
+  expect_gt(s$sd_result[s$programme == "Paid"], s$sd_result[s$programme == "Free"])
+})

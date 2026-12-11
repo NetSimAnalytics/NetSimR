@@ -45,6 +45,7 @@ glm_rating_base <- function(x, values) {
 # rows, the number of rows of the data at that value, NA for a number shown at quantiles);
 # `base`, the base value of each variable; `base_rate`, the prediction at the base values
 # per unit of exposure (or the base linear predictor's inverse with another link);
+# `base_odds`, exp(constant) with the logit link (the odds ratios multiply it);
 # `constant`, the base linear predictor; `link` and `relativity`, the name of exp(effect)
 # ("relativity", "odds ratio" or NA); and `exact`, whether every number's values are all the
 # data's (then the table reproduces every prediction).
@@ -62,16 +63,49 @@ glm_rate_table <- function(model, data, max_values = 100) {
   term_vars <- lapply(labels, function(label) intersect(all.vars(str2lang(label)), columns))
   keys <- vapply(term_vars, function(v) paste(sort(v), collapse = "\r"), character(1))
   groups <- unique(keys[nzchar(keys)])
+  # every set of variables within an interaction is a rating factor of its own (region and
+  # vehicle for region:vehicle, even without their main effects), so the tables multiply
+  # back to every prediction
+  subsets_of <- function(vars) {
+    unlist(lapply(seq_along(vars), function(k) {
+      utils::combn(vars, k, function(s) paste(sort(s), collapse = "\r"), simplify = TRUE)
+    }), use.names = FALSE)
+  }
+  closure <- as.character(unique(unlist(lapply(groups, function(key) subsets_of(strsplit(key, "\r", fixed = TRUE)[[1]])))))
+  # in the order of the formula: a group in the place of its first term, and a set that is
+  # no group's own just before the first group that contains it
+  position <- vapply(closure, function(key) {
+    own <- match(key, keys)
+    if (!is.na(own)) return(own)
+    vars <- strsplit(key, "\r", fixed = TRUE)[[1]]
+    min(which(vapply(term_vars, function(v) all(vars %in% v), logical(1)))) - 0.5
+  }, numeric(1))
+  groups <- closure[order(position, lengths(strsplit(closure, "\r", fixed = TRUE)))]
   variables <- unique(unlist(term_vars))
   used <- intersect(c(variables, offset_vars), columns)
   complete <- data[stats::complete.cases(data[used]), , drop = FALSE]
   if (nrow(complete) == 0) stop("no row has every column the model uses")
   # the values and base of each variable; the factors' levels are those the model knows
+  # (a number made a factor in the formula, such as factor(age), has the levels of that call)
   levels_of <- function(v) {
     known <- model$xlevels[[v]]
-    if (is.null(known)) return(NULL)
+    if (is.null(known)) {
+      # (only factor() and its kind: the levels of cut() are bands, not values)
+      made <- names(model$xlevels)[vapply(names(model$xlevels), function(name) {
+        call <- str2lang(name)
+        is.call(call) && deparse(call[[1]]) %in% c("factor", "as.factor", "ordered", "as.ordered") &&
+          identical(all.vars(call), v)
+      }, logical(1))]
+      if (length(made) == 0) return(NULL)
+      known <- model$xlevels[[made[1]]]
+      if (is.numeric(complete[[v]])) {
+        numbers <- suppressWarnings(as.numeric(known))
+        return(if (all(is.finite(numbers))) numbers)
+      }
+    }
     if (is.logical(complete[[v]])) as.logical(known) else known
   }
+  by_level <- vapply(stats::setNames(variables, variables), function(v) !is.null(levels_of(v)), logical(1))
   shown <- lapply(stats::setNames(variables, variables), function(v) glm_rating_values(complete[[v]], max_values, levels_of(v)))
   base <- lapply(stats::setNames(variables, variables), function(v) glm_rating_base(complete[[v]], shown[[v]]$values))
   # a row of the data at the base values, whose other columns (the offset) do not matter:
@@ -93,26 +127,40 @@ glm_rate_table <- function(model, data, max_values = 100) {
   }
   base_terms <- term_effects(at(data.frame(row.names = 1)[1, , drop = FALSE]))
   constant <- unname(base_terms$constant) + sum(base_terms$effects)
+  # The effect of a rating factor is anchored at the base: the change in the linear
+  # predictor when its variables move from their base values, every other variable at its
+  # base, less the effects of the smaller factors within it. So a one-way table is measured
+  # at the base of the others (not at the first level of a factor, or at 0 for a number,
+  # that the coefficients take), an interaction's table is 0 along its base row and column,
+  # and the effects add up to the linear predictor.
+  anchored <- function(vars, grid) {
+    change <- unname(rowSums(term_effects(at(grid[vars]))$effects)) - sum(base_terms$effects)
+    if (length(vars) > 1) {
+      for (key in subsets_of(vars)) {
+        inner <- strsplit(key, "\r", fixed = TRUE)[[1]]
+        if (length(inner) < length(vars)) change <- change - anchored(inner, grid)
+      }
+    }
+    change
+  }
   factors <- lapply(groups, function(key) {
     vars <- strsplit(key, "\r", fixed = TRUE)[[1]]
     in_group <- labels[keys == key]
-    # a number in an interaction shows fewer values, so the table stays readable
+    # a number in an interaction shows fewer values, so the table stays readable (not a
+    # number made a factor, whose every level has its own coefficient)
     values <- lapply(stats::setNames(vars, vars), function(v) {
       s <- shown[[v]]
-      if (length(vars) > 1 && is.numeric(s$values) && length(s$values) > 12) {
+      if (length(vars) > 1 && !by_level[[v]] && is.numeric(s$values) && length(s$values) > 12) {
         s <- glm_rating_values(complete[[v]], 12)
       }
       s$values
     })
     grid <- expand.grid(values, KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE)
-    effects <- term_effects(at(grid))$effects
-    effect <- rowSums(effects[, in_group, drop = FALSE])
+    effect <- anchored(vars, grid)
     is_base <- Reduce(`&`, lapply(vars, function(v) {
       if (is.numeric(grid[[v]])) grid[[v]] == base[[v]] else as.character(grid[[v]]) == as.character(base[[v]])
     }))
-    # the base of an interaction may not be in its grid (a number shown at fewer values)
-    reference_effect <- if (any(is_base)) effect[which(is_base)[1]] else sum(base_terms$effects[, in_group])
-    effect <- unname(effect - reference_effect)
+    effect[abs(effect) < 1e-12] <- 0
     exact <- all(vapply(vars, function(v) !is.numeric(grid[[v]]) || length(values[[v]]) == length(unique(complete[[v]])),
                         logical(1)))
     rows <- if (exact) {
@@ -124,14 +172,17 @@ glm_rate_table <- function(model, data, max_values = 100) {
     out$relativity <- if (is.na(relativity_name)) NA_real_ else exp(effect)
     out$base <- is_base
     out$rows <- rows
-    attr(out, "terms") <- in_group
+    # (the terms whose variables are all the factor's; none for a set that is only part of an
+    # interaction)
+    attr(out, "terms") <- if (length(in_group)) in_group else {
+      labels[vapply(term_vars, function(v) all(vars %in% v), logical(1))]
+    }
     attr(out, "exact") <- exact
     out
   })
   names(factors) <- vapply(groups, function(key) paste(strsplit(key, "\r", fixed = TRUE)[[1]], collapse = " \u00d7 "), character(1))
-  # the order of the formula: a group in the place of its first term
-  factors <- factors[order(match(groups, keys))]
   list(factors = factors, base = base, constant = constant, base_rate = model$family$linkinv(constant),
+       base_odds = if (link == "logit") exp(constant),
        link = link, relativity = relativity_name, offset = offset_vars,
        exact = all(vapply(factors, function(f) isTRUE(attr(f, "exact")), logical(1))))
 }
@@ -141,8 +192,11 @@ glm_rate_table <- function(model, data, max_values = 100) {
 glm_rate_table_long <- function(rates) {
   base_text <- paste(vapply(names(rates$base), function(v) paste0(v, " = ", format(rates$base[[v]])), character(1)),
                      collapse = "; ")
-  head <- data.frame(rating_factor = "Base rate", level = base_text, effect = rates$constant,
-                     relativity = rates$base_rate, base = TRUE, rows = NA_real_, stringsAsFactors = FALSE)
+  # (with the logit link the odds ratios multiply the base odds, not the base probability)
+  logit <- identical(rates$link, "logit")
+  head <- data.frame(rating_factor = if (logit) "Base odds" else "Base rate", level = base_text, effect = rates$constant,
+                     relativity = if (logit) exp(rates$constant) else rates$base_rate, base = TRUE, rows = NA_real_,
+                     stringsAsFactors = FALSE)
   rows <- lapply(names(rates$factors), function(name) {
     f <- rates$factors[[name]]
     vars <- setdiff(names(f), c("effect", "relativity", "base", "rows"))

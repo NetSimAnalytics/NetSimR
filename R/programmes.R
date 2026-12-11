@@ -63,8 +63,10 @@
 #'   ceded premium); \code{quota_share} (the share ceded) and \code{commission} (the
 #'   ceding commission, a share of the ceded premium); \code{xl}, a list with the
 #'   \code{deductible},
-#'   \code{limit}, \code{reinstatements} (\code{Inf}, the default, for unlimited and free),
-#'   \code{reinstatement_rate} (1 by default) and optionally \code{premium}; and
+#'   \code{limit}, \code{reinstatements} (\code{Inf}, the default, for unlimited),
+#'   \code{reinstatement_rate} (the share of the upfront premium paid for each limit
+#'   reinstated, 1 by default, as in \code{\link{technical_premium}}; 0 for free
+#'   reinstatements) and optionally \code{premium}; and
 #'   \code{stop_loss}, a list with the \code{attachment}, \code{limit} and optionally
 #'   \code{premium}. "No reinsurance" is added as the first programme.
 #' @param premium The subject premium of the year.
@@ -197,6 +199,19 @@ programmes_check <- function(programmes) {
   for (name in names(programmes)) {
     p <- programmes[[name]]
     if (!is.list(p)) stop("Programme '", name, "' must be a list.", call. = FALSE)
+    # a misspelled part (quotashare, comission) used to be left out without a word
+    known <- function(x, allowed, what) {
+      unknown <- setdiff(names(x), allowed)
+      if (is.list(x) && (length(unknown) > 0 || (length(x) > 0 && is.null(names(x))))) {
+        stop(what, " has ", if (length(unknown)) paste0("parts it does not know: ", paste0("'", unknown, "'", collapse = ", ")) else
+               "parts without names", "; it takes ", paste(allowed, collapse = ", "), ".", call. = FALSE)
+      }
+    }
+    known(p, c("surplus", "quota_share", "commission", "xl", "stop_loss"), paste0("Programme '", name, "'"))
+    known(p$surplus, c("retention", "lines", "sum_insured", "weights", "premium", "commission"),
+          paste0("The surplus treaty of '", name, "'"))
+    known(p$xl, c("deductible", "limit", "reinstatements", "reinstatement_rate", "premium"), paste0("The layer of '", name, "'"))
+    known(p$stop_loss, c("attachment", "limit", "premium"), paste0("The stop loss of '", name, "'"))
     if (!is.null(p$surplus)) {
       s <- p$surplus
       if (!is.list(s)) stop("The surplus treaty of '", name, "' must be a list.", call. = FALSE)
@@ -267,16 +282,15 @@ programme_result <- function(p, claims, premium, loading) {
     per_claim <- pmin(pmax(retained_claims - x$deductible, 0), x$limit)
     xl_recovery <- pmin(by_year(per_claim), (reinstatements + 1) * x$limit)
     reinstated <- if (is.finite(reinstatements)) pmin(xl_recovery, reinstatements * x$limit) else xl_recovery
+    # (unlimited reinstatements are paid at the rate as limited ones are, as in
+    # technical_premium(); a rate of 0 makes them free)
     xl_premium <- if (!is.null(x$premium)) {
       x$premium
-    } else if (is.finite(reinstatements)) {
+    } else {
       technical_premium(mean(xl_recovery), x$limit, loading = loading, reinstatements = reinstatements,
                         reinstatement_rate = rate, used = mean(reinstated) / x$limit)$upfront_premium
-    } else {
-      # unlimited reinstatements are free: the premium is all upfront
-      mean(xl_recovery) / (1 - loading)
     }
-    if (rate > 0 && is.finite(reinstatements) && reinstatements > 0) reinstatement <- xl_premium * rate * reinstated / x$limit
+    if (rate > 0 && reinstatements > 0) reinstatement <- xl_premium * rate * reinstated / x$limit
   }
   retained <- by_year(retained_claims) - xl_recovery
   sl_recovery <- rep(0, n)

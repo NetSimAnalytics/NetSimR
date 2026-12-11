@@ -49,6 +49,61 @@ Changes in Version 0.4.1
     incurred column changes and the triangle stays the same.
   o munich_chain_ladder() makes no correction in a development period where
     paid equals incurred for every origin, instead of giving missing ultimates.
+  o simulate_portfolio() measures the TVaR as the mean of the worst 1 - level of
+    the simulations. For a line that is zero in most years, the mean of the
+    values at or above the VaR took every year and gave the line's mean; the
+    capitals still add up to the total's TVaR. A correlation matrix with row
+    and column names is matched to the lines by name, not position.
+  o sii_premium_reserve_risk() applies Annex III to the geographical
+    diversification: from 1/18 to 1, and 1 for segments 6, 10, 11 and 12 and
+    for a segment with undertaking-specific standard deviations. Those must be
+    numbers above 0, named by segment: unnamed ones used to be left out
+    without a word. The portfolio tool's Standard formula tab refuses a volume
+    it cannot read (such as "40.000.000"), which it used to take for 0, and an
+    uploaded file needs the 1,000 rows the capital needs.
+  o The GLM tool's rate table is measured at the base it states: the one-way
+    table of a variable in an interaction holds the other at its base (not at
+    its first level, or at 0 for a number), the interaction's table is 1
+    along its base row and column, and the tables multiply back to every
+    prediction. A number made a factor in the formula (factor(age)) shows each
+    level. With the logit link the table starts from the base odds.
+  o Tweedie fits start halfway to the mean, so powers from 1.8 converge on
+    the package's own example. The GLM tool refuses a model that did not
+    converge, or a variance power outside 1 to 2 (it used 1.5 in its place),
+    and says to compare Tweedie models by deviance only at the same power.
+  o The GLM tool's variable selection and "." leave out a column that is part
+    of the outcome (claim_cost for claim_count), the penalised fits work with a
+    response whose name has a space, and the database import runs a single
+    SELECT statement, read-only.
+  o Unnamed values by year in burning_cost() and pareto_rating() follow the
+    order of the premium's years, as the premium was given, not sorted.
+    pareto_rating() takes the reporting threshold and warns when, indexed, it
+    is above the Pareto threshold, which biases alpha; the reinsurance tool
+    passes it.
+  o compare_reinsurance() charges unlimited reinstatements at the
+    reinstatement rate, as technical_premium() and the reinsurance tool's
+    Layer tab do (a rate of 0 makes them free), and refuses a programme part
+    it does not know, such as quotashare, which it used to leave out.
+  o simulate_claims(parallel = "auto") works, as documented.
+    simulate_function() refuses on/off settings that are not TRUE or FALSE,
+    which it took for FALSE, and reads named parameters as simulate_claims()
+    does.
+  o The reinsurance tool refuses an uploaded loss ratio column in percent,
+    says the blend weight it used when one rating is not available, states
+    the claim size parameters and each year's premium, rate index and
+    development in its report and downloads, and keeps the values typed in
+    the By year card for the years still shown when the years change.
+  o The tools stop on a file with a quote mark that is never closed, which
+    lost the rows after it without a word, and mark an amount they cannot read
+    (such as "50k"): an optional threshold, deductible or premium typed so is
+    refused rather than taken for none.
+  o The distribution tool leaves analyses run on data since replaced out of
+    its report and Export tab. A settings file loaded in the simulator empties
+    an upfront premium it does not have, and one loaded in the portfolio tool
+    gives the parameters their labels. The reserving tool keeps the last link
+    ratio of a factor, whose loss took the table away.
+  o The selected option of a group of buttons is readable in every tool and
+    theme, and the menu on a phone closes once a tab is chosen.
 
 Changes in Version 0.4.0
 

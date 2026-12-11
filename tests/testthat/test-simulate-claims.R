@@ -123,3 +123,15 @@ test_that("gross = FALSE and the progress callback pass through", {
   expect_false("gross_claims" %in% names(res))
   expect_equal(calls, 4)
 })
+
+test_that("parallel can be \"auto\", and simulate_function() reads flags and named parameters as simulate_claims() does", {
+  expect_s3_class(simulate_claims(500, "Poisson", 2, "Exponential", 1, seed = 1, parallel = "auto"), "data.frame")
+  expect_error(simulate_claims(500, "Poisson", 2, "Exponential", 1, parallel = "yes"), 'TRUE or FALSE, or "auto"')
+  run <- function(...) simulate_function(2000, 3, c(8, 1), seedValue = 1, freqDistr = "Poisson", sevDistr = "LogNormal", ...)
+  expect_error(run(sevCapBinary = 1, sev_cap_amount = 1000), "sevCapBinary must be TRUE or FALSE")
+  a <- simulate_claims(5000, "Poisson", 3, "Pareto", c(x_m = 1000, alpha = 2.5), seed = 1)
+  b <- simulate_function(5000, freq_params = 3, sev_params = c(x_m = 1000, alpha = 2.5), seedValue = 1, freqDistr = "Poisson",
+                         sevDistr = "Pareto")
+  expect_equal(mean(b$total_claims), mean(a$total_claims))
+  expect_error(simulate_function(100, 3, c(8, 1, 2), seedValue = 1, freqDistr = "Poisson", sevDistr = "LogNormal"), "sev_params must be")
+})

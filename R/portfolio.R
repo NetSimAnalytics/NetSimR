@@ -20,12 +20,13 @@
 #'   dependence). This is the reordering used in capital models (the method of
 #'   Iman and Conover with the copula's ranks).
 #'
-#'   The value at risk of the total at level \eqn{p} is its \eqn{p} quantile, and the
-#'   tail value at risk the mean of the totals at or above it. The diversification
-#'   benefit is the sum of the lines' VaR less the total's VaR. Each line's capital
-#'   is its mean loss in the simulations whose total is at or above the total's VaR
-#'   (co-TVaR, the Euler allocation of the TVaR), so the lines' capitals add up to
-#'   the total's TVaR.
+#'   The value at risk at level \eqn{p} is the \eqn{p} quantile, and the tail value
+#'   at risk the mean of the worst \eqn{1 - p} of the simulations (the expected
+#'   shortfall: for 0.995, the worst 0.5\%), which for a line that is zero in most
+#'   years is not its mean. The diversification benefit is the sum of the lines' VaR
+#'   less the total's VaR. Each line's capital is its mean loss in the simulations
+#'   with the worst totals (co-TVaR, the Euler allocation of the TVaR), so the lines'
+#'   capitals add up to the total's TVaR.
 #' @param lines A named list with one element per line: a list of arguments of
 #'   \code{\link{simulate_claims}} (without \code{n_sims} and \code{seed}), whose
 #'   \code{total_claims} are the line's losses, or a numeric vector of \code{n}
@@ -33,7 +34,8 @@
 #'   name of the portfolio's total.
 #' @param correlation The correlation between the lines' copula draws: a matrix with a
 #'   row and a column per line, symmetric and positive definite with ones on the
-#'   diagonal, or one number for every pair of lines.
+#'   diagonal, or one number for every pair of lines. A matrix with row and column
+#'   names is matched to the lines by name.
 #' @param copula \code{"gaussian"} (the default) or \code{"t"}.
 #' @param df The degrees of freedom of the t copula: the lower, the stronger the
 #'   dependence in the tail.
@@ -126,9 +128,12 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
   joined$total <- rowSums(joined)
 
   # risk measures and the allocation of the TVaR
+  # (the TVaR is the mean of the worst share 1 - level of the simulations, so an atom at
+  # the VaR, such as the zero of a line with losses in a few years, is not taken whole)
   var_of <- function(x) stats::quantile(x, level, names = FALSE, type = 7)
-  tvar_of <- function(x) mean(x[x >= var_of(x)])
-  tail <- joined$total >= var_of(joined$total)
+  worst <- max(1L, as.integer(ceiling(n * (1 - level) - 1e-9)))
+  tvar_of <- function(x) mean(sort(x, decreasing = TRUE)[seq_len(worst)])
+  tail <- order(joined$total, decreasing = TRUE)[seq_len(worst)]
   columns <- c(names(lines), "total")
   summary <- data.frame(
     line = columns,
@@ -164,6 +169,16 @@ portfolio_correlation <- function(correlation, names) {
     R <- correlation
     if (!is.matrix(R) || !is.numeric(R) || !identical(dim(R), c(k, k)) || any(!is.finite(R))) {
       stop("correlation must be one number or a ", k, " by ", k, " matrix.", call. = FALSE)
+    }
+    # a matrix with names is put in the order of the lines
+    given <- dimnames(R)
+    if (!is.null(given[[1]]) || !is.null(given[[2]])) {
+      if (is.null(given[[1]]) || is.null(given[[2]]) || !identical(given[[1]], given[[2]]) ||
+          !setequal(given[[1]], names) || anyDuplicated(given[[1]])) {
+        stop("The row and column names of correlation must both be the names of the lines: ",
+             paste(names, collapse = ", "), ".", call. = FALSE)
+      }
+      R <- R[names, names, drop = FALSE]
     }
     if (!isTRUE(all.equal(R, t(R), check.attributes = FALSE)) || any(abs(diag(R) - 1) > 1e-12) || any(abs(R) > 1)) {
       stop("correlation must be symmetric, with ones on the diagonal and values from -1 to 1.", call. = FALSE)

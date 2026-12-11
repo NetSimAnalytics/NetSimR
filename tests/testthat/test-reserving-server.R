@@ -389,3 +389,14 @@ test_that("a settings file's development choices apply to the triangle showing w
     expect_null(loaded$pending)
   })
 })
+
+test_that("the last link ratio of a factor cannot be left out", {
+  skip_server_on_cran()
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "raa")
+    # 9-10 has one ratio, 1981's
+    session$setInputs(ratio_toggle = list(row = 1, col = 9))
+    expect_false(excluded()[1, 9])
+    expect_true(is.finite(cl()$total[["ibnr"]]))
+  })
+})

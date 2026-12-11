@@ -418,11 +418,20 @@ simulate_function <- function(
     stop("Missing or invalid settings: ", paste(missing_settings, collapse = ", "), call. = FALSE)
   }
 
-  #parameters may be supplied as lists; use plain numeric vectors from here on
-  freq_params <- as.numeric(unlist(freq_params))
-  sev_params <- as.numeric(unlist(sev_params))
+  #the on/off settings are TRUE or FALSE: a 1 or "yes" used to be taken for FALSE
+  for (flag in c("seedSetBinary", "paretoSlice", "sevCapBinary", "reinsuranceStructureLimitedReinstatements",
+                 "sevTruncateAtZero", "gross", "shortcuts", "largest_claims")) {
+    value <- get(flag)
+    if (!is.null(value)) claims_check_flag(value, flag)
+  }
+  if (!is.null(multiprocessing) && !identical(multiprocessing, "auto")) claims_check_flag(multiprocessing, "multiprocessing")
+
+  #parameters may be supplied as lists, in order or named as for simulate_claims(); plain
+  #numeric vectors in the distribution's order from here on
   freq_object <- freq_dist_options[[freqDistr]]
   sev_object <- sev_dist_options[[sevDistr]]
+  freq_params <- claims_distribution_params(freq_params, freq_object, "freq_params")
+  sev_params <- claims_distribution_params(sev_params, sev_object, "sev_params")
 
   #the severity for this run: the chosen distribution, truncated and sliced as asked
   truncate <- isTRUE(sevTruncateAtZero) && identical(sevDistr, "Normal")

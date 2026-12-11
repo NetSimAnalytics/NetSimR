@@ -208,6 +208,16 @@ glm_stepwise <- function(model, data, candidates, criterion = c("AIC", "BIC"), t
 # The columns a selection may add: every column except the response, offset and weights
 # that can be a predictor (some values, more than one value, and text with not too many
 # values, see glm_many_values()).
+# Whether a column is part of the outcome rather than a predictor: a number that is zero
+# exactly where the response is (the cost of the claims a claim count counts, or the
+# count of a cost), which no policy has before its claims.
+glm_leaks_response <- function(x, y) {
+  if (!is.numeric(x) || !is.numeric(y) || identical(x, y)) return(FALSE)
+  both <- !is.na(x) & !is.na(y)
+  zero <- y[both] == 0
+  any(zero) && !all(zero) && all((x[both] == 0) == zero)
+}
+
 glm_candidate_columns <- function(data, exclude = character(0)) {
   columns <- setdiff(names(data), exclude)
   columns[vapply(data[columns], function(x) {
@@ -246,7 +256,7 @@ glm_penalised <- function(model, data, candidates, penalty = c("lasso", "elastic
     vapply(as.list(attr(model_terms, "variables"))[-1][offset_positions],
            function(e) paste(deparse(e), collapse = ""), character(1))
   }
-  full <- stats::as.formula(paste(paste(deparse(formula[[2]]), collapse = ""), "~",
+  full <- stats::as.formula(paste(paste(deparse(formula[[2]], backtick = TRUE), collapse = ""), "~",
                                   paste(c(offset_text, all_terms), collapse = " + ")), env = glm_formula_env())
   used <- intersect(unique(c(all.vars(full), weights)), names(data))
   rows <- data[stats::complete.cases(data[used]), , drop = FALSE]

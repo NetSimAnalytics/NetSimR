@@ -137,6 +137,25 @@ netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec 
   }
   # whether lines hold anything (bytes, not characters: the file need not be UTF-8)
   not_blank <- function(lines) grepl("[^[:space:]]", lines, useBytes = TRUE)
+  # A quote mark that is never closed (5" in a description) makes the rest of the file one
+  # value, and the rows in it are lost without a word. count.fields() gives NA for each line
+  # of a quoted value but its last; a run of them up to the end of the file, whose record
+  # then has fewer fields than the others, is such a quote (a value over two lines, closed,
+  # has as many fields as the rest).
+  if (nzchar(quote)) {
+    fields <- tryCatch(utils::count.fields(path, sep = sep, quote = quote, comment.char = "", blank.lines.skip = FALSE),
+                       error = function(e) NULL)
+    last <- length(fields)
+    if (last >= 2 && is.na(fields[last - 1]) && !is.na(fields[last])) {
+      start <- last - 1
+      while (start > 1 && is.na(fields[start - 1])) start <- start - 1
+      others <- fields[-(start:last)]
+      if (length(others) > 0 && any(!is.na(others)) && fields[last] != max(others, na.rm = TRUE)) {
+        stop("Line ", start, " has a quote mark (", quote, ") that is never closed, so the rows after it would be read as ",
+             "one value and lost. Choose Quote: None, or remove the quote mark from that line.", call. = FALSE)
+      }
+    }
+  }
   if (header) {
     # blank lines before the header are skipped, as read.csv() skips them
     blank_lines <- netsimr_leading_blank_lines(path)

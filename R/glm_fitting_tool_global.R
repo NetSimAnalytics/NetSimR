@@ -216,10 +216,24 @@ glm_tool_db_package_available <- function(db_type) {
 }
 
 # Runs a query through a DBI driver and always closes the connection.
-glm_tool_query_dbi <- function(driver, sql, ...) {
+glm_tool_query_dbi <- function(driver, sql, ..., read_only = NULL) {
+  glm_tool_check_select(sql)
   con <- DBI::dbConnect(driver, ...)
   on.exit(DBI::dbDisconnect(con), add = TRUE)
+  if (!is.null(read_only)) DBI::dbExecute(con, read_only)
   DBI::dbGetQuery(con, sql)
+}
+
+# The import reads data: a single SELECT (or WITH ... SELECT) statement, so that a query
+# box cannot change or delete what is in the database. Comments are left out first.
+glm_tool_check_select <- function(sql) {
+  text <- gsub("/\\*.*?\\*/", " ", paste(sql, collapse = "\n"), perl = TRUE)
+  text <- trimws(gsub("--[^\n]*", " ", text))
+  text <- sub(";\\s*$", "", text)
+  if (!grepl("^(select|with)\\b", text, ignore.case = TRUE, perl = TRUE) || grepl(";", text, fixed = TRUE)) {
+    stop("the import runs a single SELECT statement only, which reads the data without changing the database", call. = FALSE)
+  }
+  invisible(TRUE)
 }
 
 # A value for an ODBC connection string, in braces (with any closing brace
@@ -230,7 +244,8 @@ glm_tool_odbc_value <- function(x) {
 
 # Runs a query through an ODBC connection string and always closes the connection.
 glm_tool_query_odbc <- function(connection_string, sql) {
-  con <- RODBC::odbcDriverConnect(connection = connection_string)
+  glm_tool_check_select(sql)
+  con <- RODBC::odbcDriverConnect(connection = connection_string, readOnlyOptimize = TRUE)
   # odbcDriverConnect() returns -1 with a warning instead of an error when it cannot connect
   if (!inherits(con, "RODBC")) stop("could not connect to the database")
   on.exit(RODBC::odbcClose(con), add = TRUE)

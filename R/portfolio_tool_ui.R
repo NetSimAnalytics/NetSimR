@@ -123,8 +123,9 @@ portfolio_tool_UI <- function(request) {
               netsimr_file_options("upload_header", "upload_sep", "upload_dec"),
               selectizeInput("upload_columns", "A column per line", choices = NULL, multiple = TRUE,
                              options = list(placeholder = "Upload a data file first")),
-              netsimr_help("A row per simulated year and a column per line, such as the simulations downloaded from the",
-                       "claims simulator. The copula reorders each column, so each line keeps its own distribution.")
+              netsimr_help("A row per simulated year and a column per line, such as the total_claims of the claims",
+                       "simulator's download for each line, put side by side. The copula reorders each column, so each",
+                       "line keeps its own distribution.")
             )
           ),
           netsimr_settings_card(
@@ -268,7 +269,8 @@ portfolio_tool_UI <- function(request) {
                    "existing and future contracts beyond next year; the reserve volume is the best estimate of the claims",
                    "provision. Both net of reinsurance."),
           netsimr_help("The 80% adjustment for non-proportional reinsurance applies to segments 1, 4 and 5 where the",
-                   "reinsurance qualifies. Geographical diversification is 1 for business in one region.")
+                   "reinsurance qualifies. Geographical diversification is 1 for business in one region, and at least",
+                   "1/18 (business spread evenly over the 18 regions of Annex III); segments 6, 10, 11 and 12 have none.")
         ),
         uiOutput("sf_stats"),
         bslib::card(

@@ -439,8 +439,11 @@ sim_server_run <- function(input, output, session, tool) {
       ,sevTruncateAtZero = isTRUE(input$sevTruncateAtZero) && input$sevDistr == "Normal"
       ,reinsuranceStructureLimitedReinstatements = input$reinsuranceStructureLimitedReinstatements
       ,reinsuranceStructureReinstatementLimit = input$reinsuranceStructureReinstatementLimit
-      #the premium is optional: an empty field (NA) is no premium; the rate is typed in %
-      ,reinsurance_structure_eel_premium = input$reinsurance_structure_eel_premium
+      #the premium is optional: an empty field (NA) is no premium, but text that is not a number
+      #is reported as a setting to fix (rather than taken for no premium); the rate is typed in %
+      ,reinsurance_structure_eel_premium = if (netsimr_amount_unread(input, "reinsurance_structure_eel_premium")) {
+        "unreadable"
+      } else input$reinsurance_structure_eel_premium
       ,reinsurance_structure_eel_reinstatement_rates = input$reinsurance_structure_eel_reinstatement_rate_pct / 100
       #the largest claim of each period, for the report's occurrence exceedance (OEP); left out of
       #runs of more than 20 million claims, where drawing every claim would take many seconds

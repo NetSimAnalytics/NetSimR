@@ -26,6 +26,19 @@ distribution_fitting_tool_Server <- function(input, output, session) {
   using_example <- reactive(identical(input$data_source, "example"))
   has_data <- function() using_example() || isTruthy(input$file1)
 
+  # the data an analysis was run on: the report and the Export tab leave out (and say so) an
+  # analysis run on data that has since been replaced, whose fits the new data did not give
+  data_key <- function() {
+    list(using_example(), input$example, input$file1$datapath, input$data_includes_header, input$sep, input$dec, input$quote)
+  }
+  run_keys <- reactiveValues()
+  for (button in c("execute_freq_analysis", "execute_sev_analysis", "execute_sliced_sev_analysis",
+                   "execute_piecewise_sev_analysis")) local({
+    id <- button
+    observeEvent(input[[id]], run_keys[[id]] <- data_key(), priority = 10)
+  })
+  current_run <- function(button) isTruthy(input[[button]]) && identical(run_keys[[button]], data_key())
+
   # message shown in place of an output until its analysis has run
   need_run <- function(button, what) {
     validate(
@@ -93,7 +106,7 @@ distribution_fitting_tool_Server <- function(input, output, session) {
   }
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
-  tool <- list(using_example = using_example, has_data = has_data, failed_fit = failed_fit,
+  tool <- list(using_example = using_example, has_data = has_data, failed_fit = failed_fit, current_run = current_run,
                need_run = need_run, claim_sizes = claim_sizes, rows_left_out_note = rows_left_out_note, fit_lnorm_mle = fit_lnorm_mle,
                fit_slice_pareto = fit_slice_pareto, charts = charts, add_chart = add_chart,
                model_cdfs = model_cdfs)
@@ -479,6 +492,7 @@ dft_server_severity <- function(input, output, session, tool) {
     sizes <- claim_sizes(input$severity_var)
     censored <- sizes$claims >= severity_limits(sizes$rows)
     d <- input$sev_threshold
+    validate(netsimr_need_amount(input, "sev_threshold", "the reporting threshold"))
     if (is.null(d) || length(d) != 1 || is.na(d) || d == 0) {
       d <- 0
     } else {
@@ -1130,6 +1144,7 @@ dft_server_piecewise <- function(input, output, session, tool) {
 # The to the simulator tab of the distribution fitting tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 dft_server_export <- function(input, output, session, tool) {
+  current_run <- tool$current_run
   fit_value <- tool$fit_value
   freq_fits <- tool$freq_fits
   has_data <- tool$has_data
@@ -1148,7 +1163,9 @@ dft_server_export <- function(input, output, session, tool) {
   need_tab_run <- function(button, tab, model) {
     validate(
       need(has_data(), "Upload a data file on the Data tab first, or choose an example."),
-      need(isTruthy(input[[button]]), paste0("Run the analysis on the ", tab, " tab to send its ", model, " fit."))
+      need(isTruthy(input[[button]]), paste0("Run the analysis on the ", tab, " tab to send its ", model, " fit.")),
+      need(current_run(button), paste0("The data has changed since the ", tab, " tab was run: run it again to send its ",
+                                       model, " fit."))
     )
   }
 
@@ -1353,6 +1370,7 @@ dft_server_settings <- function(input, output, session, tool) {
 # The report tab of the distribution fitting tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 dft_server_report <- function(input, output, session, tool) {
+  current_run <- tool$current_run
   charts <- tool$charts
   data <- tool$data
   data_name <- tool$data_name
@@ -1377,13 +1395,19 @@ dft_server_report <- function(input, output, session, tool) {
 
   analyses <- c(frequency = "execute_freq_analysis", severity = "execute_sev_analysis",
                 sliced = "execute_sliced_sev_analysis", piecewise = "execute_piecewise_sev_analysis")
-  ran <- function(analysis) has_data() && isTruthy(input[[analyses[[analysis]]]])
+  ran <- function(analysis) has_data() && current_run(analyses[[analysis]])
+  # (an analysis run on data replaced since is left out of the report)
+  stale <- function() has_data() && any(vapply(analyses, function(b) isTruthy(input[[b]]) && !current_run(b), logical(1)))
 
   output$report_download <- renderUI({
     if (!any(vapply(names(analyses), ran, logical(1)))) {
-      return(netsimr_help("Run an analysis on its tab, and its fits can be saved here as a report."))
+      return(netsimr_help(if (stale()) "The data has changed since the analyses were run: run them again for a report." else
+        "Run an analysis on its tab, and its fits can be saved here as a report."))
     }
-    div(class = "dft-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"))
+    tagList(
+      div(class = "dft-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft")),
+      if (stale()) netsimr_help("Analyses run before the data changed are left out: run them again to include them.")
+    )
   })
 
   # what the report shows: each analysis run, as on its tab; an analysis that cannot be shown

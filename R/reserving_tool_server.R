@@ -181,6 +181,14 @@ rsv_server_development <- function(input, output, session, tool) {
     j <- as.integer(position$col)
     if (is.null(ex) || length(i) != 1 || length(j) != 1 || is.na(i) || is.na(j) || i > nrow(ex) || j > ncol(ex)) return()
     ex[i, j] <- !ex[i, j]
+    # a factor needs a ratio: leaving out its last one would stop the chain ladder, and with
+    # it the table whose ratios are clicked back in
+    ratios <- tryCatch(reserving_link_ratios(triangle()), error = function(e) NULL)
+    if (ex[i, j] && identical(dim(ratios), dim(ex)) && !any(!is.na(ratios[, j]) & ratios[, j] > 0 & !ex[, j])) {
+      showNotification(paste0("The factor ", colnames(ratios)[j], " needs at least one link ratio: this is its last."),
+                       type = "warning", duration = 6)
+      return()
+    }
     excluded(ex)
   })
   observeEvent(input$include_all, {
