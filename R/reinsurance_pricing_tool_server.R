@@ -686,18 +686,23 @@ xlp_server_pricing <- function(input, output, session, tool) {
   past_years <- reactive({
     b <- tryCatch(bc(), error = function(e) NULL)
     if (is.null(b) || !(b$expected_loss > 0)) return(NULL)
-    list(losses = b$by_year$at_rating_premium[b$by_year$included], expected_loss = b$expected_loss)
+    used <- b$by_year[b$by_year$included, ]
+    # each year weighs as it does in the burning cost: by its on-level premium, or equally
+    weights <- if (identical(b$weights, "premium")) used$onlevel_premium else rep(1, nrow(used))
+    list(losses = used$at_rating_premium, weights = weights,
+         expected_loss = stats::weighted.mean(used$at_rating_premium, weights))
   })
 
   # the expected reinstated cover as a share of the limit, for an expected loss: the past
-  # years' layer losses scaled to that expected loss, each capped at the reinstated cover;
-  # without them, the expected loss over the limit, at most the reinstatements
+  # years' layer losses scaled so that their (weighted) mean is that expected loss, each
+  # capped at the reinstated cover; without them, the expected loss over the limit, at most
+  # the reinstatements
   reinstated_share <- function(expected_loss, lay, years) {
     n <- lay$reinstatements
     if (n == 0) return(0)
     if (is.null(years)) return(min(expected_loss / lay$limit, n))
     scaled <- years$losses * expected_loss / years$expected_loss
-    mean(pmin(scaled, n * lay$limit)) / lay$limit
+    stats::weighted.mean(pmin(scaled, n * lay$limit), years$weights) / lay$limit
   }
 
   # each method's rate, expected loss and technical premium
@@ -758,7 +763,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
                     } else "Upfront"),
       netsimr_stat_tile("Rate on line", if (ok) netsimr_percent(blended$rate_on_line, 2) else netsimr_dash, icon_name = "percent",
                     note = paste("Of the limit of", netsimr_amount(lay$limit))),
-      netsimr_stat_tile("Payback", if (ok) paste(formatC(blended$payback, format = "f", digits = 1), "years") else netsimr_dash,
+      netsimr_stat_tile("Payback", if (ok) xlp_payback_text(blended$payback) else netsimr_dash,
                     icon_name = "rotate"),
       netsimr_stat_tile("Rate", if (ok) netsimr_percent(blended$upfront_premium / rating()$premium, 2) else netsimr_dash,
                     icon_name = "scale-balanced", note = "Upfront premium over subject premium")
@@ -953,6 +958,12 @@ xlp_server_programmes <- function(input, output, session, tool) {
       if (!nzchar(name)) next
       v <- function(field) number(prog_value(field, i))
       p <- list()
+      # a layer or a stop loss needs its limit: its other figures alone are not left out unsaid
+      given <- function(fields) any(vapply(fields, function(f) is.finite(v(f)), logical(1)))
+      validate(need(!given(c("xl_deductible", "xl_reinstatements", "xl_premium")) || (is.finite(v("xl_limit")) && v("xl_limit") > 0),
+                    paste0("Enter the limit of the layer of '", name, "', above 0, or clear its other figures.")),
+               need(!given(c("sl_attachment", "sl_premium")) || (is.finite(v("sl_limit")) && v("sl_limit") > 0),
+                    paste0("Enter the limit of the stop loss of '", name, "', above 0, or clear its other figures.")))
       if (is.finite(v("surplus_retention")) && v("surplus_retention") > 0) {
         validate(need(is.finite(v("surplus_lines")) && v("surplus_lines") > 0,
                       paste0("Enter the lines of the surplus treaty of '", name, "', above 0.")))
@@ -1226,7 +1237,7 @@ xlp_server_report <- function(input, output, session, tool) {
                                         paste("Upfront; and", netsimr_amount(blended$reinstatement_premium), "expected from reinstatements")
                                       } else "Upfront"),
            `Rate on line` = list(value = if (ok) netsimr_percent(blended$rate_on_line, 2) else netsimr_dash,
-                                 note = if (ok) paste("Payback", formatC(blended$payback, format = "f", digits = 1), "years")),
+                                 note = if (ok) paste("Payback", xlp_payback_text(blended$payback))),
            `Expected layer loss` = list(value = if (ok) netsimr_amount(blended$expected_loss) else netsimr_dash,
                                         note = if (!is.null(p)) paste0(round(100 * attr(p, "weight")), "% ", attr(p, "experience"),
                                                                        ", ", round(100 * (1 - attr(p, "weight"))), "% exposure"))),
@@ -1290,7 +1301,7 @@ xlp_server_report <- function(input, output, session, tool) {
       tiles = list(`Expected layer loss` = if (ok) netsimr_amount(blended$expected_loss) else netsimr_dash,
                    `Technical premium` = if (ok) netsimr_amount(blended$upfront_premium) else netsimr_dash,
                    `Rate on line` = if (ok) netsimr_percent(blended$rate_on_line, 2) else netsimr_dash,
-                   Payback = if (ok) paste(formatC(blended$payback, format = "f", digits = 1), "years") else netsimr_dash,
+                   Payback = if (ok) xlp_payback_text(blended$payback) else netsimr_dash,
                    Rate = list(value = if (ok) netsimr_percent(blended$upfront_premium / rt$premium, 2) else netsimr_dash,
                                note = "Upfront premium over subject premium")),
       tables = list(list(table = pricing_table(), title = "Methods")),

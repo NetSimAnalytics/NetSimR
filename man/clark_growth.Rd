@@ -24,8 +24,8 @@ used for the loss ratios when given to the LDF method.}
 \item{method}{\code{"ldf"} (the default) or \code{"cape cod"}.}
 
 \item{truncation}{The age, in development periods, at which the curve is cut
-off and the claims are taken to be fully developed: \code{Inf} (the default)
-for none.}
+off and the claims are taken to be fully developed: at least the triangle's
+number of development periods, or \code{Inf} (the default) for none.}
 
 \item{offset}{The average date of the claims in an origin period, as a share of
 a period from its start: 0.5 (the default) for claims spread evenly over it,

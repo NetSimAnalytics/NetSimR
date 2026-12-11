@@ -263,7 +263,7 @@ identical(p, a)  # TRUE
 parallel::stopCluster(workers)
 ```
 
-Results with a seed depend on `chunk_size`, which by default is chosen from the expected number of claims (about a million claims per chunk). Keep it the same to reproduce a run exactly.
+Results with a seed depend on `chunk_size`, which by default is chosen from the expected number of claims (about a million claims per chunk). Keep it the same to reproduce a run exactly. They also depend on `largest_claims` for a Gamma, Exponential or Normal severity with no layer, cap, slices or truncation: without it each simulation's total is drawn in one step, with it every claim is drawn. The Claims Simulator app keeps the largest claims, so its results are those of `largest_claims = TRUE`.
 
 ## 11. Further options
 

@@ -136,8 +136,8 @@ actual_vs_expected <- function(triangle, ...) {
 #'   used for the loss ratios when given to the LDF method.
 #' @param method \code{"ldf"} (the default) or \code{"cape cod"}.
 #' @param truncation The age, in development periods, at which the curve is cut
-#'   off and the claims are taken to be fully developed: \code{Inf} (the default)
-#'   for none.
+#'   off and the claims are taken to be fully developed: at least the triangle's
+#'   number of development periods, or \code{Inf} (the default) for none.
 #' @param offset The average date of the claims in an origin period, as a share of
 #'   a period from its start: 0.5 (the default) for claims spread evenly over it,
 #'   0 to measure ages from the start.
@@ -174,8 +174,10 @@ clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium 
   n <- ncol(C)
   if (!is.null(premium)) premium <- reserving_per_origin(premium, m, "premium", single = FALSE)
   if (method == "cape cod" && is.null(premium)) stop("The Cape Cod method needs the premium of each origin.", call. = FALSE)
-  if (!is.numeric(truncation) || length(truncation) != 1 || is.na(truncation) || truncation <= n - 1) {
-    stop("truncation must be an age beyond the triangle's last development period (", n - 1, "), or Inf.", call. = FALSE)
+  # (the oldest origin's latest age is n - offset; a truncation before n would take back
+  # some of its claims, a negative reserve)
+  if (!is.numeric(truncation) || length(truncation) != 1 || is.na(truncation) || truncation < n) {
+    stop("truncation must be at least the triangle's last development period (", n, "), or Inf.", call. = FALSE)
   }
   if (!is.numeric(offset) || length(offset) != 1 || !is.finite(offset) || offset < 0 || offset >= 1) {
     stop("offset must be a share of a period, from 0 up to 1.", call. = FALSE)
@@ -422,8 +424,10 @@ inflation_adjusted_chain_ladder <- function(triangle, past = 0, future = if (len
   tail_amount <- cl$full_triangle[, "Ultimate"] - full[, n]
   future_increments <- cbind(full[, 1], full[, -1, drop = FALSE] - full[, -n, drop = FALSE])
   future_increments[!is.na(C)] <- 0
-  # the tail is paid in the period after the last development period
-  future_calendar <- cbind(calendar, seq_len(m) + n)
+  # the tail is paid in the period after the last development period, and no earlier than
+  # the next calendar period (an origin of a rectangle can be fully developed before the
+  # latest diagonal)
+  future_calendar <- cbind(calendar, pmax(seq_len(m) + n, newest + 1))
   future_increments <- cbind(future_increments, tail_amount)
   horizon <- max(future_calendar) - newest
   if (!is.numeric(future) || any(!is.finite(future)) || any(future <= -1) || length(future) < 1) {

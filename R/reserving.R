@@ -61,7 +61,9 @@ reserving_recent_ratios <- function(ratios, latest, periods) {
 # The tail factor of a curve fitted to the development factors of periods from
 # `from` onwards that are above 1: an exponential decay of log(f - 1) with the
 # period, or an inverse power (log(f - 1) linear in the log of the period),
-# extrapolated over the next `periods` periods (100 by default).
+# extrapolated over the next `periods` periods (100 by default). When the last two
+# factors multiply to 1.0001 or less the development has stopped (or reversed), and
+# the tail is 1, as ChainLadder's tailfactor() gives (`stopped` is TRUE).
 reserving_tail_curve <- function(factors, curve = c("exponential", "inverse power"), from = 1, periods = 100) {
   curve <- match.arg(curve)
   if (!is.numeric(periods) || length(periods) != 1 || !is.finite(periods) || periods < 1 || periods != round(periods)) {
@@ -69,6 +71,14 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
   }
   n <- length(factors)
   j <- seq_len(n)
+  last <- utils::tail(factors[is.finite(factors)], 2)
+  if (length(last) == 2 && prod(last) <= 1.0001) {
+    # the curve is still fitted where it can be, for the chart
+    fit <- tryCatch(reserving_tail_curve(factors[-n], curve, from, periods), error = function(e) NULL)
+    return(list(tail = 1, curve = curve, from = from, periods = periods, stopped = TRUE,
+                intercept = fit$intercept, slope = fit$slope, used = if (is.null(fit)) integer(0) else fit$used,
+                fitted = if (is.null(fit)) function(period) rep(1, length(period)) else fit$fitted))
+  }
   use <- j >= from & is.finite(factors) & factors > 1
   if (sum(use) < 2) {
     stop("A tail curve needs at least two development factors above 1 from the period it is fitted from.", call. = FALSE)
@@ -88,7 +98,7 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
     stop("The fitted tail factor is over 2, which would more than double the claims: fit the curve from a later ",
          "period, or enter a tail factor.", call. = FALSE)
   }
-  list(tail = tail, curve = curve, from = from, periods = periods, intercept = a, slope = b, used = which(use),
+  list(tail = tail, curve = curve, from = from, periods = periods, stopped = FALSE, intercept = a, slope = b, used = which(use),
        fitted = function(period) 1 + if (curve == "exponential") exp(a + b * period) else exp(a) * period^b)
 }
 
@@ -119,7 +129,11 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
 #'   \eqn{\sigma} are extrapolated by log-linear regressions to where a curve
 #'   through the factors reaches the tail factor. These choices are those of the
 #'   ChainLadder package's \code{MackChainLadder()}, whose results the function
-#'   reproduces.
+#'   reproduces with an entered tail or none. A fitted tail curve differs in one
+#'   respect: it is extrapolated from the period after the triangle's last, where
+#'   \code{MackChainLadder()} extrapolates from the period after the last factor
+#'   above 1. Both give a tail of 1 when the last two factors multiply to 1.0001
+#'   or less, as the development has stopped.
 #'
 #' @param triangle A numeric matrix of cumulative claims: one row per origin period,
 #'   oldest first, and one column per development period, with \code{NA} for the
@@ -264,6 +278,9 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
     }
     tail_curve <- reserving_tail_curve(factors, tail, tail_from, tail_periods)
     tail_factor <- tail_curve$tail
+    if (tail_curve$stopped) {
+      notes <- c(notes, "The last development factors multiply to 1.0001 or less: the development has stopped, so the curve's tail factor is 1.")
+    }
   } else {
     if (!is.numeric(tail) || length(tail) != 1 || !is.finite(tail) || tail <= 0) {
       stop("tail must be a positive number, \"exponential\" or \"inverse power\".", call. = FALSE)
@@ -726,6 +743,9 @@ print.netsimr_reserve <- function(x, ...) {
 #'
 #'   In the wide form, the values of each origin run from the first development
 #'   period, with \code{NA} (or empty) for the future. Each origin needs one row.
+#'   With incremental values, as in the long form, the past is every cell on or
+#'   before the latest calendar diagonal, and an empty cell of the past is a period
+#'   with no claims (an empty cell at the end of a row is not the future).
 #' @param data A data frame: in the long form with origin, development and value
 #'   columns; in the wide form with a row per origin and a column per development
 #'   period (and the origin in the column named by \code{origin}, or in the row
@@ -862,6 +882,12 @@ reserving_wide_triangle <- function(values, labels, ages, cumulative) {
   values <- values[in_order, , drop = FALSE]
   latest <- latest[in_order]
   labels <- text[in_order]
+  if (!cumulative) {
+    # an empty incremental cell at the end of a row is a period without claims, not the
+    # future: the past runs to the latest calendar diagonal, as in the long form
+    newest <- max(seq_along(latest) + latest)
+    latest <- pmin(d, pmax(latest, newest - seq_along(latest)))
+  }
   past <- col(values) <= latest
   if (cumulative) {
     gaps <- which(past & is.na(values), arr.ind = TRUE)

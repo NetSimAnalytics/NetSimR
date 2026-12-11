@@ -187,10 +187,17 @@ glm_rate_table <- function(model, data, max_values = 100) {
        exact = all(vapply(factors, function(f) isTRUE(attr(f, "exact")), logical(1))))
 }
 
+# The values of a rating factor as text, a number written out in full (100000, never 1e+05),
+# each on its own so that a rating engine can join on them
+glm_level_text <- function(x) {
+  if (!is.numeric(x)) return(as.character(x))
+  vapply(x, function(v) if (is.na(v)) NA_character_ else format(v, scientific = FALSE, digits = 15, trim = TRUE), character(1))
+}
+
 # A rating table as one data frame for a CSV file: the base rate first, then a row per value
 # of each rating factor (its variables' values joined with "; " for an interaction).
 glm_rate_table_long <- function(rates) {
-  base_text <- paste(vapply(names(rates$base), function(v) paste0(v, " = ", format(rates$base[[v]])), character(1)),
+  base_text <- paste(vapply(names(rates$base), function(v) paste0(v, " = ", glm_level_text(rates$base[[v]])), character(1)),
                      collapse = "; ")
   # (with the logit link the odds ratios multiply the base odds, not the base probability)
   logit <- identical(rates$link, "logit")
@@ -200,8 +207,8 @@ glm_rate_table_long <- function(rates) {
   rows <- lapply(names(rates$factors), function(name) {
     f <- rates$factors[[name]]
     vars <- setdiff(names(f), c("effect", "relativity", "base", "rows"))
-    level <- if (length(vars) == 1) as.character(f[[vars]]) else {
-      do.call(paste, c(lapply(vars, function(v) paste0(v, " = ", as.character(f[[v]]))), sep = "; "))
+    level <- if (length(vars) == 1) glm_level_text(f[[vars]]) else {
+      do.call(paste, c(lapply(vars, function(v) paste0(v, " = ", glm_level_text(f[[v]]))), sep = "; "))
     }
     data.frame(rating_factor = name, level = level, effect = f$effect, relativity = f$relativity, base = f$base,
                rows = f$rows, stringsAsFactors = FALSE)

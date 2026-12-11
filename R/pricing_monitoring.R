@@ -133,7 +133,8 @@ indicated_rate_change <- function(losses, premium, years, trend = 0, effective, 
   }
   if (!is.numeric(trend) || length(trend) != 1 || !is.finite(trend) || trend <= -1) stop("trend must be a rate above -1.", call. = FALSE)
   permissible <- 1 - expense_ratio - profit
-  if (!is.finite(permissible) || permissible <= 0) stop("The expenses and the profit must leave a permissible loss ratio above 0.", call. = FALSE)
+  # (with a tolerance: 0.7 + 0.3 leaves 5.6e-17 in floating point, which is 0)
+  if (!is.finite(permissible) || permissible <= 1e-9) stop("The expenses and the profit must leave a permissible loss ratio above 0.", call. = FALSE)
   if (!is.numeric(credibility) || length(credibility) != 1 || credibility < 0 || credibility > 1) {
     stop("credibility must be from 0 to 1.", call. = FALSE)
   }

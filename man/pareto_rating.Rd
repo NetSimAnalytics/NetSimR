@@ -23,7 +23,8 @@ pareto_rating(
 \arguments{
 \item{losses}{A data frame of the large losses with the columns \code{year} and
 \code{amount} (in the money of their year); other columns, such as a claim
-number, are kept.}
+number, are kept (one named \code{index}, \code{indexed} or \code{layer},
+like a column the function adds, with \code{_input} added to its name).}
 
 \item{premium}{The subject premium of each year: a data frame with the columns
 \code{year} and \code{premium}, or numbers named by year. Its years are those of

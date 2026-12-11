@@ -316,12 +316,48 @@ summarise_simulation <- function(settings, results) {
 
   # ---------- layer metrics ----------
   layer <- NULL
-  if (role == "ceded") {
-    eel_limit <- s$reinsurance_structure_eel_limit_amount
-    al_limit <- s$reinsurance_structure_al_limit_amount
-    reinstatements_limited <- identical(eel, "Limited Layer") && isTRUE(s$reinsuranceStructureLimitedReinstatements) &&
-      is_number(s$reinsuranceStructureReinstatementLimit)
+  eel_limit <- s$reinsurance_structure_eel_limit_amount
+  al_limit <- s$reinsurance_structure_al_limit_amount
+  reinstatements_limited <- identical(eel, "Limited Layer") && isTRUE(s$reinsuranceStructureLimitedReinstatements) &&
+    is_number(s$reinsuranceStructureReinstatementLimit)
 
+  #reinstatement figures need the limit and the column that simulate_function adds for it;
+  #they are the each-and-every-loss layer's, whatever the aggregate structure
+  reinstatements_avg <- NA_real_
+  reinstatements_all_used_prob <- NA_real_
+  reinstatement_limit <- NA_real_
+  if (reinstatements_limited && !is.null(reinstatements_used)) {
+    reinstatement_limit <- s$reinsuranceStructureReinstatementLimit
+    reinstatements_avg <- mean(reinstatements_used)
+    #every reinstatement is used once the recoveries reach reinstatements * limit (with none,
+    #there is nothing to use up: the chance the layers are exhausted says it instead)
+    if (reinstatement_limit > 0) reinstatements_all_used_prob <- mean(reinstatements_used >= reinstatement_limit * (1 - 1e-9))
+  }
+
+  #with an upfront premium, the reinstatements used are priced (simulate_function adds the
+  #column); the figures a layer's price is quoted on
+  premium <- s$reinsurance_structure_eel_premium
+  priced <- reinstatements_limited && !is.null(reinstatement_premiums) && is_number(premium)
+  upfront_premium <- if (priced) premium else NA_real_
+  expected_reinstatement_premium <- if (priced) mean(reinstatement_premiums) else NA_real_
+  expected_total_premium <- upfront_premium + expected_reinstatement_premium
+
+  if (role != "ceded" && reinstatements_limited && !is.null(reinstatements_used)) {
+    #with an exclusion as well the totals are not the layer's losses: only the each-and-every-
+    #loss layer's reinstatements and premium are its figures
+    layer <- list(
+      partial = TRUE, hit_prob = NA_real_, avg_loss_when_hit = NA_real_, expected_loss = NA_real_, loss_on_line = NA_real_,
+      line_limit = NA_real_, line_limit_name = NA_character_, capacity = NA_real_, exhaust_prob = NA_real_,
+      reinstatements_avg = reinstatements_avg, reinstatements_all_used_prob = reinstatements_all_used_prob,
+      reinstatement_limit = reinstatement_limit, upfront_premium = upfront_premium,
+      rate_on_line = if (priced && is_number(eel_limit) && eel_limit > 0) premium / eel_limit else NA_real_,
+      reinstatement_rates = if (priced) s$reinsurance_structure_eel_reinstatement_rates else NULL,
+      expected_reinstatement_premium = expected_reinstatement_premium, expected_total_premium = expected_total_premium,
+      expected_loss_ratio = NA_real_
+    )
+  }
+
+  if (role == "ceded") {
     #the most the layers can pay in one period: the reinstatement capacity and the aggregate
     #limit; the aggregate deductible comes off the recoveries before either caps them
     capacity <- Inf
@@ -348,26 +384,8 @@ summarise_simulation <- function(settings, results) {
       exhaust_prob <- mean(totals >= capacity * (1 - 1e-9))
     }
 
-    #reinstatement figures need the limit and the column that simulate_function adds for it
-    reinstatements_avg <- NA_real_
-    reinstatements_all_used_prob <- NA_real_
-    reinstatement_limit <- NA_real_
-    if (reinstatements_limited && !is.null(reinstatements_used)) {
-      reinstatement_limit <- s$reinsuranceStructureReinstatementLimit
-      reinstatements_avg <- mean(reinstatements_used)
-      #every reinstatement is used once the recoveries reach reinstatements * limit
-      reinstatements_all_used_prob <- mean(reinstatements_used >= reinstatement_limit * (1 - 1e-9))
-    }
-
-    #with an upfront premium, the reinstatements used are priced (simulate_function adds the
-    #column); the figures a layer's price is quoted on
-    premium <- s$reinsurance_structure_eel_premium
-    priced <- reinstatements_limited && !is.null(reinstatement_premiums) && is_number(premium)
-    upfront_premium <- if (priced) premium else NA_real_
-    expected_reinstatement_premium <- if (priced) mean(reinstatement_premiums) else NA_real_
-    expected_total_premium <- upfront_premium + expected_reinstatement_premium
-
     layer <- list(
+      partial = FALSE,
       hit_prob = mean(hit),
       avg_loss_when_hit = if (any(hit)) mean(totals[hit]) else NA_real_,
       expected_loss = totals_mean,

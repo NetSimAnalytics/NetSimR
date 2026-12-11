@@ -171,9 +171,12 @@ test_that("the pricing blends the rates and gives the technical premium", {
     exposure_rate <- property_exposure_rating(xl_property_profile, 1e6, 4e6, "Y3", 0.55)$rate
     expect_equal(p$rate[p$method == "Blended"], 0.5 * bc_rate + 0.5 * exposure_rate)
     blended_loss <- (0.5 * bc_rate + 0.5 * exposure_rate) * 6e7
-    #the reinstated cover from the burning cost's years at the rating premium, scaled to the expected loss
-    years <- xlp_example_burning_cost()
-    used <- mean(pmin(years$by_year$at_rating_premium * blended_loss / years$expected_loss, 4e6)) / 4e6
+    #the reinstated cover from the burning cost's years at the rating premium, scaled to the expected loss,
+    #each year weighted by its on-level premium as the burning cost weighs it
+    years <- xlp_example_burning_cost()$by_year
+    w <- years$onlevel_premium
+    used <- stats::weighted.mean(pmin(years$at_rating_premium * blended_loss / stats::weighted.mean(years$at_rating_premium, w),
+                                      4e6), w) / 4e6
     tp <- technical_premium(blended_loss, 4e6, loading = 0.25, reinstatements = 1, reinstatement_rate = 1, used = used)
     expect_equal(p$upfront_premium[p$method == "Blended"], tp$upfront_premium)
     expect_lt(used, blended_loss / 4e6)
@@ -316,4 +319,31 @@ test_that("a change of the years keeps the values typed for the years still show
     other <- match(2023, years())
     expect_equal(year_values()$premium[other], NetSimR::xl_premium$premium[NetSimR::xl_premium$year == 2023])
   })
+})
+
+test_that("the reinstated share scales the past years to the method's expected loss, weighted as the burning cost", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    do.call(session$setInputs, stats::setNames(list(5e6), year_id("premium", 1)))
+    b <- bc()
+    years <- past_years()
+    expect_equal(stats::weighted.mean(years$losses, years$weights), b$expected_loss)
+    # scaled to the expected loss, the uncapped years average it
+    big <- list(reinstatements = 1e6, limit = layer()$limit)
+    expect_equal(reinstated_share(b$expected_loss, big, years) * big$limit, b$expected_loss)
+  })
+})
+
+test_that("a programme's layer or stop loss figures without a limit are refused, and no payback is shown as none", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(prog_sl_premium_4 = 1e6)
+    expect_error(programme_list(), "limit of the stop loss of 'Quota share 20% and the layer'")
+    session$setInputs(prog_sl_premium_4 = NA)
+    expect_true("Quota share 20% and the layer" %in% names(programme_list()))
+  })
+  expect_identical(xlp_payback_text(Inf), "none (no expected loss)")
+  expect_identical(xlp_payback_text(12.345), "12.3 years")
 })

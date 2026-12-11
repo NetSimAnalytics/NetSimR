@@ -699,11 +699,14 @@ sim_report_layer_metrics <- function(r) {
   layer_section <- NULL
   if (!is.null(summary$layer)) {
     layer <- summary$layer
-    metric_rows <- list(
+    #with an aggregate exclusion as well, the totals are not the layer's: only its reinstatements
+    #and premium are shown
+    partial <- isTRUE(layer$partial)
+    metric_rows <- if (!partial) list(
       c("Chance the layers are hit", fmt_prob(layer$hit_prob), "Share of simulations with any ceded loss"),
       c("Average loss when hit", fmt_amount(layer$avg_loss_when_hit), "Mean ceded loss over the simulations that hit the layers"),
       c("Expected loss", fmt_amount(layer$expected_loss), "Mean ceded loss over all simulations")
-    )
+    ) else list()
     #loss on line uses the aggregate limit when there is one, otherwise the each-and-every-loss limit
     if (!is.na(layer$loss_on_line)) {
       metric_rows <- c(metric_rows, list(
@@ -711,7 +714,9 @@ sim_report_layer_metrics <- function(r) {
       ))
     }
     #the most the layers can pay in one period
-    if (is.finite(layer$capacity)) {
+    if (partial) {
+      NULL
+    } else if (is.finite(layer$capacity)) {
       metric_rows <- c(metric_rows, list(
         c("Aggregate capacity", fmt_setting(layer$capacity), "Most the layers can pay in one period"),
         c("Chance the layers are exhausted", fmt_prob(layer$exhaust_prob), "Share of simulations that use the full capacity")
@@ -724,8 +729,12 @@ sim_report_layer_metrics <- function(r) {
     if (!is.na(layer$reinstatement_limit)) {
       metric_rows <- c(metric_rows, list(
         c("Average reinstatements used", fmt_num(layer$reinstatements_avg, 2), paste("Out of", fmt_int(layer$reinstatement_limit), "available")),
-        c("Chance all reinstatements are used", fmt_prob(layer$reinstatements_all_used_prob), "Share of simulations that use every reinstatement")
+        #(with no reinstatements there are none to use up)
+        if (layer$reinstatement_limit > 0) {
+          c("Chance all reinstatements are used", fmt_prob(layer$reinstatements_all_used_prob), "Share of simulations that use every reinstatement")
+        }
       ))
+      metric_rows <- metric_rows[!vapply(metric_rows, is.null, logical(1))]
     }
     #with an upfront premium, the reinstatements used are priced
     if (isTRUE(is.finite(layer$upfront_premium))) {
@@ -748,7 +757,11 @@ sim_report_layer_metrics <- function(r) {
     names(metrics) <- c("Metric", "Value", "What it means")
     layer_section <- report_section(
       "layer-metrics", "Layer metrics",
-      tags$p(class = "section-intro", "Figures a reinsurance price is usually built on, for the layers described under Model settings."),
+      tags$p(class = "section-intro", if (partial) {
+        paste("The reinstatements and premium of the each-and-every-loss layer described under Model settings. The",
+              "aggregate structure excludes losses as well, so the totals are not the layer's losses, and its other",
+              "figures are left out.")
+      } else "Figures a reinsurance price is usually built on, for the layers described under Model settings."),
       div(class = "table-card", report_table(metrics, numeric_cols = 2, explain_cols = 3))
     )
   }
@@ -804,12 +817,24 @@ sim_report_statistics <- function(r) {
   if (!is.null(largest)) {
     tail_table$`Largest claim (OEP)` <- vapply(quantile_of_vec(largest, percentiles$prob), fmt_amount, character(1))
   }
-  tail_note <- if (summary$percentiles_dropped) {
-    tags$p(class = "table-note", paste0(
-      "Return periods beyond ", fmt_return_period(max(percentiles$prob)),
-      " are left out: fewer than 10 simulations would lie beyond them. More simulations extend the table."
-    ))
-  }
+  none <- function(structure) r$is_blank(structure) || identical(structure, "No Reinsurance Structure")
+  tail_note <- tagList(
+    if (summary$percentiles_dropped) {
+      tags$p(class = "table-note", paste0(
+        "Return periods beyond ", fmt_return_period(max(percentiles$prob)),
+        " are left out: fewer than 10 simulations would lie beyond them. More simulations extend the table."
+      ))
+    },
+    #the largest claim is not on the basis of the totals once a structure acts on the period's total
+    if (!is.null(largest) && (!none(r$al) || (identical(r$eel, "Limited Layer") && isTRUE(r$s$reinsuranceStructureLimitedReinstatements)))) {
+      tags$p(class = "table-note", paste(
+        "The largest claim (OEP) is after the each-and-every-loss structure",
+        if (none(r$eel)) "(there is none, so it is the gross claim)",
+        "and before the reinstatement limit and the aggregate structure, which act on the period's total: it is not",
+        "on the basis of VaR and TVaR, and can exceed them."
+      ))
+    }
+  )
 
   #accuracy: standard error of the mean with a normal-approximation range, and a
   #distribution-free 95% range for VaR 99.5% from the order statistics around it

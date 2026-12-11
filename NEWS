@@ -104,6 +104,37 @@ Changes in Version 0.4.1
     ratio of a factor, whose loss took the table away.
   o The selected option of a group of buttons is readable in every tool and
     theme, and the menu on a phone closes once a tab is chosen.
+  o A fitted tail curve is 1 when the last two development factors multiply to
+    1.0001 or less, as MackChainLadder() gives: the development has stopped,
+    and the curve fitted to earlier factors put a tail above 1 on it.
+    clark_growth() refuses a truncation before the last development period,
+    which gave the oldest origin a negative reserve, and
+    inflation_adjusted_chain_ladder() inflates the tail of an origin of a
+    rectangle that was fully developed before the latest diagonal.
+  o In a wide table of incremental values, an empty cell on the latest
+    diagonal is a period without claims, as in the long form; the origin lost a
+    development period and was developed again by one more factor.
+  o The reserving tool's report and Excel workbook say that the one-year view
+    is of the plain chain ladder, whatever the Development tab's choices, and
+    the report lists the choices behind the other methods, the bootstrap and
+    the IFRS 17 figures.
+  o burning_cost() and pareto_rating() keep a column of the losses named
+    layer, index or indexed, as layer_input and so on, instead of overwriting
+    it. The reinsurance tool's reinstatement premium weighs the past years as
+    the burning cost does, refuses a programme's layer or stop loss figures
+    without a limit, which it left out, and shows no payback, not "Inf years",
+    for a layer with no expected loss.
+  o The GLM tool's rate table writes number levels in full (100000, not
+    1e+05), its rating factors give a TRUE/FALSE predictor a base row, and
+    indicated_rate_change() refuses expenses and profit that add up to 100% in
+    floating point, where it gave a change of about 1e16. The Pareto fitted
+    above a threshold counts one parameter in its AIC, as its xm is fixed.
+  o The simulation report gives the reinstatements and premium of a limited
+    layer when an aggregate exclusion is added, leaves out the chance that all
+    reinstatements are used when there are none, and says when the largest
+    claim (OEP) is not on the basis of the totals beside it. The help of
+    simulate_claims() and its vignette say that largest_claims = TRUE, as the
+    Claims Simulator app uses, changes the seeded results of some severities.
 
 Changes in Version 0.4.0
 
