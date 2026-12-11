@@ -24,6 +24,10 @@ Changes in Version 0.4.1
     portfolio tool asks for another name, refuses an uploaded total column and
     no longer picks one as a line, so its own simulated losses can be uploaded
     again.
+  o The tools on the website read and write Excel files. They used to lack
+    readxl and writexl, so an Excel upload failed and the Excel downloads
+    were missing; writexl now comes with each tool, and readxl is installed
+    when a visitor first uploads an Excel file.
 
 Changes in Version 0.4.0
 
