@@ -28,6 +28,21 @@ test_that("Excel workbooks are read like text files, and written one sheet per t
   expect_identical(readxl::read_excel(out)$x, "a")
 })
 
+test_that("a missing suggested package is installed first when the session says how", {
+  absent <- "netsimrNoSuchPackage"
+  asked <- character(0)
+  old <- options(netsimr.install_package = NULL)
+  on.exit(options(old), add = TRUE)
+  expect_false(netsimr_use_package(absent))
+  options(netsimr.install_package = function(package) asked <<- c(asked, package))
+  expect_false(netsimr_use_package(absent))
+  expect_identical(asked, absent)
+  # an installer that fails is not an error: the package is still missing
+  options(netsimr.install_package = function(package) stop("offline"))
+  expect_false(netsimr_use_package(absent))
+  expect_true(netsimr_use_package("stats"))
+})
+
 test_that("the GLM tool's example fits at one click, and its report and rate workbook download", {
   skip_server_on_cran()
   testServer(GLMFittingToolServer, {

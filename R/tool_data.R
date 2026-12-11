@@ -38,14 +38,27 @@ netsimr_numeric_columns <- function(df, dec = ".") {
   names(df)[is_numeric]
 }
 
+# Whether a suggested package can be used. When it is not installed and the R session
+# has a way to install packages in option netsimr.install_package (a function of the
+# package's name), it is installed first: the website's tools, which run in webR, set it
+# so that readxl is downloaded only when a visitor first uploads an Excel file.
+netsimr_use_package <- function(package) {
+  if (requireNamespace(package, quietly = TRUE)) return(TRUE)
+  install <- getOption("netsimr.install_package")
+  if (!is.function(install)) return(FALSE)
+  try(install(package), silent = TRUE)
+  requireNamespace(package, quietly = TRUE)
+}
+
 # The first sheet of an Excel workbook (.xlsx or .xls) as a data frame, with readxl, a
 # suggested package: its column names as in the file (blanks get a V name, duplicates are
 # made unique, as for a text file), dates as dates and empty cells as NA. Without
 # readxl, the message says how to read the file.
 netsimr_read_excel <- function(path, header = TRUE) {
-  if (!requireNamespace("readxl", quietly = TRUE)) {
-    stop("an Excel file needs the readxl package: install.packages(\"readxl\"), or save the sheet as a CSV file",
-         call. = FALSE)
+  if (!netsimr_use_package("readxl")) {
+    stop(if (netsimr_in_browser()) "an Excel file could not be read here: save the sheet as a CSV file" else
+      "an Excel file needs the readxl package: install.packages(\"readxl\"), or save the sheet as a CSV file",
+      call. = FALSE)
   }
   df <- as.data.frame(readxl::read_excel(path, sheet = 1, col_names = isTRUE(header), .name_repair = "minimal"),
                       stringsAsFactors = FALSE)

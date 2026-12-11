@@ -147,10 +147,14 @@ for (tool in names(tools)) {
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   # the tool is looked up by name, so that shinylive does not take NetSimR for a package
   # to install from webR's repository, which has an old version
+  # writexl (small, no dependencies) comes with the app, for the Excel downloads, whose
+  # buttons are drawn when the page is built; readxl, which needs tibble and its
+  # dependencies, only when a tool first reads an Excel file (netsimr_use_package())
   writeLines(c(
     "# written by pkgdown/shinylive-apps.R",
     "library(shiny)",
-    sprintf("webr::install(\"NetSimR\", repos = c(\"%s\", \"https://repo.r-wasm.org\"))", repo),
+    sprintf("webr::install(c(\"NetSimR\", \"writexl\"), repos = c(\"%s\", \"https://repo.r-wasm.org\"))", repo),
+    "options(netsimr.install_package = function(package) webr::install(package, repos = \"https://repo.r-wasm.org\"))",
     sprintf("getExportedValue(\"NetSimR\", \"%s\")()", tools[[tool]])
   ), file.path(dir, "app.R"))
   # the packages are downloaded when an app starts, not bundled with it: NetSimR is not on
