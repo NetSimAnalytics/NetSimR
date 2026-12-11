@@ -36,6 +36,10 @@ Following Quarg and Mack (2004), the chain ladder factor of each triangle
   residuals on the ratio residuals. The \eqn{\sigma} of a development period with
   a single link ratio or ratio is extrapolated log-linearly, as in the ChainLadder
   package's \code{MunichChainLadder()}, whose results the function reproduces.
+  A development period whose ratios do not vary (\eqn{\hat\rho_j = 0}), such as
+  one where every origin is settled and paid equals incurred, has no correction
+  and no residuals in \eqn{\lambda}; there \code{MunichChainLadder()} gives
+  infinite or missing ultimates.
 }
 \examples{
 munich_chain_ladder(quarg_mack_paid, quarg_mack_incurred)

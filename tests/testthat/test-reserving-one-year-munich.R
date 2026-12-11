@@ -46,6 +46,21 @@ test_that("the Munich chain ladder of Quarg and Mack's triangles is that of Chai
   expect_equal(mcl$by_origin$chain_ladder_paid, chain_ladder(quarg_mack_paid)$by_origin$ultimate)
 })
 
+test_that("the Munich chain ladder makes no correction where every origin is settled", {
+  incurred <- matrix(as.numeric(unclass(raa_triangle)), 10, dimnames = dimnames(raa_triangle))
+  share <- c(0.45, 0.6, 0.72, 0.82, 0.9, 0.96, 1, 1, 1, 1)
+  set.seed(5)
+  paid <- incurred * matrix(pmin(1, rep(share, each = 10) * stats::runif(100, 0.95, 1.05)), 10)
+  paid[, 7:10] <- incurred[, 7:10]
+  paid <- t(apply(paid, 1, function(r) { k <- !is.na(r); r[k] <- cummax(r[k]); r }))
+  m <- munich_chain_ladder(paid, incurred)
+  expect_true(all(is.finite(m$lambda)))
+  expect_true(all(is.finite(m$by_origin$ultimate_paid)))
+  # the origins in the settled periods (7 and after) develop by the chain ladder's factors alone
+  settled <- 1:4
+  expect_equal(m$by_origin$ultimate_paid[settled], m$by_origin$chain_ladder_paid[settled])
+})
+
 test_that("the Munich chain ladder needs matching positive triangles", {
   expect_error(munich_chain_ladder(quarg_mack_paid, quarg_mack_incurred[-7, ]), "same cells")
   negative <- quarg_mack_paid

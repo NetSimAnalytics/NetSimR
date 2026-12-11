@@ -83,6 +83,10 @@ merz_wuthrich <- function(triangle, sigma = c("log-linear", "Mack")) {
 #'   residuals on the ratio residuals. The \eqn{\sigma} of a development period with
 #'   a single link ratio or ratio is extrapolated log-linearly, as in the ChainLadder
 #'   package's \code{MunichChainLadder()}, whose results the function reproduces.
+#'   A development period whose ratios do not vary (\eqn{\hat\rho_j = 0}), such as
+#'   one where every origin is settled and paid equals incurred, has no correction
+#'   and no residuals in \eqn{\lambda}; there \code{MunichChainLadder()} gives
+#'   infinite or missing ultimates.
 #' @param paid,incurred Triangles of cumulative paid and incurred claims, as for
 #'   \code{\link{chain_ladder}}, with values in the same cells.
 #' @param sigma How the chain ladders' \eqn{\sigma} is found for a period with a
@@ -149,9 +153,17 @@ munich_chain_ladder <- function(paid, incurred, sigma = c("log-linear", "Mack"))
     j <- pairs[, 2]
     (numerator[pairs] / denominator[pairs] - model$q[j]) / model$rho[j] * sqrt(denominator[pairs])
   }
-  slope <- function(y, x) sum(x * y) / sum(x^2)
+  # (a development period whose ratios or link ratios do not vary, such as one where every
+  # origin's claims are settled and paid equals incurred, has no residuals to pair: 0 / 0)
+  slope <- function(y, x) {
+    use <- is.finite(x) & is.finite(y)
+    if (!any(use) || sum(x[use]^2) == 0) return(0)
+    sum(x[use] * y[use]) / sum(x[use]^2)
+  }
   lambda_paid <- slope(residual_link(cl_paid, P), residual_ratio(q_paid, I, P))
   lambda_incurred <- slope(residual_link(cl_incurred, I), residual_ratio(q_incurred, P, I))
+  # the correction of a development period, none where its ratios do not vary
+  correction <- function(lambda, s, rho, x, q) if (is.finite(rho) && rho > 0) lambda * s / rho * (x - q) else 0
   # project both triangles together, period by period
   full_P <- P
   full_I <- I
@@ -164,8 +176,8 @@ munich_chain_ladder <- function(paid, incurred, sigma = c("log-linear", "Mack"))
     if (length(rows) == 0) next
     p <- full_P[rows, j]
     r <- full_I[rows, j]
-    full_P[rows, j + 1] <- p * (fP[j] + lambda_paid * sP[j] / q_paid$rho[j] * (r / p - q_paid$q[j]))
-    full_I[rows, j + 1] <- r * (fI[j] + lambda_incurred * sI[j] / q_incurred$rho[j] * (p / r - q_incurred$q[j]))
+    full_P[rows, j + 1] <- p * (fP[j] + correction(lambda_paid, sP[j], q_paid$rho[j], r / p, q_paid$q[j]))
+    full_I[rows, j + 1] <- r * (fI[j] + correction(lambda_incurred, sI[j], q_incurred$rho[j], p / r, q_incurred$q[j]))
   }
   latest_paid <- P[cbind(seq_len(m), latest)]
   latest_incurred <- I[cbind(seq_len(m), latest)]

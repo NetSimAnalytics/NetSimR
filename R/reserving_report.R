@@ -118,7 +118,8 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
     for (s in shares) boot_df[[paste0(sub("^p", "", s), "%")]] <- amount(c(o[[s]], boot$total[[s]]))
     tagList(
       netsimr_report_table(boot_df, title = "Bootstrap",
-                           note = paste0(boot$method, ", ", format(length(boot$total_reserves), big.mark = ",", scientific = FALSE), " simulations.")),
+                           note = paste0(boot$method, ", ", format(length(boot$total_reserves), big.mark = ",", scientific = FALSE), " simulations, ",
+                                         if (isTRUE(boot$tail != 1)) paste("tail factor", netsimr_fmt(boot$tail, 4)) else "no tail", ".")),
       netsimr_report_chart(function(dark) rsv_bootstrap_chart(boot$total_reserves, boot$total[["ibnr"]],
                                                               c(`75th percentile` = boot$total[["p75"]],
                                                                 `99.5th percentile` = boot$total[["p99.5"]]), dark),
@@ -183,8 +184,9 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
     list(id = "ifrs17", title = "IFRS 17 and Solvency II", content = tagList(
       netsimr_report_tiles(c(
         list(`Best estimate` = list(value = amount(dt[["discounted"]]),
-                                    note = paste0("Discounted from ", amount(dt[["reserve"]]), "; mean term ",
-                                                  netsimr_fmt(dt[["mean_term"]], 3), " years"))),
+                                    note = paste0("Discounted from ", amount(dt[["reserve"]]),
+                                                  if (identical(d$basis, "chain ladder")) ", the chain ladder's IBNR",
+                                                  "; mean term ", netsimr_fmt(dt[["mean_term"]], 3), " years"))),
         if (!is.null(ra)) list(`Risk adjustment` = list(value = amount(ra$risk_adjustment),
                                                          note = paste0(ra$method, if (is.finite(ra$confidence_level))
                                                            paste0("; confidence level ", pct(ra$confidence_level)))),
@@ -198,7 +200,9 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
             frame(Origin = db$origin, Reserve = amount(db$reserve), Discounted = amount(db$discounted), Discount = amount(db$discount)),
             list("Total", amount(dt[["reserve"]]), amount(dt[["discounted"]]), amount(dt[["discount"]]))),
             title = "Discounted reserves",
-            note = paste0("Spot rates ", paste(formatC(100 * d$yield_curve, format = "f", digits = 2), collapse = ", "),
+            note = paste0(if (identical(d$basis, "chain ladder")) {
+                            "The chain ladder's IBNR (not every origin has a selected ultimate), "
+                          } else "The selected IBNR, ", "paid as the chain ladder pays it. Spot rates ", paste(formatC(100 * d$yield_curve, format = "f", digits = 2), collapse = ", "),
                           "% for 1, 2, 3, ... years; payments ", c("0" = "at the start", "0.5" = "mid-period", "1" = "at the end")[[
                             as.character(d$timing)]], " of each period of ", format(d$period), " years.")),
           netsimr_report_chart(function(dark) {

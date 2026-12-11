@@ -44,6 +44,32 @@ clark_triangle <- function(m = 12, omega = 1.5, theta = 2.5, ultimate = 10000, p
   C
 }
 
+test_that("actual vs expected leaves out only the latest diagonal of a rectangle, and takes left-out ratios", {
+  old <- rbind(`1978` = c(4800, 9500, 12100, 13900, 15100, 15800, 16100, 16300, 16500, 16600),
+               `1979` = c(3900, 8700, 11600, 13800, 14600, 15600, 16000, 16450, 16520, 16700),
+               `1980` = c(5100, 10900, 13800, 15600, 16900, 17500, 17900, 18000, 18150, 18240))
+  raa <- unclass(raa_triangle)
+  colnames(old) <- colnames(raa)
+  rectangle <- rbind(old, raa)
+  a <- actual_vs_expected(rectangle)
+  expect_equal(length(a$chain_ladder$factors), 9)
+  expect_true(all(is.na(a$by_origin$actual[1:3])))
+  # 1981 moved from period 9 to 10 in the latest period
+  earlier <- rectangle
+  earlier[cbind(4:13, 10:1)] <- NA
+  f <- chain_ladder(earlier[-13, ])$factors
+  expect_equal(a$by_origin$expected[4], unname(rectangle[4, 9] * (f[9] - 1)))
+  # left-out link ratios of the triangle carry over to the earlier one
+  exclude <- matrix(FALSE, 10, 9)
+  exclude[2, 1] <- TRUE
+  earlier_exclude <- exclude[-10, , drop = FALSE]
+  previous <- unclass(raa_triangle)
+  previous[cbind(1:10, 10:1)] <- NA
+  expected <- chain_ladder(previous[-10, -10], exclude = earlier_exclude[, 1:8])
+  expect_equal(actual_vs_expected(raa_triangle, exclude = exclude)$chain_ladder$factors, expected$factors)
+  expect_error(actual_vs_expected(raa_triangle, exclude = matrix(FALSE, 2, 2)), "logical matrix")
+})
+
 test_that("Clark's LDF method fits its growth curve by maximum likelihood", {
   C <- clark_triangle()
   fit <- clark_growth(C)

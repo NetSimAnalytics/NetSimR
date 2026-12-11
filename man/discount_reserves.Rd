@@ -7,10 +7,11 @@
 discount_reserves(
   x,
   yield_curve = 0,
+  ...,
   period = 1,
   timing = 0.5,
   tail_periods = 1,
-  ...
+  reserves = NULL
 )
 }
 \arguments{
@@ -19,6 +20,9 @@ discount_reserves(
 \item{yield_curve}{The annual spot rates, as shares (0.03 for 3\%), for terms of 1,
 2, 3, ... years, or one rate for all terms.}
 
+\item{...}{Arguments of \code{\link{chain_ladder}} when \code{x} is a triangle,
+such as \code{tail}; they must be named.}
+
 \item{period}{The length of a development period in years: 1 (the default) for an
 annual triangle, 0.25 for a quarterly one.}
 
@@ -26,9 +30,11 @@ annual triangle, 0.25 for a quarterly one.}
 (the default) for the middle, 0 for its start, 1 for its end.}
 
 \item{tail_periods}{The number of periods over which the claims of a tail factor are
-paid.}
+paid. (To extrapolate a tail curve over another number of periods than
+\code{chain_ladder()}'s default, give \code{x} as a \code{chain_ladder()} result.)}
 
-\item{...}{Arguments of \code{\link{chain_ladder}} when \code{x} is a triangle.}
+\item{reserves}{Each origin's reserve, in the order of the triangle's origins, or
+\code{NULL} (the default) for the chain ladder's IBNR.}
 }
 \value{
 An object of class \code{netsimr_discounted}, a list with:
@@ -53,6 +59,12 @@ Each origin's projected payments of each future development period fall
   and discounted with the spot rate of that term, \eqn{(1 + r)^{-\textrm{term}}}. The
   claims of a tail factor beyond the triangle are paid evenly over the
   \code{tail_periods} periods after its last development period.
+
+  By default each origin's reserve is the chain ladder's IBNR. Other reserves, such
+  as the ultimates selected by Bornhuetter-Ferguson or Cape Cod less the latest
+  claims, can be given in \code{reserves}: each is paid in the same proportions as
+  the chain ladder pays that origin (an origin the chain ladder has nothing left to
+  pay pays its reserve in the next period).
 
   The spot rates of the yield curve are given for terms of 1, 2, 3, ... years; a
   term between two is interpolated linearly, one before the first takes the first

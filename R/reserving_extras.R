@@ -9,8 +9,8 @@
 #'   much each origin develops in that period, which is compared with what was
 #'   reported.
 #'
-#' @details The triangle without its latest diagonal (each origin's latest value
-#'   left out) gives development factors \eqn{f_k} and Mack's \eqn{\sigma_k} and
+#' @details The triangle without its latest calendar diagonal gives development
+#'   factors \eqn{f_k} and Mack's \eqn{\sigma_k} and
 #'   factor standard errors. An origin with \eqn{C} claims at its previous age
 #'   \eqn{k} was expected to develop by \eqn{C (f_k - 1)}, with a standard error
 #'   \eqn{\sqrt{C^{2 - \alpha} \sigma_k^2 + C^2 se(f_k)^2}} (process and parameter
@@ -18,12 +18,16 @@
 #'   difference (actual less expected, over its standard error) shows which origins
 #'   moved more than the method allows for: beyond about 2 in either direction is
 #'   worth a look. The total's standard error adds that the origins at the same age
-#'   share a factor. An origin that has a single value, or whose previous age has no
-#'   development factor in the earlier triangle (the oldest origin, at the end of the
-#'   triangle), has no expected development and is left out of the total.
+#'   share a factor. An origin that has a single value, whose latest value is not on
+#'   the latest diagonal (an old origin already fully developed, in a triangle with
+#'   more origins than development periods), or whose previous age has no development
+#'   factor in the earlier triangle, has no expected development and is left out of
+#'   the total.
 #' @param triangle A triangle of cumulative claims, as for \code{\link{chain_ladder}}.
 #' @param ... Arguments passed to \code{chain_ladder()} for the earlier triangle,
-#'   such as \code{average} or \code{periods}.
+#'   such as \code{average} or \code{periods}. An \code{exclude} matrix is given for
+#'   the link ratios of \code{triangle}, as for \code{chain_ladder(triangle)}: the
+#'   ratios of the earlier triangle are taken from it.
 #' @return An object of class \code{netsimr_reserve}: a list with \code{by_origin}, a
 #'   data frame with each origin's claims at its previous age, the expected and the
 #'   actual development, their difference, the ratio of actual to expected, the
@@ -42,12 +46,25 @@ actual_vs_expected <- function(triangle, ...) {
   C <- checked$triangle
   latest <- checked$latest
   m <- nrow(C)
+  # the cells of the latest calendar diagonal, which in a triangle with more origins than
+  # development periods are not every origin's latest value
+  diagonal <- seq_len(m) + latest - 1
+  moved <- diagonal == max(diagonal)
   previous <- C
-  previous[cbind(seq_len(m), latest)] <- NA
-  has_previous <- latest >= 2
+  previous[cbind(which(moved), latest[moved])] <- NA
+  has_previous <- moved & latest >= 2
   if (sum(has_previous) < 2) stop("The triangle needs at least two origins with two or more values.", call. = FALSE)
-  earlier <- reserving_trim_triangle(previous[has_previous, , drop = FALSE])
-  cl <- chain_ladder(earlier, ...)
+  rows <- rowSums(!is.na(previous)) > 0
+  earlier <- reserving_trim_triangle(previous[rows, , drop = FALSE])
+  arguments <- list(...)
+  if (!is.null(arguments[["exclude"]])) {
+    exclude <- arguments[["exclude"]]
+    if (!is.matrix(exclude) || !identical(dim(exclude), c(m, ncol(C) - 1L))) {
+      stop("exclude must be a logical matrix with a row per origin and a column per development factor.", call. = FALSE)
+    }
+    arguments[["exclude"]] <- exclude[rows, seq_len(ncol(earlier) - 1), drop = FALSE]
+  }
+  cl <- do.call(chain_ladder, c(list(earlier), arguments))
   age <- latest - 1
   value_at <- function(i) if (has_previous[i]) C[i, age[i]] else NA_real_
   from <- vapply(seq_len(m), value_at, numeric(1))

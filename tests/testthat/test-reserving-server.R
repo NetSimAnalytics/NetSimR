@@ -330,3 +330,62 @@ test_that("the More methods tab gives the actual vs expected, Clark's curve and 
     expect_equal(clark()$total[["ibnr"]], clark_growth(triangle(), premium = motor_premium(), method = "cape cod")$total[["ibnr"]])
   })
 })
+
+test_that("the tool keeps its bootstrap, inflation, actual vs expected and best estimate in step with its choices", {
+  skip_server_on_cran()
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "raa", average = "volume", periods = "all", tail_method = "factor",
+                      tail_factor = 1.05, tail_from = "1", tail_periods = 100, sigma = "log-linear", prior_loss_ratio = 75,
+                      method_all = "cl", decay = 1, inflation_past = 0, inflation_future = 0, yield_curve = "3",
+                      period_length = "1", payment_timing = "0.5", boot_n = 200, boot_process = "gamma", boot_tail = TRUE,
+                      boot_seed = 1)
+    session$setInputs(run_bootstrap = 1)
+    expect_equal(current_boot()$tail, 1.05)
+    # a new tail, or the tail switched off, asks for a new run
+    session$setInputs(tail_factor = 1.2)
+    expect_error(current_boot(), "tail has changed")
+    session$setInputs(run_bootstrap = 2)
+    expect_equal(current_boot()$tail, 1.2)
+    session$setInputs(boot_tail = FALSE)
+    expect_error(current_boot(), "tail has changed")
+    # a link ratio left out on the Development tab is left out of the other methods too
+    session$setInputs(tail_method = "none")
+    ex <- excluded()
+    ex[2, 1] <- TRUE
+    excluded(ex)
+    expect_equal(inflation()$total[["ibnr"]], cl()$total[["ibnr"]])
+    expect_equal(ave()$total, actual_vs_expected(raa_triangle, exclude = ex)$total)
+    # the best estimate discounts the selected reserves
+    expect_identical(discounted()$basis, "selected")
+    expect_equal(discounted()$total[["reserve"]], sum(results()$ibnr))
+  })
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "motor", tail_method = "none", prior_loss_ratio = 75, method_all = "cl",
+                      decay = 1, yield_curve = "3", period_length = "1", payment_timing = "0.5")
+    n <- nrow(triangle())
+    methods <- stats::setNames(as.list(c(rep("cl", n - 3), "bk", "bf", "cc")), paste0("method_", generation(), "_", seq_len(n)))
+    do.call(session$setInputs, methods)
+    expect_false(isTRUE(all.equal(sum(results()$ibnr), cl()$total[["ibnr"]])))
+    expect_equal(discounted()$total[["reserve"]], sum(results()$ibnr))
+    expect_equal(discounted()$by_origin$reserve, results()$ibnr)
+  })
+})
+
+test_that("a settings file's development choices apply to the triangle showing when only its premium column differs", {
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  long <- simulated_motor_claims[c("accident_year", "development_year", "paid", "earned_premium")]
+  utils::write.csv(long, path, row.names = FALSE)
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "upload", file1 = list(datapath = path, name = "motor.csv"), data_includes_header = TRUE,
+                      sep = ",", dec = ".", quote = "\"", layout = "long", origin_col = "accident_year",
+                      development_col = "development_year", value_col = "paid", premium_col = "earned_premium",
+                      incurred_col = "none", cumulative = "incremental")
+    expect_equal(sum(excluded()), 0)
+    # what a loaded file with another premium column leaves for the triangle once it is read again
+    loaded$pending <- list(periods = "3", tail_from = "2", exclusions = "2015 | 1-2")
+    session$setInputs(premium_col = "none")
+    expect_equal(sum(excluded()), 1)
+    expect_null(loaded$pending)
+  })
+})

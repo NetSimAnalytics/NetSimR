@@ -28,6 +28,27 @@ Changes in Version 0.4.1
     readxl and writexl, so an Excel upload failed and the Excel downloads
     were missing; writexl now comes with each tool, and readxl is installed
     when a visitor first uploads an Excel file.
+  o discount_reserves() passes a tail to the chain ladder: discount_reserves(x,
+    0.03, tail = 1.1) used to take tail for tail_periods and discount the
+    reserves without a tail. A new reserves argument discounts other reserves,
+    such as a Bornhuetter-Ferguson's, paid as the chain ladder pays them.
+  o The reserving tool's IFRS 17 tab discounts the selected reserves of the
+    Ultimates tab, so the best estimate matches the IBNR it shows, rather than
+    the chain ladder's alone.
+  o actual_vs_expected() leaves out only the latest calendar period. For a
+    triangle with more origins than development periods it used to leave out
+    the latest value of every origin, so the oldest origins had their final
+    development counted as the latest period's. It also takes the chain
+    ladder's left-out link ratios, and the reserving tool passes its own to it
+    and to the chain ladder with inflation.
+  o The reserving tool asks for the bootstrap to be run again when the tail
+    changes, instead of showing percentiles with the old tail beside a chain
+    ladder with the new one.
+  o A settings file loaded in the reserving tool applies its development
+    choices (periods, tail start, left-out ratios) when only its premium or
+    incurred column changes and the triangle stays the same.
+  o munich_chain_ladder() makes no correction in a development period where
+    paid equals incurred for every origin, instead of giving missing ultimates.
 
 Changes in Version 0.4.0
 
