@@ -27,7 +27,8 @@ simulate_portfolio(
   A named list with one element per line: a list of arguments of
   [`simulate_claims`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md)
   (without `n_sims` and `seed`), whose `total_claims` are the line's
-  losses, or a numeric vector of `n` simulated losses.
+  losses, or a numeric vector of `n` simulated losses. A line may not be
+  called `"total"` (in any case), the name of the portfolio's total.
 
 - correlation:
 
