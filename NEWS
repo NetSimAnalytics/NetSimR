@@ -6,6 +6,21 @@ Changes in Version 0.4.1
     its levels and other text is in natural order ("AY9" before "AY10"). A wide
     table's rows are sorted too, so a table with the newest origin first gives
     the same triangle.
+  o as_triangle() puts origins written as text dates in date order: day
+    first ("31/03/2024", "31-Mar-24"), month first ("03/31/2024", "March 31,
+    2024") or year first, and months such as "Mar-24". Dates such as
+    30/06/2021 were sorted as text, so with incremental amounts the triangle
+    was scrambled and its gaps filled with zeros, without a warning: a
+    quarterly triangle's IBNR came out at 33,236 instead of 5,277,760. Dates
+    whose day and month cannot be told apart, and would sort differently, are
+    an error.
+  o In the reserving tool, a problem with the optional incurred column (such as
+    a missing past amount) leaves it out and says why on the Paid & incurred
+    tab. It used to stop every tab, with a message that did not name the
+    incurred column, though the paid triangle was fine. The Excel download has
+    a Paid and incurred sheet, the Paid & incurred CSV button only shows when
+    there is a result to download (it used to give an error page), and the
+    paid less incurred figure is written like the ultimates beside it.
   o as_triangle() keeps an origin or development period with no rows. An
     accident year missing from a payment listing used to shift every later
     origin up a row; now a few periods missing from evenly spaced numbers are

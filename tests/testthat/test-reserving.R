@@ -296,6 +296,36 @@ test_that("a triangle's origins are in time order and its gaps are kept", {
   expect_identical(rownames(as_triangle(monthly, "o", "dev", "v", cumulative = FALSE)), c("202311", "202312", "202401", "202402"))
 })
 
+test_that("text dates order the origins by date, whichever way they are written", {
+  # quarter ends of the ABC-like triangle below, written as a spreadsheet exports them
+  ends <- seq(as.Date("2021-07-01"), by = "quarter", length.out = 6) - 1
+  cells <- expand.grid(i = 1:6, j = 1:6)
+  cells <- cells[cells$i + cells$j <= 7, ]
+  claims <- data.frame(dev = cells$j, paid = 100 * (7 - cells$j) + cells$i)
+  iso <- as_triangle(transform(claims, origin = format(ends)[cells$i]), "origin", "dev", "paid", cumulative = FALSE)
+  for (form in c("%d/%m/%Y", "%m/%d/%Y", "%d/%m/%y", "%Y/%m/%d", "%d.%m.%Y", "%d-%b-%Y", "%d-%b-%y", "%d %B %Y", "%B %d, %Y")) {
+    labels <- format(ends, form)
+    shuffled <- transform(claims, origin = labels[cells$i])[sample(nrow(claims)), ]
+    tri <- as_triangle(shuffled, "origin", "dev", "paid", cumulative = FALSE)
+    expect_identical(rownames(tri), labels, label = form)
+    expect_equal(unname(tri), unname(iso), label = form)
+  }
+  # 30/06/2021 before 31/03/2022: as text it came after, with zeros filling the cells out of place
+  expect_equal(chain_ladder(as_triangle(transform(claims, origin = format(ends, "%d/%m/%Y")[cells$i]), "origin", "dev", "paid",
+                                        cumulative = FALSE))$total, chain_ladder(iso)$total)
+  # months with a two-digit year are periods: a gap is an error
+  months <- format(seq(as.Date("2020-11-01"), by = "month", length.out = 6), "%b-%y")
+  expect_identical(reserving_origin_levels(rev(months)), months)
+  expect_error(reserving_origin_levels(months[-3]), "skip a period after Dec-20")
+  # the first of each quarter reads the same either way round; dates that do not are refused
+  firsts <- format(seq(as.Date("2021-01-01"), by = "quarter", length.out = 6), "%d/%m/%Y")
+  expect_identical(reserving_origin_levels(rev(firsts)), firsts)
+  expect_error(reserving_origin_levels(c("01/01/2021", "01/02/2021", "02/01/2021")), "day or the month comes first")
+  # other labels are as before
+  expect_identical(reserving_origin_levels(c("2022-23", "2021-22")), c("2021-22", "2022-23"))
+  expect_identical(reserving_origin_levels(c("AY10", "AY9")), c("AY9", "AY10"))
+})
+
 test_that("a triangle's values and development periods are read as numbers or refused", {
   motor <- simulated_motor_claims
   plain <- as_triangle(motor, "accident_year", "development_year", "paid", cumulative = FALSE)

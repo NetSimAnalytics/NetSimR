@@ -123,7 +123,8 @@ rsv_server_data <- function(input, output, session, tool) {
     div(
       class = "dft-stats",
       netsimr_stat_tile("Source", div(class = "dft-file-name", data_input()$source), icon_name = "file-lines",
-                    note = if (!is.null(data_input()$incurred)) "With incurred claims"),
+                    note = if (!is.null(data_input()$incurred)) "With incurred claims" else
+                      if (!is.null(data_input()$incurred_problem)) "Incurred column left out: see the Paid & incurred tab"),
       netsimr_stat_tile("Origins", format(nrow(tri), big.mark = ",", scientific = FALSE), icon_name = "calendar",
                     note = paste(rownames(tri)[1], "to", rownames(tri)[nrow(tri)])),
       netsimr_stat_tile("Development periods", format(ncol(tri), big.mark = ",", scientific = FALSE), icon_name = "arrow-right"),
@@ -926,6 +927,7 @@ rsv_server_paid_incurred <- function(input, output, session, tool) {
 
   munich <- reactive({
     incurred <- data_input()$incurred
+    validate(need(is.null(data_input()$incurred_problem), data_input()$incurred_problem))
     validate(need(!is.null(incurred), paste(
       "The Munich chain ladder needs incurred claims: choose an incurred column on the Data tab (with a row per cell),",
       "or load the simulated motor or the Quarg and Mack example.")))
@@ -935,7 +937,8 @@ rsv_server_paid_incurred <- function(input, output, session, tool) {
   output$munich_stats <- renderUI({
     mcl <- munich()
     t <- mcl$total
-    gap <- function(paid, incurred) paste0(if (paid >= incurred) "+" else "", netsimr_amount(paid - incurred))
+    # (in the decimals of the ultimates)
+    gap <- function(paid, incurred) paste0(if (paid >= incurred) "+" else "", netsimr_amount(paid - incurred, scale = c(paid, incurred)))
     div(
       class = "dft-stats",
       netsimr_stat_tile("Paid ultimate", netsimr_amount(t[["ultimate_paid"]]), icon_name = "money-bill",
@@ -983,6 +986,11 @@ rsv_server_paid_incurred <- function(input, output, session, tool) {
                        colour = munich_colours[["Chain ladder, paid"]]))
     netsimr_category_chart(b$origin, lines = lines, x_title = "Origin", y_title = "Paid / incurred", dark = dark, y_percent = TRUE)
   }, alt = "Paid to incurred ratio of each origin: latest, and at ultimate by the Munich chain ladder and the chain ladders")
+  # the CSV's button only when there is a Paid & incurred result to download
+  output$munich_download <- renderUI({
+    if (inherits(try(munich(), silent = TRUE), "try-error")) return(NULL)
+    div(class = "rsv-downloads", downloadButton("download_munich", "Paid & incurred (CSV)", class = "btn-outline-rsv"))
+  })
   output$download_munich <- downloadHandler(
     filename = function() "paid_incurred.csv",
     content = function(file) utils::write.csv(csv_safe(munich()$by_origin), file, row.names = FALSE)
@@ -1103,7 +1111,8 @@ rsv_server_report <- function(input, output, session, tool) {
         }),
         Bootstrap = if (!is.null(boot)) boot$by_origin,
         `Discounted reserves` = quiet(discounted()$by_origin),
-        `Cash flows` = quiet(discounted()$cash_flows)
+        `Cash flows` = quiet(discounted()$cash_flows),
+        `Paid and incurred` = quiet(munich()$by_origin)
       ), file)
     }
   )

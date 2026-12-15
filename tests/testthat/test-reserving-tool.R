@@ -125,8 +125,9 @@ test_that("an uploaded table gives an incurred triangle from its incurred column
   #an incurred amount missing where a paid one is
   short <- df
   short$incurred[3] <- NA
-  expect_error(rsv_upload_input(short, "long", "ay", "dev", "paid", cumulative = FALSE, incurred = "incurred"),
-               "same origins and development periods")
+  x <- rsv_upload_input(short, "long", "ay", "dev", "paid", cumulative = FALSE, incurred = "incurred")
+  expect_null(x$incurred)
+  expect_match(x$incurred_problem, "same origins and development periods")
 })
 
 test_that("the link ratios left out are kept by origin and factor", {
@@ -140,4 +141,21 @@ test_that("the link ratios left out are kept by origin and factor", {
   #labels of another triangle, or of a ratio it does not have, are passed over
   expect_false(any(rsv_exclusion_matrix(c("2014 | 1-2", "1990 | 1-2", "garbled"), ratios)))
   expect_identical(rsv_exclusion_labels(excluded & FALSE), character(0))
+})
+
+test_that("a problem with the incurred column leaves it out, with the reason, and keeps the paid triangle", {
+  df <- data.frame(ay = rep(2021:2023, 3), dev = rep(1:3, each = 3), paid = c(10, 20, 30, 15, 25, NA, 18, NA, NA),
+                   incurred = c(12, 24, 33, 16, 27, NA, 18, NA, NA))
+  ok <- rsv_upload_input(df, "long", "ay", "dev", "paid", incurred = "incurred")
+  expect_null(ok$incurred_problem)
+  expect_equal(unname(ok$incurred[1, ]), c(12, 16, 18))
+  gap <- transform(df, incurred = replace(incurred, 2, NA))
+  x <- rsv_upload_input(gap, "long", "ay", "dev", "paid", incurred = "incurred")
+  expect_equal(x$triangle, ok$triangle)
+  expect_null(x$incurred)
+  expect_match(x$incurred_problem, "The incurred column 'incurred' is left out. Origin 2022 has no value at development period 1")
+  longer <- rbind(df, data.frame(ay = 2021, dev = 4, paid = NA, incurred = 19))
+  x <- rsv_upload_input(longer, "long", "ay", "dev", "paid", incurred = "incurred")
+  expect_equal(x$triangle, ok$triangle)
+  expect_match(x$incurred_problem, "^The incurred column 'incurred' is left out")
 })

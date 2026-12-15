@@ -87,6 +87,7 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
   if (!has(origin)) stop("Choose the origin column.", call. = FALSE)
   premium_column <- if (has(premium)) premium
   incurred_triangle <- NULL
+  incurred_problem <- NULL
   if (identical(layout, "long")) {
     if (!has(development) || !has(value)) stop("Choose the development period and value columns.", call. = FALSE)
     incurred_column <- if (has(incurred)) incurred
@@ -95,12 +96,20 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
       stop("Choose a different column for each of the origin, development period, amounts and premium.", call. = FALSE)
     }
     triangle <- reserving_long_triangle(df[[origin]], df[[development]], df[[value]], cumulative, dec)
+    # a problem with the (optional) incurred amounts leaves them out, with the reason, and
+    # leaves the paid triangle to the other tabs
     if (!is.null(incurred_column)) {
-      incurred_triangle <- reserving_long_triangle(df[[origin]], df[[development]], df[[incurred_column]], cumulative, dec)
-      if (!identical(dimnames(incurred_triangle), dimnames(triangle)) ||
-          !identical(is.na(incurred_triangle), is.na(triangle))) {
-        stop("The incurred amounts must cover the same origins and development periods as the paid amounts.", call. = FALSE)
-      }
+      incurred_triangle <- tryCatch({
+        incurred_triangle <- reserving_long_triangle(df[[origin]], df[[development]], df[[incurred_column]], cumulative, dec)
+        if (!identical(dimnames(incurred_triangle), dimnames(triangle)) ||
+            !identical(is.na(incurred_triangle), is.na(triangle))) {
+          stop("The incurred amounts must cover the same origins and development periods as the paid amounts.", call. = FALSE)
+        }
+        incurred_triangle
+      }, error = function(e) {
+        incurred_problem <<- paste0("The incurred column '", incurred_column, "' is left out. ", conditionMessage(e))
+        NULL
+      })
     }
   } else {
     numbers <- netsimr_numeric_columns(df, dec)
@@ -122,7 +131,7 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
       if (length(x) == 0) NA_real_ else x
     }, numeric(1), USE.NAMES = FALSE)
   }
-  list(triangle = triangle, incurred = incurred_triangle, premium = premiums)
+  list(triangle = triangle, incurred = incurred_triangle, premium = premiums, incurred_problem = incurred_problem)
 }
 
 # A guess at an uploaded file's origin and development period columns from their names
