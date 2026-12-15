@@ -46,10 +46,15 @@ per development period, with `NA` for the future.
 ## Details
 
 The origins are put in time order: numbers in number order; dates in
-date order; labels with a year and a quarter, half year or month (such
-as `"Q1 2024"`, `"2024-3"` or `"Mar 2024"`) in period order; a factor in
-the order of its levels; and other text in natural order (`"AY9"` before
-`"AY10"`). To give the order yourself, make the origin a factor.
+date order, whether Date values or text with the year first
+(`"2024-03-31"`), last (`"31/03/2024"` or `"03/31/2024"`, the order of
+day and month told by a part above 12; an error when that cannot be told
+and matters) or with a month name (`"31 Mar 2024"`, `"31-Mar-24"`);
+labels with a year and a quarter, half year or month (such as
+`"Q1 2024"`, `"2024-3"`, `"Mar 2024"` or `"Mar-24"`) in period order; a
+factor in the order of its levels; and other text in natural order
+(`"AY9"` before `"AY10"`). To give the order yourself, make the origin a
+factor.
 
 In the long form, the origin and development periods are taken to be
 consecutive: the development periods can be numbered (1, 2, ...) or ages
