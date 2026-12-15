@@ -410,7 +410,7 @@ reserving_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "Ultimates", "The separate chain ladders and the Munich chain ladder, by origin."),
           bslib::card_body(
             uiOutput("munich_table"),
-            div(class = "rsv-downloads", downloadButton("download_munich", "Paid & incurred (CSV)", class = "btn-outline-rsv"))
+            uiOutput("munich_download")
           )
         ),
         netsimr_result_tabs(

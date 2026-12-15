@@ -122,6 +122,8 @@ test_that("the Paid & incurred tab and the one-year view give the package's resu
   shiny::testServer(reserving_tool_Server, {
     session$setInputs(data_source = "example", example = "raa")
     expect_error(munich(), "needs incurred claims")
+    #no CSV button when there is nothing to download
+    expect_false(any(grepl("CSV", ui_text(output$munich_download))))
     mw <- merz_wuthrich(raa_triangle)
     expect_equal(one_year()$total, mw$total)
     expect_match(ui_text(output$one_year_table), "25,166")
@@ -134,6 +136,35 @@ test_that("the Paid & incurred tab and the one-year view give the package's resu
     expect_match(ui_text(output$munich_table), "7,505")
     expect_match(ui_text(output$data_overview), "With incurred claims")
     expect_equal(nrow(utils::read.csv(output$download_munich)), 7)
+    expect_match(ui_text(output$munich_download), "incurred (CSV)", fixed = TRUE)
+    #the ultimates' gap in their decimals, not an amount's own
+    expect_match(ui_text(output$munich_stats), "-598", fixed = TRUE)
+    expect_no_match(ui_text(output$munich_stats), "-598.", fixed = TRUE)
+    skip_if_not_installed("writexl")
+    skip_if_not_installed("readxl")
+    excel <- output$download_excel
+    expect_true("Paid and incurred" %in% readxl::excel_sheets(excel))
+    expect_equal(readxl::read_excel(excel, "Paid and incurred")$ultimate_paid, munich()$by_origin$ultimate_paid)
+  })
+})
+
+test_that("an incurred column with a problem leaves the other tabs working and says why on Paid & incurred", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".csv")
+  on.exit(unlink(file), add = TRUE)
+  motor <- simulated_motor_claims
+  motor$incurred <- as.character(motor$incurred)
+  motor$incurred[motor$accident_year == 2016 & motor$development_year == 2] <- "approx 5000"
+  utils::write.csv(motor, file, row.names = FALSE)
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "upload", file1 = list(datapath = file, name = "motor.csv"), data_includes_header = TRUE,
+                      sep = ",", dec = ".", quote = "\"", layout = "long", origin_col = "accident_year",
+                      development_col = "development_year", value_col = "paid", incurred_col = "incurred",
+                      premium_col = "earned_premium", cumulative = "incremental")
+    expect_equal(unname(triangle()), unname(motor_triangle()))
+    expect_match(ui_text(output$data_overview), "Incurred column left out")
+    expect_error(munich(), "The incurred column 'incurred' is left out")
+    expect_false(any(grepl("CSV", ui_text(output$munich_download))))
   })
 })
 

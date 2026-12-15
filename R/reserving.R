@@ -722,11 +722,15 @@ print.netsimr_reserve <- function(x, ...) {
 #'   per origin and a column per development period.
 #'
 #' @details The origins are put in time order: numbers in number order; dates in
-#'   date order; labels with a year and a quarter, half year or month (such as
-#'   \code{"Q1 2024"}, \code{"2024-3"} or \code{"Mar 2024"}) in period order; a
-#'   factor in the order of its levels; and other text in natural order
-#'   (\code{"AY9"} before \code{"AY10"}). To give the order yourself, make the
-#'   origin a factor.
+#'   date order, whether Date values or text with the year first
+#'   (\code{"2024-03-31"}), last (\code{"31/03/2024"} or \code{"03/31/2024"}, the
+#'   order of day and month told by a part above 12; an error when that cannot be
+#'   told and matters) or with a month name (\code{"31 Mar 2024"},
+#'   \code{"31-Mar-24"}); labels with a year and a quarter, half year or month
+#'   (such as \code{"Q1 2024"}, \code{"2024-3"}, \code{"Mar 2024"} or
+#'   \code{"Mar-24"}) in period order; a factor in the order of its levels; and
+#'   other text in natural order (\code{"AY9"} before \code{"AY10"}). To give the
+#'   order yourself, make the origin a factor.
 #'
 #'   In the long form, the origin and development periods are taken to be
 #'   consecutive: the development periods can be numbered (1, 2, ...) or ages (12,
@@ -940,11 +944,11 @@ reserving_fill_numbers <- function(x) {
 }
 
 # The origins in time order, as text: a factor's levels (all of them, in their
-# order); dates in date order; numbers in number order, with any missing from
-# evenly spaced numbers added (reserving_fill_numbers()); labels with a year and
-# a quarter, half year or month ("Q1 2024", "2024-03", "Mar 2024") in period
-# order, which must have no gaps; other text in natural order ("AY9" before
-# "AY10").
+# order); dates in date order, as Date values or as text (reserving_date_key());
+# numbers in number order, with any missing from evenly spaced numbers added
+# (reserving_fill_numbers()); labels with a year and a quarter, half year or month
+# ("Q1 2024", "2024-03", "Mar 2024", "Mar-24") in period order, which must have no
+# gaps; other text in natural order ("AY9" before "AY10").
 reserving_origin_levels <- function(x) {
   if (is.factor(x)) return(levels(x))
   if (inherits(x, c("Date", "POSIXt"))) return(as.character(sort(unique(x))))
@@ -958,6 +962,9 @@ reserving_origin_levels <- function(x) {
     return(out)
   }
   key <- reserving_period_key(labels)
+  dates <- if (is.null(key)) reserving_date_key(labels)
+  if (!is.null(dates) && !dates$periods) return(labels[order(dates$key)])
+  if (!is.null(dates)) key <- dates$key
   if (!is.null(key)) {
     o <- order(key)
     skip <- which(diff(key[o]) > 1)
@@ -1008,6 +1015,68 @@ reserving_period_key <- function(labels) {
   key <- year * per_year + part - 1
   if (anyDuplicated(key)) return(NULL)
   key
+}
+
+# The position in time of text dates: list(key, periods), with `periods` TRUE when the
+# labels are months (a month name and a two-digit year, such as "Mar-24", whose gaps
+# are checked as other period labels') and FALSE for days. A date is written with its
+# year first ("2024-03-31", "2024/3/31"), with its year last and its day and month
+# first in either order ("31/03/2024", "03/31/2024", "31.3.24"), or with a month name
+# ("31 Mar 2024", "31-Mar-24", "March 31, 2024"). A two-digit year is 2000 to 2068 or
+# 1969 to 1999, as as.Date() reads it. Whether a numeric date has its day or its month
+# first is told by a part above 12; when no part is, either reading must put the
+# labels in the same order, or it is an error. NULL when the labels are not all dates
+# of one such form.
+reserving_date_key <- function(labels) {
+  x <- tolower(trimws(as.character(labels)))
+  if (length(x) == 0 || anyNA(x)) return(NULL)
+  full_year <- function(y, digits) y + ifelse(rep_len(digits <= 2, length(y)), ifelse(y < 69, 2000, 1900), 0)
+  month_of <- function(name) {
+    k <- match(substr(name, 1, 3), tolower(month.abb))
+    ok <- !is.na(k) & nchar(name) >= 3 & startsWith(tolower(month.name[ifelse(is.na(k), 1, k)]), name)
+    ifelse(ok, k, NA_integer_)
+  }
+  day_key <- function(y, m, d) {
+    text <- sprintf("%04d-%02d-%02d", as.integer(y), as.integer(m), as.integer(d))
+    dates <- as.Date(text, format = "%Y-%m-%d")
+    if (anyNA(dates) || !identical(format(dates), text) || anyDuplicated(dates)) return(NULL)
+    list(key = as.numeric(dates), periods = FALSE)
+  }
+  parts <- function(pattern) {
+    m <- regmatches(x, regexec(pattern, x, perl = TRUE))
+    if (any(lengths(m) != 4)) return(NULL)
+    t(vapply(m, function(v) v[2:4], character(3)))
+  }
+  # numbers only
+  p <- parts("^([0-9]{1,4})[-/. ]([0-9]{1,2})[-/. ]([0-9]{1,4})$")
+  if (!is.null(p)) {
+    n <- matrix(as.numeric(p), ncol = 3)
+    w <- matrix(nchar(p), ncol = 3)
+    if (all(w[, 1] == 4)) return(day_key(n[, 1], n[, 2], n[, 3]))
+    if (!all(w[, 3] == 4 | (w[, 3] <= 2 & w[, 1] <= 2))) return(NULL)
+    y <- full_year(n[, 3], w[, 3])
+    day_first <- day_key(y, n[, 2], n[, 1])
+    month_first <- day_key(y, n[, 1], n[, 2])
+    if (is.null(day_first) || is.null(month_first)) return(if (is.null(day_first)) month_first else day_first)
+    if (identical(order(day_first$key), order(month_first$key))) return(day_first)
+    stop("The origins look like dates, but it cannot be told whether the day or the month comes first: ",
+         "write them as year-month-day, such as 2024-03-31.", call. = FALSE)
+  }
+  # a day, a month name and a year; a month name, a day and a year
+  p <- parts("^([0-9]{1,2})[-/. ]+([a-z]{3,9})\\.?[-/., ]+([0-9]{2}|[0-9]{4})$")
+  if (!is.null(p)) return(day_key(full_year(as.numeric(p[, 3]), nchar(p[, 3])), month_of(p[, 2]), as.numeric(p[, 1])))
+  p <- parts("^([a-z]{3,9})\\.?[-/. ]+([0-9]{1,2})(?:st|nd|rd|th)?,?[-/. ]+([0-9]{4})$")
+  if (!is.null(p)) return(day_key(as.numeric(p[, 3]), month_of(p[, 1]), as.numeric(p[, 2])))
+  # a month name and a two-digit year (a four-digit one is reserving_period_key()'s)
+  m <- regmatches(x, regexec("^([a-z]{3,9})\\.?[-/. ]+'?([0-9]{2})$", x, perl = TRUE))
+  if (all(lengths(m) == 3)) {
+    month <- month_of(vapply(m, `[`, "", 2))
+    year <- full_year(as.numeric(vapply(m, `[`, "", 3)), 2)
+    key <- year * 12 + month - 1
+    if (anyNA(key) || anyDuplicated(key)) return(NULL)
+    return(list(key = key, periods = TRUE))
+  }
+  NULL
 }
 
 # Text with each run of digits padded, so that sorting it puts "AY9" before "AY10".

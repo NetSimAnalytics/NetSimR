@@ -38,11 +38,15 @@ Makes the triangle of cumulative claims that the reserving functions
 }
 \details{
 The origins are put in time order: numbers in number order; dates in
-  date order; labels with a year and a quarter, half year or month (such as
-  \code{"Q1 2024"}, \code{"2024-3"} or \code{"Mar 2024"}) in period order; a
-  factor in the order of its levels; and other text in natural order
-  (\code{"AY9"} before \code{"AY10"}). To give the order yourself, make the
-  origin a factor.
+  date order, whether Date values or text with the year first
+  (\code{"2024-03-31"}), last (\code{"31/03/2024"} or \code{"03/31/2024"}, the
+  order of day and month told by a part above 12; an error when that cannot be
+  told and matters) or with a month name (\code{"31 Mar 2024"},
+  \code{"31-Mar-24"}); labels with a year and a quarter, half year or month
+  (such as \code{"Q1 2024"}, \code{"2024-3"}, \code{"Mar 2024"} or
+  \code{"Mar-24"}) in period order; a factor in the order of its levels; and
+  other text in natural order (\code{"AY9"} before \code{"AY10"}). To give the
+  order yourself, make the origin a factor.
 
   In the long form, the origin and development periods are taken to be
   consecutive: the development periods can be numbered (1, 2, ...) or ages (12,
