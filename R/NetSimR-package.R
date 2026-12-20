@@ -71,6 +71,7 @@
 #' \code{\link{clark_growth}}
 #' \code{\link{inflation_adjusted_chain_ladder}}
 #' \code{\link{as_triangle}}
+#' \code{\link{claims_triangle}}
 #'
 #' @section NetSimR pricing model functions:
 #' \code{\link{tweedie_family}}

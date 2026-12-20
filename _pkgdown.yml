@@ -114,6 +114,7 @@ reference:
   - clark_growth
   - inflation_adjusted_chain_ladder
   - as_triangle
+  - claims_triangle
 - title: IFRS 17 and Solvency II
   desc: Discounted reserves, the risk adjustment, and the standard formula's non-life premium and reserve risk.
   contents:

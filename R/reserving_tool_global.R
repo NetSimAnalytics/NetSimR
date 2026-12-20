@@ -81,9 +81,10 @@ rsv_example_input <- function(id) {
 # column, an optional premium column and every other numeric column a development
 # period, in their order (no incurred triangle).
 rsv_upload_input <- function(df, layout, origin, development = NULL, value = NULL, premium = NULL,
-                             cumulative = TRUE, dec = ".", incurred = NULL) {
+                             cumulative = TRUE, dec = ".", incurred = NULL, listing = NULL) {
   number <- function(column) netsimr_as_numeric(df[[column]], dec)
   has <- function(column) !is.null(column) && nzchar(column) && column %in% names(df)
+  if (identical(layout, "listing")) return(rsv_listing_input(df, value, incurred, listing, dec))
   if (!has(origin)) stop("Choose the origin column.", call. = FALSE)
   premium_column <- if (has(premium)) premium
   incurred_triangle <- NULL
@@ -132,6 +133,83 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
     }, numeric(1), USE.NAMES = FALSE)
   }
   list(triangle = triangle, incurred = incurred_triangle, premium = premiums, incurred_problem = incurred_problem)
+}
+
+# The periods of a claims listing's origins and development (claims_triangle()).
+rsv_listing_periods <- c("Years" = "year", "Half years" = "half", "Quarters" = "quarter", "Months" = "month")
+
+# The triangles of a claims listing (the layout "A claims listing"): `listing` holds the
+# Data tab's choices (origin and transaction date columns, periods, valuation date, the kind
+# of amounts, the claim column, the large loss and the rows kept). claims_triangle()'s
+# warnings become the triangle's note. As in the long layout, a problem with the incurred
+# column leaves it out, with the reason.
+rsv_listing_input <- function(df, value, incurred, listing, dec = ".") {
+  has <- function(column) !is.null(column) && nzchar(column) && !identical(column, "none") && column %in% names(df)
+  if (!has(listing$origin) || !has(listing$date)) stop("Choose the origin date and transaction date columns.", call. = FALSE)
+  if (!has(value)) stop("Choose the amount column.", call. = FALSE)
+  if (identical(listing$origin, listing$date)) stop("Choose different columns for the origin and transaction dates.", call. = FALSE)
+  kept <- ""
+  if (has(listing$filter)) {
+    if (is.null(listing$filter_value) || !nzchar(listing$filter_value)) stop("Choose the value of ", listing$filter, " to keep.", call. = FALSE)
+    rows <- !is.na(df[[listing$filter]]) & as.character(df[[listing$filter]]) == listing$filter_value
+    if (!any(rows)) stop("No row has ", listing$filter, " ", listing$filter_value, ".", call. = FALSE)
+    df <- df[rows, , drop = FALSE]
+    kept <- paste0(" (only the rows where ", listing$filter, " is ", listing$filter_value, ")")
+  }
+  valuation <- if (!is.null(listing$valuation) && nzchar(trimws(listing$valuation))) trimws(listing$valuation)
+  large <- listing$large_loss
+  large <- if (is.numeric(large) && length(large) == 1 && is.finite(large) && large > 0) large
+  build <- function(column) {
+    notes <- character(0)
+    tri <- withCallingHandlers(
+      claims_triangle(df, listing$origin, listing$date, column, origin_period = or_default(listing$origin_period, "year"),
+                      development_period = or_default(listing$development_period, "year"), valuation_date = valuation,
+                      values = or_default(listing$values, "movements"), claim = if (has(listing$claim)) listing$claim,
+                      large_loss = large, large_losses = or_default(listing$large_losses, "cap"), dec = dec),
+      warning = function(w) {
+        notes <<- c(notes, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      },
+      message = function(m) {
+        notes <<- c(notes, trimws(conditionMessage(m)))
+        invokeRestart("muffleMessage")
+      })
+    list(triangle = tri, notes = notes)
+  }
+  paid <- build(value)
+  tri <- paid$triangle
+  incurred_triangle <- NULL
+  incurred_problem <- NULL
+  if (has(incurred)) {
+    incurred_triangle <- tryCatch({
+      i <- build(incurred)$triangle
+      if (!identical(dimnames(i), dimnames(tri))) stop("The incurred amounts must cover the same origins and development periods as the paid amounts.", call. = FALSE)
+      i
+    }, error = function(e) {
+      incurred_problem <<- paste0("The incurred column '", incurred, "' is left out. ", conditionMessage(e))
+      NULL
+    })
+  }
+  label_of <- function(p) tolower(names(rsv_listing_periods)[match(p, rsv_listing_periods)])
+  description <- paste0(
+    "Built from the claims listing", kept, ": the origins are ", label_of(attr(tri, "origin_period")), " of ", listing$origin,
+    ", developed by ", sub("s$", "", label_of(attr(tri, "development_period"))), ", as at ", format(attr(tri, "valuation_date")), ".",
+    if (!is.null(large)) paste0(" Claims above ", netsimr_amount(large), if (identical(listing$large_losses, "exclude")) " left out." else " capped."),
+    if (length(paid$notes)) paste0(" ", paste(paid$notes, collapse = " ")))
+  attributes(tri) <- attributes(tri)[c("dim", "dimnames")]
+  if (!is.null(incurred_triangle)) attributes(incurred_triangle) <- attributes(incurred_triangle)[c("dim", "dimnames")]
+  list(triangle = tri, incurred = incurred_triangle, premium = NULL, incurred_problem = incurred_problem, description = description)
+}
+
+# The columns of a file that hold dates (Date or date-time values, or text that reads as
+# dates of one form), judged on their first 500 values.
+rsv_date_columns <- function(df) {
+  names(df)[vapply(df, function(x) {
+    if (inherits(x, c("Date", "POSIXt"))) return(TRUE)
+    if (is.numeric(x) || is.logical(x)) return(FALSE)
+    sample <- utils::head(x[!is.na(x) & nzchar(trimws(as.character(x)))], 500)
+    length(sample) > 0 && isTRUE(tryCatch(!anyNA(claims_listing_dates(sample, "x")), error = function(e) FALSE))
+  }, logical(1))]
 }
 
 # A guess at an uploaded file's origin and development period columns from their names
@@ -503,6 +581,9 @@ rsv_settings_inputs <- c(
   data_source = "radio", example = "select", data_includes_header = "switch", sep = "radio", dec = "radio",
   quote = "radio", layout = "radio", origin_col = "column", development_col = "column", value_col = "column",
   incurred_col = "column", premium_col = "column", cumulative = "radio",
+  listing_origin_col = "column", listing_date_col = "column", listing_origin_period = "select", listing_development_period = "select",
+  listing_valuation = "text", listing_values = "radio", listing_claim_col = "column", listing_large_loss = "numeric",
+  listing_large_losses = "radio", listing_filter_col = "column", listing_filter_value = "column",
   average = "radio", periods = "select", tail_method = "select", tail_from = "select", tail_factor = "numeric", tail_periods = "numeric",
   yield_curve = "text", period_length = "select", payment_timing = "radio", ra_method = "radio", ra_level = "numeric",
   coc_rate = "numeric", ra_capital = "radio", sii_segment = "select",

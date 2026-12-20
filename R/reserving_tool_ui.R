@@ -93,7 +93,7 @@ reserving_tool_UI <- function(request) {
         div(
           class = "sim-stat",
           div(class = "sim-stat-label", icon("table-cells"), "Inputs"),
-          div(class = "sim-stat-value", paste(c("Examples", "Long or wide tables", "Paid or incurred", "Premiums"), collapse = dot))
+          div(class = "sim-stat-value", paste(c("Examples", "Long or wide tables", "Claims listings", "Paid or incurred", "Premiums"), collapse = dot))
         ),
         div(
           class = "sim-stat",
@@ -142,28 +142,71 @@ reserving_tool_UI <- function(request) {
             tags$hr(class = "sim-divider"),
             div(class = "sim-section-label", "Layout"),
             div(class = "pill-radio",
-                netsimr_hidden_label(radioButtons("layout", "Layout", c("A row per cell" = "long", "A row per origin" = "wide"),
+                netsimr_hidden_label(radioButtons("layout", "Layout", c("A row per cell" = "long", "A row per origin" = "wide",
+                                                                    "A claims listing" = "listing"),
                                               "long", inline = TRUE))),
             netsimr_help("A row per cell: one row for each origin and development period (or each payment), with columns for",
                      "the origin, the development period and the amount. A row per origin: a column for each development",
-                     "period, in order, empty for the future."),
-            netsimr_column_select("origin_col", "Origin column"),
+                     "period, in order, empty for the future. A claims listing: a row per payment or movement of a claim,",
+                     "with its dates, which the tool turns into a triangle at the periods and valuation date you choose."),
+            conditionalPanel(condition = "input.layout != 'listing'", netsimr_column_select("origin_col", "Origin column")),
+            conditionalPanel(
+              condition = "input.layout == 'listing'",
+              netsimr_column_select("listing_origin_col", "Origin date column"),
+              netsimr_help("The date each claim's origin is counted from: its accident, underwriting or reporting date."),
+              netsimr_column_select("listing_date_col", "Transaction date column")
+            ),
             conditionalPanel(
               condition = "input.layout == 'long'",
-              netsimr_column_select("development_col", "Development period column"),
+              netsimr_column_select("development_col", "Development period column")
+            ),
+            conditionalPanel(
+              condition = "input.layout != 'wide'",
               netsimr_column_select("value_col", "Amount column"),
               selectizeInput("incurred_col", "Incurred column (optional)", choices = NULL,
                              options = list(placeholder = "Upload a data file first")),
               netsimr_help("With paid amounts in the amount column, an incurred column adds the Paid & incurred tab.")
             ),
-            selectizeInput("premium_col", "Premium column (optional)", choices = NULL,
-                           options = list(placeholder = "Upload a data file first")),
-            div(class = "sim-section-label mt-2", "Amounts"),
-            div(class = "pill-radio",
-                netsimr_hidden_label(radioButtons("cumulative", "Amounts", c("Cumulative" = "cumulative", "Incremental" = "incremental"),
-                                              "cumulative", inline = TRUE))),
-            netsimr_help("Incremental amounts of the same origin and development period are added up, so payments can be",
-                     "uploaded as they are. The origin and development periods must be consecutive.")
+            conditionalPanel(
+              condition = "input.layout == 'listing'",
+              div(class = "sim-section-label mt-2", "Periods"),
+              bslib::layout_columns(
+                col_widths = c(6, 6),
+                selectInput("listing_origin_period", "Origins", rsv_listing_periods, "year", selectize = FALSE),
+                selectInput("listing_development_period", "Development", rsv_listing_periods, "year", selectize = FALSE)
+              ),
+              textInput("listing_valuation", "Valuation date", placeholder = "The latest transaction"),
+              netsimr_help("Origins and development periods are calendar periods; the development periods can be shorter",
+                       "than the origins (accident years by quarter). Transactions after the valuation date are left out."),
+              div(class = "sim-section-label mt-2", "Amounts"),
+              div(class = "pill-radio",
+                  netsimr_hidden_label(radioButtons("listing_values", "Amounts", c("Payments or movements" = "movements",
+                                                                               "Values at their dates" = "snapshots"),
+                                                "movements", inline = TRUE))),
+              selectizeInput("listing_claim_col", "Claim column (optional)", choices = NULL,
+                             options = list(placeholder = "Upload a data file first")),
+              netsimr_help("Values at their dates (a claim's incurred as at each date) need the claim column, as do large losses."),
+              netsimr_amount_input("listing_large_loss", "Large loss (optional)", value = NA, min = 0),
+              div(class = "pill-radio",
+                  netsimr_hidden_label(radioButtons("listing_large_losses", "Large losses", c("Cap each claim" = "cap",
+                                                                                      "Leave the claims out" = "exclude"),
+                                                "cap", inline = TRUE))),
+              div(class = "sim-section-label mt-2", "Rows"),
+              selectizeInput("listing_filter_col", "Only the rows where (optional)", choices = NULL,
+                             options = list(placeholder = "Upload a data file first")),
+              selectizeInput("listing_filter_value", "is", choices = NULL, options = list(placeholder = "Choose a column first"))
+            ),
+            conditionalPanel(
+              condition = "input.layout != 'listing'",
+              selectizeInput("premium_col", "Premium column (optional)", choices = NULL,
+                             options = list(placeholder = "Upload a data file first")),
+              div(class = "sim-section-label mt-2", "Amounts"),
+              div(class = "pill-radio",
+                  netsimr_hidden_label(radioButtons("cumulative", "Amounts", c("Cumulative" = "cumulative", "Incremental" = "incremental"),
+                                                "cumulative", inline = TRUE))),
+              netsimr_help("Incremental amounts of the same origin and development period are added up, so payments can be",
+                       "uploaded as they are. The origin and development periods must be consecutive.")
+            )
           )
         ),
         netsimr_settings_card(

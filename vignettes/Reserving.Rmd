@@ -36,6 +36,20 @@ motor <- as_triangle(simulated_motor_claims, "accident_year", "development_year"
 motor[1:4, 1:6]
 ```
 
+A claims system usually gives a listing instead: a row per payment, with the claim's accident (or underwriting or reporting) date and the date paid. `claims_triangle()` builds the triangle from the dates, with origins and development periods of a year, half year, quarter or month, as at a valuation date. Here accident years are developed by quarter, with each claim capped at 50,000:
+
+```{r claims triangle}
+set.seed(1)
+loss <- as.Date("2021-01-01") + sample(0:1825, 300, replace = TRUE)
+listing <- data.frame(claim = 1:300, loss_date = loss, payment_date = loss + round(rexp(300, 1 / 400)),
+                      paid = round(rlnorm(300, 8, 1.2)))
+quarterly <- suppressWarnings(claims_triangle(listing, "loss_date", "payment_date", "paid", development_period = "quarter",
+                                              valuation_date = "2025-12-31", claim = "claim", large_loss = 5e4))
+quarterly[, 1:8]
+```
+
+Its warning says that the payments after the valuation date are left out. With `values = "snapshots"` each row is a claim's incurred as at its date instead, and `by` gives a triangle for each class of business. NetReserve does the same with its "A claims listing" layout.
+
 ## 3. The chain ladder and Mack's standard errors
 
 The chain ladder develops each origin's latest claims to ultimate with the average ratio of one development period's claims to the previous one's. `chain_ladder()` also gives Mack's standard error of each origin's reserve and of the total, split into the process error (the randomness of the claims to come) and the parameter error (that of the estimated factors):
