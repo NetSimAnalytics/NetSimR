@@ -92,7 +92,8 @@ glm_rate_table <- function(model, data, max_values = 100) {
     if (is.null(known)) {
       # (only factor() and its kind: the levels of cut() are bands, not values)
       made <- names(model$xlevels)[vapply(names(model$xlevels), function(name) {
-        call <- str2lang(name)
+        # (a column name that is not syntactic, such as "vehicle type", does not parse)
+        call <- tryCatch(str2lang(name), error = function(e) NULL)
         is.call(call) && deparse(call[[1]]) %in% c("factor", "as.factor", "ordered", "as.ordered") &&
           identical(all.vars(call), v)
       }, logical(1))]

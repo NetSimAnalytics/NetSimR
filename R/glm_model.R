@@ -445,5 +445,7 @@ glm_family_links <- list(
   tweedie = c("log", "identity", "sqrt", "inverse")
 )
 
-# A column name as it must be written in a formula.
-glm_term <- function(column) if (identical(make.names(column), column)) column else paste0("`", gsub("`", "\\\\`", column), "`")
+# A column name as it must be written in a formula: in backticks unless it is a syntactic name.
+# deparse() escapes the backslashes and backticks in it, so no column name, such as one ending
+# in a backslash, can close the backticks and add terms of its own to the formula.
+glm_term <- function(column) if (identical(make.names(column), column)) column else deparse(as.name(column), backtick = TRUE)
