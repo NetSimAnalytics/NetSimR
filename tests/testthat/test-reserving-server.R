@@ -483,3 +483,46 @@ test_that("the spot rates refuse an entry that is not a number, and the workbook
     expect_equal(sheet$risk_adjustment, ra()$risk_adjustment)
   })
 })
+
+test_that("a claims listing is turned into a triangle at the chosen periods, rows and valuation date", {
+  skip_server_on_cran()
+  set.seed(1)
+  n <- 400
+  loss <- as.Date("2021-01-01") + sample(0:1825, n, replace = TRUE)
+  tx <- data.frame(claim_id = seq_len(n), class = ifelse(seq_len(n) %% 3 == 0, "Motor", "Property"),
+                   loss_date = format(loss, "%d/%m/%Y"), payment_date = format(loss + round(stats::rexp(n, 1 / 400)), "%d/%m/%Y"),
+                   paid = round(stats::rlnorm(n, 8, 1.2)))
+  tx$incurred <- round(tx$paid * 1.2)
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(tx, path, row.names = FALSE)
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "upload", file1 = list(datapath = path, name = "listing.csv"), data_includes_header = TRUE,
+                      sep = ",", dec = ".", quote = "\"", layout = "listing", listing_origin_col = "loss_date",
+                      listing_date_col = "payment_date", value_col = "paid", incurred_col = "incurred", listing_origin_period = "year",
+                      listing_development_period = "quarter", listing_valuation = "31/12/2025", listing_values = "movements",
+                      listing_claim_col = "claim_id", listing_large_loss = NA, listing_large_losses = "cap",
+                      listing_filter_col = "class", listing_filter_value = "Motor")
+    motor <- tx[tx$class == "Motor", ]
+    direct <- suppressWarnings(claims_triangle(motor, "loss_date", "payment_date", "paid", development_period = "quarter",
+                                               valuation_date = "2025-12-31"))
+    expect_equal(triangle(), direct, ignore_attr = TRUE)
+    expect_false(is.null(data_input()$incurred))
+    expect_match(data_input()$description, "only the rows where class is Motor", fixed = TRUE)
+    expect_match(data_input()$description, "the origins are years of loss_date, developed by quarter, as at 2025-12-31", fixed = TRUE)
+    expect_match(data_input()$description, "after the valuation date")
+    expect_match(output$triangle_table$html, "only the rows where class is Motor", fixed = TRUE)
+    # large losses capped
+    session$setInputs(listing_large_loss = 5000)
+    expect_lte(max(rsv_increments(triangle()), na.rm = TRUE), 5000 * nrow(motor))
+    expect_match(data_input()$description, "Claims above 5,000 capped", fixed = TRUE)
+    # the settings file keeps the listing's choices
+    saved <- read_settings_file(output$save_settings, rsv_settings_tool)$values
+    expect_identical(saved$layout, "listing")
+    expect_identical(saved$listing_development_period, "quarter")
+    expect_identical(saved$listing_filter_value, "Motor")
+    expect_equal(saved$listing_large_loss, 5000)
+    # a numeric column is not taken for dates
+    session$setInputs(listing_origin_col = "paid")
+    expect_error(triangle(), "holds numbers, not dates")
+  })
+})

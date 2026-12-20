@@ -808,6 +808,8 @@ print.netsimr_reserve <- function(x, ...) {
 #'   \code{FALSE} if they are incremental.
 #' @return A numeric matrix of cumulative claims, one row per origin and one column
 #'   per development period, with \code{NA} for the future.
+#' @seealso \code{\link{claims_triangle}} for a listing of claim transactions with
+#'   their dates.
 #' @export
 #' @examples
 #' head(simulated_motor_claims)
@@ -848,7 +850,8 @@ as_triangle <- function(data, origin = "origin", development = "development", va
 # has no claims (with a warning), with cumulative values it is an error.
 reserving_long_triangle <- function(origin, development, value, cumulative, dec = ".") {
   if (inherits(development, c("Date", "POSIXt"))) {
-    stop("The development periods must be numbers (1, 2, ... or ages such as 12, 24, ...), not dates.", call. = FALSE)
+    stop("The development periods must be numbers (1, 2, ... or ages such as 12, 24, ...), not dates: for a listing of ",
+         "claims with their dates, use claims_triangle().", call. = FALSE)
   }
   development <- reserving_numbers(development, "development period", dec)
   value <- reserving_numbers(value, "value", dec)

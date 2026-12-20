@@ -1,5 +1,14 @@
 Changes in Version 0.4.1
 
+  o claims_triangle() builds triangles from a dated claims listing: a row per
+    payment or movement (or a claim's value at a date), with the origin's
+    date (accident, underwriting or reporting) and the transaction's. The
+    origins are years, half years, quarters or months, the development
+    periods as long or shorter (accident years by quarter), the triangle is as
+    at a valuation date, large losses can be capped or left out, and by gives
+    a triangle per class. NetReserve has it as the layout "A claims listing",
+    with a choice of rows to keep. as_triangle() of a listing's dates says to
+    use it.
   o The sliced distributions have r functions, rSlicedLNormPareto() and
     rSlicedGammaPareto() (snake case rsliced_lnorm_pareto() and
     rsliced_gamma_pareto()), and their p, q and d functions take lower.tail

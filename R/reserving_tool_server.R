@@ -75,11 +75,20 @@ rsv_server_data <- function(input, output, session, tool) {
     }
     guess <- rsv_guess_columns(columns, numbers)
     origin <- keep("origin_col", guess[["origin"]])
+    # the amount is guessed before a development column without a telling name, which then is
+    # not the amounts (in a claims listing, which has no development column, it was "paid")
+    amount_pattern <- "paid|incurred|amount|claim|loss|value|cost"
+    amount_guess <- netsimr_guess_column(numbers, amount_pattern, c(origin, if (!is.na(guess[["development"]])) guess[["development"]]))
+    others <- setdiff(numbers, c(origin, amount_guess))
     development <- keep("development_col", or_default(
-      if (!is.na(guess[["development"]]) && !identical(guess[["development"]], origin)) guess[["development"]], setdiff(numbers, origin)[1]
+      if (!is.na(guess[["development"]]) && !identical(guess[["development"]], origin)) guess[["development"]],
+      if (length(others)) others[1] else setdiff(numbers, origin)[1]
     ))
-    value <- keep("value_col", or_default(netsimr_guess_column(numbers, "paid|incurred|amount|claim|loss|value|cost", c(origin, development)),
-                                          setdiff(numbers, c(origin, development))[1]))
+    # a column other than the origin and development, or else the amount guessed (a claims
+    # listing, which has no development column)
+    rest <- setdiff(numbers, c(origin, development))
+    value <- keep("value_col", or_default(netsimr_guess_column(numbers, amount_pattern, c(origin, development)),
+                                          if (length(rest)) rest[1] else amount_guess))
     premium_guess <- or_default(netsimr_guess_column(numbers, "prem|exposure|epi", c(origin, development, value)), "none")
     premium <- keep("premium_col", premium_guess)
     incurred <- keep("incurred_col", or_default(netsimr_guess_column(numbers, "incurred|reported", c(origin, development, value, premium)),
@@ -89,21 +98,52 @@ rsv_server_data <- function(input, output, session, tool) {
     updateSelectizeInput(session, "value_col", choices = columns, selected = value)
     updateSelectizeInput(session, "premium_col", choices = c("None" = "none", columns), selected = premium)
     updateSelectizeInput(session, "incurred_col", choices = c("None" = "none", columns), selected = incurred)
+    # a claims listing: its date columns, the claim column and a column to keep rows by
+    dates <- rsv_date_columns(df)
+    date_guess <- function(pattern, avoid = NULL) or_default(netsimr_guess_column(dates, pattern, avoid), setdiff(dates, avoid)[1])
+    listing_origin <- keep("listing_origin_col", or_default(date_guess("loss|accident|occur|incep|underwrit|report|notif"), columns[1]))
+    listing_date <- keep("listing_date_col", or_default(date_guess("pay|trans|valu|movement|booked|date", listing_origin),
+                                                        setdiff(columns, listing_origin)[1]))
+    claim_guess <- or_default(netsimr_guess_column(columns, "claim.?(id|no|num|ref)|^claim$|^id$"), "none")
+    updateSelectizeInput(session, "listing_origin_col", choices = columns, selected = listing_origin)
+    updateSelectizeInput(session, "listing_date_col", choices = columns, selected = listing_date)
+    updateSelectizeInput(session, "listing_claim_col", choices = c("None" = "none", columns), selected = keep("listing_claim_col", claim_guess))
+    updateSelectizeInput(session, "listing_filter_col", choices = c("None" = "none", columns), selected = keep("listing_filter_col", "none"))
+  })
+  # the values of the column rows are kept by (a loaded settings file's value, while the column has it)
+  observeEvent(list(upload_data(), input$listing_filter_col), {
+    df <- upload_data()
+    column <- input$listing_filter_col
+    if (is.null(column) || !(column %in% names(df))) {
+      updateSelectizeInput(session, "listing_filter_value", choices = character(0))
+      return()
+    }
+    choices <- sort(unique(as.character(df[[column]][!is.na(df[[column]])])))
+    wanted <- loaded$columns$listing_filter_value
+    current <- input$listing_filter_value
+    selected <- if (!is.null(wanted) && wanted %in% choices) wanted else if (!is.null(current) && current %in% choices) current else choices[1]
+    updateSelectizeInput(session, "listing_filter_value", choices = utils::head(choices, 1000), selected = selected)
   })
 
   # the triangle and premiums, and the data they come from
   data_input <- reactive({
     if (identical(input$data_source, "upload")) {
       df <- upload_data()
+      if (identical(input$layout, "listing")) validate(netsimr_need_amount(input, "listing_large_loss", "the large loss"))
       premium <- input$premium_col
       incurred <- input$incurred_col
       result <- checked(rsv_upload_input(
         df, or_default(input$layout, "long"), input$origin_col, input$development_col, input$value_col,
         premium = if (!identical(premium, "none")) premium, cumulative = !identical(input$cumulative, "incremental"),
-        dec = or_default(input$dec, "."), incurred = if (!identical(incurred, "none")) incurred
+        dec = or_default(input$dec, "."), incurred = if (!identical(incurred, "none")) incurred,
+        listing = list(origin = input$listing_origin_col, date = input$listing_date_col,
+                       origin_period = input$listing_origin_period, development_period = input$listing_development_period,
+                       valuation = input$listing_valuation, values = input$listing_values, claim = input$listing_claim_col,
+                       large_loss = input$listing_large_loss, large_losses = input$listing_large_losses,
+                       filter = input$listing_filter_col, filter_value = input$listing_filter_value)
       ))
       checked(reserving_check_triangle(result$triangle))
-      c(result, list(data = df, description = NULL, source = input$file1$name))
+      c(result[setdiff(names(result), "description")], list(data = df, description = result$description, source = input$file1$name))
     } else {
       example <- or_default(input$example, "raa")
       c(rsv_example_input(example), list(source = names(rsv_examples)[match(example, rsv_examples)]))
@@ -1197,7 +1237,7 @@ rsv_server_settings <- function(input, output, session, tool) {
     # link ratios of the file; otherwise they are set on the triangle showing
     data_ids <- c("data_source", if (identical(v$data_source, "upload")) {
       c("data_includes_header", "sep", "dec", "quote", "layout", "origin_col", "development_col", "value_col",
-        "incurred_col", "premium_col", "cumulative")
+        "incurred_col", "premium_col", "cumulative", grep("^listing_", names(rsv_settings_inputs), value = TRUE))
     } else "example")
     changes <- vapply(data_ids, function(id) usable(id) && !identical(as.character(v[[id]]), as.character(input[[id]])), logical(1))
     new_triangle <- any(changes) || (identical(v$data_source, "upload") && is.null(input$file1))

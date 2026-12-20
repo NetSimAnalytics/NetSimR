@@ -71,3 +71,7 @@ The origins are put in time order: numbers in number order; dates in
 head(simulated_motor_claims)
 as_triangle(simulated_motor_claims, "accident_year", "development_year", "paid", cumulative = FALSE)
 }
+\seealso{
+\code{\link{claims_triangle}} for a listing of claim transactions with
+  their dates.
+}
