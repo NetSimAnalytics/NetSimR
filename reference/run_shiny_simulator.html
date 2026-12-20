@@ -80,6 +80,16 @@ without writing any code.</p>
   <code><a href="https://rdrr.io/pkg/shiny/man/runApp.html" class="external-link">shiny::runApp()</a></code> to choose options such as the port.</p>
     </div>
     <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>A run with Multiprocessing on, or on "auto" when that is faster, starts parallel workers
+for the session, one per available core: the <code>mc.cores</code> option when it is set,
+otherwise <code><a href="https://rdrr.io/r/parallel/detectCores.html" class="external-link">parallel::detectCores()</a></code>. They stay running for the session's later
+runs and stop when it ends. When the app is hosted for several people, as on Shiny
+Server, each session has workers of its own, so set <code>options(mc.cores = 2)</code> (or
+another small number) in the app's <code>app.R</code> to keep the number of R processes in
+check.</p>
+    </div>
+    <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="simulate_claims.html">simulate_claims</a></code> and <code><a href="simulate_function.html">simulate_function</a></code>, which run
   the same model from R code.</p></div>

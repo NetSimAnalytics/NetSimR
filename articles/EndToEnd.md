@@ -124,10 +124,10 @@ lift
 
     ##   band   actual predicted
     ## 1    1 220.7138  259.3523
-    ## 2    2 336.0445  329.2874
-    ## 3    3 548.6996  388.2777
-    ## 4    4 415.0526  468.1757
-    ## 5    5 538.2759  621.6877
+    ## 2    2 335.8843  329.3009
+    ## 3    3 554.8410  388.2823
+    ## 4    4 409.4897  468.1290
+    ## 5    5 537.9123  621.6170
 
 The GLM fitting tool does this on its Validation tab, with the Gini
 coefficient, the Lorenz curve and a double lift chart against another

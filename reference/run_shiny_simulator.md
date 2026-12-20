@@ -19,6 +19,18 @@ A shiny app object (class `shiny.appobj`). Printing it, as happens when
 to [`shiny::runApp()`](https://rdrr.io/pkg/shiny/man/runApp.html) to
 choose options such as the port.
 
+## Details
+
+A run with Multiprocessing on, or on "auto" when that is faster, starts
+parallel workers for the session, one per available core: the `mc.cores`
+option when it is set, otherwise
+[`parallel::detectCores()`](https://rdrr.io/r/parallel/detectCores.html).
+They stay running for the session's later runs and stop when it ends.
+When the app is hosted for several people, as on Shiny Server, each
+session has workers of its own, so set `options(mc.cores = 2)` (or
+another small number) in the app's `app.R` to keep the number of R
+processes in check.
+
 ## See also
 
 [`simulate_claims`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md)
