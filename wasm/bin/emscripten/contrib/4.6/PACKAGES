@@ -1,5 +1,5 @@
 Package: NetSimR
-Version: 0.4.0
+Version: 0.4.0.9000
 Depends: R (>= 4.1.0)
 Imports: shiny (>= 1.8.1), bslib (>= 0.9.0), parallel, methods,
         splines, stats, utils, graphics, grDevices
@@ -7,6 +7,6 @@ Suggests: knitr, rmarkdown, testthat (>= 3.0.0), shinytest2, chromote,
         pkgload, htmltools, jsonlite, DBI, RODBC, RPostgres, RSQLite,
         glmnet, readxl, writexl
 License: GPL-3
-MD5sum: 536f0cd6a1d7ebcf9c0e7908b22d4266
-Built: R 4.6.0; ; 2026-12-15 04:52:44 UTC; unix
-File: NetSimR_0.4.0.tgz
+MD5sum: b0a90b8133789d73cd6ebee9c5801d4c
+Built: R 4.6.0; ; 2026-12-20 03:59:22 UTC; unix
+File: NetSimR_0.4.0.9000.tgz
