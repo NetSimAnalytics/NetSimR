@@ -104,6 +104,36 @@ glm_many_values <- function(x) {
   values > 100 || (values > 10 && values > length(present) / 2)
 }
 
+# The most values a text column named in the formula may have: each value but one is a
+# coefficient, and the fit's work grows with the rows times the square of the coefficients.
+glm_max_levels <- 1000
+
+# Why a text column that the formula names cannot be a predictor, or NULL. A column with a
+# different value in most rows (a policy number) is an identifier, and one with more than
+# glm_max_levels values has too many coefficients to fit: either would make glm() build a
+# model matrix of the rows times the values and run for minutes, and on a server every user
+# of the tool would wait for it. "." leaves such columns out itself (see glm_many_values()).
+glm_too_many_levels <- function(model_formula, model_data, skip = character(0)) {
+  named <- setdiff(intersect(all.vars(model_formula), names(model_data)), skip)
+  for (column in named) {
+    x <- model_data[[column]]
+    if (!is.character(x) && !is.factor(x)) next
+    present <- x[!is.na(x)]
+    values <- length(unique(present))
+    count <- format(values, big.mark = ",", scientific = FALSE)
+    if (values > 10 && values > length(present) / 2) {
+      return(paste0("'", column, "' has ", count, " different values, ",
+                    if (values == length(present)) "one per row" else "about one for every row or two",
+                    ": it looks like an identifier, not a rating factor. Leave it out of the formula."))
+    }
+    if (values > glm_max_levels) {
+      return(paste0("'", column, "' has ", count, " different values, each a coefficient of its own: more than the ",
+                    format(glm_max_levels, big.mark = ","), " the tool fits for one column. Group its values into fewer levels, or leave it out."))
+    }
+  }
+  NULL
+}
+
 # Whether a column looks like an identifier, of no use as a response or as the
 # variable of the chart: text with a different value in more than half the rows,
 # or whole numbers that are all different and run through about as many values
@@ -274,6 +304,8 @@ glm_fit_model <- function(spec, model_data) {
   # formula functions are allowed (see glm_formula_problem()), I() included
   problem <- glm_formula_problem(model_formula, columns)
   if (!is.null(problem)) stop(problem, call. = FALSE)
+  problem <- glm_too_many_levels(model_formula, model_data, c(spec$response, spec$offset, spec$weights))
+  if (!is.null(problem)) stop(problem, call. = FALSE)
   warnings <- character(0)
   left_out <- character(0)
   if ("." %in% all.vars(model_formula)) {
@@ -300,7 +332,8 @@ glm_fit_model <- function(spec, model_data) {
     model_formula <- stats::formula(stats::terms(model_formula, data = model_data[allowed]))
     environment(model_formula) <- glm_formula_env()
   }
-  # text columns named in the formula are used, however many values they have
+  # text columns named in the formula with many values are used, with a warning (identifiers
+  # and columns of more than glm_max_levels values were refused above)
   labels <- attr(stats::terms(model_formula), "term.labels")
   predictors <- if (length(labels) > 0) all.vars(str2lang(paste(labels, collapse = " + "))) else character(0)
   for (column in setdiff(intersect(predictors, columns), spec$response)) {

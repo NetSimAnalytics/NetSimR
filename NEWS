@@ -25,6 +25,13 @@ Changes in Version 0.4.1
     as the years with no claims) in the same order each time, so a seeded run
     gives the same chart and report. They were ordered at random, from the
     session's random numbers.
+  o The GLM tool refuses a text column named in the formula that is an
+    identifier (a different value in most rows, such as a policy number) or
+    has more than 1,000 values, and says why. Such a fit ran for minutes and
+    held up everyone else using the tool on a server. "." already left these
+    columns out.
+  o ?run_shiny_simulator says how many parallel workers a session starts and
+    how to limit them with options(mc.cores) when the app is hosted.
   o as_triangle() keeps an origin or development period with no rows. An
     accident year missing from a payment listing used to shift every later
     origin up a row; now a few periods missing from evenly spaced numbers are

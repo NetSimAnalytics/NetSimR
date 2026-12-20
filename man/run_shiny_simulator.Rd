@@ -16,6 +16,15 @@ Opens NetSimulator, a Shiny app for running the frequency-severity model of
 \code{\link{simulate_function}} from a form, with charts, a report and saved settings,
 without writing any code.
 }
+\details{
+A run with Multiprocessing on, or on "auto" when that is faster, starts parallel workers
+for the session, one per available core: the \code{mc.cores} option when it is set,
+otherwise \code{parallel::detectCores()}. They stay running for the session's later
+runs and stop when it ends. When the app is hosted for several people, as on Shiny
+Server, each session has workers of its own, so set \code{options(mc.cores = 2)} (or
+another small number) in the app's \code{app.R} to keep the number of R processes in
+check.
+}
 \examples{
 if (interactive()) {
   run_shiny_simulator()

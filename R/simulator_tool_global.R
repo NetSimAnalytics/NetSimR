@@ -4,6 +4,14 @@
 #' \code{\link{simulate_function}} from a form, with charts, a report and saved settings,
 #' without writing any code.
 #'
+#' A run with Multiprocessing on, or on "auto" when that is faster, starts parallel workers
+#' for the session, one per available core: the \code{mc.cores} option when it is set,
+#' otherwise \code{parallel::detectCores()}. They stay running for the session's later
+#' runs and stop when it ends. When the app is hosted for several people, as on Shiny
+#' Server, each session has workers of its own, so set \code{options(mc.cores = 2)} (or
+#' another small number) in the app's \code{app.R} to keep the number of R processes in
+#' check.
+#'
 #' @return A shiny app object (class \code{shiny.appobj}). Printing it, as happens when
 #'   \code{run_shiny_simulator()} is called at the console, opens the app; pass it to
 #'   \code{shiny::runApp()} to choose options such as the port.
