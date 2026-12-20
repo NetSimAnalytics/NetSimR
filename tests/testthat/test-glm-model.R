@@ -64,3 +64,22 @@ test_that("'.' leaves out a column that is part of the outcome, and a response w
   expect_identical(penalised$penalty, "lasso")
   expect_equal(nrow(penalised$summary), 2)
 })
+
+test_that("a text column named in the formula that is an identifier, or has too many values, is refused at once", {
+  t0 <- Sys.time()
+  expect_error(glm_fit_model(glm_spec(formula = "policy_id + age"), motor_policies),
+               "'policy_id' has 10,000 different values, one per row: it looks like an identifier")
+  expect_lt(as.numeric(difftime(Sys.time(), t0, units = "secs")), 5)
+  #in an interaction, or written in backticks, it is caught too
+  expect_error(glm_fit_model(glm_spec(formula = "region:policy_id"), motor_policies), "looks like an identifier")
+  expect_error(glm_fit_model(glm_spec(formula = "`policy_id`"), motor_policies), "looks like an identifier")
+  #a factor with more levels than the tool fits, though each repeats
+  many <- motor_policies
+  many$district <- factor(sprintf("D%04d", rep(seq_len(1200), length.out = nrow(many))))
+  expect_error(glm_fit_model(glm_spec(formula = "district"), many), "1,200 different values, each a coefficient of its own: more than the 1,000")
+  #fewer values are fitted as before, and numeric identifiers are one coefficient, not refused
+  many$area <- factor(sprintf("A%02d", rep(seq_len(40), length.out = nrow(many))))
+  expect_true(inherits(glm_fit_model(glm_spec(formula = "area + region"), many)$model, "glm"))
+  many$row <- seq_len(nrow(many))
+  expect_true(inherits(glm_fit_model(glm_spec(formula = "region + row"), many)$model, "glm"))
+})

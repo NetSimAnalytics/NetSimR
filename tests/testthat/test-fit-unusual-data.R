@@ -127,7 +127,7 @@ test_that("GLM fitting tool leaves the offset and weights columns out of every f
   })
 })
 
-test_that("GLM fitting tool leaves text IDs out of a dot and warns when one is named", {
+test_that("GLM fitting tool leaves text IDs out of a dot, refuses one that is named and warns of many values", {
   skip_server_on_cran()
   set.seed(4)
   n <- 300
@@ -139,13 +139,22 @@ test_that("GLM fitting tool leaves text IDs out of a dot and warns when one is n
     #one coefficient per row would make a 300 x 300 model matrix (2,000 rows took about 100 seconds)
     expect_setequal(attr(terms(fitted_model()), "term.labels"), c("x1", "region"))
     expect_equal(fit_result()$left_out, c(id = "300 different values"))
-    #named in the formula, the column is used, with a warning
+    #named in the formula, an identifier is refused, at once: on a server everyone would wait for its fit
     session$setInputs(formula = "x1 + id", fit_model = 2)
-    expect_length(coef(fitted_model()), n + 1)
-    expect_match(paste(fit_result()$warnings, collapse = " "), "'id' is text with 300 different values")
+    expect_null(fit_result()$model)
+    expect_match(fit_result()$error, "'id' has 300 different values, one per row: it looks like an identifier")
     #removed from the dot, it gives no warning
     session$setInputs(formula = ". - id", fit_model = 3)
     expect_false(any(grepl("'id'", fit_result()$warnings)))
+  })
+  #a named text column with many values that repeat is fitted, with a warning
+  d$area <- sprintf("A%03d", rep(seq_len(150), 2))
+  shiny::testServer(GLMFittingToolServer, {
+    fit_import(session, fit_csv(d))
+    session$setInputs(response_variable = "y", glm_distribution = "poisson", link_function = "log", offset = "None",
+                      weights = "None", formula = "x1 + area", fit_model = 1)
+    expect_length(coef(fitted_model()), 151)
+    expect_match(paste(fit_result()$warnings, collapse = " "), "'area' is text with 150 different values")
   })
   expect_true(glm_many_values(as.character(1:101)))
   expect_true(glm_many_values(factor(rep(1:40, length.out = 60))))
