@@ -1,5 +1,12 @@
 Changes in Version 0.4.1
 
+  o NetSimR needs shiny 1.9.0 or later, as the tools' busy indicators
+    (useBusyIndicators()) came with it. It said 1.8.1, with which it installed
+    but no tool started.
+  o The reinsurance pricing tool's report shows each year's premium, rate
+    index and development again, in the Experience settings ("By year"), so
+    that the burning cost can be worked out from the report. The line was
+    left out without a word.
   o The GLM tool's variable selection could run R code hidden in a column
     name. A name ending in a backslash closed the backticks it was quoted in,
     so the rest of the name was read as terms of the formula and the stepwise

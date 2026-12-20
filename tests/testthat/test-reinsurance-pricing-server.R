@@ -289,6 +289,9 @@ test_that("the report holds the pricing, both ratings and, once run, the program
       expect_match(html, text, fixed = TRUE)
     }
     expect_no_match(html, "Best value programme", fixed = TRUE)
+    # each year's premium, rate index and development, so the burning cost can be worked out again
+    expect_match(html, "<dt>By year</dt>", fixed = TRUE)
+    expect_match(html, "2015: premium [0-9,]+, rate index")
     # (every method rates the layer: no warnings)
     expect_no_match(html, "class=\"callout callout-warning\"", fixed = TRUE)
     session$setInputs(prog_frequency = "Poisson", prog_severity = "LogNormal", prog_f1 = 200, prog_s1 = 11, prog_s2 = 1.5,

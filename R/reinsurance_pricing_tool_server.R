@@ -1191,6 +1191,7 @@ xlp_server_report <- function(input, output, session, tool) {
   bc_table <- tool$bc_table
   charts <- tool$charts
   current_programmes <- tool$current_programmes
+  experience <- tool$experience
   exposure <- tool$exposure
   exposure_table <- tool$exposure_table
   layer <- tool$layer
