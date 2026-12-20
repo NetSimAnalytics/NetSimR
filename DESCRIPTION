@@ -1,7 +1,7 @@
 Package: NetSimR
 Type: Package
 Title: Non-Life Actuarial Pricing, Reserving, Reinsurance and Capital
-Version: 0.4.0
+Version: 0.4.0.9000
 Authors@R: c(person("Yiannis", "Parizas", email = "yiannis.parizas@gmail.com", role = c("aut", "cre"),
                     comment = c(ORCID = "0009-0000-0523-0751")),
              person("The Inter Project Authors", role = "cph",

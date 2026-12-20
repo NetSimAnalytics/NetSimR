@@ -144,10 +144,15 @@ pfo_total_chart <- function(total, var, tvar, dark = FALSE) {
 
 # The dependence of two lines: each simulation's rank of their losses, as shares from 0 to 1.
 # Independent lines fill the square evenly; dependent ones gather along the diagonal, and a t
-# copula's in its corners. At most 5,000 simulations are drawn.
+# copula's in its corners. At most 5,000 simulations are drawn. Tied losses, such as the years
+# in which a line has no claims, are put in a random order, so that they show as a band and not
+# as a line; that order comes from a seed of the chart's own, so the chart, and the report that
+# holds it, are the same each time the same results are drawn, and the session's random numbers
+# are left as they were.
 pfo_rank_chart <- function(x, y, x_name, y_name, dark = FALSE) {
   colours <- pfo_chart_colours(dark)
   n <- length(x)
+  netsimr_local_seed(1)
   u <- (rank(x, ties.method = "random") - 0.5) / n
   v <- (rank(y, ties.method = "random") - 0.5) / n
   shown <- if (n > 5000) round(seq(1, n, length.out = 5000)) else seq_len(n)
