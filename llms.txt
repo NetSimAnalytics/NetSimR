@@ -260,6 +260,8 @@ curves, inflation and actual vs expected.
   : Chain ladder for claims inflation
 - [`as_triangle()`](https://netsimr.netsimanalytics.com/reference/as_triangle.md)
   : Build a claims triangle from a table
+- [`claims_triangle()`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md)
+  : Build claims triangles from a dated claims listing
 
 ## IFRS 17 and Solvency II
 

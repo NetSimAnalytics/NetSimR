@@ -71,6 +71,38 @@ motor[1:4, 1:6]
     ##   2016 1948022 3576956 4752049 5456660 5792357 6080841
     ##   2017 2248011 3842756 5095157 5668707 6200949 6579528
 
+A claims system usually gives a listing instead: a row per payment, with
+the claim’s accident (or underwriting or reporting) date and the date
+paid.
+[`claims_triangle()`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md)
+builds the triangle from the dates, with origins and development periods
+of a year, half year, quarter or month, as at a valuation date. Here
+accident years are developed by quarter, with each claim capped at
+50,000:
+
+``` r
+
+set.seed(1)
+loss <- as.Date("2021-01-01") + sample(0:1825, 300, replace = TRUE)
+listing <- data.frame(claim = 1:300, loss_date = loss, payment_date = loss + round(rexp(300, 1 / 400)),
+                      paid = round(rlnorm(300, 8, 1.2)))
+quarterly <- suppressWarnings(claims_triangle(listing, "loss_date", "payment_date", "paid", development_period = "quarter",
+                                              valuation_date = "2025-12-31", claim = "claim", large_loss = 5e4))
+quarterly[, 1:8]
+```
+
+    ##          1     2      3      4      5      6      7      8
+    ## 2021  1029 17421  58632  70879 111902 150641 172289 188704
+    ## 2022   489 45811  62672  98949 139144 192289 208965 219346
+    ## 2023 17322 60966  87301 171147 207687 227755 250660 258806
+    ## 2024 16735 72069 144775 178249 188678 195537 210636 251731
+    ## 2025 10389 23027  47463  80016     NA     NA     NA     NA
+
+Its warning says that the payments after the valuation date are left
+out. With `values = "snapshots"` each row is a claim’s incurred as at
+its date instead, and `by` gives a triangle for each class of business.
+NetReserve does the same with its “A claims listing” layout.
+
 ## 3. The chain ladder and Mack’s standard errors
 
 The chain ladder develops each origin’s latest claims to ultimate with

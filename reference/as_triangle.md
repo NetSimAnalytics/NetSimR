@@ -77,6 +77,11 @@ every cell on or before the latest calendar diagonal, and an empty cell
 of the past is a period with no claims (an empty cell at the end of a
 row is not the future).
 
+## See also
+
+[`claims_triangle`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md)
+for a listing of claim transactions with their dates.
+
 ## Examples
 
 ``` r

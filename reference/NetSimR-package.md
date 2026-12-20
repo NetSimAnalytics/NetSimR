@@ -98,6 +98,7 @@ The NetSimR package provides eight categories of functions:
 [`clark_growth`](https://netsimr.netsimanalytics.com/reference/clark_growth.md)
 [`inflation_adjusted_chain_ladder`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md)
 [`as_triangle`](https://netsimr.netsimanalytics.com/reference/as_triangle.md)
+[`claims_triangle`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md)
 
 ## NetSimR pricing model functions
 
