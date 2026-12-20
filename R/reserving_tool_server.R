@@ -1138,7 +1138,24 @@ rsv_server_settings <- function(input, output, session, tool) {
     filename = function() "reserving_settings.txt",
     content = function(file) {
       values <- collect_setting_values(input, rsv_settings_inputs)
-      tri <- triangle()
+      tri <- tryCatch(triangle(), error = function(e) NULL)
+      if (is.null(tri)) {
+        # no triangle yet (a file to upload): the page's settings, and those a loaded settings
+        # file keeps until its data is uploaded, so that saving does not fail or lose them
+        for (id in names(loaded$columns)) if (is.null(values[[id]])) values[[id]] <- loaded$columns[[id]]
+        pending <- loaded$pending
+        if (!is.null(pending$periods)) values$periods <- pending$periods
+        if (!is.null(pending$tail_from)) values$tail_from <- pending$tail_from
+        if (length(pending$exclusions) > 0) values$excluded_ratios <- pending$exclusions
+        saved <- loaded_origins()
+        if (!is.null(saved)) {
+          values$origin_labels <- saved$label
+          values$origin_premium <- saved$premium
+          values$origin_prior <- saved$prior
+          values$origin_method <- saved$method
+        }
+        return(write_settings_file(values, file, rsv_settings_tool, rsv_settings_version))
+      }
       ex <- excluded()
       if (identical(dim(ex), dim(reserving_link_ratios(tri)))) {
         dimnames(ex) <- dimnames(reserving_link_ratios(tri))

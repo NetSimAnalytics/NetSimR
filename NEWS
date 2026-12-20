@@ -1,5 +1,18 @@
 Changes in Version 0.4.1
 
+  o The GLM tool's variable selection could run R code hidden in a column
+    name. A name ending in a backslash closed the backticks it was quoted in,
+    so the rest of the name was read as terms of the formula and the stepwise
+    and penalised selections evaluated them, which the formula check stops for
+    typed formulas. Every column name is now quoted safely, and the
+    selections check their formulas as a fit does. A crafted data file
+    therefore cannot run code on the machine or server the tool runs on.
+  o The GLM tool's Rates tab and Excel download work with a text column whose
+    name is not syntactic, such as "vehicle type", beside a numeric term. They
+    stopped with a parse error.
+  o The reserving tool saves settings before a data file is uploaded, keeping
+    the columns, link ratios and origin choices of a settings file loaded for
+    the data to come. The download gave an error page instead.
   o as_triangle() puts the origins in time order. Labels such as "Q1 2024",
     "2025-10" or "Mar 2025" were sorted as text, which scrambled the triangle
     without a word; they are now in period order, a factor keeps the order of

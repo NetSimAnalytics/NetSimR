@@ -34,6 +34,24 @@ test_that("a column name that is not syntactic is quoted in a formula", {
   expect_null(glm_offset_term("None", TRUE))
 })
 
+test_that("no column name can close its backticks and add terms that run", {
+  #a name ending in a backslash once closed the backticks: the rest of the name was code
+  crafted <- "a\\` + I(stop(\"the column name ran\")) #"
+  for (name in c(crafted, "a`b", "a\\", "x\ny", "Caf\u00e9 \U0001F600")) {
+    expect_identical(as.character(str2lang(glm_term(name))), name)
+  }
+  set.seed(1)
+  d <- data.frame(y = stats::rpois(60, 1), x = stats::runif(60))
+  d[[crafted]] <- stats::runif(60)
+  d[["a\\"]] <- stats::runif(60)
+  fit <- glm_fit_model(glm_spec(response = "y", formula = "x", offset = "None"), d)
+  #stepwise selection, which takes every column as a candidate unless some are chosen
+  expect_no_error(glm_stepwise(fit$model, d, candidates = setdiff(names(d), "y")))
+  expect_error(glm_stepwise(fit$model, d, candidates = "not_there"), "not a column")
+  skip_if_not_installed("glmnet")
+  expect_no_error(glm_penalised(fit$model, d, candidates = c(crafted, "a\\"), "lasso"))
+})
+
 test_that("Tweedie fits of high powers converge, and a fit that does not is refused", {
   cost <- glm_spec(response = "claim_cost", family = "tweedie", formula = "age + region + vehicle + log(vehicle_value)")
   for (p in c(1.8, 1.9)) {

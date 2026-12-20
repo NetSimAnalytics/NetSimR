@@ -40,6 +40,16 @@ test_that("the base rate times the relativities reproduces every prediction, spl
   expect_true(all(grepl("^region = ", long$level[long$rating_factor == "region × van"])))
 })
 
+test_that("the rate table takes a text column whose name is not syntactic beside a number", {
+  d <- rating_data()
+  names(d)[names(d) == "region"] <- "home region"
+  fit <- glm_fit_model(list(response = "claims", family = "poisson", link = "log", power = 1.5, formula = "age + `home region`",
+                            offset = "exposure", offset_log = TRUE, weights = "None", holdout = "0", seed = 1L), d)
+  rates <- glm_rate_table(fit$model, fit$data)
+  expect_identical(sort(rates$factors[["home region"]][["home region"]]), c("E", "N", "S"))
+  expect_true("age" %in% names(rates$factors))
+})
+
 test_that("numbers with many values are shown at quantiles, and other links have no relativity", {
   d <- rating_data()
   d$value <- stats::runif(nrow(d), 1000, 50000)

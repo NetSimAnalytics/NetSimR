@@ -248,6 +248,33 @@ test_that("a saved settings file holds the session's choices, by origin", {
   })
 })
 
+test_that("settings can be saved before the data file is uploaded, keeping a loaded file's choices", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file), add = TRUE)
+  write_settings_file(list(data_source = "upload", layout = "wide", origin_col = "origin", periods = "6",
+                           excluded_ratios = "1985 | 1-2", origin_labels = as.character(1981:1990),
+                           origin_premium = rep(30000, 10), origin_prior = rep(65, 10), origin_method = rep("cl", 10)),
+                      file, rsv_settings_tool, rsv_settings_version)
+  shiny::testServer(reserving_tool_Server, {
+    #no file yet: saving gives the page's settings instead of failing
+    session$setInputs(data_source = "upload", layout = "long", average = "simple")
+    v <- read_settings_file(output$save_settings, rsv_settings_tool)$values
+    expect_identical(v$data_source, "upload")
+    expect_identical(v$average, "simple")
+    expect_null(v$origin_labels)
+    #a loaded file's columns, periods, link ratios and origins wait for the data, and are saved
+    session$setInputs(load_settings = list(datapath = file, name = "raa.txt"))
+    session$setInputs(layout = "wide")
+    v <- read_settings_file(output$save_settings, rsv_settings_tool)$values
+    expect_identical(v$origin_col, "origin")
+    expect_identical(v$periods, "6")
+    expect_identical(v$excluded_ratios, "1985 | 1-2")
+    expect_identical(v$origin_labels, as.character(1981:1990))
+    expect_equal(v$origin_premium, rep(30000, 10))
+  })
+})
+
 test_that("a loaded settings file sets the triangle it names, its link ratios and each origin's choices", {
   skip_server_on_cran()
   file <- tempfile(fileext = ".txt")

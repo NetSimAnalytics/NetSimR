@@ -173,6 +173,9 @@ glm_stepwise <- function(model, data, candidates, criterion = c("AIC", "BIC"), t
   added <- setdiff(vapply(candidates, glm_term, character(1)), labels)
   upper <- stats::as.formula(paste("~", if (length(c(labels, added))) paste(c(labels, added), collapse = " + ") else "1"),
                              env = env)
+  # step() fits every term of the scope, so it holds only columns and the formula functions
+  problem <- glm_formula_problem(upper, names(data))
+  if (!is.null(problem)) stop(problem, call. = FALSE)
   env$start <- start
   env$scope <- list(lower = ~1, upper = upper)
   env$k <- if (criterion == "BIC") log(stats::nobs(start)) else 2
@@ -258,6 +261,9 @@ glm_penalised <- function(model, data, candidates, penalty = c("lasso", "elastic
   }
   full <- stats::as.formula(paste(paste(deparse(formula[[2]], backtick = TRUE), collapse = ""), "~",
                                   paste(c(offset_text, all_terms), collapse = " + ")), env = glm_formula_env())
+  # model.frame() evaluates every term, so the formula holds only columns and the formula functions
+  problem <- glm_formula_problem(full, names(data))
+  if (!is.null(problem)) stop(problem, call. = FALSE)
   used <- intersect(unique(c(all.vars(full), weights)), names(data))
   rows <- data[stats::complete.cases(data[used]), , drop = FALSE]
   if (nrow(rows) < 10 * folds) stop("too few rows with every column present for ", folds, "-fold cross-validation")
