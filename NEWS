@@ -21,6 +21,10 @@ Changes in Version 0.4.1
     a Paid and incurred sheet, the Paid & incurred CSV button only shows when
     there is a result to download (it used to give an error page), and the
     paid less incurred figure is written like the ultimates beside it.
+  o In the portfolio tool, the chart of two lines' ranks puts tied losses (such
+    as the years with no claims) in the same order each time, so a seeded run
+    gives the same chart and report. They were ordered at random, from the
+    session's random numbers.
   o as_triangle() keeps an origin or development period with no rows. An
     accident year missing from a payment listing used to shift every later
     origin up a row; now a few periods missing from evenly spaced numbers are

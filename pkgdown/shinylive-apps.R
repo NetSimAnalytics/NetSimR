@@ -136,7 +136,7 @@ loading_cover <- function(tool) {
            "<div class=\"spin\" aria-hidden=\"true\"></div>",
            sprintf("<h1>Loading %s</h1>", html_escape(titles[[tool]])),
            "<p class=\"step\">Starting R&hellip;</p>",
-           "<p class=\"note\">R runs in your browser, so the first visit takes 10 to 20 seconds. ",
+           "<p class=\"note\">R runs in your browser, so the first visit takes about 20 to 30 seconds. ",
            "Your data stays on your computer.</p></div></div>"),
                 sprintf("<script>%s</script>", js)))
 }

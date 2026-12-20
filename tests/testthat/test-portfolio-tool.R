@@ -118,3 +118,18 @@ test_that("the claims simulator's download gives its total claims, not its count
   expect_identical(pfo_guess_columns(c("simulation", "claim_counts", "total_claims", "gross_claims", "largest_claim",
                                        "number_of_reinstatements_used")), "total_claims")
 })
+
+test_that("the rank chart orders tied losses the same way each time and leaves the session's random numbers alone", {
+  x <- c(rep(0, 40), 1:60)
+  y <- c(1:50, rep(0, 50))
+  set.seed(42)
+  before <- .Random.seed
+  a <- pfo_rank_chart(x, y, "A", "B")
+  expect_identical(.Random.seed, before)
+  b <- pfo_rank_chart(x, y, "A", "B")
+  expect_identical(a, b)
+  #the ties are still spread out, as a band, not stacked on one rank
+  u <- a$layers[[1]]$x
+  expect_length(unique(u[1:40]), 40)
+  expect_equal(sort(u[1:40]), ((1:40) - 0.5) / 100)
+})
