@@ -202,7 +202,8 @@ glm_rate_table_long <- function(rates) {
                      collapse = "; ")
   # (with the logit link the odds ratios multiply the base odds, not the base probability)
   logit <- identical(rates$link, "logit")
-  head <- data.frame(rating_factor = if (logit) "Base odds" else "Base rate", level = base_text, effect = rates$constant,
+  head <- data.frame(rating_factor = if (logit) "Base odds" else if (is.na(rates$relativity)) "Base prediction" else "Base rate",
+                     level = base_text, effect = rates$constant,
                      relativity = if (logit) exp(rates$constant) else rates$base_rate, base = TRUE, rows = NA_real_,
                      stringsAsFactors = FALSE)
   rows <- lapply(names(rates$factors), function(name) {

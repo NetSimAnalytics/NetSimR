@@ -57,6 +57,15 @@ glm_predict_all <- function(model, data) {
   list(predicted = as.numeric(predicted), unseen = sum(unseen))
 }
 
+# The words of the validation charts: what the rows are sorted by (the predicted rate, per unit
+# of exposure, or the prediction when there is no exposure) and what their bands share (the
+# exposure, the weight, or the number of rows), as glm_lift_table() and glm_gini_curve() count them.
+glm_validation_words <- function(exposure_name, weights) {
+  amount <- if (!is.null(exposure_name)) "exposure" else if (!identical(weights, "None")) "weight" else "rows"
+  list(rate = if (is.null(exposure_name)) "prediction" else "predicted rate", amount = amount,
+       same = if (amount == "rows") "about the same number of rows" else paste("about the same", amount))
+}
+
 # The deviance per row of a model's family (per unit of weight): the mean of the unit
 # deviances, comparable between the rows a model was fitted to and the rows held out.
 glm_unit_deviance <- function(family, actual, predicted, weight = 1) {

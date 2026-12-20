@@ -880,6 +880,8 @@ glm_server_validation <- function(input, output, session, tool) {
     if (!is.null(v$exposure_name)) paste(response, "per unit of exposure") else paste("Average", response)
   }
 
+  validation_words <- function(v) glm_validation_words(v$exposure_name, v$result$spec$weights)
+
   validation_bar_name <- function(v) {
     if (!is.null(v$exposure_name)) paste0("Exposure (", v$exposure_name, ")") else if (v$result$spec$weights != "None") paste0("Weight (", v$result$spec$weights, ")") else "Rows"
   }
@@ -906,15 +908,21 @@ glm_server_validation <- function(input, output, session, tool) {
       bars = list(name = validation_bar_name(v), values = table$exposure, colour = "band_bar", y2 = validation_bar_name(v)),
       lines = list(list(name = "Actual", values = table$actual, colour = "empirical"),
                    list(name = "Predicted", values = table$predicted, colour = netsimr_palette[2])),
-      x_title = paste0("Band of predicted rate, lowest to highest (", validation_label(validation_set()$used), ")"),
+      x_title = paste0("Band of ", validation_words(v)$rate, ", lowest to highest (", validation_label(validation_set()$used), ")"),
       y_title = validation_y_title(v), dark = dark
     )
-  }, alt = "Lift chart: actual and predicted per band of the predicted rate")
+  }, alt = function() {
+    v <- tryCatch(validation_rows(), error = function(e) NULL)
+    paste("Lift chart: actual and predicted per band of the", if (is.null(v)) "predicted rate" else validation_words(v)$rate)
+  })
 
   output$lift_note <- renderUI({
     tagList(
       set_note(validation_set()),
-      netsimr_help("The rows are sorted by their predicted rate and cut into bands of about the same exposure. ",
+      netsimr_help({
+        words <- validation_words(validation_rows())
+        paste0("The rows are sorted by their ", words$rate, " and cut into bands of ", words$same, ". ")
+      },
                "A good model's actual line rises steeply from the first band to the last, and its predicted ",
                "line follows it.")
     )
@@ -929,7 +937,8 @@ glm_server_validation <- function(input, output, session, tool) {
     netsimr_line_chart(
       list(list(x = curve$x, y = curve$y, name = paste0("Model (Gini ", netsimr_fmt(curve$gini, 3), ")"), colour = netsimr_palette[2]),
            list(x = c(0, 1), y = c(0, 1), name = "No better than chance", colour = "muted", lwd = 1.4)),
-      x_title = paste0("Share of exposure, lowest predicted rate first (", validation_label(validation_set()$used), ")"),
+      x_title = paste0("Share of ", validation_words(v)$amount, ", lowest ", validation_words(v)$rate, " first (",
+                       validation_label(validation_set()$used), ")"),
       y_title = paste("Share of", v$result$spec$response), dark = dark, ylim = c(0, 1), x_percent = TRUE, y_percent = TRUE
     )
   }, alt = "Lorenz curve of the model's predictions, with its Gini coefficient")
@@ -982,7 +991,7 @@ glm_server_validation <- function(input, output, session, tool) {
   list(validation_rows = validation_rows, validation_set = validation_set,
        validation_label = validation_label, validation_measures = validation_measures,
        validation_bands = validation_bands, validation_y_title = validation_y_title,
-       validation_bar_name = validation_bar_name, set_note = set_note, lift_table = lift_table,
+       validation_bar_name = validation_bar_name, validation_words = validation_words, set_note = set_note, lift_table = lift_table,
        double_lift = double_lift)
 }
 
@@ -995,6 +1004,7 @@ glm_server_rates <- function(input, output, session, tool) {
   model_exposure <- tool$model_exposure
   model_outdated <- tool$model_outdated
   validation_bar_name <- tool$validation_bar_name
+  validation_words <- tool$validation_words
   validation_measures <- tool$validation_measures
   validation_rows <- tool$validation_rows
   validation_y_title <- tool$validation_y_title
@@ -1076,7 +1086,8 @@ glm_server_rates <- function(input, output, session, tool) {
       paste0("Terms: ", paste(attr(f, "terms"), collapse = ", "), ". The base is ",
              paste(vapply(vars, function(v) paste0(v, " = ", if (is.numeric(rates$base[[v]])) netsimr_fmt(rates$base[[v]], 6) else as.character(rates$base[[v]])), character(1)), collapse = ", "), "."),
       if (has_relativity && rates$relativity == "relativity") {
-        "A policy's prediction is the base rate times its relativity in every rating factor (times its exposure)."
+        paste0("A policy's prediction is the base rate times its relativity in every rating factor",
+               if (fit_result()$spec$offset != "None") " (times its exposure)" else "", ".")
       } else if (has_relativity) {
         "The odds of a policy are the base odds times its odds ratio in every rating factor."
       } else {
@@ -1182,7 +1193,7 @@ glm_server_rates <- function(input, output, session, tool) {
         rates = tryCatch(rate_table(), error = function(e) e), training = training, test = test, lift = lift,
         lorenz = glm_gini_curve(v$actual[rows], v$predicted[rows], v$exposure[rows], v$weight[rows]),
         used = if (any(v$test)) "test rows" else "training rows", y_title = validation_y_title(v),
-        bar_name = validation_bar_name(v), response = result$spec$response
+        bar_name = validation_bar_name(v), words = validation_words(v), response = result$spec$response
       ))
     }
   )
