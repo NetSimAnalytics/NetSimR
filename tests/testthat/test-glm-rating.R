@@ -40,6 +40,41 @@ test_that("the base rate times the relativities reproduces every prediction, spl
   expect_true(all(grepl("^region = ", long$level[long$rating_factor == "region × van"])))
 })
 
+test_that("the report, rate table and lift chart are worded for the model's link and exposure", {
+  skip_server_on_cran()
+  d <- rating_data()
+  d$any <- as.integer(d$claims > 0)
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path), add = TRUE)
+  utils::write.csv(d, path, row.names = FALSE)
+  report <- function(output) paste(readLines(output$download_glm_report, warn = FALSE), collapse = "\n")
+  testServer(GLMFittingToolServer, {
+    session$setInputs(data_source = "CSV File", csv_file = list(datapath = path, name = "policies.csv"), submit = 1)
+    #a logit model of 0/1 rows: odds ratios, and no exposure to sort or band by
+    session$setInputs(response_variable = "any", glm_distribution = "binomial", link_function = "logit", offset = "None",
+                      weights = "None", formula = "age + region", holdout_share = "0", fit_model = 1)
+    html <- report(output)
+    expect_match(html, "every policy's odds as the base odds times an odds ratio", fixed = TRUE)
+    expect_no_match(html, "as a base rate times a relativity", fixed = TRUE)
+    expect_match(html, "sorted by their prediction, in bands of about the same number of rows", fixed = TRUE)
+    expect_match(output$lift_note$html, "cut into bands of about the same number of rows", fixed = TRUE)
+    #a link with no relativities: effects on its scale, and a base prediction
+    session$setInputs(link_function = "cloglog", fit_model = 2)
+    expect_match(report(output), "effect on the scale of the link", fixed = TRUE)
+    expect_identical(utils::read.csv(output$download_rate_table)$rating_factor[1], "Base prediction")
+    #relativities without an offset: nothing to multiply by an exposure
+    session$setInputs(response_variable = "claims", glm_distribution = "poisson", link_function = "log", fit_model = 3)
+    html <- report(output)
+    expect_match(html, "its relativity in every rating factor.", fixed = TRUE)
+    expect_no_match(html, "times its exposure", fixed = TRUE)
+    #with the exposure offset, as before
+    session$setInputs(offset = "exposure", offset_log = TRUE, fit_model = 4)
+    html <- report(output)
+    expect_match(html, "every rating factor (times its exposure).", fixed = TRUE)
+    expect_match(html, "sorted by their predicted rate, in bands of about the same exposure", fixed = TRUE)
+  })
+})
+
 test_that("the rate table takes a text column whose name is not syntactic beside a number", {
   d <- rating_data()
   names(d)[names(d) == "region"] <- "home region"

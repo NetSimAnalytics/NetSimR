@@ -7,6 +7,16 @@ Changes in Version 0.4.1
     index and development again, in the Experience settings ("By year"), so
     that the burning cost can be worked out from the report. The line was
     left out without a word.
+  o The GLM tool's report, rate table and validation charts are worded for
+    the model fitted. With the logit link the report's guide spoke of a base
+    rate times relativities instead of base odds times odds ratios, and with
+    other links of relativities where the effects add up on the scale of the
+    link; it said "times its exposure" for a model with no offset; and the
+    lift chart and Lorenz curve spoke of predicted rates and bands of the same
+    exposure for models without one, whose rows are sorted by prediction and
+    banded by weight or by rows. The Tweedie family is written "Tweedie family
+    (power 1.5)", and the rate table CSV of a link without relativities starts
+    with the base prediction, as the page calls it, not a base rate.
   o The GLM tool's variable selection could run R code hidden in a column
     name. A name ending in a backslash closed the backticks it was quoted in,
     so the rest of the name was read as terms of the formula and the stepwise

@@ -58,7 +58,9 @@ write_glm_report <- function(file, r, generated = Sys.time()) {
   training <- r$training
 
   key <- list(id = "key-results", title = "Key results", content = tagList(
-    tags$p(class = "section-intro", paste0(formula_text, ", ", glm_family_label(spec), " family with the ", spec$link, " link.")),
+    tags$p(class = "section-intro", paste0(formula_text, ", ", if (identical(spec$family, "tweedie")) {
+      paste0("Tweedie family (power ", format(glm_tweedie_power(spec$power)), ")")
+    } else paste(spec$family, "family"), " with the ", spec$link, " link.")),
     netsimr_report_tiles(c(
       list(Observations = list(value = format(stats::nobs(model), big.mark = ",", scientific = FALSE),
                                note = if (!is.null(test)) paste(format(test$rows, big.mark = ",", scientific = FALSE), "rows held out for testing")),
@@ -112,13 +114,17 @@ write_glm_report <- function(file, r, generated = Sys.time()) {
                  "is its odds over one plus its odds.")
         } else {
           paste0(if (is.na(rates$relativity)) "Base prediction " else "Base rate ", netsimr_fmt(rates$base_rate, 5),
-                 if (identical(rates$relativity, "relativity")) ": a policy's prediction is the base rate times its relativity in every rating factor (times its exposure)." else
+                 if (identical(rates$relativity, "relativity")) {
+                   paste0(": a policy's prediction is the base rate times its relativity in every rating factor",
+                          if (!identical(spec$offset, "None")) " (times its exposure)" else "", ".")
+                 } else
                    ": the effects add up on the scale of the link.")
         })),
       factor_cards
     ))
   }
 
+  words <- if (!is.null(r$words)) r$words else glm_validation_words("exposure", "None")
   validation <- if (!is.null(r$lift) || !is.null(r$lorenz)) {
     list(id = "validation", title = "Validation", content = tagList(
       tags$p(class = "section-intro", paste0("On the ", r$used, if (identical(r$used, "training rows") && is.null(test))
@@ -128,15 +134,16 @@ write_glm_report <- function(file, r, generated = Sys.time()) {
                            bars = list(name = r$bar_name, values = r$lift$exposure, colour = "band_bar", y2 = r$bar_name),
                            lines = list(list(name = "Actual", values = r$lift$actual, colour = "empirical"),
                                         list(name = "Predicted", values = r$lift$predicted, colour = netsimr_palette[2])),
-                           x_title = "Band of predicted rate, lowest to highest", y_title = r$y_title, dark = dark)
+                           x_title = paste0("Band of ", words$rate, ", lowest to highest"), y_title = r$y_title, dark = dark)
       }, "Lift chart", title = "Lift chart",
-      note = "The rows sorted by their predicted rate, in bands of about the same exposure: the actual line should rise steeply and the predicted line follow it."),
+      note = paste0("The rows sorted by their ", words$rate, ", in bands of ", words$same,
+                    ": the actual line should rise steeply and the predicted line follow it.")),
       if (!is.null(r$lorenz)) netsimr_report_chart(function(dark) {
         curve <- glm_thin_curve(r$lorenz)
         netsimr_line_chart(list(list(x = curve$x, y = curve$y, name = paste0("Model (Gini ", netsimr_fmt(curve$gini, 3), ")"),
                                  colour = netsimr_palette[2]),
                             list(x = c(0, 1), y = c(0, 1), name = "No better than chance", colour = "muted", lwd = 1.4)),
-                       x_title = "Share of exposure, lowest predicted rate first", y_title = paste("Share of", r$response),
+                       x_title = paste0("Share of ", words$amount, ", lowest ", words$rate, " first"), y_title = paste("Share of", r$response),
                        dark = dark, ylim = c(0, 1), x_percent = TRUE, y_percent = TRUE)
       }, "Lorenz curve", title = "Lorenz curve")
     ))
@@ -145,7 +152,12 @@ write_glm_report <- function(file, r, generated = Sys.time()) {
   guide <- list(id = "how-to-read", title = "How to read this report", content = div(class = "callout", tags$ul(
     tags$li("The deviance per row measures how far the predictions are from the actual values: on rows held out it shows how the model does on data it has not seen."),
     tags$li("The Gini coefficient measures how well the predictions rank the rows, from 0 (no better than chance) up."),
-    tags$li("The rate table gives every prediction as a base rate times a relativity for each rating factor, so a rating engine can price with it.")
+    if (ok(r$rates)) tags$li(switch(
+      if (identical(r$rates$link, "logit")) "logit" else if (identical(r$rates$relativity, "relativity")) "log" else "other",
+      log = "The rate table gives every prediction as a base rate times a relativity for each rating factor, so a rating engine can price with it.",
+      logit = "The rate table gives every policy's odds as the base odds times an odds ratio for each rating factor, so a rating engine can price with it.",
+      other = "The rate table gives each rating factor's effect on the scale of the link: a policy's effects add up, and the inverse of the link turns their sum into its prediction."
+    ))
   )))
 
   netsimr_write_report(file, "GLM Report", "NetGLM by NetSimR",
