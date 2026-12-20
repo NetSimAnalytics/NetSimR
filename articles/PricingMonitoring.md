@@ -98,7 +98,9 @@ bs$by_group
     ## 4     D 3674134       4 0.7512478   0.8580485 0.7341612
     ## 5     E 4413807       4 0.5656745   0.8789576 0.5735670
 
-The scheme with the least premium gets the least credibility, and its
-estimate moves furthest towards the collective loss ratio of 63.1%. The
+The scheme with the least premium gets the least credibility, so its
+estimate closes the largest share of its gap to the collective loss
+ratio of 63.1%: 24%, one minus its credibility. How far each estimate
+moves also depends on how far its own mean is from the collective. The
 results match those of the actuar package’s
 [`cm()`](https://rdrr.io/r/grDevices/cm.html).

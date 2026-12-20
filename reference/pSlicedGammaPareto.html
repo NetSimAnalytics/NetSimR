@@ -64,9 +64,25 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">pSlicedGammaPareto</span><span class="op">(</span><span class="va">x</span>, <span class="va">GShape</span>, <span class="va">GRate</span>, <span class="va">SlicePoint</span>, <span class="va">PShape</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">pSlicedGammaPareto</span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  <span class="va">GShape</span>,</span>
+<span>  <span class="va">GRate</span>,</span>
+<span>  <span class="va">SlicePoint</span>,</span>
+<span>  <span class="va">PShape</span>,</span>
+<span>  lower.tail <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  log.p <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">psliced_gamma_pareto</span><span class="op">(</span><span class="va">x</span>, <span class="va">GShape</span>, <span class="va">GRate</span>, <span class="va">SlicePoint</span>, <span class="va">PShape</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">psliced_gamma_pareto</span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  <span class="va">GShape</span>,</span>
+<span>  <span class="va">GRate</span>,</span>
+<span>  <span class="va">SlicePoint</span>,</span>
+<span>  <span class="va">PShape</span>,</span>
+<span>  lower.tail <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  log.p <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -92,6 +108,14 @@
 <dt id="arg-pshape">PShape<a class="anchor" aria-label="anchor" href="#arg-pshape"></a></dt>
 <dd><p>A positive real number - the shape parameter of the tail Claim Severity's Pareto distribution.</p></dd>
 
+
+<dt id="arg-lower-tail">lower.tail<a class="anchor" aria-label="anchor" href="#arg-lower-tail"></a></dt>
+<dd><p>TRUE (the default) for the probability that a claim is at most <code>x</code>; FALSE for the probability that it is larger, which keeps its relative precision far into the tail.</p></dd>
+
+
+<dt id="arg-log-p">log.p<a class="anchor" aria-label="anchor" href="#arg-log-p"></a></dt>
+<dd><p>TRUE to give the logarithm of the probability.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -110,7 +134,9 @@
 <code><a href="dSlicedLNormPareto.html">dSlicedLNormPareto()</a></code>,
 <code><a href="pSlicedLNormPareto.html">pSlicedLNormPareto()</a></code>,
 <code><a href="qSlicedGammaPareto.html">qSlicedGammaPareto()</a></code>,
-<code><a href="qSlicedLNormPareto.html">qSlicedLNormPareto()</a></code></p></div>
+<code><a href="qSlicedLNormPareto.html">qSlicedLNormPareto()</a></code>,
+<code><a href="rSlicedGammaPareto.html">rSlicedGammaPareto()</a></code>,
+<code><a href="rSlicedLNormPareto.html">rSlicedLNormPareto()</a></code></p></div>
     </div>
 
     <div class="section level2">

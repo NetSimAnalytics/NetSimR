@@ -42,12 +42,13 @@ sii_premium_reserve_risk(
 ## Value
 
 A list with `by_segment`, a data frame with each segment's volumes, its
-standard deviations, its volume measure and its capital on its own (\\3
-\sigma_s V_s\\); `total`, the volume measure, the standard deviation,
-the capital requirement, the sum of the segments' capital and the
-diversification between them; and `reserve_risk` and `premium_risk`, the
-capital of each risk alone (the same formula with the other volume set
-to zero).
+standard deviations, its volume measure, its capital on its own (\\3
+\sigma_s V_s\\), its geographical diversification and whether the
+premium standard deviation has the non-proportional adjustment; `total`,
+the volume measure, the standard deviation, the capital requirement, the
+sum of the segments' capital and the diversification between them; and
+`reserve_risk` and `premium_risk`, the capital of each risk alone (the
+same formula with the other volume set to zero).
 
 ## Details
 

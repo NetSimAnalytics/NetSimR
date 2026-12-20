@@ -46,8 +46,9 @@ is its next year's process error, \\\hat C\_{iJ}^2 \hat\sigma_j^2 /
 (\hat f_j^2 C\_{ij})\\, plus the error of the factors, which counts each
 later factor's error by the share \\\alpha\\ of its estimate that the
 year's claims change; the total adds the correlation of the origins. The
-results match the ChainLadder package's `CDR()`, and for the Taylor and
-Ashe triangle Merz and Wuthrich's paper.
+results match the ChainLadder package's `CDR()` (for the Taylor and Ashe
+triangle a total one-year standard error of 1,778,968), and the example
+of Merz and Wuthrich's paper, a 9-year triangle of its own.
 
 ## References
 

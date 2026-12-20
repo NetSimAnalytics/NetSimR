@@ -82,8 +82,9 @@ simulate_function(
 - sevDistr:
 
   The severity distribution: `"Normal"`, `"LogNormal"`, `"Gamma"`,
-  `"Exponential"`, `"Pareto"` or `"Fixed_Severity"`. The parameters of
-  each are listed in
+  `"Exponential"`, `"Pareto"`, `"Weibull"`, `"Burr"`,
+  `"Generalised_Pareto"` or `"Fixed_Severity"`. The parameters of each
+  are listed in
   [`simulate_claims`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md).
 
 - paretoSlice:

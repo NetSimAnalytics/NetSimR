@@ -8,9 +8,25 @@ tail above it, stays at or below with probability `q`; the inverse of
 ## Usage
 
 ``` r
-qSlicedLNormPareto(q, mu, sigma, SlicePoint, shape)
+qSlicedLNormPareto(
+  q,
+  mu,
+  sigma,
+  SlicePoint,
+  shape,
+  lower.tail = TRUE,
+  log.p = FALSE
+)
 
-qsliced_lnorm_pareto(q, mu, sigma, SlicePoint, shape)
+qsliced_lnorm_pareto(
+  q,
+  mu,
+  sigma,
+  SlicePoint,
+  shape,
+  lower.tail = TRUE,
+  log.p = FALSE
+)
 ```
 
 ## Arguments
@@ -43,6 +59,15 @@ qsliced_lnorm_pareto(q, mu, sigma, SlicePoint, shape)
   A positive real number - the shape parameter of the tail Claim
   Severity's Pareto distribution.
 
+- lower.tail:
+
+  TRUE (the default) if `q` is the probability that a claim is at most
+  the amount; FALSE if it is the probability that it is larger.
+
+- log.p:
+
+  TRUE if `q` is given as the logarithm of the probability.
+
 ## Value
 
 The value of the inverse cumulative distribution function at `q` with an
@@ -65,7 +90,9 @@ Other sliced distribution functions:
 [`dSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/dSlicedLNormPareto.md),
 [`pSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/pSlicedGammaPareto.md),
 [`pSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/pSlicedLNormPareto.md),
-[`qSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/qSlicedGammaPareto.md)
+[`qSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/qSlicedGammaPareto.md),
+[`rSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedGammaPareto.md),
+[`rSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedLNormPareto.md)
 
 ## Examples
 

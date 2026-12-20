@@ -33,7 +33,9 @@ risk_adjustment(
 
 - level:
 
-  The confidence level of the percentile method, such as 0.75.
+  The confidence level of the percentile method, such as 0.75: at least
+  the confidence level of the mean reserve, where the risk adjustment is
+  0.
 
 - discounted:
 

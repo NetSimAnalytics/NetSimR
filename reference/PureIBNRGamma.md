@@ -22,8 +22,10 @@ pure_ibnr_gamma(IncDate, ExpDate, ValDate, shape, rate)
 
 - ExpDate:
 
-  A `Date` or `POSIXct` vector - the expiry dates of the periods. Must
-  not be before the inception dates.
+  A `Date` or `POSIXct` vector - the expiry dates of the periods: the
+  moment cover ends, so the day after the last day covered (1 January
+  2007 for a policy covering 2006, 365 days). Must not be before the
+  inception dates.
 
 - ValDate:
 
@@ -68,8 +70,9 @@ Other pure IBNR functions:
 ``` r
 Dates = data.frame(
     inceptionDate = c("01/01/2006", "01/07/2006", "01/01/2007")
-    ,expiryDate = c("31/12/2006", "30/06/2007", "31/12/2007")
+    ,expiryDate = c("01/01/2007", "01/07/2007", "01/01/2008")
 )
+# each expiry is the day after the last day covered: the policies cover a year each
 
 Dates$inceptionDate<-as.POSIXct(Dates$inceptionDate, format="%d/%m/%Y")
 
@@ -79,7 +82,7 @@ ValuationDate<-as.POSIXct("30/10/2007", format="%d/%m/%Y")
 
 PureIBNRGamma(Dates$inceptionDate,Dates$expiryDate,ValuationDate,7,0.15)
 #>   UnearnedDuration PureIBNRDuration UnearnedDurationRatio PureIBNRDurationRatio
-#> 1                0             0.00               0.00000               0.00000
-#> 2                0             0.01               0.00000               0.00002
-#> 3               62            46.67               0.17033               0.12821
+#> 1                0             0.00                0.0000               0.00000
+#> 2                0             0.01                0.0000               0.00002
+#> 3               63            46.67                0.1726               0.12785
 ```

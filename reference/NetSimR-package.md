@@ -76,6 +76,8 @@ The NetSimR package provides eight categories of functions:
 [`pSlicedLNormPareto`](https://netsimr.netsimanalytics.com/reference/pSlicedLNormPareto.md)
 [`qSlicedGammaPareto`](https://netsimr.netsimanalytics.com/reference/qSlicedGammaPareto.md)
 [`qSlicedLNormPareto`](https://netsimr.netsimanalytics.com/reference/qSlicedLNormPareto.md)
+[`rSlicedGammaPareto`](https://netsimr.netsimanalytics.com/reference/rSlicedGammaPareto.md)
+[`rSlicedLNormPareto`](https://netsimr.netsimanalytics.com/reference/rSlicedLNormPareto.md)
 
 ## NetSimR claims simulation functions
 

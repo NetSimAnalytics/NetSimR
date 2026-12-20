@@ -29,7 +29,9 @@ swiss_re_curve(x, c)
 - b, g:
 
   The parameters of the curve: `b` at least 0 and `g` at least 1. The
-  arguments are recycled to a common length.
+  arguments are recycled to a common length (lengths that are not
+  multiples of each other are an error); the result keeps the names of
+  x, and a missing value gives NA.
 
 - c:
 

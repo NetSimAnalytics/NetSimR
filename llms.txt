@@ -390,6 +390,10 @@ LogNormal or Gamma bodies with a Pareto tail.
   [`qsliced_gamma_pareto()`](https://netsimr.netsimanalytics.com/reference/qSlicedGammaPareto.md)
   : The inverse cumulative distribution function of a Sliced Gamma
   Pareto severity distribution
+- [`rSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedGammaPareto.md)
+  [`rsliced_gamma_pareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedGammaPareto.md)
+  : Random claim amounts from a Sliced Gamma Pareto severity
+  distribution
 - [`dSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/dSlicedLNormPareto.md)
   [`dsliced_lnorm_pareto()`](https://netsimr.netsimanalytics.com/reference/dSlicedLNormPareto.md)
   : The probability density function (pdf) of a Sliced LogNormal Pareto
@@ -402,6 +406,10 @@ LogNormal or Gamma bodies with a Pareto tail.
   [`qsliced_lnorm_pareto()`](https://netsimr.netsimanalytics.com/reference/qSlicedLNormPareto.md)
   : The inverse cumulative distribution function of a Sliced LogNormal
   Pareto severity distribution
+- [`rSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedLNormPareto.md)
+  [`rsliced_lnorm_pareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedLNormPareto.md)
+  : Random claim amounts from a Sliced LogNormal Pareto severity
+  distribution
 
 ## Pure IBNR and unearned premium
 

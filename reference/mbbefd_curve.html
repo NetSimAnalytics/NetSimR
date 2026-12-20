@@ -103,7 +103,8 @@
 
 <dt id="arg-b-g">b, g<a class="anchor" aria-label="anchor" href="#arg-b-g"></a></dt>
 <dd><p>The parameters of the curve: <code>b</code> at least 0 and <code>g</code> at least 1.
-The arguments are recycled to a common length.</p></dd>
+The arguments are recycled to a common length (lengths that are not multiples of each
+other are an error); the result keeps the names of x, and a missing value gives NA.</p></dd>
 
 
 <dt id="arg-c">c<a class="anchor" aria-label="anchor" href="#arg-c"></a></dt>

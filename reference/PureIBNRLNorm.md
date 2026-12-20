@@ -22,8 +22,10 @@ pure_ibnr_lnorm(IncDate, ExpDate, ValDate, mu, sigma)
 
 - ExpDate:
 
-  A `Date` or `POSIXct` vector - the expiry dates of the periods. Must
-  not be before the inception dates.
+  A `Date` or `POSIXct` vector - the expiry dates of the periods: the
+  moment cover ends, so the day after the last day covered (1 January
+  2007 for a policy covering 2006, 365 days). Must not be before the
+  inception dates.
 
 - ValDate:
 
@@ -68,8 +70,9 @@ Other pure IBNR functions:
 ``` r
 Dates = data.frame(
     inceptionDate = c("01/01/2006", "01/07/2006", "01/01/2007")
-    ,expiryDate = c("31/12/2006", "30/06/2007", "31/12/2007")
+    ,expiryDate = c("01/01/2007", "01/07/2007", "01/01/2008")
 )
+# each expiry is the day after the last day covered: the policies cover a year each
 
 Dates$inceptionDate<-as.POSIXct(Dates$inceptionDate, format="%d/%m/%Y")
 
@@ -79,7 +82,7 @@ ValuationDate<-as.POSIXct("30/10/2007", format="%d/%m/%Y")
 
 PureIBNRLNorm(Dates$inceptionDate,Dates$expiryDate,ValuationDate,4,1.5)
 #>   UnearnedDuration PureIBNRDuration UnearnedDurationRatio PureIBNRDurationRatio
-#> 1                0            28.12               0.00000               0.07726
-#> 2                0            52.18               0.00000               0.14336
-#> 3               62            98.84               0.17033               0.27155
+#> 1                0            28.25                0.0000               0.07740
+#> 2                0            52.48                0.0000               0.14378
+#> 3               63            98.84                0.1726               0.27080
 ```

@@ -105,7 +105,9 @@
 <span>  <span class="va">limit</span>,</span>
 <span>  <span class="va">severity</span>,</span>
 <span>  <span class="va">severity_params</span>,</span>
-<span>  loss_ratio <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  loss_ratio <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  pareto_thresholds <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  pareto_alphas <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -148,6 +150,15 @@ scale), "Exponential" (rate) or "Pareto" (alpha, x_m).</p></dd>
 
 <dt id="arg-severity-params">severity_params<a class="anchor" aria-label="anchor" href="#arg-severity-params"></a></dt>
 <dd><p>Its parameters, in that order or named.</p></dd>
+
+
+<dt id="arg-pareto-thresholds-pareto-alphas">pareto_thresholds, pareto_alphas<a class="anchor" aria-label="anchor" href="#arg-pareto-thresholds-pareto-alphas"></a></dt>
+<dd><p>Pareto tails for the casualty claim sizes, as the
+Pareto slices of <code><a href="simulate_claims.html">simulate_claims</a></code> and the sliced fits of the
+distribution fitting tool: above each increasing threshold the claim sizes follow a
+Pareto with that alpha, keeping the probability of exceeding the threshold. NULL (the
+default) for none. One threshold with <code>severity = "LogNormal"</code> is the sliced
+LogNormal-Pareto of <code><a href="SlicedLNormParetoCappedMean.html">SlicedLNormParetoCappedMean</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -204,6 +215,18 @@ scale), "Exponential" (rate) or "Pareto" (alpha, x_m).</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Ground-up loss:     31,850,000</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Expected layer loss: 3,298,205 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   Rate:               6.731% of subject premium</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># with a Pareto tail above 500,000</span></span></span>
+<span class="r-in"><span><span class="fu">casualty_exposure_rating</span><span class="op">(</span><span class="va">xl_casualty_profile</span>, deductible <span class="op">=</span> <span class="fl">1e6</span>, limit <span class="op">=</span> <span class="fl">4e6</span>,</span></span>
+<span class="r-in"><span>                         severity <span class="op">=</span> <span class="st">"LogNormal"</span>, severity_params <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">2</span><span class="op">)</span>, loss_ratio <span class="op">=</span> <span class="fl">0.65</span>,</span></span>
+<span class="r-in"><span>                         pareto_thresholds <span class="op">=</span> <span class="fl">5e5</span>, pareto_alphas <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Exposure rating (casualty) of 4,000,000 xs 1,000,000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Curve:              Log-Normal (meanlog = 10, sdlog = 2) with a Pareto tail above 500,000 (alpha 1.5)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Bands:              6</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Subject premium:    49,000,000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Ground-up loss:     31,850,000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Expected layer loss: 2,365,662 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   Rate:               4.828% of subject premium</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

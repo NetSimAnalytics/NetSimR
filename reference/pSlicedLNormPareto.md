@@ -7,9 +7,25 @@ tail above it, is at most `x`.
 ## Usage
 
 ``` r
-pSlicedLNormPareto(x, mu, sigma, SlicePoint, shape)
+pSlicedLNormPareto(
+  x,
+  mu,
+  sigma,
+  SlicePoint,
+  shape,
+  lower.tail = TRUE,
+  log.p = FALSE
+)
 
-psliced_lnorm_pareto(x, mu, sigma, SlicePoint, shape)
+psliced_lnorm_pareto(
+  x,
+  mu,
+  sigma,
+  SlicePoint,
+  shape,
+  lower.tail = TRUE,
+  log.p = FALSE
+)
 ```
 
 ## Arguments
@@ -40,6 +56,16 @@ psliced_lnorm_pareto(x, mu, sigma, SlicePoint, shape)
   A positive real number - the shape parameter of the tail Claim
   Severity's Pareto distribution.
 
+- lower.tail:
+
+  TRUE (the default) for the probability that a claim is at most `x`;
+  FALSE for the probability that it is larger, which keeps its relative
+  precision far into the tail.
+
+- log.p:
+
+  TRUE to give the logarithm of the probability.
+
 ## Value
 
 The value of the cumulative distribution function (cdf) at `x` with an
@@ -62,7 +88,9 @@ Other sliced distribution functions:
 [`dSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/dSlicedLNormPareto.md),
 [`pSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/pSlicedGammaPareto.md),
 [`qSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/qSlicedGammaPareto.md),
-[`qSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/qSlicedLNormPareto.md)
+[`qSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/qSlicedLNormPareto.md),
+[`rSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedGammaPareto.md),
+[`rSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedLNormPareto.md)
 
 ## Examples
 

@@ -7,9 +7,9 @@ point and a Pareto tail above it.
 ## Usage
 
 ``` r
-dSlicedLNormPareto(x, mu, sigma, SlicePoint, shape)
+dSlicedLNormPareto(x, mu, sigma, SlicePoint, shape, log = FALSE)
 
-dsliced_lnorm_pareto(x, mu, sigma, SlicePoint, shape)
+dsliced_lnorm_pareto(x, mu, sigma, SlicePoint, shape, log = FALSE)
 ```
 
 ## Arguments
@@ -40,6 +40,10 @@ dsliced_lnorm_pareto(x, mu, sigma, SlicePoint, shape)
   A positive real number - the shape parameter of the Claim Severity's
   Pareto distribution.
 
+- log:
+
+  TRUE to give the logarithm of the density.
+
 ## Value
 
 The value of the probability density function (pdf) at `x` with an
@@ -62,7 +66,9 @@ Other sliced distribution functions:
 [`pSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/pSlicedGammaPareto.md),
 [`pSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/pSlicedLNormPareto.md),
 [`qSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/qSlicedGammaPareto.md),
-[`qSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/qSlicedLNormPareto.md)
+[`qSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/qSlicedLNormPareto.md),
+[`rSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedGammaPareto.md),
+[`rSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedLNormPareto.md)
 
 ## Examples
 

@@ -28,7 +28,9 @@ casualty_exposure_rating(
   limit,
   severity,
   severity_params,
-  loss_ratio = NULL
+  loss_ratio = NULL,
+  pareto_thresholds = NULL,
+  pareto_alphas = NULL
 )
 ```
 
@@ -72,6 +74,17 @@ casualty_exposure_rating(
 - severity_params:
 
   Its parameters, in that order or named.
+
+- pareto_thresholds, pareto_alphas:
+
+  Pareto tails for the casualty claim sizes, as the Pareto slices of
+  [`simulate_claims`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md)
+  and the sliced fits of the distribution fitting tool: above each
+  increasing threshold the claim sizes follow a Pareto with that alpha,
+  keeping the probability of exceeding the threshold. NULL (the default)
+  for none. One threshold with `severity = "LogNormal"` is the sliced
+  LogNormal-Pareto of
+  [`SlicedLNormParetoCappedMean`](https://netsimr.netsimanalytics.com/reference/SlicedLNormParetoCappedMean.md).
 
 ## Value
 
@@ -132,4 +145,16 @@ casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6,
 #>   Ground-up loss:     31,850,000
 #>   Expected layer loss: 3,298,205 
 #>   Rate:               6.731% of subject premium
+
+# with a Pareto tail above 500,000
+casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6,
+                         severity = "LogNormal", severity_params = c(10, 2), loss_ratio = 0.65,
+                         pareto_thresholds = 5e5, pareto_alphas = 1.5)
+#> Exposure rating (casualty) of 4,000,000 xs 1,000,000
+#>   Curve:              Log-Normal (meanlog = 10, sdlog = 2) with a Pareto tail above 500,000 (alpha 1.5)
+#>   Bands:              6
+#>   Subject premium:    49,000,000
+#>   Ground-up loss:     31,850,000
+#>   Expected layer loss: 2,365,662 
+#>   Rate:               4.828% of subject premium
 ```
