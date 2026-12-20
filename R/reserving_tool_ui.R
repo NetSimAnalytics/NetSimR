@@ -14,6 +14,7 @@
 reserving_tool_UI <- function(request) {
   dot <- paste0(" ", intToUtf8(183), " ")
   bslib::page_navbar(
+    lang = "en",
     title = div(
       class = "sim-brand",
       div(class = "sim-brand-mark", icon("hourglass-half")),

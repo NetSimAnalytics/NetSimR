@@ -1,5 +1,127 @@
 Changes in Version 0.4.1
 
+  o The sliced distributions have r functions, rSlicedLNormPareto() and
+    rSlicedGammaPareto() (snake case rsliced_lnorm_pareto() and
+    rsliced_gamma_pareto()), and their p, q and d functions take lower.tail
+    and log.p (log), like the base R distribution functions. The tails are
+    worked out on the log scale, so small upper tails keep their precision.
+  o The severity, sliced and exposure curve functions give NA wherever an
+    argument is NA, also where a branch for an infinite amount or a heavy
+    tail gave 0, 1 or Inf; the exposure curves are 1 at an infinite amount,
+    including a sliced LogNormal-Pareto whose LogNormal mean overflows.
+  o The help of the pure IBNR functions says that ExpDate is the day after the
+    last day covered, and their examples use expiries such as 01/01/2008 for a
+    policy of 2007; the examples gave 31/12/2007, which counts 364 days.
+  o simulate_function() and simulate_claims() refuse a non-numeric EEL premium
+    or reinstatement rates, with a hint that arguments given by position in a
+    call written for NetSimR 0.3.1 may have moved. The help of sevDistr lists
+    all nine severities.
+  o casualty_exposure_rating() and the reinsurance pricing tool's casualty
+    rating take a Pareto tail above a threshold (pareto_thresholds and
+    pareto_alphas, "Pareto tail" in the tool), whose limited expected values
+    are integrated over the tail. pricing_loss_ratio() warns of a loss ratio
+    above 300%, technical_premium() refuses an expected loss above what the
+    layer can pay with its reinstatements, and MBBEFD parameters are printed
+    in full. mbbefd_curve() and swiss_re_curve() recycle their arguments as
+    the other vectorised functions do, keep the names of x and give NA for
+    NA; lengths that are not multiples of each other are an error.
+  o The reinsurance pricing tool's programme grid checks commissions (0 to
+    100%) and reinstatements (whole numbers of at least 0); its examples are
+    named "Layer 4m xs 1m" and "Quota share 20% and layer 4m xs 1m". The
+    capital figures say they are the mean result less that of the 1-in-200
+    bad year, its Excel workbook has the Pareto rating, Pareto by year and
+    Programmes sheets, and the report leaves out the method chart, with a
+    reason, when no method can rate the layer yet. The truncated Normal of a
+    simulator settings file says that its truncation is not applied.
+  o The reserving functions say what is wrong more exactly: a development
+    period without claims above 0 to estimate its factor from, no link ratios
+    in the latest calendar periods chosen, periods given for origins that are
+    not oldest first, a tail_from outside the triangle, and development
+    arguments given with a chain ladder that would not use them. Origins with
+    negative cumulative claims get NA standard errors and a note, where the
+    variance was negative. Triangles without row or column names are named by
+    position.
+  o clark_growth() fits the LDF curve without the origins that have no claims
+    yet and gives them an ultimate of 0 with a note, warns when the fit is at
+    the edge of its range, and caps the truncated growth at 1. The one-year
+    Munich chain ladder gives no process variance for a cell of 0 claims, and
+    its help cites the paper's own example. munich_chain_ladder() of the same
+    triangle twice says that the ratios do not vary between origins.
+  o risk_adjustment() gives its own message for a numeric boot and refuses a
+    level below the confidence level of the mean reserve. The reserving tool
+    reads spot rates with a % and refuses ones it cannot read, its Excel
+    workbook has a Risk adjustment sheet, its report writes "each period of a
+    year" and the Clark method once, and its notes say which origins lack a
+    premium (Cape Cod needs every origin's) or an a priori loss ratio.
+  o The portfolio tool calls the co-TVaR of each line "Allocated TVaR", which
+    includes the line's expected loss, and says how it differs from the
+    standard formula's capital; the diversification benefit is described as
+    the lines' VaR on their own less the VaR of their total. A note says when
+    the TVaR rests on fewer than 20 simulated years. The dependence tile
+    shows Kendall's tau, exact for both copulas, and Spearman's rho only for
+    the Gaussian copula, whose formula it is. A number of lines outside 2 to 8
+    is corrected in the field, with a message. The Excel workbook and the
+    report hold the standard formula, and the downloads the run's copula,
+    degrees of freedom, simulations and seed; standard_formula.csv has each
+    segment's geographical diversification and non-proportional adjustment.
+  o simulate_portfolio() refuses a seed beyond 2,147,483,647 with its own
+    message, and its result has tail_years, the number of years the TVaR is
+    the mean of. sii_premium_reserve_risk() keeps each segment's geographical
+    diversification and NP adjustment in by_segment.
+  o indicated_rate_change() checks effective (one date), rate_period and term
+    (above 0), the expense ratio and profit, the sign of the losses and the
+    complement; a two-date effective was recycled across the years. Dates may
+    be date-times, as readxl reads Excel dates, and an empty table of rate
+    changes gives factors of 1. The rate reviews vignette says that the scheme
+    with the least credibility closes the largest share of its gap to the
+    collective, which its table shows, rather than that it moves furthest.
+  o The GLM tool's double lift refuses a stored model of another response or
+    offset, whose predictions are on another scale; the report's lift chart
+    has the Validation tab's number of bands, and lift bands are numbered 1, 2,
+    3, ... when there are fewer rows than bands. Its settings file keeps the
+    rate table's values and the validation rows and bands, and a file saved by
+    a newer NetSimR is refused, as in the other tools. A Gamma or inverse
+    Gaussian fit to rows with zero claims says how to fit claim sizes, and the
+    report shows a dash for the intercept's relativity, as the app does.
+  o Excel downloads give their sheets names that differ ignoring case, as
+    Excel compares them, and cut long names in the middle, so that
+    interactions stay apart; a factor named "coefficients" stopped the rate
+    table workbook.
+  o Uploads: a damaged Excel file says so, without the server's file path or
+    advice on separators; Excel's "Unicode Text" (UTF-16) files are read; a
+    file whose header holds a semicolon or tab while another separator is
+    chosen, or that has one column, is refused with a hint to change the
+    separator; and amounts with a currency symbol or code ("$1,200", "1.200
+    EUR") are read as numbers. Reading a file without a final line ending no
+    longer warns.
+  o All the tools word a settings file they do not load the same way: "The
+    settings could not be loaded from 'file': ...", and name the claims
+    simulator with a capital.
+  o NetDisFit says when a column has no numbers, rather than two messages of
+    which one was false, does not guess a fractional exposure column as case
+    weights (and says why such a column cannot be one), makes room above the
+    first slicing point when it is moved to the top of its slider, shows
+    small parameters with their significant digits, and flags a column named
+    as amounts or counts that is not numeric.
+  o The claims simulator: its progress reads "Chunk 2,021 of 100,000" and is
+    sent about 200 times a run, which made very large runs slow in the app; a
+    run of more than a billion expected claims is announced first; Normal
+    claims too many to draw one by one give infinite totals rather than an
+    error; the implied-mean hint says when a parameter is out of range; a
+    settings file with values of the wrong type is refused, naming them; the
+    "fix these settings" notice stays its full 10 seconds when shown again;
+    the report gives the slices' alphas as entered and describes an excluded
+    aggregate layer as the engine applies it; and the Compare tab describes
+    runs by their slices' thresholds and alphas and the EEL premium.
+  o Accessibility: the tools' pages declare English as their language, the
+    About card's links, the muted text and the simulator's outline buttons in
+    the dark theme reach 4.5:1 contrast, a slider reached with the keyboard
+    shows its focus, and the charts' legend buttons are outside the element
+    that has the role of an image, so screen readers announce them.
+  o The website counts a first visit to a tool once: shinylive reloads the
+    page to start its service worker, which counted the visit twice, the
+    second time with the page as its own referrer. The site's SVG favicon is
+    used again (pkgdown's template wrote its type in curly quotes).
   o NetSimR needs shiny 1.9.0 or later, as the tools' busy indicators
     (useBusyIndicators()) came with it. It said 1.8.1, with which it installed
     but no tool started.

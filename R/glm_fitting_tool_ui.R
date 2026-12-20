@@ -30,6 +30,7 @@ glm_formula_chips_js <- "
 #' @keywords internal
 GLMFittingToolUI <- function(request) {
   bslib::page_navbar(
+    lang = "en",
     title = div(
       class = "sim-brand",
       div(class = "sim-brand-mark", icon("chart-line")),

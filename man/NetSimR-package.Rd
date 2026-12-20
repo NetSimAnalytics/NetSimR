@@ -72,6 +72,8 @@ The NetSimR package provides eight categories of functions:
 \code{\link{pSlicedLNormPareto}}
 \code{\link{qSlicedGammaPareto}}
 \code{\link{qSlicedLNormPareto}}
+\code{\link{rSlicedGammaPareto}}
+\code{\link{rSlicedLNormPareto}}
 }
 
 \section{NetSimR claims simulation functions}{

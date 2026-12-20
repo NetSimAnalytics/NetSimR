@@ -2,13 +2,21 @@
 #Pricing monitoring: on-level premiums, the indicated rate change and credibility
 ##############
 
-# A date as a decimal year: 2024-07-01 is about 2024.5. Numbers are taken as decimal years.
+# A date as a decimal year: 2024-07-01 is about 2024.5. Numbers are taken as decimal years;
+# date-times (POSIXct, as readxl gives Excel dates) are taken as their dates. An empty vector
+# gives an empty vector and a missing date NA.
 pricing_decimal_year <- function(x) {
+  if (inherits(x, "POSIXt")) x <- as.Date(format(x, "%Y-%m-%d"))
   if (inherits(x, "Date")) {
-    year <- as.numeric(format(x, "%Y"))
-    start <- as.Date(paste0(year, "-01-01"))
-    end <- as.Date(paste0(year + 1, "-01-01"))
-    return(year + as.numeric(x - start) / as.numeric(end - start))
+    out <- rep(NA_real_, length(x))
+    ok <- !is.na(x)
+    if (any(ok)) {
+      year <- as.numeric(format(x[ok], "%Y"))
+      start <- as.Date(paste0(year, "-01-01"))
+      end <- as.Date(paste0(year + 1, "-01-01"))
+      out[ok] <- year + as.numeric(x[ok] - start) / as.numeric(end - start)
+    }
+    return(out)
   }
   if (!is.numeric(x)) stop("dates must be Dates or decimal years.", call. = FALSE)
   x
@@ -131,15 +139,28 @@ indicated_rate_change <- function(losses, premium, years, trend = 0, effective, 
       any(!is.finite(c(losses, premium))) || any(premium <= 0)) {
     stop("losses, premium and years must have the same length, with premiums above 0.", call. = FALSE)
   }
+  if (any(losses < 0)) stop("losses must be at least 0.", call. = FALSE)
   if (!is.numeric(trend) || length(trend) != 1 || !is.finite(trend) || trend <= -1) stop("trend must be a rate above -1.", call. = FALSE)
+  one_number <- function(x, name, positive = FALSE) {
+    if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x < 0 || (positive && x == 0)) {
+      stop(name, if (positive) " must be a length in years, above 0." else " must be one number of at least 0.", call. = FALSE)
+    }
+  }
+  one_number(rate_period, "rate_period", positive = TRUE)
+  one_number(term, "term", positive = TRUE)
+  one_number(expense_ratio, "expense_ratio")
+  one_number(profit, "profit")
+  if (missing(effective) || length(effective) != 1 || is.na(effective)) {
+    stop("effective must be one date, when the new rates take effect.", call. = FALSE)
+  }
   permissible <- 1 - expense_ratio - profit
   # (with a tolerance: 0.7 + 0.3 leaves 5.6e-17 in floating point, which is 0)
   if (!is.finite(permissible) || permissible <= 1e-9) stop("The expenses and the profit must leave a permissible loss ratio above 0.", call. = FALSE)
-  if (!is.numeric(credibility) || length(credibility) != 1 || credibility < 0 || credibility > 1) {
+  if (!is.numeric(credibility) || length(credibility) != 1 || !is.finite(credibility) || credibility < 0 || credibility > 1) {
     stop("credibility must be from 0 to 1.", call. = FALSE)
   }
-  if (credibility < 1 && (!is.numeric(complement) || length(complement) != 1 || !is.finite(complement))) {
-    stop("A credibility below 1 needs the complement, a loss ratio.", call. = FALSE)
+  if (credibility < 1 && (!is.numeric(complement) || length(complement) != 1 || !is.finite(complement) || complement < 0)) {
+    stop("A credibility below 1 needs the complement, a loss ratio of at least 0.", call. = FALSE)
   }
   target <- pricing_decimal_year(effective) + rate_period / 2 + term / 2
   factor <- (1 + trend)^(target - (years + 0.5))

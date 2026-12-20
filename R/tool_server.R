@@ -57,11 +57,26 @@ netsimr_read_upload <- function(input, file, ids, missing, min_columns = 1) {
       validate(paste0("The file is too large for the memory available (", conditionMessage(df), "). Use fewer rows or ",
                       "columns, or, on the website, the tool installed in R, which can use all of the computer's memory."))
     }
+    if (inherits(df, "netsimr_excel_error")) validate(conditionMessage(df))
     validate(paste0("The file could not be read (", conditionMessage(df), "). Check the separator",
                     if (!is.null(ids$quote)) " and quote settings", "."))
   }
+  # a header that holds another common separator (A;B read with commas) means the file uses it:
+  # read with the wrong one, its numbers would be split into nonsense columns
+  sep <- or_default(input[[ids$sep]], ",")
+  others <- setdiff(c(";", "\t"), sep)
+  # (only in the tools that need a table of several columns: the distribution fitting tool reads
+  # such a file and says on its Data tab what to check, guessing the columns again once fixed)
+  if (min_columns > 1 && isTRUE(input[[ids$header]]) &&
+      any(vapply(others, function(o) any(grepl(o, names(df), fixed = TRUE)), logical(1)))) {
+    found <- others[vapply(others, function(o) any(grepl(o, names(df), fixed = TRUE)), logical(1))][1]
+    validate(paste0("The header has a ", if (found == "\t") "tab" else paste0("'", found, "'"), " in it: the file seems to use ",
+                    "it as its separator. Choose that separator (and the decimal mark the file uses)."))
+  }
   if (min_columns > 1) {
-    validate(need(ncol(df) >= min_columns && nrow(df) > 0, "The file needs at least two columns and one row of data."))
+    validate(need(ncol(df) != 1 || nrow(df) == 0, paste0("The file has one column: check the separator (the file may use another ",
+                                                         "one than the separator chosen).")),
+             need(ncol(df) >= min_columns && nrow(df) > 0, "The file needs at least two columns and one row of data."))
   } else {
     validate(need(ncol(df) > 0 && nrow(df) > 0, "The file has no data rows."))
   }

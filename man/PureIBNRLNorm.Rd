@@ -12,7 +12,7 @@ pure_ibnr_lnorm(IncDate, ExpDate, ValDate, mu, sigma)
 \arguments{
 \item{IncDate}{A \code{Date} or \code{POSIXct} vector -  the inception dates of the periods. Numbers and character strings are not accepted; convert them with \code{as.Date()} first.}
 
-\item{ExpDate}{A \code{Date} or \code{POSIXct} vector -  the expiry dates of the periods. Must not be before the inception dates.}
+\item{ExpDate}{A \code{Date} or \code{POSIXct} vector -  the expiry dates of the periods: the moment cover ends, so the day after the last day covered (1 January 2007 for a policy covering 2006, 365 days). Must not be before the inception dates.}
 
 \item{ValDate}{A \code{Date} or \code{POSIXct} date -  the valuation date.}
 
@@ -32,8 +32,9 @@ Durations are counted in days on each date's own calendar and clock: a \code{POS
 \examples{
 Dates = data.frame(
     inceptionDate = c("01/01/2006", "01/07/2006", "01/01/2007")
-    ,expiryDate = c("31/12/2006", "30/06/2007", "31/12/2007")
+    ,expiryDate = c("01/01/2007", "01/07/2007", "01/01/2008")
 )
+# each expiry is the day after the last day covered: the policies cover a year each
 
 Dates$inceptionDate<-as.POSIXct(Dates$inceptionDate, format="\%d/\%m/\%Y")
 

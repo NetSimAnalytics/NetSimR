@@ -59,9 +59,12 @@ recycle_arguments <- function(..., .call = sys.call(-1)) {
 
 # Returns a numeric result (numeric(0) rather than ifelse()'s logical(0) for zero-length
 # arguments) with the names or dimensions of the argument kept by recycle_arguments().
+# A missing value in any argument gives NA, as in the base R distribution functions, also
+# where a branch for an infinite amount or a heavy tail would give 0, 1 or Inf.
 restore_shape <- function(result, args) {
   template <- attr(args, "template")
   result <- as.numeric(result)
+  if (length(result) && length(args)) result[Reduce(`|`, lapply(args, is.na))] <- NA
   if (is.null(dim(template))) {
     names(result) <- names(template)
   } else {
@@ -69,4 +72,66 @@ restore_shape <- function(result, args) {
     dimnames(result) <- dimnames(template)
   }
   result
+}
+
+# The distribution functions of a sliced severity: a body distribution below the slice point
+# and a Pareto tail above it that holds the body's probability of exceeding the slice point.
+# pbody(x, lower.tail, log.p), qbody(p, lower.tail, log.p) and dbody(x, log) are the body's
+# functions with its parameters filled in, so they take vectors of the full recycled length.
+sliced_p <- function(x, SlicePoint, shape, pbody, lower.tail, log.p) {
+  out <- pbody(x, lower.tail, log.p)
+  tail <- which(x > SlicePoint)
+  if (length(tail)) {
+    up <- pbody(SlicePoint, FALSE, FALSE)[tail]
+    # the survival up * (SlicePoint / x)^shape, on the log scale so that it keeps its relative
+    # precision far into the tail
+    log_s <- log(up) + shape[tail] * log(SlicePoint[tail] / x[tail])
+    out[tail] <- if (lower.tail) {
+      if (log.p) log1p(-exp(log_s)) else -expm1(log_s)
+    } else if (log.p) log_s else exp(log_s)
+  }
+  out
+}
+
+sliced_q <- function(p, SlicePoint, shape, pbody, qbody, lower.tail, log.p) {
+  out <- qbody(p, lower.tail, log.p)
+  # the probability of a larger claim, 1 - q for a lower-tail probability, computed without
+  # losing the precision of a q close to 1
+  upper <- if (lower.tail) {if (log.p) -expm1(p) else 1 - p} else if (log.p) exp(p) else p
+  up <- pbody(SlicePoint, FALSE, FALSE)
+  # probabilities outside [0, 1] are left to the body's quantile function, which gives NaN
+  # with a warning; the Pareto branch would give a real number for a negative upper
+  tail <- which(upper < up & upper >= 0)
+  out[tail] <- SlicePoint[tail] / (upper[tail] / up[tail])^(1 / shape[tail])
+  out
+}
+
+sliced_d <- function(x, SlicePoint, shape, pbody, dbody, log) {
+  out <- dbody(x, log)
+  tail <- which(x > SlicePoint)
+  if (length(tail)) {
+    # the Pareto density shape * SlicePoint^shape / x^(shape + 1), written with the ratio
+    # SlicePoint / x so that the powers do not overflow for large slice points or shapes
+    log_d <- log(pbody(SlicePoint, FALSE, FALSE)[tail]) + log(shape[tail]) - log(x[tail]) +
+      shape[tail] * log(SlicePoint[tail] / x[tail])
+    out[tail] <- if (log) log_d else exp(log_d)
+  }
+  out
+}
+
+# n as in the base random number functions: a vector longer than 1 gives that many values
+sliced_n <- function(n) {
+  if (length(n) > 1) return(length(n))
+  if (length(n) != 1 || !is.numeric(n) || is.na(n) || n < 0 || !is.finite(n)) stop("invalid arguments: n must be a non-negative number", call. = FALSE)
+  floor(n)
+}
+
+# Each argument must be TRUE or FALSE, as lower.tail, log.p and log are in base R.
+check_flag <- function(..., .call = sys.call(-1)) {
+  args <- list(...)
+  for (name in names(args)) {
+    x <- args[[name]]
+    if (!is.logical(x) || length(x) != 1 || is.na(x)) stop(simpleError(paste0("'", name, "' must be TRUE or FALSE"), .call))
+  }
+  invisible(TRUE)
 }

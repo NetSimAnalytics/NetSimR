@@ -39,7 +39,9 @@ netsimr_report_table <- function(df, text_cols = 1, title = NULL, note = NULL) {
 }
 
 # Settings as cards of labels and values: a named list of named lists.
+# A card that is NULL or has no rows is left out, rather than shown as a title alone.
 netsimr_report_settings <- function(cards) {
+  cards <- Filter(function(rows) length(Filter(Negate(is.null), rows)) > 0, cards)
   div(class = "settings-grid", lapply(names(cards), function(title) {
     rows <- cards[[title]]
     rows <- rows[!vapply(rows, is.null, logical(1))]

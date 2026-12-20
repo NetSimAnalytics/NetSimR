@@ -104,10 +104,13 @@ ExposureCurveSlicedGammaPareto<-function(x, GShape, GRate, SlicePoint, PShape){
   args<-recycle_arguments(x = x, GShape = GShape, GRate = GRate, SlicePoint = SlicePoint, PShape = PShape)
   x<-args$x; GShape<-args$GShape; GRate<-args$GRate; SlicePoint<-args$SlicePoint; PShape<-args$PShape
   slicedMean<-SlicedGammaParetoMean(GShape, GRate, SlicePoint, PShape)
-  restore_shape(ifelse(slicedMean<Inf
-                       ,SlicedGammaParetoCappedMean(x, GShape, GRate, SlicePoint, PShape)/slicedMean
-                       ,0
-  ), args)
+  curve<-ifelse(slicedMean<Inf
+                ,SlicedGammaParetoCappedMean(x, GShape, GRate, SlicePoint, PShape)/slicedMean
+                ,0
+  )
+  # with a finite mean, an infinite amount covers the whole cost (Inf / mean would be NaN)
+  curve[which(x==Inf & slicedMean<Inf)]<-1
+  restore_shape(curve, args)
 }
 
 
@@ -153,6 +156,8 @@ ILFSlicedGammaPareto<-function(xLow, xHigh, GShape, GRate, SlicePoint, PShape){
 #' @param GRate A positive real number -  the rate parameter of the attritional Claim Severity's Gamma distribution.
 #' @param SlicePoint A positive real number - the slice point and the scale parameter of the tail Claim Severity's Pareto distribution. An infinite slice point gives the Gamma distribution.
 #' @param PShape A positive real number - the shape parameter of the tail Claim Severity's Pareto distribution.
+#' @param lower.tail TRUE (the default) for the probability that a claim is at most \code{x}; FALSE for the probability that it is larger, which keeps its relative precision far into the tail.
+#' @param log.p TRUE to give the logarithm of the probability.
 #' @return The value of the cumulative distribution function (cdf) at \code{x} with an attritional claim Gamma distribution with parameters \code{GShape} and \code{GRate} and a large claim Pareto distribution with parameters \code{SlicePoint} and \code{PShape}. A non-numeric argument or a non-positive parameter is an error; \code{NA} values give \code{NA}.
 #' @family sliced distribution functions
 #' @export
@@ -160,16 +165,14 @@ ILFSlicedGammaPareto<-function(xLow, xHigh, GShape, GRate, SlicePoint, PShape){
 #' pSlicedGammaPareto(3000,1,0.0005,1000,1.2)
 #' pSlicedGammaPareto(1000,1.1,0.0006,2000,1.6)
 #' pSlicedGammaPareto(2000,1.2,0.0004,3000,1.4)
-pSlicedGammaPareto<-function(x, GShape, GRate, SlicePoint, PShape){
+pSlicedGammaPareto<-function(x, GShape, GRate, SlicePoint, PShape, lower.tail = TRUE, log.p = FALSE){
   check_numeric(x = x)
   check_positive(GShape = GShape, GRate = GRate, SlicePoint = SlicePoint, PShape = PShape)
-  # recycle every argument to a common length, so that ifelse() keeps them all
+  check_flag(lower.tail = lower.tail, log.p = log.p)
+  # recycle every argument to a common length
   args<-recycle_arguments(x = x, GShape = GShape, GRate = GRate, SlicePoint = SlicePoint, PShape = PShape)
   x<-args$x; GShape<-args$GShape; GRate<-args$GRate; SlicePoint<-args$SlicePoint; PShape<-args$PShape
-  restore_shape(ifelse(x>SlicePoint
-                       ,pgamma(SlicePoint, GShape, GRate)+pgamma(SlicePoint, GShape, GRate, lower.tail = FALSE)*(1-(SlicePoint/x)^PShape)
-                       ,pgamma(x, GShape, GRate)
-  ), args)
+  restore_shape(sliced_p(x, SlicePoint, PShape, function(v, lower, logp) pgamma(v, GShape, GRate, lower.tail = lower, log.p = logp), lower.tail, log.p), args)
 }
 
 
@@ -185,6 +188,8 @@ pSlicedGammaPareto<-function(x, GShape, GRate, SlicePoint, PShape){
 #' @param GRate A positive real number -  the rate parameter of the attritional Claim Severity's Gamma distribution.
 #' @param SlicePoint A positive real number - the slice point and the scale parameter of the tail Claim Severity's Pareto distribution. An infinite slice point gives the Gamma distribution.
 #' @param PShape A positive real number - the shape parameter of the tail Claim Severity's Pareto distribution.
+#' @param lower.tail TRUE (the default) if \code{q} is the probability that a claim is at most the amount; FALSE if it is the probability that it is larger.
+#' @param log.p TRUE if \code{q} is given as the logarithm of the probability.
 #' @return The value of the inverse cumulative distribution function at \code{q} with an attritional claim Gamma distribution with parameters \code{GShape} and \code{GRate} and a large claim Pareto distribution with parameters \code{SlicePoint} and \code{PShape}. A non-numeric argument or a non-positive parameter is an error; \code{NA} values give \code{NA}.
 #' @family sliced distribution functions
 #' @export
@@ -192,22 +197,16 @@ pSlicedGammaPareto<-function(x, GShape, GRate, SlicePoint, PShape){
 #' qSlicedGammaPareto(0.5,1,0.0005,1000,1.2)
 #' qSlicedGammaPareto(0.2,1.1,0.0006,2000,1.6)
 #' qSlicedGammaPareto(0.8,1.2,0.0004,3000,1.4)
-qSlicedGammaPareto<-function(q, GShape, GRate, SlicePoint, PShape){
+qSlicedGammaPareto<-function(q, GShape, GRate, SlicePoint, PShape, lower.tail = TRUE, log.p = FALSE){
   check_numeric(q = q)
   check_positive(GShape = GShape, GRate = GRate, SlicePoint = SlicePoint, PShape = PShape)
-  # recycle every argument to a common length, so that ifelse() keeps them all
+  check_flag(lower.tail = lower.tail, log.p = log.p)
+  # recycle every argument to a common length
   args<-recycle_arguments(q = q, GShape = GShape, GRate = GRate, SlicePoint = SlicePoint, PShape = PShape)
   q<-args$q; GShape<-args$GShape; GRate<-args$GRate; SlicePoint<-args$SlicePoint; PShape<-args$PShape
-  lp<-pgamma(SlicePoint, GShape, GRate)
-  up<-pgamma(SlicePoint, GShape, GRate, lower.tail = FALSE)
-  # above the slice point 1 - q = up * (SlicePoint / x)^PShape; using 1 - q directly
-  # (rather than 1 - (q - lp) / up) keeps the precision as q -> 1. Probabilities above 1
-  # are left to qgamma(), which gives NaN with a warning; the Pareto branch would give a
-  # real number for a negative (1 - q) when 1 / PShape is a whole number
-  restore_shape(ifelse(q>lp & q<=1
-                       ,SlicePoint/(((1-q)/up)^(1/PShape))
-                       ,qgamma(q, GShape, GRate)
-  ), args)
+  restore_shape(sliced_q(q, SlicePoint, PShape,
+                         function(v, lower, logp) pgamma(v, GShape, GRate, lower.tail = lower, log.p = logp),
+                         function(v, lower, logp) qgamma(v, GShape, GRate, lower.tail = lower, log.p = logp), lower.tail, log.p), args)
 }
 
 
@@ -223,6 +222,7 @@ qSlicedGammaPareto<-function(q, GShape, GRate, SlicePoint, PShape){
 #' @param GRate A positive real number -  the rate parameter of the attritional Claim Severity's Gamma distribution.
 #' @param SlicePoint A positive real number - the slice point and the scale parameter of the tail Claim Severity's Pareto distribution. An infinite slice point gives the Gamma distribution.
 #' @param PShape A positive real number - the shape parameter of the tail Claim Severity's Pareto distribution.
+#' @param log TRUE to give the logarithm of the density.
 #' @return The value of the probability density function (pdf) at \code{x} with an attritional claim Gamma distribution with parameters \code{GShape} and \code{GRate} and a large claim Pareto distribution with parameters \code{SlicePoint} and \code{PShape}. A non-numeric argument or a non-positive parameter is an error; \code{NA} values give \code{NA}.
 #' @family sliced distribution functions
 #' @export
@@ -230,19 +230,38 @@ qSlicedGammaPareto<-function(q, GShape, GRate, SlicePoint, PShape){
 #' dSlicedGammaPareto(3000,1,0.0005,1000,1.2)
 #' dSlicedGammaPareto(1000,1.1,0.0006,2000,1.6)
 #' dSlicedGammaPareto(2000,1.2,0.0004,3000,1.4)
-dSlicedGammaPareto<-function(x, GShape, GRate, SlicePoint, PShape){
+dSlicedGammaPareto<-function(x, GShape, GRate, SlicePoint, PShape, log = FALSE){
   check_numeric(x = x)
   check_positive(GShape = GShape, GRate = GRate, SlicePoint = SlicePoint, PShape = PShape)
-  # recycle every argument to a common length, so that ifelse() keeps them all
+  check_flag(log = log)
+  # recycle every argument to a common length
   args<-recycle_arguments(x = x, GShape = GShape, GRate = GRate, SlicePoint = SlicePoint, PShape = PShape)
   x<-args$x; GShape<-args$GShape; GRate<-args$GRate; SlicePoint<-args$SlicePoint; PShape<-args$PShape
-  # the Pareto density PShape * SlicePoint^PShape / x^(PShape + 1), written with the ratio
-  # SlicePoint / x so that the powers do not overflow for large slice points or shapes
-  restore_shape(ifelse(x>SlicePoint
-                       ,pgamma(SlicePoint, GShape, GRate, lower.tail = FALSE)*PShape/x*(SlicePoint/x)^PShape
-                       ,dgamma(x, GShape, GRate)
-  ), args)
+  restore_shape(sliced_d(x, SlicePoint, PShape, function(v, lower, logp) pgamma(v, GShape, GRate, lower.tail = lower, log.p = logp),
+                         function(v, lg) dgamma(v, GShape, GRate, log = lg), log), args)
 }
+
+#' Random claim amounts from a Sliced Gamma Pareto severity distribution
+#'
+#' @description Draws claim amounts from a sliced severity distribution, with Gamma attritional claims below the slice point and a Pareto tail above it, by inverting its cumulative distribution function (\code{\link{qSlicedGammaPareto}} of uniform numbers), so that \code{set.seed()} makes the draws repeatable.
+#'
+#' @param n The number of claim amounts; a vector longer than 1 gives as many amounts as its length, as in \code{rlnorm()}.
+#' @param GShape A positive real number -  the shape parameter of the attritional Claim Severity's Gamma distribution.
+#' @param GRate A positive real number -  the rate parameter of the attritional Claim Severity's Gamma distribution.
+#' @param SlicePoint A positive real number - the slice point and the scale parameter of the tail Claim Severity's Pareto distribution. An infinite slice point gives the Gamma distribution.
+#' @param PShape A positive real number - the shape parameter of the tail Claim Severity's Pareto distribution.
+#' @return A vector of \code{n} claim amounts. The parameters are recycled to \code{n}; a non-numeric argument or a non-positive parameter is an error, and \code{NA} parameters give \code{NA}.
+#' @family sliced distribution functions
+#' @export
+#' @examples
+#' set.seed(1)
+#' rSlicedGammaPareto(5, 1, 0.0005, 1000, 1.2)
+rSlicedGammaPareto<-function(n, GShape, GRate, SlicePoint, PShape){
+  n<-sliced_n(n)
+  qSlicedGammaPareto(stats::runif(n), GShape, GRate, SlicePoint, PShape)[seq_len(n)]
+}
+
+
 
 # snake_case names, the same functions under the naming of the package's newer functions
 
@@ -273,3 +292,7 @@ qsliced_gamma_pareto <- qSlicedGammaPareto
 #' @rdname dSlicedGammaPareto
 #' @export
 dsliced_gamma_pareto <- dSlicedGammaPareto
+
+#' @rdname rSlicedGammaPareto
+#' @export
+rsliced_gamma_pareto <- rSlicedGammaPareto

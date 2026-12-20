@@ -140,6 +140,12 @@ simulate_claims <- function(
   if (!is.null(eel_reinstatements) && eel != "limited") {
     stop("eel_reinstatements applies only to a \"limited\" eel_layer.", call. = FALSE)
   }
+  # 0.4.0 put eel_premium and eel_reinstatement_rates before agg_layer, so a call by position
+  # written for 0.3.1 gives them the aggregate layer's settings
+  if (!is.null(eel_premium) && !all(is.na(eel_premium)) && !is.numeric(eel_premium)) {
+    stop("eel_premium must be a number, not ", paste(format(eel_premium), collapse = ", "),
+         " (arguments given by position in a call written for NetSimR 0.3.1 may have moved: name them).", call. = FALSE)
+  }
   if (!is.null(eel_premium) && is.null(eel_reinstatements)) {
     stop("eel_premium prices the reinstatements used, so it needs eel_reinstatements.", call. = FALSE)
   }

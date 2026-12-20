@@ -29,8 +29,9 @@ standard ones, named by segment number (such as \code{c("4" = 0.06)}), or
 }
 \value{
 A list with \code{by_segment}, a data frame with each segment's volumes, its
-  standard deviations, its volume measure and its capital on its own (\eqn{3
-  \sigma_s V_s}); \code{total}, the volume measure, the standard deviation, the
+  standard deviations, its volume measure, its capital on its own (\eqn{3
+  \sigma_s V_s}), its geographical diversification and whether the premium standard
+  deviation has the non-proportional adjustment; \code{total}, the volume measure, the standard deviation, the
   capital requirement, the sum of the segments' capital and the diversification
   between them; and \code{reserve_risk} and \code{premium_risk}, the capital of each
   risk alone (the same formula with the other volume set to zero).

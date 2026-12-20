@@ -37,8 +37,9 @@ The formulas of Merz and Wuthrich (2008) hold for the volume-weighted
   \eqn{\hat C_{iJ}^2 \hat\sigma_j^2 / (\hat f_j^2 C_{ij})}, plus the error of the
   factors, which counts each later factor's error by the share \eqn{\alpha} of its
   estimate that the year's claims change; the total adds the correlation of the
-  origins. The results match the ChainLadder package's \code{CDR()}, and for the
-  Taylor and Ashe triangle Merz and Wuthrich's paper.
+  origins. The results match the ChainLadder package's \code{CDR()} (for the
+  Taylor and Ashe triangle a total one-year standard error of 1,778,968), and the
+  example of Merz and Wuthrich's paper, a 9-year triangle of its own.
 }
 \examples{
 merz_wuthrich(taylor_ashe_triangle, sigma = "Mack")

@@ -177,7 +177,7 @@ netsimr_report_ichart <- function(spec, alt, title = NULL, note = NULL) {
   div(class = "chart-card",
       if (!is.null(title)) tags$h3(title),
       if (!is.null(note)) tags$p(class = "chart-note", note),
-      div(class = "ichart", role = "img", `aria-label` = alt,
+      div(class = "ichart", role = "group", `aria-label` = alt,
           tags$script(type = "application/json", HTML(netsimr_json(spec)))))
 }
 

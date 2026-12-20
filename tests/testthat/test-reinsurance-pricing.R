@@ -236,7 +236,7 @@ test_that("the technical premium loads the expected loss and takes the reinstate
   expect_equal(none$upfront_premium, 1.5e6)
   expect_equal(none$reinstatement_premium, 0)
   expect_equal(technical_premium(1.2e6, 4e6, reinstatements = 2, reinstatement_rate = 0)$upfront_premium, 1.2e6)
-  expect_equal(technical_premium(1e7, 4e6, reinstatements = 1)$used, 1)
+  expect_equal(technical_premium(8e6, 4e6, reinstatements = 1)$used, 1)
   expect_equal(technical_premium(1e7, 4e6, reinstatements = Inf)$used, 2.5)
   expect_equal(technical_premium(1.2e6, 4e6, reinstatements = 1, used = 0.2)$upfront_premium, 1.2e6 / 1.2)
   expect_equal(technical_premium(0, 4e6)$payback, Inf)

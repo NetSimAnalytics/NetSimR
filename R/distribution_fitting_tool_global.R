@@ -77,6 +77,10 @@ dft_slider_top <- function(x) {
 dft_param_cell <- function(name, value, digits = 4, amounts = NULL) {
   if (is.null(name) || identical(name, "")) return(tags$span(class = "dft-na", netsimr_dash))
   in_units <- !is.null(amounts) && name %in% dft_amount_params
+  # a parameter much smaller than the largest claim (the scale of a Gamma, the xm of a Pareto
+  # of small claims) keeps its significant digits: the claims' decimals would round it away
+  if (in_units && is.finite(value) && value != 0 &&
+      floor(log10(abs(value))) + 1 + netsimr_amount_digits(amounts) < digits) in_units <- FALSE
   shown <- if (in_units) netsimr_amount(value, scale = amounts) else netsimr_fmt(value, digits)
   tagList(tags$span(class = "dft-param-name", name), shown)
 }

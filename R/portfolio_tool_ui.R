@@ -11,6 +11,7 @@
 portfolio_tool_UI <- function(request) {
   dot <- paste0(" ", intToUtf8(183), " ")
   bslib::page_navbar(
+    lang = "en",
     title = div(
       class = "sim-brand",
       div(class = "sim-brand-mark", icon("cubes")),
@@ -176,8 +177,8 @@ portfolio_tool_UI <- function(request) {
             condition = "input.corr_mode == 'all'",
             numericInput("corr_all", "Correlation", value = 0.25, min = -0.99, max = 0.99, step = 0.05)
           ),
-          netsimr_help("The correlations of the copula's normal draws: their ranks' correlation is a little lower, about",
-                   "6 / pi times asin(r / 2)."),
+          netsimr_help("The correlations of the copula's normal draws: their ranks' correlation is a little lower. Kendall's tau",
+                   "is 2 / pi times asin(r) for both copulas; with the Gaussian copula Spearman's rho is 6 / pi times asin(r / 2)."),
           netsimr_help("A correlation of 0.25 between two lines is common for lines hit by the same economy or weather.")
         ),
         uiOutput("dependence_stats"),

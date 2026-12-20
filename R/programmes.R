@@ -191,9 +191,11 @@ programmes_check <- function(programmes) {
     stop("programmes must be a named list of programmes.", call. = FALSE)
   }
   if (anyDuplicated(c("No reinsurance", names(programmes)))) stop("Each programme needs its own name.", call. = FALSE)
-  check <- function(x, name, positive = FALSE) {
-    if (!is.numeric(x) || length(x) != 1 || is.na(x) || x < 0 || (positive && x == 0)) {
-      stop(name, " must be ", if (positive) "above 0." else "at least 0.", call. = FALSE)
+  check <- function(x, name, positive = FALSE, share = FALSE, whole = FALSE) {
+    if (!is.numeric(x) || length(x) != 1 || is.na(x) || x < 0 || (positive && x == 0) || (share && x > 1) ||
+        (whole && is.finite(x) && x != round(x))) {
+      stop(name, " must be ", if (share) "a share from 0 to 1." else if (whole) "a whole number of at least 0 (Inf for unlimited)." else
+        if (positive) "above 0." else "at least 0.", call. = FALSE)
     }
   }
   for (name in names(programmes)) {
@@ -227,19 +229,24 @@ programmes_check <- function(programmes) {
         stop("The surplus weights of '", name, "' must be a weight of at least 0 for each sum insured, not all 0.", call. = FALSE)
       }
       if (!is.null(s$premium)) check(s$premium, paste0("The surplus premium of '", name, "'"))
-      if (!is.null(s$commission)) check(s$commission, paste0("The surplus commission of '", name, "'"))
+      if (!is.null(s$commission)) check(s$commission, paste0("The surplus commission of '", name, "'"), share = TRUE)
     }
     if (!is.null(p$quota_share)) {
       check(p$quota_share, paste0("The quota share of '", name, "'"))
       if (p$quota_share > 1) stop("The quota share of '", name, "' must be at most 1.", call. = FALSE)
     }
+    if (!is.null(p$commission)) check(p$commission, paste0("The commission of '", name, "'"), share = TRUE)
     if (!is.null(p$xl)) {
       check(p$xl$deductible, paste0("The deductible of '", name, "'"))
       check(p$xl$limit, paste0("The limit of '", name, "'"), positive = TRUE)
+      if (!is.null(p$xl$reinstatements)) check(p$xl$reinstatements, paste0("The reinstatements of '", name, "'"), whole = TRUE)
+      if (!is.null(p$xl$reinstatement_rate)) check(p$xl$reinstatement_rate, paste0("The reinstatement rate of '", name, "'"))
+      if (!is.null(p$xl$premium)) check(p$xl$premium, paste0("The layer premium of '", name, "'"))
     }
     if (!is.null(p$stop_loss)) {
       check(p$stop_loss$attachment, paste0("The stop loss attachment of '", name, "'"))
       check(p$stop_loss$limit, paste0("The stop loss limit of '", name, "'"), positive = TRUE)
+      if (!is.null(p$stop_loss$premium)) check(p$stop_loss$premium, paste0("The stop loss premium of '", name, "'"))
     }
   }
   invisible(programmes)

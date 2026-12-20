@@ -81,6 +81,13 @@ jobs:
           ! grep -q '<script src="[^"]*/NA">' docs/404.html
           grep -c '<script>window.goatcounter' docs/404.html
 
+      # pkgdown's template (2.2) writes the SVG icon's type in curly quotes, type=”image/svg+xml”,
+      # which browsers take as an unknown type and so skip the SVG favicon
+      - name: Fix the SVG favicon's type
+        run: |
+          find docs -name '*.html' -exec sed -i 's|type=”image/svg+xml”|type="image/svg+xml"|g' {} +
+          ! grep -rq 'type=”' docs --include='*.html'
+
       # the reports of the worked example (vignettes/articles/worked-example.Rmd), written by
       # the tools themselves
       - name: Write the worked example's reports

@@ -193,7 +193,7 @@ test_that("GLM fitting tool refuses a settings file whose formula would run code
     session$setInputs(load_config = list(datapath = hostile, name = "hostile.txt"))
     expect_length(log$notes, 1)
     expect_identical(log$notes[[1]]$type, "error")
-    expect_match(as.character(log$notes[[1]]$html), "'hostile.txt' was not loaded. The formula may not call file.create(); it may only use", fixed = TRUE)
+    expect_match(as.character(log$notes[[1]]$html), "The settings could not be loaded from 'hostile.txt': the formula may not call file.create(); it may only use", fixed = TRUE)
     expect_length(sent, 0)
     expect_equal(pending_columns(), list())
     #the next Fit uses the formula typed before, and nothing has run

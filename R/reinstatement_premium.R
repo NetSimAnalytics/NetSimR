@@ -32,6 +32,10 @@
 #' # one reinstatement at 100% and one at 50%
 #' reinstatement_premium(c(0.5, 1, 1.5, 2), premium = 1e5, rates = c(1, 0.5))
 reinstatement_premium <- function(reinstatements_used, premium, rates = 1) {
+  # (NA, a logical, gives NA, as the other vectorised functions do)
+  if (is.logical(reinstatements_used) && length(reinstatements_used) > 0 && all(is.na(reinstatements_used))) {
+    reinstatements_used <- as.numeric(reinstatements_used)
+  }
   if (!is.numeric(reinstatements_used) || any(reinstatements_used < 0, na.rm = TRUE)) {
     stop("reinstatements_used must be non-negative numbers.", call. = FALSE)
   }

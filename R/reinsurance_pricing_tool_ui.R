@@ -19,6 +19,7 @@ reinsurance_pricing_tool_UI <- function(request) {
   }
   accept <- netsimr_data_accept
   bslib::page_navbar(
+    lang = "en",
     title = div(
       class = "sim-brand",
       div(class = "sim-brand-mark", icon("shield-halved")),
@@ -293,7 +294,14 @@ reinsurance_pricing_tool_UI <- function(request) {
                 condition = "input.severity != 'Exponential'",
                 numericInput("severity_p2", "sdlog", value = 2, step = 0.1)
               ),
-              netsimr_help("The ground-up claim sizes of the business, e.g. fitted with the distribution fitting tool.")
+              bslib::input_switch("severity_tail", "Pareto tail above a threshold", value = FALSE),
+              conditionalPanel(
+                condition = "input.severity_tail",
+                numericInput("severity_tail_threshold", "Tail threshold", value = 500000, min = 0, step = 50000),
+                numericInput("severity_tail_alpha", "Tail alpha", value = 1.5, min = 0, step = 0.1)
+              ),
+              netsimr_help("The ground-up claim sizes of the business, e.g. fitted with the distribution fitting tool: ",
+                           "its sliced fit is the distribution below the threshold with a Pareto tail above it.")
             )
           )
         ),

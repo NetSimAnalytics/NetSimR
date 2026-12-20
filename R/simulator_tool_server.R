@@ -145,9 +145,13 @@ sim_server_distributions <- function(input, output, session, tool) {
     if (abs(x) >= 1e15) return(formatC(x, format = "e", digits = 3))
     format(signif(x, 4), big.mark = ",", scientific = FALSE, trim = TRUE)
   }
-  render_implied_moments <- function(moments) {
+  render_implied_moments <- function(moments, entered = NULL) {
     if (anyNA(moments)) {
-      return(div(class = "sim-implied sim-implied-empty", "Enter the parameters to see the implied mean"))
+      #entered values that give no mean are out of range, which the hint says rather than ask for them
+      out_of_range <- length(entered) > 0 && all(vapply(entered, function(v) is.numeric(v) && length(v) == 1 && !is.na(v), logical(1)))
+      return(div(class = "sim-implied sim-implied-empty",
+                 if (out_of_range) "A parameter is out of its range (see the help beside it), so there is no implied mean" else
+                   "Enter the parameters to see the implied mean"))
     }
     div(
       class = "sim-implied"
@@ -155,8 +159,8 @@ sim_server_distributions <- function(input, output, session, tool) {
       ,paste0(" ", intToUtf8(183), " "), "SD ", tags$strong(format_moment(moments[["sd"]]))
     )
   }
-  output$freq_implied_moments <- renderUI(render_implied_moments(freq_moments()))
-  output$sev_implied_moments <- renderUI(render_implied_moments(sev_moments()))
+  output$freq_implied_moments <- renderUI(render_implied_moments(freq_moments(), distribution_inputs(freq_dist_options, req(input$freqDistr))))
+  output$sev_implied_moments <- renderUI(render_implied_moments(sev_moments(), distribution_inputs(sev_dist_options, req(input$sevDistr))))
 
   #expected gross claims per period, E[N] * E[X]; hidden while either figure is unavailable
   output$expected_gross_claims <- renderUI({
@@ -456,8 +460,14 @@ sim_server_run <- function(input, output, session, tool) {
   #fields: a field filled in leaves the list, and the message goes once nothing is left, rather
   #than listing fields already fixed until it times out. It shows for 10 seconds from its last
   #change; after that, changing a field does not bring it back
-  missing_notice <- reactiveValues(listed = NULL, until = NULL)
+  missing_notice <- reactiveValues(listed = NULL, until = NULL, id = NULL, shown = 0L)
   show_missing_notice <- function(missing) {
+    #a new id each time: Shiny keeps a notice's removal timer on its element, and a notice closed
+    #with its x leaves that timer running, which would remove a new notice of the same id early
+    old <- isolate(missing_notice$id)
+    if (!is.null(old)) removeNotification(old)
+    missing_notice$shown <- isolate(missing_notice$shown) + 1L
+    missing_notice$id <- paste0("missing_settings_notice_", isolate(missing_notice$shown))
     showNotification(
       tags$div(
         tags$strong("Please fix these settings before running:"),
@@ -465,13 +475,13 @@ sim_server_run <- function(input, output, session, tool) {
       ),
       type = "error",
       duration = 10,
-      id = "missing_settings_notice"
+      id = isolate(missing_notice$id)
     )
     missing_notice$listed <- missing
     missing_notice$until <- Sys.time() + 10
   }
   hide_missing_notice <- function() {
-    removeNotification("missing_settings_notice")
+    if (!is.null(isolate(missing_notice$id))) removeNotification(isolate(missing_notice$id))
     missing_notice$listed <- NULL
     missing_notice$until <- NULL
   }
@@ -507,6 +517,17 @@ sim_server_run <- function(input, output, session, tool) {
       return(NULL)
     }
     hide_missing_notice()
+
+    #a run of very many claims takes minutes, and cannot be stopped once started: say so first
+    expected_claims <- tryCatch(freq_moments()[["mean"]] * new_settings$numOfSimulations, error = function(e) NA)
+    if (isTRUE(expected_claims > 1e9)) {
+      count_text <- function(x) if (!is.finite(x) || abs(x) >= 1e15) formatC(x, format = "e", digits = 3) else
+        format(signif(x, 3), big.mark = ",", scientific = FALSE, trim = TRUE)
+      showNotification(paste0("This run has about ", count_text(expected_claims), " claims in all (",
+                              count_text(freq_moments()[["mean"]]), " a period): it may take many minutes, and cannot be ",
+                              "stopped once started. Use fewer simulations or a smaller claim count for a quicker run."),
+                       type = "warning", duration = 15)
+    }
 
     on.exit(gc(), add = TRUE)
 

@@ -93,8 +93,9 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
   R <- portfolio_correlation(correlation, names(lines))
 
   if (!is.null(seed)) {
-    if (!is.numeric(seed) || length(seed) != 1 || !is.finite(seed) || seed != round(seed)) {
-      stop("seed must be a whole number, or NULL.", call. = FALSE)
+    if (!is.numeric(seed) || length(seed) != 1 || !is.finite(seed) || seed != round(seed) || abs(seed) > .Machine$integer.max) {
+      largest <- format(.Machine$integer.max, big.mark = ",", scientific = FALSE)
+      stop("seed must be a whole number from -", largest, " to ", largest, ", or NULL.", call. = FALSE)
     }
     netsimr_local_seed(seed)
   }
@@ -151,7 +152,9 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
     losses = joined, summary = summary,
     diversification = c(stand_alone_var = stand_alone, total_var = summary$var[k + 1], benefit = benefit,
                         benefit_share = benefit / stand_alone),
-    correlation = R, copula = copula, df = if (copula == "t") df, level = level, n = n
+    correlation = R, copula = copula, df = if (copula == "t") df, level = level, n = n,
+    # the number of simulated years the TVaR and its allocation are the mean of
+    tail_years = worst
   ), class = "netsimr_portfolio")
 }
 

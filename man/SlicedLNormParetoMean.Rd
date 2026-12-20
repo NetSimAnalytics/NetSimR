@@ -40,6 +40,8 @@ Other sliced distribution functions:
 \code{\link[=pSlicedGammaPareto]{pSlicedGammaPareto()}},
 \code{\link[=pSlicedLNormPareto]{pSlicedLNormPareto()}},
 \code{\link[=qSlicedGammaPareto]{qSlicedGammaPareto()}},
-\code{\link[=qSlicedLNormPareto]{qSlicedLNormPareto()}}
+\code{\link[=qSlicedLNormPareto]{qSlicedLNormPareto()}},
+\code{\link[=rSlicedGammaPareto]{rSlicedGammaPareto()}},
+\code{\link[=rSlicedLNormPareto]{rSlicedLNormPareto()}}
 }
 \concept{sliced distribution functions}

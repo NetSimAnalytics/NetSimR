@@ -14,7 +14,8 @@ test_that("each snake_case name is its CamelCase function, exported", {
     sliced_lnorm_pareto_capped_mean = "SlicedLNormParetoCappedMean",
     exposure_curve_sliced_lnorm_pareto = "ExposureCurveSlicedLNormPareto", ilf_sliced_lnorm_pareto = "ILFSlicedLNormPareto",
     psliced_lnorm_pareto = "pSlicedLNormPareto", qsliced_lnorm_pareto = "qSlicedLNormPareto",
-    dsliced_lnorm_pareto = "dSlicedLNormPareto"
+    dsliced_lnorm_pareto = "dSlicedLNormPareto", rsliced_lnorm_pareto = "rSlicedLNormPareto",
+    rsliced_gamma_pareto = "rSlicedGammaPareto"
   )
   exported <- getNamespaceExports("NetSimR")
   for (new in names(pairs)) {

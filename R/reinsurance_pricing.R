@@ -4,8 +4,12 @@
 
 # Checks shared by the pricing functions: a number (or numbers) within limits.
 pricing_check_number <- function(x, arg, min = -Inf, max = Inf, strict_min = FALSE, length_one = TRUE,
-                                 allow_inf = FALSE) {
-  ok <- is.numeric(x) && length(x) > 0 && !anyNA(x) && (!length_one || length(x) == 1)
+                                 allow_inf = FALSE, allow_na = FALSE) {
+  # (with allow_na, missing values pass, as in the vectorised functions that give NA for them)
+  if (allow_na && (is.numeric(x) || is.logical(x)) && length(x) > 0 && all(is.na(x))) return(invisible(x))
+  given <- if (allow_na && is.numeric(x)) x[!is.na(x)] else x
+  ok <- is.numeric(x) && length(x) > 0 && !anyNA(given) && (!length_one || length(x) == 1)
+  x <- given
   if (ok && !allow_inf) ok <- all(is.finite(x))
   if (ok) ok <- all(if (strict_min) x > min else x >= min) && all(x <= max)
   if (!ok) {
@@ -128,7 +132,8 @@ pricing_layer <- function(x, deductible, limit) pmin(pmax(x - deductible, 0), li
 #' @param x The deductible as a share of the sum insured: numbers from 0; those above
 #'   1 are taken as 1.
 #' @param b,g The parameters of the curve: \code{b} at least 0 and \code{g} at least 1.
-#'   The arguments are recycled to a common length.
+#'   The arguments are recycled to a common length (lengths that are not multiples of each
+#'   other are an error); the result keeps the names of x, and a missing value gives NA.
 #' @param c The parameter of a Swiss Re curve, at least 0, or the name of one: "Y1",
 #'   "Y2", "Y3", "Y4" or "Lloyds".
 #' @return \code{mbbefd_curve()} and \code{swiss_re_curve()}: the curve at \code{x},
@@ -144,15 +149,15 @@ pricing_layer <- function(x, deductible, limit) pmin(pmax(x - deductible, 0), li
 #' swiss_re_parameters(c("Y1", "Y2", "Y3", "Y4", "Lloyds"))
 #' mbbefd_curve(c(0, 0.25, 0.5, 1), b = 2, g = 10)
 mbbefd_curve <- function(x, b, g) {
-  pricing_check_number(x, "x", min = 0, length_one = FALSE, allow_inf = TRUE)
-  pricing_check_number(b, "b", min = 0, length_one = FALSE)
-  pricing_check_number(g, "g", min = 1, length_one = FALSE)
-  n <- max(length(x), length(b), length(g))
-  x <- rep_len(pmin(x, 1), n)
-  b <- rep_len(b, n)
-  g <- rep_len(g, n)
+  pricing_check_number(x, "x", min = 0, length_one = FALSE, allow_inf = TRUE, allow_na = TRUE)
+  pricing_check_number(b, "b", min = 0, length_one = FALSE, allow_na = TRUE)
+  pricing_check_number(g, "g", min = 1, length_one = FALSE, allow_na = TRUE)
+  args <- recycle_arguments(x, b, g)
+  x <- pmin(args[[1]], 1)
+  b <- args[[2]]
+  g <- args[[3]]
   out <- x
-  curved <- g > 1 & b > 0
+  curved <- (g > 1 & b > 0) %in% TRUE
   b_one <- curved & abs(b - 1) < 1e-10
   bg_one <- curved & !b_one & abs(b * g - 1) < 1e-10
   general <- curved & !b_one & !bg_one
@@ -161,7 +166,7 @@ mbbefd_curve <- function(x, b, g) {
   bb <- b[general]
   gg <- g[general]
   out[general] <- log(((gg - 1) * bb + (1 - gg * bb) * bb^x[general]) / (1 - bb)) / log(gg * bb)
-  pmin(pmax(out, 0), 1)
+  restore_shape(pmin(pmax(out, 0), 1), args)
 }
 
 # The parameters c of the named Swiss Re curves.
@@ -204,7 +209,7 @@ pricing_curve <- function(curve) {
     g <- curve[["g"]]
     pricing_check_number(b, "The b of curve", min = 0)
     pricing_check_number(g, "The g of curve", min = 1)
-    label <- paste0("MBBEFD (b = ", signif(b, 4), ", g = ", signif(g, 4), ")")
+    label <- paste0("MBBEFD (b = ", pricing_param_text(b), ", g = ", pricing_param_text(g), ")")
     c <- NA_real_
   } else if ((is.character(curve) || is.numeric(curve)) && length(curve) == 1 && !is.na(curve)) {
     c <- swiss_re_c(curve)
@@ -237,6 +242,10 @@ pricing_loss_ratio <- function(loss_ratio, profile) {
   if (!is.numeric(loss_ratio) || !(length(loss_ratio) %in% c(1, n)) || anyNA(loss_ratio) ||
       any(!is.finite(loss_ratio)) || any(loss_ratio < 0)) {
     stop("loss_ratio must be one number of at least 0, or one per row of profile.", call. = FALSE)
+  }
+  # a loss ratio typed in percent (65 for 65%) would rate the layer a hundred times too high
+  if (any(loss_ratio > 3)) {
+    warning("loss_ratio has values above 3 (300%): loss ratios are shares, 0.65 for 65%.", call. = FALSE)
   }
   rep_len(loss_ratio, n)
 }
@@ -287,6 +296,12 @@ pricing_exposure_result <- function(type, bands, deductible, limit, extra) {
 #' @param severity_params Its parameters, in that order or named.
 #' @param loss_ratio The expected ground-up loss ratio: one for all bands, or one per
 #'   band. NULL (the default) takes the profile's \code{loss_ratio} column.
+#' @param pareto_thresholds,pareto_alphas Pareto tails for the casualty claim sizes, as the
+#'   Pareto slices of \code{\link{simulate_claims}} and the sliced fits of the
+#'   distribution fitting tool: above each increasing threshold the claim sizes follow a
+#'   Pareto with that alpha, keeping the probability of exceeding the threshold. NULL (the
+#'   default) for none. One threshold with \code{severity = "LogNormal"} is the sliced
+#'   LogNormal-Pareto of \code{\link{SlicedLNormParetoCappedMean}}.
 #' @return An object of class \code{netsimr_exposure_rating}, a list with
 #'   \code{bands} (the profile with each band's loss ratio, expected loss, the shares
 #'   of the curve at the deductible and the exhaustion point, the layer's share and
@@ -305,6 +320,11 @@ pricing_exposure_result <- function(type, bands, deductible, limit, extra) {
 #'
 #' casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6,
 #'                          severity = "LogNormal", severity_params = c(10, 2), loss_ratio = 0.65)
+#'
+#' # with a Pareto tail above 500,000
+#' casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6,
+#'                          severity = "LogNormal", severity_params = c(10, 2), loss_ratio = 0.65,
+#'                          pareto_thresholds = 5e5, pareto_alphas = 1.5)
 property_exposure_rating <- function(profile, deductible, limit, curve = "Y3", loss_ratio = NULL) {
   pricing_check_table(profile, "profile", c("sum_insured", "premium"))
   if (nrow(profile) == 0) stop("profile has no rows.", call. = FALSE)
@@ -328,34 +348,88 @@ property_exposure_rating <- function(profile, deductible, limit, curve = "Y3", l
   pricing_exposure_result("property", bands, deductible, limit, list(curve = cv[c("label", "c", "b", "g", "total_loss_probability")]))
 }
 
+# A parameter as entered, not rounded: 123456 stays 123456 and 0.7 stays 0.7, so that a
+# printout or a report can be typed back in.
+pricing_param_text <- function(x) vapply(x, function(v) format(v, digits = 15, trim = TRUE), character(1), USE.NAMES = FALSE)
+
 # The limited expected value of a claim size distribution with a closed-form capped
-# mean in the package, from the simulator's distribution names and parameters.
-pricing_lev <- function(severity, severity_params) {
+# mean in the package, from the simulator's distribution names and parameters, with
+# Pareto tails above the thresholds as the simulator's Pareto slices (each tail keeps the
+# probability of exceeding its threshold and spreads it as a Pareto of that alpha).
+pricing_lev <- function(severity, severity_params, pareto_thresholds = NULL, pareto_alphas = NULL) {
   allowed <- c("LogNormal", "Gamma", "Exponential", "Pareto")
   options <- sev_dist_options[allowed]
   id <- claims_distribution_id(severity, options, "severity")
   p <- claims_distribution_params(severity_params, options[[id]], "severity_params")
   problems <- distribution_param_problems(options[[id]], p)
   if (length(problems) > 0) stop("severity_params: ", paste(problems, collapse = " "), call. = FALSE)
-  fn <- switch(id,
+  body <- switch(id,
     LogNormal = function(x) LNormCappedMean(x, p[1], p[2]),
     Gamma = function(x) GammaCappedMean(x, p[1], 1 / p[2]),
     Exponential = function(x) GammaCappedMean(x, 1, p[1]),
     Pareto = function(x) ParetoCappedMean(x, p[2], p[1])
   )
-  list(id = id, label = options[[id]]@distr_label, params = stats::setNames(p, claims_param_names[[id]]), fn = fn)
+  survival <- switch(id,
+    LogNormal = function(x) stats::plnorm(x, p[1], p[2], lower.tail = FALSE),
+    Gamma = function(x) stats::pgamma(x, p[1], scale = p[2], lower.tail = FALSE),
+    Exponential = function(x) stats::pexp(x, p[1], lower.tail = FALSE),
+    Pareto = function(x) ifelse(x <= p[2], 1, (p[2] / x)^p[1])
+  )
+  tails <- pricing_tails(pareto_thresholds, pareto_alphas)
+  fn <- if (is.null(tails)) body else function(x) pricing_tail_lev(x, body, survival, tails)
+  list(id = id, label = options[[id]]@distr_label, params = stats::setNames(p, claims_param_names[[id]]), fn = fn,
+       tails = tails)
+}
+
+# Pareto tails as a data frame of increasing thresholds and their alphas, or NULL for none.
+pricing_tails <- function(thresholds, alphas) {
+  if (is.null(thresholds) && is.null(alphas)) return(NULL)
+  if (!is.numeric(thresholds) || !is.numeric(alphas) || length(thresholds) == 0 || length(thresholds) != length(alphas)) {
+    stop("pareto_thresholds and pareto_alphas must be numbers of the same length: one alpha per threshold.", call. = FALSE)
+  }
+  if (anyNA(c(thresholds, alphas)) || any(!is.finite(thresholds)) || any(thresholds <= 0) || any(!is.finite(alphas)) || any(alphas <= 0)) {
+    stop("The Pareto thresholds and alphas must be positive finite numbers.", call. = FALSE)
+  }
+  if (any(diff(thresholds) <= 0)) stop("The Pareto thresholds must increase.", call. = FALSE)
+  data.frame(threshold = as.numeric(thresholds), alpha = as.numeric(alphas))
+}
+
+# The limited expected value E[min(X, x)], the integral of the survival function from 0 to
+# x: the body's own up to the first threshold, then S(t) * (t / y)^alpha in each tail.
+pricing_tail_lev <- function(x, body, survival, tails) {
+  t <- tails$threshold
+  a <- tails$alpha
+  # the survival at each threshold, carried from one tail to the next
+  s <- numeric(length(t))
+  s[1] <- survival(t[1])
+  if (length(t) > 1) for (k in 2:length(t)) s[k] <- s[k - 1] * (t[k - 1] / t[k])^a[k - 1]
+  # the integral of S(t_k) * (t_k / y)^a from t_k to b
+  piece <- function(k, b) {
+    if (a[k] == 1) s[k] * t[k] * log(b / t[k]) else s[k] * t[k] / (1 - a[k]) * ((b / t[k])^(1 - a[k]) - 1)
+  }
+  vapply(x, function(xi) {
+    if (is.na(xi)) return(NA_real_)
+    out <- body(min(xi, t[1]))
+    for (k in seq_along(t)) {
+      if (xi <= t[k]) break
+      upper <- if (k < length(t)) min(xi, t[k + 1]) else xi
+      out <- out + if (is.infinite(upper)) {if (a[k] > 1) s[k] * t[k] / (a[k] - 1) else Inf} else piece(k, upper)
+    }
+    out
+  }, numeric(1))
 }
 
 #' @rdname property_exposure_rating
 #' @export
-casualty_exposure_rating <- function(profile, deductible, limit, severity, severity_params, loss_ratio = NULL) {
+casualty_exposure_rating <- function(profile, deductible, limit, severity, severity_params, loss_ratio = NULL,
+                                     pareto_thresholds = NULL, pareto_alphas = NULL) {
   pricing_check_table(profile, "profile", c("policy_limit", "premium"))
   if (nrow(profile) == 0) stop("profile has no rows.", call. = FALSE)
   if (any(profile$policy_limit <= 0)) stop("The policy limits must be positive.", call. = FALSE)
   if (any(profile$premium < 0) || any(!is.finite(profile$premium))) stop("The premiums must not be negative.", call. = FALSE)
   pricing_check_layer(deductible, limit)
   lr <- pricing_loss_ratio(loss_ratio, profile)
-  sev <- pricing_lev(severity, severity_params)
+  sev <- pricing_lev(severity, severity_params, pareto_thresholds, pareto_alphas)
   limits <- profile$policy_limit
   full <- sev$fn(limits)
   if (any(!is.finite(full))) {
@@ -369,13 +443,13 @@ casualty_exposure_rating <- function(profile, deductible, limit, severity, sever
   bands$expected_loss <- profile$premium * lr
   bands$layer_share <- share
   bands$layer_loss <- bands$expected_loss * share
-  pricing_exposure_result("casualty", bands, deductible, limit, list(severity = sev[c("id", "label", "params")]))
+  pricing_exposure_result("casualty", bands, deductible, limit, list(severity = sev[c("id", "label", "params", "tails")]))
 }
 
 #' @export
 print.netsimr_exposure_rating <- function(x, ...) {
   basis <- if (identical(x$type, "property")) x$curve$label else {
-    paste0(x$severity$label, " (", paste(names(x$severity$params), signif(x$severity$params, 4), sep = " = ", collapse = ", "), ")")
+    xlp_severity_text(x$severity)
   }
   cat("Exposure rating (", x$type, ") of ", format(x$limit, big.mark = ",", scientific = FALSE), " xs ",
       format(x$deductible, big.mark = ",", scientific = FALSE), "\n", sep = "")
@@ -716,6 +790,11 @@ technical_premium <- function(expected_loss, limit, loading = 0, reinstatements 
   if (is.null(used)) used <- min(expected_loss / limit, reinstatements)
   pricing_check_number(used, "used", min = 0, max = reinstatements, allow_inf = TRUE)
   if (!is.finite(used)) stop("used must be finite.", call. = FALSE)
+  # the layer pays at most its limit once and once more for each reinstatement
+  if (is.finite(reinstatements) && expected_loss > (1 + reinstatements) * limit) {
+    stop("expected_loss is above the layer's whole cover, (1 + reinstatements) times the limit (",
+         format((1 + reinstatements) * limit, big.mark = ",", scientific = FALSE), "), which it cannot pay.", call. = FALSE)
+  }
   total <- expected_loss / (1 - loading)
   upfront <- if (reinstatements > 0) total / (1 + reinstatement_rate * used) else total
   list(expected_loss = expected_loss, total_premium = total, upfront_premium = upfront,

@@ -54,10 +54,11 @@ distribution_fitting_tool_Server <- function(input, output, session) {
     values <- netsimr_as_numeric(df[[column]], or_default(input$dec, "."))
     keep <- is.finite(values) & values > 0
     claims <- values[keep]
-    validate(
-      need(length(claims) >= 2, "The column needs at least two positive claim sizes."),
-      need(length(unique(claims)) >= 2, "All the claim sizes are the same, so no distribution can be fitted.")
-    )
+    # one message at a time: with no sizes at all, "all the same" would not be true
+    validate(need(any(is.finite(values)), paste0("The column ", column, " has no numbers: choose a numeric column (or check the ",
+                                                 "separator, the decimal mark and any currency symbols).")))
+    validate(need(length(claims) >= 2, "The column needs at least two positive claim sizes."))
+    validate(need(length(unique(claims)) >= 2, "All the claim sizes are the same, so no distribution can be fitted."))
     list(claims = claims, dropped = sum(!keep), rows = keep, column = column)
   }
 
@@ -173,7 +174,18 @@ dft_server_data <- function(input, output, session, tool) {
     counts_default <- or_default(by_name("count|freq|number|claims?_n|n_claims"), first)
     severity_default <- or_default(by_name("amount|sever|size|loss|cost|paid|incurred|value"),
                                    if (length(numbers) > 0) numbers[which.max(means)] else first)
-    weights_default <- or_default(by_name("weight|exposure"), setdiff(c(numbers, first), counts_default)[1])
+    # weights count rows, so they are whole numbers: a fractional exposure column is not guessed
+    whole <- numbers[vapply(numbers, function(column) {
+      v <- netsimr_as_numeric(df[[column]], or_default(input$dec, "."))
+      v <- v[is.finite(v)]
+      length(v) > 0 && all(v == round(v))
+    }, logical(1))]
+    whole_by_name <- function(pattern) {
+      matched <- whole[grepl(pattern, whole, ignore.case = TRUE)]
+      if (length(matched) > 0) matched[1] else NULL
+    }
+    weights_default <- or_default(whole_by_name("weight|exposure"), or_default(setdiff(whole, counts_default)[1],
+                                                                             setdiff(c(numbers, first), counts_default)[1]))
     defaults <- list(counts_var = counts_default, counts_weights_var = weights_default, severity_var = severity_default,
                      sliced_sev_var = severity_default, piecewise_pareto_var = severity_default)
     previous <- column_choices()
@@ -225,7 +237,16 @@ dft_server_data <- function(input, output, session, tool) {
     } else if (ncol(df) == 1) {
       "Only one column: check the separator"
     } else {
-      paste(length(numeric_columns()), "numeric")
+      # a column named as amounts or counts that is not numbers: the separator, the decimal mark
+      # or a symbol in its values may be wrong
+      named <- names(df)[grepl("amount|sever|size|loss|cost|paid|incurred|count|claims", names(df), ignore.case = TRUE)]
+      text <- setdiff(named, numeric_columns())
+      if (length(text)) {
+        paste0(length(numeric_columns()), " numeric; ", paste(text, collapse = ", "), " is not: check the separator, the ",
+               "decimal mark and the symbols in it")
+      } else {
+        paste(length(numeric_columns()), "numeric")
+      }
     }
     div(
       class = "dft-stats",
@@ -282,14 +303,18 @@ dft_server_frequency <- function(input, output, session, tool) {
     keep <- is.finite(counts) & counts >= 0 & is.finite(weights) & weights > 0
     counts <- counts[keep]
     weights <- weights[keep]
+    validate(need(any(is.finite(netsimr_as_numeric(df[[input$counts_var]], dec))),
+                  paste0("The column ", input$counts_var, " has no numbers: choose a numeric column (or check the separator ",
+                         "and the decimal mark).")))
+    validate(need(length(counts) >= 2, "The column needs at least two valid claim counts."))
     validate(
-      need(length(counts) >= 2, "The column needs at least two valid claim counts."),
       # the Poisson mean would be 0 and there is no Negative Binomial to fit
       need(any(counts > 0), "All the claim counts are zero, so no distribution can be fitted."),
       need(all(counts == round(counts)),
            "Claim counts must be whole numbers. For claim amounts, use the Severity tab."),
       need(!weighted || all(weights == round(weights)),
-           "Weights must be whole numbers: each row counts as that many observations.")
+           paste("Weights must be whole numbers: each row counts as that many observations. An exposure (a share of a year)",
+                 "is not such a weight: fit the counts without weights, or a GLM with the exposure as an offset in the GLM tool."))
     )
     list(counts = counts, weights = if (weighted) weights else NULL, weighted = weighted, dropped = sum(!keep),
          column = input$counts_var, weights_column = if (weighted) input$counts_weights_var)
@@ -871,11 +896,20 @@ dft_server_sliced <- function(input, output, session, tool) {
     })
   })
 
-  # moving the first point past the second moves the second above it
+  # moving the first point past the second moves the second above it; with the first at the top
+  # of the sliders (or typed beyond it), their range grows, so that there is room above it
   observeEvent(input$slicing_point_left, {
     range <- req(slicing_range())
-    if (isTRUE(input$slicing_point_right <= input$slicing_point_left)) {
-      updateSliderInput(session, "slicing_point_right", value = signif((input$slicing_point_left + range[2]) / 2, 3))
+    left <- input$slicing_point_left
+    if (isTRUE(input$slicing_point_right <= left)) {
+      target <- signif((left + range[2]) / 2, 3)
+      if (!isTRUE(target > left)) {
+        range <- c(range[1], max(range[2], dft_nice_bound(1.5 * left, up = TRUE)))
+        slicing_range(range)
+        updateSliderInput(session, "slicing_point_left", min = range[1], max = range[2])
+        target <- signif((left + range[2]) / 2, 3)
+      }
+      updateSliderInput(session, "slicing_point_right", value = target, min = range[1], max = range[2])
     }
   }, ignoreInit = TRUE)
 
@@ -1324,7 +1358,7 @@ dft_server_settings <- function(input, output, session, tool) {
   )
 
   observeEvent(input$load_settings, {
-    v <- load_settings_values(input$load_settings$datapath, dft_settings_tool, dft_settings_version)
+    v <- load_settings_values(input$load_settings$datapath, dft_settings_tool, dft_settings_version, input$load_settings$name)
     if (is.null(v)) return()
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("distribution", distribution_fitting_tool_UI)

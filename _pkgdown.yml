@@ -157,9 +157,11 @@ reference:
   - dSlicedGammaPareto
   - pSlicedGammaPareto
   - qSlicedGammaPareto
+  - rSlicedGammaPareto
   - dSlicedLNormPareto
   - pSlicedLNormPareto
   - qSlicedLNormPareto
+  - rSlicedLNormPareto
 - title: Pure IBNR and unearned premium
   contents:
   - PureIBNRGamma

@@ -182,6 +182,15 @@ clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium 
   if (!is.numeric(offset) || length(offset) != 1 || !is.finite(offset) || offset < 0 || offset >= 1) {
     stop("offset must be a share of a period, from 0 up to 1.", call. = FALSE)
   }
+  # an origin with no claims yet has an ultimate of 0 by the LDF method; its cells would have a
+  # mean of 0, which the likelihood cannot take, so the curve is fitted to the other origins
+  if (method == "ldf") {
+    zero <- which(apply(C, 1, function(r) all(r[!is.na(r)] == 0)))
+    if (length(zero) == m) stop("Every origin's claims are 0: there is nothing to fit the growth curve to.", call. = FALSE)
+    if (length(zero)) return(clark_add_zero_origins(
+      clark_growth(C[-zero, , drop = FALSE], curve, if (!is.null(premium)) premium[-zero], method, truncation, offset),
+      C, zero, latest, premium))
+  }
   increments <- cbind(C[, 1], C[, -1, drop = FALSE] - C[, -n, drop = FALSE])
   dimnames(increments) <- dimnames(C)
   cells <- which(!is.na(increments), arr.ind = TRUE)
@@ -346,15 +355,60 @@ clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium 
   residuals[cells] <- (value - mu) / sqrt(sigma2 * mu)
   names(full_parameters) <- c(if (method == "ldf") paste0("ultimate_", rownames(C)) else "loss_ratio", "omega", "theta")
   dimnames(covariance) <- list(names(full_parameters), names(full_parameters))
+  # a fit at the edge of the curve's range is not a usable development pattern (as ChainLadder's
+  # ClarkLDF warns that the solution is constrained at the boundary): a curve that is a step,
+  # or flat, or that develops only far beyond the triangle
+  notes <- character()
+  if (omega < 0.1 || omega > 20 || theta < 0.01 * n || theta > 100 * n) {
+    notes <- paste0("The fitted curve is at the edge of its range (omega ", netsimr_fmt(omega, 3), ", theta ", netsimr_fmt(theta, 3),
+                    "), so its ultimates are not reliable: check that the triangle is cumulative and the offset suits it.")
+    warning(notes, call. = FALSE)
+  }
   structure(list(
     method = paste0("Clark ", if (method == "ldf") "LDF" else "Cape Cod", " method, ",
                     if (curve == "loglogistic") "log-logistic" else "Weibull", " curve"),
     by_origin = by_origin, total = total,
     parameters = c(omega = omega, theta = theta, if (method == "cape cod") c(loss_ratio = s$elr), sigma2 = sigma2, df = df),
-    growth = function(age) growth(age - offset, omega, theta) / growth_to(omega, theta),
+    # the share developed is 1 from the truncation age on, where the claims count as fully developed
+    growth = function(age) pmin(growth(age - offset, omega, theta) / growth_to(omega, theta), 1),
+    notes = notes,
     fitted = fitted, residuals = residuals, covariance = covariance, triangle = C,
     curve = curve, truncation = truncation, offset = offset
   ), class = "netsimr_reserve")
+}
+
+# A Clark LDF fit of the origins with claims, with the origins without claims (rows zero of
+# the triangle C) put back with an ultimate of 0 and no error.
+clark_add_zero_origins <- function(fit, C, zero, latest, premium) {
+  m <- nrow(C)
+  keep <- setdiff(seq_len(m), zero)
+  b <- fit$by_origin
+  out <- b[rep(1, m), , drop = FALSE]
+  out[keep, ] <- b
+  out$origin[zero] <- rownames(C)[zero]
+  out$latest[zero] <- 0
+  out$developed[zero] <- fit$growth(latest[zero])
+  out[zero, c("ultimate", "ibnr", "se", "process_se", "parameter_se")] <- 0
+  out$cv[zero] <- NA_real_
+  if (!is.null(premium)) {
+    out$premium[zero] <- premium[zero]
+    out$ultimate_loss_ratio[zero] <- 0
+    fit$total[["premium"]] <- sum(premium)
+    fit$total[["ultimate_loss_ratio"]] <- fit$total[["ultimate"]] / sum(premium)
+  }
+  rownames(out) <- NULL
+  fit$by_origin <- out
+  grow <- function(x) {
+    full <- matrix(NA_real_, m, ncol(x), dimnames = dimnames(C))
+    full[keep, ] <- x
+    full
+  }
+  fit$fitted <- grow(fit$fitted)
+  fit$residuals <- grow(fit$residuals)
+  fit$triangle <- C
+  fit$notes <- c(fit$notes, paste0("Origin", if (length(zero) > 1) "s", " ", paste(rownames(C)[zero], collapse = ", "),
+                                  if (length(zero) > 1) " have" else " has", " no claims yet: an ultimate of 0, and the curve is fitted to the others."))
+  fit
 }
 
 #' Chain ladder for claims inflation

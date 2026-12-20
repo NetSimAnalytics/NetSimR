@@ -165,10 +165,25 @@ for (tool in names(tools)) {
 # each tool's page counts its visits with GoatCounter, as the rest of the website does
 # (_pkgdown.yml): without cookies or personal data, and never the data uploaded to a tool,
 # which stays in the browser. The installed package counts nothing.
-# counted under /NetSimR/..., as the rest of the website is (_pkgdown.yml)
-goatcounter <- paste0('<script>window.goatcounter = {path: function(p) { return "/NetSimR" + p }};</script>',
-                      "<script data-goatcounter=\"https://netsimanalytics.goatcounter.com/count\" ",
-                      "async src=\"https://gc.zgo.at/count.js\"></script>")
+# counted under /NetSimR/..., as the rest of the website is (_pkgdown.yml).
+# On a first visit shinylive reloads the page once its service worker is ready (its
+# load-shinylive-sw.js), which counted the visit twice, the second time with the page as its own
+# referrer. So the count waits: a page without a controlling service worker is counted only if
+# it is not about to reload (the worker never got ready, as where service workers are off), and
+# the reloaded page is counted with the referrer of the first load.
+goatcounter <- paste0(
+  "<script>(function(){var key='netsimr-referrer',sw='serviceWorker' in navigator,",
+  "first=sw&&!navigator.serviceWorker.controller,reloading=false,counted=false;",
+  "if(first){try{sessionStorage.setItem(key,document.referrer)}catch(e){}}",
+  "window.goatcounter={no_onload:true,path:function(p){return '/NetSimR'+p}};",
+  "function count(){var g=window.goatcounter;if(counted||reloading||!g||!g.count)return;counted=true;var r=null;",
+  "try{r=sessionStorage.getItem(key);sessionStorage.removeItem(key)}catch(e){}",
+  "g.count(r!==null&&r!==location.href?{referrer:r}:{})}",
+  "window.netsimrCountVisit=function(){if(!first)return count();",
+  "navigator.serviceWorker.ready.then(function(){if(!navigator.serviceWorker.controller)reloading=true;else count()});",
+  "setTimeout(count,10000)}})();</script>",
+  "<script data-goatcounter=\"https://netsimanalytics.goatcounter.com/count\" ",
+  "async src=\"https://gc.zgo.at/count.js\" onload=\"netsimrCountVisit()\"></script>")
 for (tool in names(tools)) {
   page <- file.path(out, tool, "index.html")
   html <- readLines(page, warn = FALSE)

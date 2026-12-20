@@ -43,6 +43,15 @@ pfo_server_lines <- function(input, output, session, tool) {
     k <- number(input$n_lines)
     if (!is.finite(k)) 3L else as.integer(min(max(round(k), 2), pfo_max_lines))
   })
+  # a number typed outside 2 to 8 (or with decimals) is set to the number of lines used, so that
+  # the field shows what the tool does
+  observeEvent(input$n_lines, {
+    k <- number(input$n_lines)
+    if (is.finite(k) && k != n_lines()) {
+      updateNumericInput(session, "n_lines", value = n_lines())
+      showNotification(paste0("The portfolio has 2 to ", pfo_max_lines, " lines: ", n_lines(), " are used."), type = "warning")
+    }
+  }, ignoreInit = TRUE)
 
   line_id <- function(field, i) paste0("line_", field, "_", i)
   # each line's values from a loaded settings file, a data frame like pfo_default_lines
@@ -296,7 +305,10 @@ pfo_server_dependence <- function(input, output, session, tool) {
     div(class = "dft-stats",
         netsimr_stat_tile("Copula", if (cs$copula == "t") paste0("t, ", format(cs$df), " df") else "Gaussian", icon_name = "link"),
         netsimr_stat_tile("Mean correlation", netsimr_fmt(mean(pairs), 3), icon_name = "arrows-left-right",
-                      note = paste("Rank correlation about", netsimr_fmt(mean(6 / pi * asin(pairs / 2)), 3))),
+                      # Kendall's tau of both copulas is 2 / pi * asin(r); Spearman's rho 6 / pi * asin(r / 2)
+                      # is the Gaussian copula's only
+                      note = paste0("Kendall's tau ", netsimr_fmt(mean(2 / pi * asin(pairs)), 3),
+                                    if (cs$copula != "t") paste0(", Spearman's rho ", netsimr_fmt(mean(6 / pi * asin(pairs / 2)), 3)))),
         netsimr_stat_tile("Matrix", if (valid) "Valid" else "Not valid", icon_name = if (valid) "circle-check" else "triangle-exclamation",
                       accent = !valid, note = if (valid) paste(k, "lines") else "Not positive definite: change a correlation"))
   })
@@ -371,6 +383,7 @@ pfo_server_capital <- function(input, output, session, tool) {
     label <- paste0(format(100 * p$level), "%")
     tagList(
       if (stale()) netsimr_help("The settings have changed since this run: click Run to simulate them."),
+      if (!is.null(pfo_tail_note(p))) netsimr_help(pfo_tail_note(p)),
       div(class = "dft-stats",
           netsimr_stat_tile(paste("VaR", label), netsimr_amount(total$var), icon_name = "triangle-exclamation", accent = TRUE,
                         note = paste("Of the total; mean", netsimr_amount(total$mean))),
@@ -392,11 +405,12 @@ pfo_server_capital <- function(input, output, session, tool) {
            netsimr_percent(x$capital_share))
     }
     label <- paste0(format(100 * p$level), "%")
-    netsimr_table(c("Line", "Mean", "Standard deviation", paste("VaR", label), paste("TVaR", label), "Capital", "Share"),
+    netsimr_table(c("Line", "Mean", "Standard deviation", paste("VaR", label), paste("TVaR", label), "Allocated TVaR", "Share"),
               lapply(seq_len(nrow(lines)), function(i) row(lines[i, ])), row(total, "Total"),
-              note = paste0("Each line's VaR and TVaR are its own; its capital is its mean loss in the years when the total is at ",
-                            "or beyond its VaR (co-TVaR), so the lines' capitals add up to the total's TVaR. The ",
-                            "diversification benefit is the sum of the lines' VaR less the total's."))
+              note = c(paste0("Each line's VaR and TVaR are its own; its allocated TVaR is its mean loss in the years when the total is at ",
+                              "or beyond its VaR (co-TVaR), so they add up to the total's TVaR. It includes the line's expected loss: the ",
+                              "Standard formula tab's simulated capital is the VaR less the mean. The diversification benefit is the sum ",
+                              "of the lines' VaR less the total's VaR."), pfo_tail_note(p)))
   })
 
   output$capital_plot <- netsimr_chart(function(dark) {
@@ -421,9 +435,9 @@ pfo_server_capital <- function(input, output, session, tool) {
   output$download_summary <- downloadHandler(
     filename = function() "portfolio_capital.csv",
     content = function(file) {
-      p <- current()$portfolio
-      out <- p$summary
-      out$level <- p$level
+      r <- current()
+      out <- r$portfolio$summary
+      out <- cbind(out, pfo_run_settings(r))
       utils::write.csv(csv_safe(out), file, row.names = FALSE)
     }
   )
@@ -435,29 +449,6 @@ pfo_server_capital <- function(input, output, session, tool) {
                        row.names = FALSE)
     }
   )
-  output$download_excel <- downloadHandler(
-    filename = function() "portfolio_capital.xlsx",
-    content = function(file) {
-      p <- current()$portfolio
-      summary <- p$summary
-      summary$level <- p$level
-      R <- p$correlation
-      netsimr_write_excel(list(
-        Summary = summary,
-        Diversification = data.frame(measure = names(p$diversification), value = unname(p$diversification)),
-        Correlation = data.frame(line = rownames(R), R, check.names = FALSE),
-        `Simulated losses` = data.frame(simulation = seq_len(nrow(p$losses)), p$losses, check.names = FALSE)
-      ), file)
-    }
-  )
-  output$download_report <- downloadHandler(
-    filename = function() "portfolio_report.html",
-    content = function(file) {
-      r <- current()
-      write_portfolio_report(file, r$portfolio, r$spec)
-    }
-  )
-
   list(run_spec = run_spec, result = result, current = current, stale = stale)
 }
 
@@ -580,12 +571,35 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
   output$download_sf <- downloadHandler(
     filename = function() "standard_formula.csv",
     content = function(file) {
-      s <- sf_result()
-      b <- s$by_segment
-      t <- s$total
-      total <- data.frame(segment = NA, name = "Total", premium = sum(b$premium), reserve = sum(b$reserve), premium_sd = NA,
-                          reserve_sd = NA, sd = t[["sd"]], volume = t[["volume"]], capital = t[["capital"]])
-      utils::write.csv(csv_safe(rbind(b, total)), file, row.names = FALSE)
+      utils::write.csv(csv_safe(pfo_sf_download(sf_result())), file, row.names = FALSE)
+    }
+  )
+
+  # every table of the tool in one workbook, and the report: the capital and, when its volumes
+  # can be read, the standard formula, with the settings of the run
+  output$download_excel <- downloadHandler(
+    filename = function() "portfolio_capital.xlsx",
+    content = function(file) {
+      r <- current()
+      p <- r$portfolio
+      summary <- cbind(p$summary, pfo_run_settings(r))
+      R <- p$correlation
+      sf <- quiet(sf_result())
+      netsimr_write_excel(list(
+        Summary = summary,
+        Diversification = data.frame(measure = names(p$diversification), value = unname(p$diversification)),
+        Correlation = data.frame(line = rownames(R), R, check.names = FALSE),
+        `Standard formula` = if (!is.null(sf)) pfo_sf_download(sf),
+        `Standard formula total` = if (!is.null(sf)) pfo_sf_totals(sf),
+        `Simulated losses` = data.frame(simulation = seq_len(nrow(p$losses)), p$losses, check.names = FALSE)
+      ), file)
+    }
+  )
+  output$download_report <- downloadHandler(
+    filename = function() "portfolio_report.html",
+    content = function(file) {
+      r <- current()
+      write_portfolio_report(file, r$portfolio, r$spec, sf = quiet(sf_result()))
     }
   )
 
@@ -640,7 +654,7 @@ pfo_server_settings <- function(input, output, session, tool) {
   )
 
   observeEvent(input$load_settings, {
-    v <- load_settings_values(input$load_settings$datapath, pfo_settings_tool, pfo_settings_version)
+    v <- load_settings_values(input$load_settings$datapath, pfo_settings_tool, pfo_settings_version, input$load_settings$name)
     if (is.null(v)) return()
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("portfolio", portfolio_tool_UI)

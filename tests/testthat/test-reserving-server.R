@@ -458,3 +458,28 @@ test_that("the last link ratio of a factor cannot be left out", {
     expect_true(is.finite(cl()$total[["ibnr"]]))
   })
 })
+
+test_that("the spot rates refuse an entry that is not a number, and the workbook has the risk adjustment", {
+  skip_server_on_cran()
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "raa", average = "volume", periods = "all", tail_method = "none",
+                      tail_from = "1", tail_periods = 100, sigma = "log-linear", prior_loss_ratio = 75, method_all = "cl",
+                      decay = 1, inflation_past = 0, inflation_future = 0, yield_curve = "3.0, x, 3.4", period_length = "1",
+                      payment_timing = "0.5", boot_n = 200, boot_process = "gamma", boot_tail = FALSE, boot_seed = 1,
+                      ra_method = "percentile", ra_level = 75)
+    expect_error(yield_curve(), "Spot rate 2 .*is not a number")
+    session$setInputs(yield_curve = "3.0, , 3.4")
+    expect_error(yield_curve(), "Spot rate 2 \\(empty\\)")
+    session$setInputs(yield_curve = "3%, 3.2%, 3.4,")
+    expect_equal(yield_curve(), c(0.03, 0.032, 0.034))
+    session$setInputs(run_bootstrap = 1)
+    session$setInputs(ra_level = 30)
+    expect_error(ra(), "below the confidence level of the mean")
+    session$setInputs(ra_level = 75)
+    skip_if_not_installed("writexl")
+    skip_if_not_installed("readxl")
+    excel <- output$download_excel
+    sheet <- readxl::read_excel(excel, "Risk adjustment")
+    expect_equal(sheet$risk_adjustment, ra()$risk_adjustment)
+  })
+})

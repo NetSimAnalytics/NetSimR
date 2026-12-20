@@ -136,7 +136,11 @@ glm_lift_table <- function(actual, predicted, sort_by, exposure = 1, weight = 1,
                       actual = total(w * actual[ok][o]) / denominator,
                       predicted = total(w * predicted[ok][o]) / denominator)
   for (name in names(others)) table[[name]] <- total(w * others[[name]][ok][o]) / denominator
-  table[is.finite(table$exposure) & table$exposure > 0, , drop = FALSE]
+  table <- table[is.finite(table$exposure) & table$exposure > 0, , drop = FALSE]
+  # with fewer rows than bands some bands are empty: the rest are numbered 1, 2, 3, ...
+  table$band <- seq_len(nrow(table))
+  rownames(table) <- NULL
+  table
 }
 
 # Stepwise selection of a model's terms, by AIC or BIC, in both directions: from the

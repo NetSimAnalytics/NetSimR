@@ -16,6 +16,7 @@
 #' erf(0.1)
 #' erf(0.5)
 erf<-function(x){
+  if (is.null(x)) stop("x must be numeric", call. = FALSE)
   check_numeric(x = x)
   # erf(x) = P(Z^2 <= 2 x^2) for a standard normal Z, where Z^2 is chi-squared with one
   # degree of freedom; unlike 2 * pnorm(sqrt(2) * x) - 1 this keeps the precision near 0
@@ -121,7 +122,7 @@ ILFLNorm<-function(xLow,xHigh,mu,sigma){
 #' @details Durations are counted in days on each date's own calendar and clock: a \code{POSIXct} time of day counts as a fraction of a day, and daylight saving changes do not add fractions of a day, so \code{Date} and \code{POSIXct} dates (or a mix of them) give the same results.
 #'
 #' @param IncDate A \code{Date} or \code{POSIXct} vector -  the inception dates of the periods. Numbers and character strings are not accepted; convert them with \code{as.Date()} first.
-#' @param ExpDate A \code{Date} or \code{POSIXct} vector -  the expiry dates of the periods. Must not be before the inception dates.
+#' @param ExpDate A \code{Date} or \code{POSIXct} vector -  the expiry dates of the periods: the moment cover ends, so the day after the last day covered (1 January 2007 for a policy covering 2006, 365 days). Must not be before the inception dates.
 #' @param ValDate A \code{Date} or \code{POSIXct} date -  the valuation date.
 #' @param mu A real number - the first parameter of the reporting delay's LogNormal distribution, with the delay measured in days.
 #' @param sigma A positive real number - the second parameter of the reporting delay's LogNormal distribution.
@@ -131,8 +132,9 @@ ILFLNorm<-function(xLow,xHigh,mu,sigma){
 #' @examples
 #' Dates = data.frame(
 #'     inceptionDate = c("01/01/2006", "01/07/2006", "01/01/2007")
-#'     ,expiryDate = c("31/12/2006", "30/06/2007", "31/12/2007")
+#'     ,expiryDate = c("01/01/2007", "01/07/2007", "01/01/2008")
 #' )
+#' # each expiry is the day after the last day covered: the policies cover a year each
 #'
 #' Dates$inceptionDate<-as.POSIXct(Dates$inceptionDate, format="%d/%m/%Y")
 #'

@@ -59,4 +59,4 @@ bs <- buhlmann_straub(schemes$loss_ratio, schemes$premium, schemes$scheme)
 bs$by_group
 ```
 
-The scheme with the least premium gets the least credibility, and its estimate moves furthest towards the collective loss ratio of `r round(100 * bs$collective_mean, 1)`%. The results match those of the actuar package's `cm()`.
+The scheme with the least premium gets the least credibility, so its estimate closes the largest share of its gap to the collective loss ratio of `r round(100 * bs$collective_mean, 1)`%: `r round(100 * (1 - min(bs$by_group$credibility)))`%, one minus its credibility. How far each estimate moves also depends on how far its own mean is from the collective. The results match those of the actuar package's `cm()`.
