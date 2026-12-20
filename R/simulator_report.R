@@ -513,7 +513,9 @@ sim_report_model_settings <- function(r) {
     stats::setNames(
       lapply(seq_len(slice_count), function(j) {
         #the threshold first, as the app asks for it
-        paste0("From ", fmt_setting(x_ms[j]), ", ", alpha, " ", fmt_num(alphas[j], 2))
+        #the alpha as entered (at least four decimals, as the severity's parameters), so that the
+        #run can be repeated from the report: two decimals showed an alpha of 0.004 as 0.00
+        paste0("From ", fmt_setting(x_ms[j]), ", ", alpha, " ", sub("\\.?0+$", "", fmt_num(alphas[j], max(4, display_digits(alphas[j])))))
       }),
       paste("Pareto slice", seq_len(slice_count))
     )
@@ -1001,7 +1003,11 @@ sim_report_reading_guide <- function(r) {
       tags$li("The return period shows the same probability as a frequency: 99.5% corresponds to a 1 in 200 year event."),
       if (has_gross) tags$li("Gross is before reinsurance. Ceded is what the layers pay, and net is what remains."),
       if (!no_structure(eel) && !no_structure(al)) {
-        tags$li("The aggregate layer works on each period's total after the each-and-every-loss structure: the aggregate deductible comes off first, then the aggregate limit and the reinstatement capacity cap what is left.")
+        if (identical(al, "Exclude Layer")) {
+          tags$li("The aggregate layer works on each period's total after the each-and-every-loss structure: the reinstatement capacity caps the period's recoveries first, then the excluded aggregate layer (its limit above its deductible) is taken out of what is left.")
+        } else {
+          tags$li("The aggregate layer works on each period's total after the each-and-every-loss structure: the aggregate deductible comes off first, then the aggregate limit and the reinstatement capacity cap what is left.")
+        }
       },
       tags$li("The accuracy ranges reflect simulation noise only, not uncertainty in the chosen distributions or parameters."),
       tags$li("Figures reflect the tail adjustments and reinsurance structures listed under Model settings.")

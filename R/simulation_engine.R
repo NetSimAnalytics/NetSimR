@@ -67,7 +67,12 @@ apply_deductible_limit <- function(gross_claims_data, reinsurance_structure, ded
     stop("Unknown reinsurance structure", given, ": reinsurance_structure must be one of ",
          paste0("'", reinsurance_structures_options, "'", collapse = ", "), ".", call. = FALSE)
   }
+  if (!is.numeric(gross_claims_data)) stop("gross_claims_data must be numeric.", call. = FALSE)
   if (reinsurance_structure == 'No Reinsurance Structure') {return(gross_claims_data)}
+  if (!is.numeric(deductible) || length(deductible) == 0) stop("The deductible must be a number.", call. = FALSE)
+  if (reinsurance_structure != 'Unlimited Layer' && (!is.numeric(limit) || length(limit) == 0)) {
+    stop("The limit must be a number.", call. = FALSE)
+  }
 
   #a negative amount would cede more than the claims (or less than nothing)
   if (isTRUE(any(deductible < 0))) stop("The deductible must not be negative.", call. = FALSE)
@@ -152,6 +157,19 @@ find_missing_simulation_settings <- function(settings) {
     ))
   }
   if (!is.null(s$chunk_size)) check_amount(s$chunk_size, "Chunk size", minimum = 1, whole = TRUE, finite = TRUE)
+  # 0.4.0 added the upfront premium and reinstatement rates before multiprocessing (and
+  # eel_premium before agg_layer in simulate_claims()), so a call by position written for
+  # 0.3.1 puts a flag or a layer name there; they are used only with limited reinstatements,
+  # so check their type whatever the layer
+  moved <- c(reinsurance_structure_eel_premium = "EEL Upfront Premium",
+             reinsurance_structure_eel_reinstatement_rates = "Reinstatement premium rates")
+  for (arg in names(moved)) {
+    value <- s[[arg]]
+    if (!is.null(value) && !all(is.na(value)) && !is.numeric(value)) {
+      problems <- c(problems, paste0(moved[[arg]], " must be a number, not ", paste(format(value), collapse = ", "),
+                                     " (arguments given by position in a call written for NetSimR 0.3.1 may have moved: name them)"))
+    }
+  }
   check_params(s$freq_params, s$freqDistr, freq_dist_options, "Frequency")
   check_params(s$sev_params, s$sevDistr, sev_dist_options, "Severity")
   if (isTRUE(s$seedSetBinary)) {
@@ -289,7 +307,7 @@ find_missing_simulation_settings <- function(settings) {
 #' @param seedSetBinary True if there is a fixed seed (\code{seedValue}), otherwise false. Defaults to TRUE when a \code{seedValue} is given and FALSE otherwise, so a \code{seedValue} on its own makes the run reproducible; an explicit FALSE ignores \code{seedValue}.
 #' @param seedValue The seed value, a whole number between \code{-.Machine$integer.max} and \code{.Machine$integer.max}, or NULL (the default) for no fixed seed.
 #' @param freqDistr The frequency distribution: \code{"Poisson"}, \code{"Negative_Binomial"}, \code{"Binomial"}, \code{"Zero_Inflated_Poisson"}, \code{"Zero_Inflated_Negative_Binomial"} or \code{"Fixed_number_of_Counts"}. The parameters of each are listed in \code{\link{simulate_claims}}.
-#' @param sevDistr The severity distribution: \code{"Normal"}, \code{"LogNormal"}, \code{"Gamma"}, \code{"Exponential"}, \code{"Pareto"} or \code{"Fixed_Severity"}. The parameters of each are listed in \code{\link{simulate_claims}}.
+#' @param sevDistr The severity distribution: \code{"Normal"}, \code{"LogNormal"}, \code{"Gamma"}, \code{"Exponential"}, \code{"Pareto"}, \code{"Weibull"}, \code{"Burr"}, \code{"Generalised_Pareto"} or \code{"Fixed_Severity"}. The parameters of each are listed in \code{\link{simulate_claims}}.
 #' @param paretoSlice True if there is Pareto slicing.
 #' @param pareto_slice_times The number of Pareto slices.
 #' @param slice_pareto_alphas A vector of Pareto slices' alpha parameters.
@@ -609,11 +627,17 @@ simulate_function <- function(
   auto <- identical(multiprocessing, "auto")
   if (isTRUE(multiprocessing) || auto) netsimr_check_workers(workers)
   chunk_results <- vector("list", n_chunks)
+  # the progress is reported about 200 times in a run, not after each of its (perhaps 100,000)
+  # chunks, whose updates alone slowed a run in the app
+  report_every <- max(1L, as.integer(ceiling(n_chunks / 200)))
+  chunk_count <- function(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
   run_here <- function(chunks) {
     for (i in chunks) {
       assign(".Random.seed", chunk_seeds[[i]], envir = global_env)
       chunk_results[[i]] <<- run_chunk(i)
-      if (is.function(progress)) progress(i / n_chunks, paste("Chunk", i, "of", n_chunks))
+      if (is.function(progress) && (i %% report_every == 0 || i == n_chunks)) {
+        progress(i / n_chunks, paste("Chunk", chunk_count(i), "of", chunk_count(n_chunks)))
+      }
     }
   }
   remaining <- seq_len(n_chunks)

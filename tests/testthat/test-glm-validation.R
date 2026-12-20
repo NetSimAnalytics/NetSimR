@@ -284,3 +284,38 @@ test_that("the tool's selection card runs the lasso and puts its terms in the fo
     expect_identical(spec_value("formula"), s$terms)
   })
 })
+
+test_that("the double lift refuses a model of another response, the report's lift uses the tab's bands, and newer settings are refused", {
+  skip_server_on_cran()
+  d <- glm_selection_data(1500)
+  d$cost <- d$claim_count * round(stats::rgamma(1500, 2, 1 / 500))
+  path <- tempfile(fileext = ".csv")
+  write.csv(d, path, row.names = FALSE)
+  newer <- tempfile(fileext = ".txt")
+  write_settings_file(list(glm_distribution = "Gamma"), newer, glm_settings_tool, glm_settings_version + 1L)
+  shiny::testServer(GLMFittingToolServer, {
+    session$setInputs(data_source = "CSV File", csv_file = list(datapath = path, name = "claims.csv"), submit = 1)
+    session$setInputs(response_variable = "claim_count", glm_distribution = "poisson", link_function = "log",
+                      offset = "exposure", offset_log = TRUE, weights = "None", formula = "age", fit_model = 1)
+    session$setInputs(save_formula_1 = 1)
+    session$setInputs(response_variable = "cost", glm_distribution = "tweedie", tweedie_power = 1.5, fit_model = 2)
+    session$setInputs(validation_rows = "all", validation_compare = "1", validation_bands = "5")
+    expect_error(double_lift(), "another response or offset")
+    # the report's lift chart has the tab's 5 bands
+    html <- paste(readLines(output$download_glm_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "\"xcats\":[\"1\",\"2\",\"3\",\"4\",\"5\"]", fixed = TRUE)
+    # a file of a newer version is not loaded
+    session$setInputs(load_config = list(datapath = newer, name = "newer.txt"))
+    expect_identical(input$glm_distribution, "tweedie")
+  })
+  # the Rates and Validation choices are kept
+  expect_identical(glm_settings_values(list(rate_values = 50, validation_rows = "all", validation_bands = "5")),
+                   list(rate_values = 50, validation_rows = "all", validation_bands = "5"))
+})
+
+test_that("a Gamma fit to rows with zero claims says how to fit claim sizes, and the lift's bands are consecutive", {
+  expect_match(glm_fit_error_hint("non-positive values not allowed for the 'Gamma' family", list()), "claim rows only")
+  expect_identical(glm_fit_error_hint("other", list()), "other")
+  table <- glm_lift_table(1:7, 1:7, 1:7, bands = 20)
+  expect_identical(table$band, 1:7)
+})

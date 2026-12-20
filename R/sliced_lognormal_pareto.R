@@ -106,10 +106,16 @@ ExposureCurveSlicedLNormPareto<-function(x, mu, sigma, SlicePoint, shape){
   args<-recycle_arguments(x = x, mu = mu, sigma = sigma, SlicePoint = SlicePoint, shape = shape)
   x<-args$x; mu<-args$mu; sigma<-args$sigma; SlicePoint<-args$SlicePoint; shape<-args$shape
   slicedMean<-SlicedLNormParetoMean(mu, sigma, SlicePoint, shape)
-  restore_shape(ifelse(slicedMean<Inf
-                       ,SlicedLNormParetoCappedMean(x, mu, sigma, SlicePoint, shape)/slicedMean
-                       ,0
-  ), args)
+  curve<-ifelse(slicedMean<Inf
+                ,SlicedLNormParetoCappedMean(x, mu, sigma, SlicePoint, shape)/slicedMean
+                ,0
+  )
+  # an infinite slice point is the LogNormal itself, whose mean may overflow although it is
+  # finite (ExposureCurveLNorm handles that); with a finite mean, an infinite amount covers all
+  lnorm<-which(SlicePoint==Inf)
+  curve[lnorm]<-ExposureCurveLNorm(x[lnorm], mu[lnorm], sigma[lnorm])
+  curve[which(x==Inf & slicedMean<Inf)]<-1
+  restore_shape(curve, args)
 }
 
 
@@ -155,22 +161,22 @@ ILFSlicedLNormPareto<-function(xLow,xHigh, mu, sigma, SlicePoint, shape){
 #' @param sigma A positive real number -  the second parameter of the attritional Claim Severity's LogNormal distribution.
 #' @param SlicePoint A positive real number - the slice point and the scale parameter of the tail Claim Severity's Pareto distribution. An infinite slice point gives the LogNormal distribution.
 #' @param shape A positive real number - the shape parameter of the tail Claim Severity's Pareto distribution.
+#' @param lower.tail TRUE (the default) for the probability that a claim is at most \code{x}; FALSE for the probability that it is larger, which keeps its relative precision far into the tail.
+#' @param log.p TRUE to give the logarithm of the probability.
 #' @return The value of the cumulative distribution function (cdf) at \code{x} with an attritional claim LogNormal distribution with parameters \code{mu} and \code{sigma} and a large claim Pareto distribution with parameters \code{SlicePoint} and \code{shape}. A non-numeric argument or a non-positive \code{sigma}, \code{SlicePoint} or \code{shape} is an error; \code{NA} values give \code{NA}.
 #' @family sliced distribution functions
 #' @export
 #' @examples
 #' pSlicedLNormPareto(1200,6,1.5,1000,1.2)
 #' pSlicedLNormPareto(4000,7,1.6,3000,1.4)
-pSlicedLNormPareto<-function(x, mu, sigma, SlicePoint, shape){
+pSlicedLNormPareto<-function(x, mu, sigma, SlicePoint, shape, lower.tail = TRUE, log.p = FALSE){
   check_numeric(x = x, mu = mu)
   check_positive(sigma = sigma, SlicePoint = SlicePoint, shape = shape)
-  # recycle every argument to a common length, so that ifelse() keeps them all
+  check_flag(lower.tail = lower.tail, log.p = log.p)
+  # recycle every argument to a common length
   args<-recycle_arguments(x = x, mu = mu, sigma = sigma, SlicePoint = SlicePoint, shape = shape)
   x<-args$x; mu<-args$mu; sigma<-args$sigma; SlicePoint<-args$SlicePoint; shape<-args$shape
-  restore_shape(ifelse(x>SlicePoint
-                       ,plnorm(SlicePoint, mu, sigma)+plnorm(SlicePoint, mu, sigma, FALSE)*(1-(SlicePoint/x)^shape)
-                       ,plnorm(x, mu, sigma)
-  ), args)
+  restore_shape(sliced_p(x, SlicePoint, shape, function(v, lower, logp) plnorm(v, mu, sigma, lower.tail = lower, log.p = logp), lower.tail, log.p), args)
 }
 
 
@@ -186,28 +192,24 @@ pSlicedLNormPareto<-function(x, mu, sigma, SlicePoint, shape){
 #' @param sigma A positive real number -  the second parameter of the attritional Claim Severity's LogNormal distribution.
 #' @param SlicePoint A positive real number - the slice point and the scale parameter of the tail Claim Severity's Pareto distribution. An infinite slice point gives the LogNormal distribution.
 #' @param shape A positive real number - the shape parameter of the tail Claim Severity's Pareto distribution.
+#' @param lower.tail TRUE (the default) if \code{q} is the probability that a claim is at most the amount; FALSE if it is the probability that it is larger.
+#' @param log.p TRUE if \code{q} is given as the logarithm of the probability.
 #' @return The value of the inverse cumulative distribution function at \code{q} with an attritional claim LogNormal distribution with parameters \code{mu} and \code{sigma} and a large claim Pareto distribution with parameters \code{SlicePoint} and \code{shape}. A non-numeric argument or a non-positive \code{sigma}, \code{SlicePoint} or \code{shape} is an error; \code{NA} values give \code{NA}.
 #' @family sliced distribution functions
 #' @export
 #' @examples
 #' qSlicedLNormPareto(0.5,6,1.5,1000,1.2)
 #' qSlicedLNormPareto(0.7,7,1.6,3000,1.4)
-qSlicedLNormPareto<-function(q, mu, sigma, SlicePoint, shape){
+qSlicedLNormPareto<-function(q, mu, sigma, SlicePoint, shape, lower.tail = TRUE, log.p = FALSE){
   check_numeric(q = q, mu = mu)
   check_positive(sigma = sigma, SlicePoint = SlicePoint, shape = shape)
-  # recycle every argument to a common length, so that ifelse() keeps them all
+  check_flag(lower.tail = lower.tail, log.p = log.p)
+  # recycle every argument to a common length
   args<-recycle_arguments(q = q, mu = mu, sigma = sigma, SlicePoint = SlicePoint, shape = shape)
   q<-args$q; mu<-args$mu; sigma<-args$sigma; SlicePoint<-args$SlicePoint; shape<-args$shape
-  lp<-plnorm(SlicePoint, mu, sigma)
-  up<-plnorm(SlicePoint, mu, sigma, lower.tail = FALSE)
-  # above the slice point 1 - q = up * (SlicePoint / x)^shape; using 1 - q directly
-  # (rather than 1 - (q - lp) / up) keeps the precision as q -> 1. Probabilities above 1
-  # are left to qlnorm(), which gives NaN with a warning; the Pareto branch would give a
-  # real number for a negative (1 - q) when 1 / shape is a whole number
-  restore_shape(ifelse(q>lp & q<=1
-                       ,SlicePoint/(((1-q)/up)^(1/shape))
-                       ,qlnorm(q,mu, sigma)
-  ), args)
+  restore_shape(sliced_q(q, SlicePoint, shape,
+                         function(v, lower, logp) plnorm(v, mu, sigma, lower.tail = lower, log.p = logp),
+                         function(v, lower, logp) qlnorm(v, mu, sigma, lower.tail = lower, log.p = logp), lower.tail, log.p), args)
 }
 
 
@@ -223,25 +225,45 @@ qSlicedLNormPareto<-function(q, mu, sigma, SlicePoint, shape){
 #' @param sigma A positive real number -  the second parameter of the attritional Claim Severity's LogNormal distribution.
 #' @param SlicePoint A positive real number - the slice point and the scale parameter of the Claim Severity's Pareto distribution. An infinite slice point gives the LogNormal distribution.
 #' @param shape A positive real number - the shape parameter of the Claim Severity's Pareto distribution.
+#' @param log TRUE to give the logarithm of the density.
 #' @return The value of the probability density function (pdf) at \code{x} with an attritional claim LogNormal distribution with parameters \code{mu} and \code{sigma} and a large claim Pareto distribution with parameters \code{SlicePoint} and \code{shape}. A non-numeric argument or a non-positive \code{sigma}, \code{SlicePoint} or \code{shape} is an error; \code{NA} values give \code{NA}.
 #' @family sliced distribution functions
 #' @export
 #' @examples
 #' dSlicedLNormPareto(1200,6,1.5,1000,1.2)
 #' dSlicedLNormPareto(4000,7,1.6,3000,1.4)
-dSlicedLNormPareto<-function(x, mu, sigma, SlicePoint, shape){
+dSlicedLNormPareto<-function(x, mu, sigma, SlicePoint, shape, log = FALSE){
   check_numeric(x = x, mu = mu)
   check_positive(sigma = sigma, SlicePoint = SlicePoint, shape = shape)
-  # recycle every argument to a common length, so that ifelse() keeps them all
+  check_flag(log = log)
+  # recycle every argument to a common length
   args<-recycle_arguments(x = x, mu = mu, sigma = sigma, SlicePoint = SlicePoint, shape = shape)
   x<-args$x; mu<-args$mu; sigma<-args$sigma; SlicePoint<-args$SlicePoint; shape<-args$shape
-  # the Pareto density shape * SlicePoint^shape / x^(shape + 1), written with the ratio
-  # SlicePoint / x so that the powers do not overflow for large slice points or shapes
-  restore_shape(ifelse(x>SlicePoint
-                       ,plnorm(SlicePoint, mu, sigma, FALSE)*shape/x*(SlicePoint/x)^shape
-                       ,dlnorm(x, mu, sigma)
-  ), args)
+  restore_shape(sliced_d(x, SlicePoint, shape, function(v, lower, logp) plnorm(v, mu, sigma, lower.tail = lower, log.p = logp),
+                         function(v, lg) dlnorm(v, mu, sigma, log = lg), log), args)
 }
+
+#' Random claim amounts from a Sliced LogNormal Pareto severity distribution
+#'
+#' @description Draws claim amounts from a sliced severity distribution, with LogNormal attritional claims below the slice point and a Pareto tail above it, by inverting its cumulative distribution function (\code{\link{qSlicedLNormPareto}} of uniform numbers), so that \code{set.seed()} makes the draws repeatable.
+#'
+#' @param n The number of claim amounts; a vector longer than 1 gives as many amounts as its length, as in \code{rlnorm()}.
+#' @param mu A real number -  the first parameter of the attritional Claim Severity's LogNormal distribution.
+#' @param sigma A positive real number -  the second parameter of the attritional Claim Severity's LogNormal distribution.
+#' @param SlicePoint A positive real number - the slice point and the scale parameter of the tail Claim Severity's Pareto distribution. An infinite slice point gives the LogNormal distribution.
+#' @param shape A positive real number - the shape parameter of the tail Claim Severity's Pareto distribution.
+#' @return A vector of \code{n} claim amounts. The parameters are recycled to \code{n}; a non-numeric argument or a non-positive parameter is an error, and \code{NA} parameters give \code{NA}.
+#' @family sliced distribution functions
+#' @export
+#' @examples
+#' set.seed(1)
+#' rSlicedLNormPareto(5, 6, 1.5, 1000, 1.2)
+rSlicedLNormPareto<-function(n, mu, sigma, SlicePoint, shape){
+  n<-sliced_n(n)
+  qSlicedLNormPareto(stats::runif(n), mu, sigma, SlicePoint, shape)[seq_len(n)]
+}
+
+
 
 # snake_case names, the same functions under the naming of the package's newer functions
 
@@ -272,3 +294,7 @@ qsliced_lnorm_pareto <- qSlicedLNormPareto
 #' @rdname dSlicedLNormPareto
 #' @export
 dsliced_lnorm_pareto <- dSlicedLNormPareto
+
+#' @rdname rSlicedLNormPareto
+#' @export
+rsliced_lnorm_pareto <- rSlicedLNormPareto

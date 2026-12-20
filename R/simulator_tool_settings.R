@@ -144,6 +144,23 @@ sim_settings_validate <- function(inputs, version = sim_settings_version) {
   )) {
     if (!is.null(problem)) return(problem)
   }
+  #a value of the wrong type would be changed silently on the page ('abc' a blank number, 'yes'
+  #a switch turned off, Inf a blank field), so the file is refused, naming them
+  wrong <- character(0)
+  for (entry in sim_settings_plan(inputs)) {
+    value <- entry$value
+    ok <- switch(
+      entry$kind
+      ,numeric = is.numeric(value) && (is.na(value) || is.finite(value))
+      ,switch = , checkbox = is.logical(value) && !is.na(value)
+      ,TRUE
+    )
+    if (!ok) wrong <- c(wrong, entry$id)
+  }
+  if (length(wrong) > 0) {
+    return(paste0("The settings file has values that are not of their setting's type (a number, or TRUE or FALSE): '",
+                  paste(unique(wrong), collapse = "', '"), "'."))
+  }
   TRUE
 }
 
@@ -541,7 +558,7 @@ sim_settings_io_server <- function(input, output, session, remember = NULL, appl
     settings <- sim_settings_read(file_info$datapath)
     if (is.character(settings)) {
       sim_settings_notify(
-        paste0(file_label, ": ", settings, " Please choose a .txt file saved with 'Save settings' in this app.")
+        netsimr_settings_not_loaded(paste(settings, "Choose a .txt file saved with 'Save settings' in this app."), file_info$name)
         ,type = "error"
       )
       return(invisible(NULL))
@@ -549,7 +566,7 @@ sim_settings_io_server <- function(input, output, session, remember = NULL, appl
     load_settings(
       settings$inputs, settings$version
       ,loaded_message = paste0("Settings loaded from ", file_label, ".")
-      ,error_prefix = paste0(file_label, ":")
+      ,error_prefix = sub(" $", "", netsimr_settings_not_loaded("", file_info$name))
     )
   })
 

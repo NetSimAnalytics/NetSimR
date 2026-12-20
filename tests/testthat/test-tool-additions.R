@@ -173,11 +173,11 @@ test_that("the reinsurance pricing tool compares its programmes", {
                       rating_year = 2025, rating_premium = 6e7, loading = 25,
                       prog_frequency = "Poisson", prog_severity = "LogNormal", prog_f1 = 200, prog_s1 = 11, prog_s2 = 1.5,
                       prog_n = 2000, prog_level = "0.995", prog_loading = 25, prog_coc = 10, prog_seed = 1)
-    expect_identical(names(programme_list()), c("Quota share 30%", "The layer", "Stop loss", "Quota share 20% and the layer",
+    expect_identical(names(programme_list()), c("Quota share 30%", "Layer 4m xs 1m", "Stop loss", "Quota share 20% and layer 4m xs 1m",
                                                 "Surplus 4 lines"))
     session$setInputs(prog_name_3 = "", run_programmes = 1)
     s <- current_programmes()$summary
-    expect_identical(s$programme, c("No reinsurance", "Quota share 30%", "The layer", "Quota share 20% and the layer",
+    expect_identical(s$programme, c("No reinsurance", "Quota share 30%", "Layer 4m xs 1m", "Quota share 20% and layer 4m xs 1m",
                                     "Surplus 4 lines"))
     expect_match(output$programme_stats$html, "Best value")
     csv <- utils::read.csv(output$download_programmes)
@@ -199,7 +199,7 @@ test_that("the reinsurance pricing tool compares its programmes", {
 
     # the settings file keeps the grid, a vector for each column
     v <- read_settings_file(output$save_settings, xlp_settings_tool)$values
-    expect_identical(v$prog_names, c("Quota share 30%", "The layer", "", "Quota share 20% and the layer", "Surplus 4 lines"))
+    expect_identical(v$prog_names, c("Quota share 30%", "Layer 4m xs 1m", "", "Quota share 20% and layer 4m xs 1m", "Surplus 4 lines"))
     expect_equal(v$prog_surplus_retentions, c(5e5, NA, NA, NA, 1e6))
     expect_equal(v$prog_surplus_liness, c(9, NA, NA, NA, 2))
     # a file saved with four programmes and no surplus treaty empties the fifth and the surplus columns

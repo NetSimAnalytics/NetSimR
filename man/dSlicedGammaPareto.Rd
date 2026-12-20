@@ -5,9 +5,9 @@
 \alias{dsliced_gamma_pareto}
 \title{The probability density function (pdf) of a Sliced Gamma Pareto severity distribution}
 \usage{
-dSlicedGammaPareto(x, GShape, GRate, SlicePoint, PShape)
+dSlicedGammaPareto(x, GShape, GRate, SlicePoint, PShape, log = FALSE)
 
-dsliced_gamma_pareto(x, GShape, GRate, SlicePoint, PShape)
+dsliced_gamma_pareto(x, GShape, GRate, SlicePoint, PShape, log = FALSE)
 }
 \arguments{
 \item{x}{A real number -  the claim amount where the probability density function (pdf) will be evaluated. The pdf is 0 for negative \code{x}.}
@@ -19,6 +19,8 @@ dsliced_gamma_pareto(x, GShape, GRate, SlicePoint, PShape)
 \item{SlicePoint}{A positive real number - the slice point and the scale parameter of the tail Claim Severity's Pareto distribution. An infinite slice point gives the Gamma distribution.}
 
 \item{PShape}{A positive real number - the shape parameter of the tail Claim Severity's Pareto distribution.}
+
+\item{log}{TRUE to give the logarithm of the density.}
 }
 \value{
 The value of the probability density function (pdf) at \code{x} with an attritional claim Gamma distribution with parameters \code{GShape} and \code{GRate} and a large claim Pareto distribution with parameters \code{SlicePoint} and \code{PShape}. A non-numeric argument or a non-positive parameter is an error; \code{NA} values give \code{NA}.
@@ -42,6 +44,8 @@ Other sliced distribution functions:
 \code{\link[=pSlicedGammaPareto]{pSlicedGammaPareto()}},
 \code{\link[=pSlicedLNormPareto]{pSlicedLNormPareto()}},
 \code{\link[=qSlicedGammaPareto]{qSlicedGammaPareto()}},
-\code{\link[=qSlicedLNormPareto]{qSlicedLNormPareto()}}
+\code{\link[=qSlicedLNormPareto]{qSlicedLNormPareto()}},
+\code{\link[=rSlicedGammaPareto]{rSlicedGammaPareto()}},
+\code{\link[=rSlicedLNormPareto]{rSlicedLNormPareto()}}
 }
 \concept{sliced distribution functions}

@@ -72,6 +72,10 @@ app_test_dir <- function(tool) {
 #starts one of the tools ("simulator", "distribution", "glm", "reserving", "reinsurance" or "portfolio") in headless Chrome; the caller
 #stops it with on.exit(app$stop(), add = TRUE)
 start_netsimr_app <- function(tool, name, width = 1300, height = 900) {
+  #the navigation to the app uses the Chrome session's default timeout, chromote's 10 seconds
+  #unless the option is set when the session starts: as slow as the app's start on a busy machine
+  old <- options(chromote.timeout = 120)
+  on.exit(options(old), add = TRUE)
   shinytest2::AppDriver$new(
     app_test_dir(tool),
     name = name, width = width, height = height, seed = 1,

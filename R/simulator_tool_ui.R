@@ -132,6 +132,7 @@ sim_pareto_slices_ui <- function() {
 #' @keywords internal
 shiny_simulator_ui <- function(request) {
   bslib::page_navbar(
+    lang = "en",
     title = div(
       class = "sim-brand",
       div(class = "sim-brand-mark", icon("dice")),

@@ -19,6 +19,12 @@ reserving_check_triangle <- function(triangle) {
   }
   if (is.null(rownames(triangle))) rownames(triangle) <- seq_len(nrow(triangle))
   if (is.null(colnames(triangle))) colnames(triangle) <- seq_len(ncol(triangle))
+  # a column without a name (as cbind() of unnamed vectors gives) is named by its position, so
+  # that the development factors read "1-2" rather than "-1"
+  unnamed <- is.na(colnames(triangle)) | !nzchar(colnames(triangle))
+  colnames(triangle)[unnamed] <- seq_len(ncol(triangle))[unnamed]
+  unnamed <- is.na(rownames(triangle)) | !nzchar(rownames(triangle))
+  rownames(triangle)[unnamed] <- seq_len(nrow(triangle))[unnamed]
   dimnames(triangle) <- list(origin = rownames(triangle), development = colnames(triangle))
   observed <- !is.na(triangle)
   latest <- rowSums(observed)
@@ -209,6 +215,13 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
     if (!is.numeric(periods) || length(periods) != 1 || !is.finite(periods) || periods < 1 || periods != round(periods)) {
       stop("periods must be a whole number of at least 1, or NULL for all.", call. = FALSE)
     }
+    # the calendar periods run along the diagonals, which needs the origins oldest first: each
+    # origin has at most as many periods as the one before it
+    if (any(diff(latest) > 0)) {
+      stop("periods counts calendar periods along the diagonals, so the origins must run oldest first, each with no more ",
+           "development periods than the one before it: origin ", rownames(C)[which(diff(latest) > 0)[1] + 1],
+           " has more than ", rownames(C)[which(diff(latest) > 0)[1]], ". Sort the rows (as_triangle() does).", call. = FALSE)
+    }
     used <- used & reserving_recent_ratios(ratios, latest, periods)
   }
   if (!is.null(exclude)) {
@@ -221,8 +234,20 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
   dimnames(used) <- dimnames(ratios)
   count <- colSums(used)
   if (any(count == 0)) {
-    stop("The development factor ", colnames(ratios)[which(count == 0)[1]], " has no link ratios to use: ",
-         "include at least one.", call. = FALSE)
+    j <- which(count == 0)[1]
+    name <- colnames(ratios)[j]
+    if (!any(available[, j])) {
+      # no link ratio exists: every origin's claims at the start of the period are zero (or
+      # negative), as in the first periods of an excess of loss triangle
+      stop("The development factor ", name, " cannot be estimated: no origin has claims above 0 at development period ",
+           colnames(C)[j], " and a value at ", colnames(C)[j + 1], ", so there is no link ratio. ", if (j == 1) "Start the triangle at a later development period, or combine the first periods." else
+             "Leave out the development periods from there, or start the triangle later.", call. = FALSE)
+    }
+    if (!is.null(periods) && !any((available & reserving_recent_ratios(ratios, latest, periods))[, j])) {
+      stop("The development factor ", name, " has no link ratios in the latest ", periods, " calendar periods: use more periods.",
+           call. = FALSE)
+    }
+    stop("The development factor ", name, " has no link ratios to use: include at least one.", call. = FALSE)
   }
 
   weight <- ifelse(used, C[, -n, drop = FALSE]^alpha, 0)
@@ -275,6 +300,11 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
   if (is.character(tail)) {
     if (length(tail) != 1 || !(tail %in% c("exponential", "inverse power"))) {
       stop("tail must be a positive number, \"exponential\" or \"inverse power\".", call. = FALSE)
+    }
+    if (!is.numeric(tail_from) || length(tail_from) != 1 || !is.finite(tail_from) || tail_from != round(tail_from) ||
+        tail_from < 1 || tail_from > length(factors)) {
+      stop("tail_from must be a whole number from 1 to ", length(factors), ", the development factor the tail curve is ",
+           "fitted from.", call. = FALSE)
     }
     tail_curve <- reserving_tail_curve(factors, tail, tail_from, tail_periods)
     tail_factor <- tail_curve$tail
@@ -341,17 +371,26 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
 
   latest_claims <- C[cbind(seq_len(m), latest)]
   ibnr <- ultimate - latest_claims
-  se <- sqrt(process + parameter)
+  # Mack's process variance sigma^2 * C^(2 - alpha) is negative where the projected claims are,
+  # so those origins (and the total) have no standard error
+  negative <- which(process < 0)
+  if (length(negative)) {
+    notes <- c(notes, paste0("Origin", if (length(negative) > 1) "s", " ", paste(rownames(C)[negative], collapse = ", "),
+                             if (length(negative) > 1) " have" else " has", " negative cumulative claims, so Mack's process ",
+                             "variance is negative and the standard error is not defined (NA)."))
+  }
+  root <- function(v) ifelse(v >= 0, sqrt(pmax(v, 0)), NA_real_)
+  se <- root(process + parameter)
   by_origin <- data.frame(
     origin = rownames(C), latest = latest_claims, developed = latest_claims / ultimate, ultimate = ultimate,
     ibnr = ibnr, se = se, cv = ifelse(ibnr != 0, se / ibnr, NA_real_),
-    process_se = sqrt(process), parameter_se = sqrt(parameter),
+    process_se = root(process), parameter_se = sqrt(parameter),
     stringsAsFactors = FALSE, row.names = NULL
   )
-  total_se <- sqrt(sum(process) + total_parameter)
+  total_se <- if (length(negative)) NA_real_ else sqrt(sum(process) + total_parameter)
   total <- c(latest = sum(latest_claims), developed = sum(latest_claims) / sum(ultimate), ultimate = sum(ultimate),
              ibnr = sum(ibnr), se = total_se, cv = if (sum(ibnr) != 0) total_se / sum(ibnr) else NA_real_,
-             process_se = sqrt(sum(process)), parameter_se = sqrt(total_parameter))
+             process_se = if (length(negative)) NA_real_ else sqrt(sum(process)), parameter_se = sqrt(total_parameter))
   cdf <- rev(cumprod(rev(c(factors, tail_factor))))
   names(cdf) <- c(colnames(C))
   full <- cbind(full, Ultimate = ultimate)
@@ -368,7 +407,14 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
 
 # The chain ladder of a triangle, or the one given.
 reserving_development <- function(triangle, ...) {
-  if (inherits(triangle, "netsimr_chain_ladder")) triangle else chain_ladder(triangle, ...)
+  if (!inherits(triangle, "netsimr_chain_ladder")) return(chain_ladder(triangle, ...))
+  if (...length() > 0) {
+    given <- names(list(...))
+    stop("triangle is already a chain ladder, so ", if (is.null(given) || !all(nzchar(given))) "the development settings" else
+      paste(given, collapse = ", "), " would not be used: give ", if (...length() > 1) "them" else "it",
+      " to chain_ladder(), or pass the triangle itself.", call. = FALSE)
+  }
+  triangle
 }
 
 # Premiums or loss ratios checked against the number of origins.

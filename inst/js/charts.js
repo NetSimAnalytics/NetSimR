@@ -677,6 +677,15 @@
     box.ichartSpec = spec;
     box.ichartLegend = htmlEl('div', 'ichart-legend', box);
     box.ichartPlot = htmlEl('div', 'ichart-plot', box);
+    /* the plot is the image, with the chart's description; the legend beside it keeps its
+       toggle buttons, which inside an element of role img a screen reader would not announce */
+    var label = box.getAttribute('aria-label');
+    box.setAttribute('role', 'group');
+    if (label) {
+      box.removeAttribute('aria-label');
+      box.ichartPlot.setAttribute('role', 'img');
+      box.ichartPlot.setAttribute('aria-label', label);
+    }
     draw(box, true);
     if (window.ResizeObserver) {
       new ResizeObserver(function () { draw(box); }).observe(box.ichartPlot);
@@ -709,7 +718,6 @@
       var height = Number(el.getAttribute('data-height'));
       if (height > 0) spec.height = height;
       var box = htmlEl('div', 'ichart', el);
-      box.setAttribute('role', 'img');
       var alt = spec.alt || el.getAttribute('data-alt');
       if (alt) box.setAttribute('aria-label', alt);
       mount(box, spec);

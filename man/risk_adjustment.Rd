@@ -19,7 +19,8 @@ risk_adjustment(
 \item{boot}{The \code{\link{bootstrap_chain_ladder}} of the reserves: needed for the
 percentile method, and for the confidence level of the cost of capital method.}
 
-\item{level}{The confidence level of the percentile method, such as 0.75.}
+\item{level}{The confidence level of the percentile method, such as 0.75: at least the
+confidence level of the mean reserve, where the risk adjustment is 0.}
 
 \item{discounted}{The \code{\link{discount_reserves}} of the reserves: its payments
 give the run-off of the cost of capital method, its yield curve the discounting,

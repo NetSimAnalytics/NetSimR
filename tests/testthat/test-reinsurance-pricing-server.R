@@ -343,10 +343,53 @@ test_that("a programme's layer or stop loss figures without a limit are refused,
   shiny::testServer(reinsurance_pricing_tool_Server, {
     xlp_page_inputs(session)
     session$setInputs(prog_sl_premium_4 = 1e6)
-    expect_error(programme_list(), "limit of the stop loss of 'Quota share 20% and the layer'")
+    expect_error(programme_list(), "limit of the stop loss of 'Quota share 20% and layer 4m xs 1m'")
     session$setInputs(prog_sl_premium_4 = NA)
-    expect_true("Quota share 20% and the layer" %in% names(programme_list()))
+    expect_true("Quota share 20% and layer 4m xs 1m" %in% names(programme_list()))
   })
   expect_identical(xlp_payback_text(Inf), "none (no expected loss)")
   expect_identical(xlp_payback_text(12.345), "12.3 years")
+})
+
+test_that("NetTreaty rates casualty business with a Pareto tail and keeps it in its settings", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(profile_example = "casualty", severity = "LogNormal", severity_p1 = 10, severity_p2 = 2,
+                      severity_tail = TRUE, severity_tail_threshold = 5e5, severity_tail_alpha = 1.5)
+    expect_equal(exposure()$expected_loss,
+                 casualty_exposure_rating(xl_casualty_profile, 1e6, 4e6, "LogNormal", c(10, 2), 0.55, 5e5, 1.5)$expected_loss)
+    expect_match(xlp_ui_text(output$exposure_stats), "Pareto tail above 500,000", fixed = TRUE)
+    session$setInputs(severity_tail_alpha = 0)
+    expect_error(exposure(), "tail alpha")
+    session$setInputs(severity_tail_alpha = 1.5)
+    saved <- read_settings_file(output$save_settings, xlp_settings_tool)
+    expect_true(saved$values$severity_tail)
+    expect_equal(saved$values$severity_tail_threshold, 5e5)
+    session$setInputs(severity_tail = FALSE)
+    expect_null(exposure()$severity$tails)
+  })
+})
+
+test_that("the programmes grid refuses bad commissions and reinstatements, and the workbook has every table", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(prog_frequency = "Poisson", prog_severity = "LogNormal", prog_f1 = 200, prog_s1 = 11, prog_s2 = 1.5,
+                      prog_n = 2000, prog_level = "0.995", prog_loading = 25, prog_coc = 10, prog_seed = 1)
+    session$setInputs(prog_commission_5 = 150)
+    expect_error(programme_list(), "commission of 'Surplus 4 lines' must be from 0% to 100%")
+    session$setInputs(prog_commission_5 = 30, prog_xl_reinstatements_2 = 0.5)
+    expect_error(programme_list(), "reinstatements of the layer of 'Layer 4m xs 1m' must be a whole number")
+    session$setInputs(prog_xl_reinstatements_2 = 1)
+    # the capital is worded the same in the tile and the table
+    session$setInputs(run_programmes = 1)
+    expect_match(xlp_ui_text(output$programme_stats), "1-in-200 bad year")
+    expect_match(programme_table()$note, "1-in-200 bad year (its 0.5% quantile)", fixed = TRUE)
+    skip_if_not_installed("writexl")
+    skip_if_not_installed("readxl")
+    sheets <- readxl::excel_sheets(output$download_excel)
+    expect_true(all(c("Pareto rating", "Pareto by year", "Programmes") %in% sheets))
+    expect_equal(readxl::read_excel(output$download_excel, "Programmes")$programme, current_programmes()$summary$programme)
+  })
 })

@@ -1,6 +1,7 @@
 #The one-year view (Merz and Wuthrich) and the Munich chain ladder. The reference values are
 #those of the ChainLadder package's CDR() and MunichChainLadder() (version 0.2.21); the total
-#one-year standard error of the Taylor and Ashe triangle is that of Merz and Wuthrich's paper.
+#one-year standard error of the Taylor and Ashe triangle is that of CDR() too (Merz and Wuthrich's paper
+#has an example of its own, a 9-year triangle).
 
 test_that("the one-year standard errors of the RAA triangle are those of ChainLadder's CDR()", {
   mw <- merz_wuthrich(raa_triangle)
@@ -16,7 +17,7 @@ test_that("the one-year standard errors of the RAA triangle are those of ChainLa
   expect_equal(mw$by_origin$one_year_se[2], mw$by_origin$mack_se[2])
 })
 
-test_that("the one-year standard error of the Taylor and Ashe triangle is Merz and Wuthrich's", {
+test_that("the one-year standard error of the Taylor and Ashe triangle is that of CDR()", {
   mw <- merz_wuthrich(taylor_ashe_triangle, sigma = "Mack")
   expect_equal(mw$total[["one_year_se"]], 1778967.6633576, tolerance = 1e-11)
   expect_equal(mw$by_origin$one_year_se[10], 1029924.9909764, tolerance = 1e-11)

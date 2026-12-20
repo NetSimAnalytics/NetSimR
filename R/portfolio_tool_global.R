@@ -174,3 +174,48 @@ pfo_settings_inputs <- c(
   copula = "radio", copula_df = "numeric", corr_mode = "radio", corr_all = "numeric", n_sims = "numeric",
   level = "select", seed = "numeric"
 )
+
+# A note when the TVaR and its allocation rest on few simulated years (the 0.1% worst of
+# 1,000 years is one year), NULL otherwise.
+pfo_tail_note <- function(p) {
+  years <- p$tail_years
+  if (is.null(years) || years >= 20) return(NULL)
+  paste0("The TVaR and its allocation are the mean of only ", years, " simulated year", if (years > 1) "s", " beyond the VaR: ",
+         "run more simulations for steadier figures (about ", format(ceiling(20 / (1 - p$level)), big.mark = ",", scientific = FALSE),
+         " for 20 years at this level).")
+}
+
+# The settings of a run of the Capital tab, as columns for its downloads: what produced the
+# figures.
+pfo_run_settings <- function(r) {
+  p <- r$portfolio
+  data.frame(level = p$level, copula = p$copula, df = if (identical(p$copula, "t")) p$df else NA_real_, simulations = p$n,
+             seed = if (is.null(r$spec$seed)) NA_real_ else r$spec$seed, source = r$spec$source, check.names = FALSE,
+             stringsAsFactors = FALSE)
+}
+
+# The standard formula's segments with a total row, for its CSV and the workbook.
+pfo_sf_download <- function(s) {
+  b <- s$by_segment
+  t <- s$total
+  total <- b[1, , drop = FALSE]
+  total[1, ] <- NA
+  total$name <- "Total"
+  total$premium <- sum(b$premium)
+  total$reserve <- sum(b$reserve)
+  total$sd <- t[["sd"]]
+  total$volume <- t[["volume"]]
+  total$capital <- t[["capital"]]
+  out <- rbind(b, total)
+  rownames(out) <- NULL
+  out
+}
+
+# The standard formula's totals as the tab's tiles show them.
+pfo_sf_totals <- function(s) {
+  t <- s$total
+  data.frame(measure = c("Capital requirement", "Combined standard deviation", "Volume measure", "Premium risk alone",
+                         "Reserve risk alone", "Segments on their own", "Diversification"),
+             value = c(t[["capital"]], t[["sd"]], t[["volume"]], s$premium_risk, s$reserve_risk, t[["standalone"]],
+                       t[["diversification"]]), check.names = FALSE, stringsAsFactors = FALSE)
+}

@@ -37,12 +37,14 @@ glm_settings_inputs <- data.frame(
          "db_type", "db_host", "db_name", "db_port", "windows_auth", "db_user", "sql_query",
          "glm_distribution", "link_function", "offset_log", "formula", "number_of_bands_input", "band_method",
          "response_variable", "offset", "weights", "visualize_variable",
-         "holdout_share", "holdout_seed", "select_criterion", "tweedie_power"),
+         "holdout_share", "holdout_seed", "select_criterion", "tweedie_power",
+         "rate_values", "validation_rows", "validation_bands"),
   kind = c("radio", "switch", "radio", "radio", "radio",
            "select", "text", "text", "text", "switch", "text", "textarea",
            "select", "select", "switch", "textarea", "slider", "radio",
            "column", "column", "column", "column",
-           "radio", "numeric", "radio", "numeric"),
+           "radio", "numeric", "radio", "numeric",
+           "numeric", "radio", "select"),
   stringsAsFactors = FALSE
 )
 
@@ -67,7 +69,9 @@ glm_settings_choices <- list(
   link_function = c("identity", "log", "inverse", "sqrt", "logit", "probit", "cloglog", "cauchit", "1/mu^2"),
   band_method = c("quantile", "width"),
   holdout_share = c("0", "0.1", "0.2", "0.3"),
-  select_criterion = c("AIC", "BIC", "lasso", "elastic", "ridge")
+  select_criterion = c("AIC", "BIC", "lasso", "elastic", "ridge"),
+  validation_rows = c("test", "training", "all"),
+  validation_bands = c("5", "10", "20")
 )
 
 # The usable values of a settings file (the values of read_settings_file()): a named
@@ -253,4 +257,16 @@ glm_tool_query_odbc <- function(connection_string, sql) {
   # RODBC returns a character vector with the error text instead of signalling an error
   if (!is.data.frame(result)) stop(paste(result, collapse = "\n"))
   result
+}
+
+# The message of a failed fit, with a hint when the family cannot take the response's
+# zeros: a Gamma or inverse Gaussian severity model is fitted to the claim rows only, so the
+# rows without claims must be left out first.
+glm_fit_error_hint <- function(message, spec) {
+  if (grepl("non-positive values not allowed|positive values only", message)) {
+    message <- paste0(message, " The Gamma and inverse Gaussian families need a response above 0 in every row: to model ",
+                      "claim sizes, import the claim rows only (a WHERE in the SQL query, or a file of the claims), or use ",
+                      "Tweedie for policy rows with zero claims.")
+  }
+  message
 }

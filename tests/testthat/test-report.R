@@ -136,8 +136,9 @@ test_that("the report and the Compare tab show the Pareto's x_m before alpha, an
   html <- report_text(settings, do.call(simulate_function, settings))
   text <- gsub(intToUtf8(160), " ", gsub("<[^>]+>", " ", html), fixed = TRUE)
   expect_match(text, "x_m (minimum) = 1,000, alpha (shape) = 2.5", fixed = TRUE)
-  expect_match(text, paste0("From 50,000, ", intToUtf8(945), " 2.00"), fixed = TRUE)
-  expect_match(text, paste0("From 250,000, ", intToUtf8(945), " 1.60"), fixed = TRUE)
+  #(the alphas as entered, to at least four decimals with the trailing zeros stripped)
+  expect_match(text, paste0("From 50,000, ", intToUtf8(945), " 2 "), fixed = TRUE)
+  expect_match(text, paste0("From 250,000, ", intToUtf8(945), " 1.6"), fixed = TRUE)
   expect_match(sim_tab_describe_settings(settings), "Pareto (x_m = 1000, alpha = 2.5)", fixed = TRUE)
   #a distribution without a display order keeps its own
   settings <- base_settings(numOfSimulations = 300, seedValue = 1, sev_params = c(6, 1))

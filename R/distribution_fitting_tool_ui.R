@@ -46,6 +46,7 @@ dft_slicing_point <- function(id, label, max, value) {
 #' @keywords internal
 distribution_fitting_tool_UI <- function(request) {
   bslib::page_navbar(
+    lang = "en",
     title = div(
       class = "sim-brand",
       div(class = "sim-brand-mark", icon("chart-area")),

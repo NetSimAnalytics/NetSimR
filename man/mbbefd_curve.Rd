@@ -17,7 +17,8 @@ swiss_re_curve(x, c)
 1 are taken as 1.}
 
 \item{b, g}{The parameters of the curve: \code{b} at least 0 and \code{g} at least 1.
-The arguments are recycled to a common length.}
+The arguments are recycled to a common length (lengths that are not multiples of each
+other are an error); the result keeps the names of x, and a missing value gives NA.}
 
 \item{c}{The parameter of a Swiss Re curve, at least 0, or the name of one: "Y1",
 "Y2", "Y3", "Y4" or "Lloyds".}

@@ -5,8 +5,8 @@
 # Writes the portfolio tool's report: the capital of the portfolio, its lines and their
 # dependence, each line's figures and capital, and the charts. `portfolio` is the result of
 # simulate_portfolio(), `spec` the run's settings (the lines described, the source, the
-# seed).
-write_portfolio_report <- function(file, portfolio, spec, generated = Sys.time()) {
+# seed), `sf` the Standard formula tab's sii_premium_reserve_risk() result or NULL.
+write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated = Sys.time()) {
   p <- portfolio
   s <- p$summary
   total <- s[s$line == "total", ]
@@ -56,19 +56,42 @@ write_portfolio_report <- function(file, portfolio, spec, generated = Sys.time()
   ))
 
   by_line <- rbind(frame(Line = lines$line, Mean = netsimr_amount(lines$mean), `Standard deviation` = netsimr_amount(lines$sd),
-                         VaR = netsimr_amount(lines$var), TVaR = netsimr_amount(lines$tvar), Capital = netsimr_amount(lines$capital),
+                         VaR = netsimr_amount(lines$var), TVaR = netsimr_amount(lines$tvar), `Allocated TVaR` = netsimr_amount(lines$capital),
                          Share = netsimr_percent(lines$capital_share)),
                    frame(Line = "Total", Mean = netsimr_amount(total$mean), `Standard deviation` = netsimr_amount(total$sd),
-                         VaR = netsimr_amount(total$var), TVaR = netsimr_amount(total$tvar), Capital = netsimr_amount(total$capital),
+                         VaR = netsimr_amount(total$var), TVaR = netsimr_amount(total$tvar), `Allocated TVaR` = netsimr_amount(total$capital),
                          Share = netsimr_percent(total$capital_share)))
   names(by_line)[4:5] <- paste(c("VaR", "TVaR"), label)
-  capital <- list(id = "capital", title = "Capital by line", content = tagList(
-    netsimr_report_table(by_line, note = paste(
-      "Each line's VaR and TVaR are its own. Its capital is its mean loss in the years when the total is at or beyond",
-      "its VaR (co-TVaR, the Euler allocation of the TVaR), so the capitals add up to the total's TVaR.")),
-    netsimr_report_chart(function(dark) pfo_capital_chart(s, p$level, dark), "Each line's own VaR and its allocated capital",
-                         title = "Capital by line")
+  capital <- list(id = "capital", title = "TVaR allocated by line", content = tagList(
+    netsimr_report_table(by_line, note = paste(c(
+      "Each line's VaR and TVaR are its own. Its allocated TVaR is its mean loss in the years when the total is at or beyond",
+      "its VaR (co-TVaR, the Euler allocation of the TVaR), so they add up to the total's TVaR; it includes the line's",
+      "expected loss.", pfo_tail_note(p)), collapse = " ")),
+    netsimr_report_chart(function(dark) pfo_capital_chart(s, p$level, dark), "Each line's own VaR and its allocated TVaR",
+                         title = "TVaR allocated by line")
   ))
+
+  standard <- if (!is.null(sf)) {
+    b <- sf$by_segment
+    t <- sf$total
+    rows <- frame(Segment = paste0(b$segment, ". ", b$name), `Premium volume` = netsimr_amount(b$premium),
+                  `Reserve volume` = netsimr_amount(b$reserve), `Premium SD` = netsimr_percent(b$premium_sd, 1),
+                  `Reserve SD` = netsimr_percent(b$reserve_sd, 1),
+                  `Geographical diversification` = formatC(b$geographical_diversification, format = "f", digits = 4),
+                  `NP adjustment` = ifelse(b$np_adjustment, "Yes", "No"), `Capital alone` = netsimr_amount(b$capital))
+    list(id = "standard-formula", title = "Standard formula", content = tagList(
+      netsimr_report_tiles(stats::setNames(list(
+        list(value = netsimr_amount(t[["capital"]]), note = paste("Combined standard deviation", netsimr_percent(t[["sd"]], 2))),
+        list(value = netsimr_amount(sf$premium_risk), note = "Premium risk alone"),
+        list(value = netsimr_amount(sf$reserve_risk), note = "Reserve risk alone"),
+        list(value = netsimr_amount(t[["diversification"]]), note = paste("Of", netsimr_amount(t[["standalone"]]), "for the segments on their own"))
+      ), c("Capital requirement", "Premium risk", "Reserve risk", "Diversification"))),
+      netsimr_report_table(rows, text_cols = c(1, 7), title = "Premium and reserve risk by segment",
+                           note = paste("The Solvency II standard formula's non-life premium and reserve risk: three times the combined",
+                                        "standard deviation times the volume measure, the segments joined with the correlations of Annex IV.",
+                                        "It is VaR-based and excludes the expected loss, unlike the allocated TVaR above."))
+    ))
+  }
 
   pair <- utils::head(lines$line, 2)
   charts <- list(id = "charts", title = "Charts", content = tagList(
@@ -83,12 +106,12 @@ write_portfolio_report <- function(file, portfolio, spec, generated = Sys.time()
 
   guide <- list(id = "how-to-read", title = "How to read this report", content = div(class = "callout", tags$ul(
     tags$li(paste0("The VaR at ", label, " is the loss exceeded in ", format(100 * (1 - p$level)), "% of the years; the TVaR is the mean of those years.")),
-    tags$li("The diversification benefit is how much less capital the lines need together than on their own."),
+    tags$li("The diversification benefit is the sum of the lines' VaR on their own less the VaR of their total."),
     tags$li("Each line keeps its own distribution: the copula only orders the lines' losses, so that their ranks have its dependence."),
     tags$li("The figures are those of the simulations: with more simulations, the tail figures move less from one run to another.")
   )))
 
-  netsimr_write_report(file, "Portfolio Capital Report", "NetCapital by NetSimR", list(key, model, capital, charts, guide),
+  netsimr_write_report(file, "Portfolio Capital Report", "NetCapital by NetSimR", Filter(Negate(is.null), list(key, model, capital, standard, charts, guide)),
                        accent = c(glow = "rgba(74, 222, 128, 0.30)", dark = "#052e16", middle = "#14532d", bright = "#15803d",
                                   eyebrow = "#86efac"),
                        generated = generated)

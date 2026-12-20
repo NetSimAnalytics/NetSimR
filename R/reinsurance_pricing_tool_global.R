@@ -252,6 +252,10 @@ xlp_fit_from_settings <- function(v) {
     }
   }
   if (!is.null(severity) && isTRUE(v$sevCapBinary)) notes <- c(notes, "the severity cap of the file is not applied")
+  # the comparison draws the Normal untruncated, with some negative claims
+  if (!is.null(severity) && isTRUE(v$sevTruncateAtZero) && identical(v$sevDistr, "Normal")) {
+    notes <- c(notes, "the truncation at zero of the file is not applied")
+  }
   list(frequency = frequency, severity = severity, slices = slices, notes = notes)
 }
 
@@ -271,6 +275,7 @@ xlp_settings_inputs <- c(
   profile_sep = "radio", profile_dec = "radio", band_col = "column", size_col = "column", premium_col = "column",
   loss_ratio_col = "column", loss_ratio = "numeric", curve = "select", curve_c = "numeric", curve_b = "numeric",
   curve_g = "numeric", severity = "select", severity_p1 = "numeric", severity_p2 = "numeric",
+  severity_tail = "switch", severity_tail_threshold = "numeric", severity_tail_alpha = "numeric",
   experience_method = "radio", experience_weight = "slider", full_credibility = "numeric",
   prog_frequency = "select", prog_severity = "select", prog_f1 = "numeric", prog_f2 = "numeric", prog_f3 = "numeric",
   prog_s1 = "numeric", prog_s2 = "numeric", prog_s3 = "numeric", prog_n = "numeric", prog_level = "select",
@@ -280,7 +285,11 @@ xlp_settings_inputs <- c(
 # The claim size distribution of a casualty exposure rating with its parameters, as the
 # report and downloads state it: "Gamma (shape = 0.6, scale = 3e+05)".
 xlp_severity_text <- function(severity) {
-  paste0(severity$label, " (", paste(names(severity$params), signif(severity$params, 4), sep = " = ", collapse = ", "), ")")
+  tails <- severity$tails
+  paste0(severity$label, " (", paste(names(severity$params), pricing_param_text(severity$params), sep = " = ", collapse = ", "), ")",
+         if (!is.null(tails) && nrow(tails)) paste0(" with a Pareto tail above ", paste0(
+           format(tails$threshold, big.mark = ",", scientific = FALSE, trim = TRUE), " (alpha ", pricing_param_text(tails$alpha), ")",
+           collapse = ", then above ")))
 }
 
 # The exposure rating's bands for a download, with the claim sizes of a casualty rating.

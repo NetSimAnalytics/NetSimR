@@ -102,7 +102,8 @@ read_settings_file <- function(file, tool) {
   if (any(repeated)) stop("'", names(fields)[repeated][1], "' is given more than once in the settings file.")
   record <- vapply(fields, function(x) as.character(x[[1]]), character(1))
   if (!identical(unname(record[["NetSimRSettings"]]), tool)) {
-    stop("This settings file is for the ", record[["NetSimRSettings"]], ", not the ", tool, ".")
+    stop("This settings file is for the ", netsimr_settings_tool_label(record[["NetSimRSettings"]]), ", not the ",
+         netsimr_settings_tool_label(tool), ".")
   }
   version <- if ("SettingsVersion" %in% names(record)) suppressWarnings(as.numeric(record[["SettingsVersion"]])) else NA_real_
   if (length(version) != 1 || is.na(version)) stop("The settings file has no valid version.")
@@ -118,7 +119,7 @@ read_settings_file <- function(file, tool) {
 
 # The values of a settings file loaded into a tool, or NULL after telling the user why the file
 # could not be loaded: it is not a settings file of the tool, or a newer NetSimR saved it.
-load_settings_values <- function(file, tool, version) {
+load_settings_values <- function(file, tool, version, name = NULL) {
   settings <- tryCatch(read_settings_file(file, tool), error = function(e) e)
   problem <- if (inherits(settings, "error")) {
     conditionMessage(settings)
@@ -126,7 +127,7 @@ load_settings_values <- function(file, tool, version) {
     "it was saved by a newer version of NetSimR."
   }
   if (!is.null(problem)) {
-    showNotification(paste("The settings could not be loaded:", problem), type = "error", duration = 10)
+    showNotification(netsimr_settings_not_loaded(problem, name), type = "error", duration = 10)
     return(NULL)
   }
   settings$values
@@ -215,3 +216,13 @@ tool_input_choices <- function(tool, ui) {
   tool_input_choices_read[[tool]]
 }
 tool_input_choices_read <- new.env(parent = emptyenv())
+
+# The one wording of every tool for a settings file it does not load: the file's name, when
+# known, and why.
+netsimr_settings_not_loaded <- function(reason, name = NULL) {
+  paste0("The settings could not be loaded", if (!is.null(name)) paste0(" from '", name, "'"), ": ", reason)
+}
+
+# A tool's name as messages show it: the names in the files stay as they are, so that older
+# files are still read.
+netsimr_settings_tool_label <- function(tool) if (identical(tool, "claims simulator")) "Claims simulator" else tool

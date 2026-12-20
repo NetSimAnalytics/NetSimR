@@ -197,7 +197,7 @@ test_that("corrupted files, .rds files and other tools' files are refused with a
   writeLines(sub("^lamda: .*$", "lamda: system('echo hacked')", lines), path("corrupted.txt"))
   expect_identical(sim_settings_read(path("corrupted.txt")), "The setting 'lamda' has a value that cannot be read.")
   expect_match(load_file(path("corrupted.txt"), "corrupted.txt"),
-               "^error 'corrupted.txt': The setting 'lamda' has a value that cannot be read\\. Please choose a \\.txt file")
+               "^error The settings could not be loaded from 'corrupted.txt': The setting 'lamda' has a value that cannot be read\\. Choose a \\.txt file")
   #a truncated file lacks its header
   writeLines(lines[-(1:2)], path("truncated.txt"))
   expect_match(load_file(path("truncated.txt"), "truncated.txt"), "This is not a NetSimR settings file.", fixed = TRUE)
@@ -209,12 +209,12 @@ test_that("corrupted files, .rds files and other tools' files are refused with a
                inputs = sim_settings_examples[["Motor: excess of loss layer"]]), path("old.rds"))
   expect_identical(sim_settings_read(path("old.rds")), "This is not a NetSimR settings file.")
   expect_match(load_file(path("old.rds"), "netsimr_simulator_settings.rds"),
-               "'netsimr_simulator_settings.rds': This is not a NetSimR settings file.", fixed = TRUE)
+               "from 'netsimr_simulator_settings.rds': This is not a NetSimR settings file.", fixed = TRUE)
 
   #the settings of another tool
   write_settings_file(list(response_variable = "claims"), path("glm.txt"), tool = "GLM fitting tool", version = 1)
   expect_match(load_file(path("glm.txt"), "glm.txt"),
-               "This settings file is for the GLM fitting tool, not the claims simulator.", fixed = TRUE)
+               "This settings file is for the GLM fitting tool, not the Claims simulator.", fixed = TRUE)
 
   #values the app does not offer, and newer or older settings versions
   motor <- sim_settings_examples[["Motor: excess of loss layer"]]
@@ -257,14 +257,14 @@ test_that("a repeated line or a vector in a hand-edited file is refused instead 
   #a duplicated line used to load c(5, 6) into the lambda field
   writeLines(c(lines, "lamda: 6"), file)
   expect_identical(sim_settings_read(file), "'lamda' is given more than once in the settings file.")
-  expect_match(load_file(), "^error 'edited.txt': 'lamda' is given more than once in the settings file\\. Please choose")
+  expect_match(load_file(), "^error The settings could not be loaded from 'edited.txt': 'lamda' is given more than once in the settings file\\. Choose")
   #a vector in a field that holds one value is refused rather than reaching the field
   writeLines(sub("^lamda: .*$", "lamda: c(5, 6)", lines), file)
   settings <- sim_settings_read(file)
   expect_length(settings$inputs$lamda, 2)
   expect_identical(sim_settings_validate(settings$inputs, settings$version),
                    "The settings file holds inputs with more than one value: 'lamda'.")
-  expect_match(load_file(), "^error 'edited.txt': The settings file holds inputs with more than one value: 'lamda'\\.$")
+  expect_match(load_file(), "^error The settings could not be loaded from 'edited.txt': The settings file holds inputs with more than one value: 'lamda'\\.$")
   #a value built to be huge (each range is capped, and so is what they are joined into) is refused
   #when the file is read, before the values are built
   writeLines(sub("^lamda: .*$", "lamda: c(1:1000000, 1:1000000)", lines), file)

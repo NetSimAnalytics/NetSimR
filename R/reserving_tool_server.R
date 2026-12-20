@@ -459,8 +459,7 @@ rsv_server_ultimates <- function(input, output, session, tool) {
                                             if (or_default(input$decay, 1) < 1) " over all origins (each origin has its own)", "."),
       if (!all(is.finite(r$premium))) "Bornhuetter-Ferguson and Benktander need the origin's premium, and Cape Cod every origin's.",
       if (!is.null(attr(r, "cape_cod_note"))) attr(r, "cape_cod_note"),
-      if (length(missing) > 0) paste0("No ultimate for ", paste(missing, collapse = ", "),
-                                      ": its method needs a premium and an a priori loss ratio.")
+      if (length(missing) > 0) rsv_missing_ultimate_note(r)
     )
     netsimr_table(c("Origin", "Latest", "Developed", "Chain ladder", "BF", "Benktander", "Cape Cod",
                 "Selected", "Ultimate", "IBNR", "Loss ratio"), rows, total,
@@ -612,7 +611,8 @@ rsv_server_more_methods <- function(input, output, session, tool) {
               c(paste0(k$method, ": omega ", netsimr_fmt(p[["omega"]], 4), ", theta ", netsimr_fmt(p[["theta"]], 4),
                        if ("loss_ratio" %in% names(p)) paste0(", loss ratio ", netsimr_percent(p[["loss_ratio"]])),
                        ", scale sigma^2 ", netsimr_fmt(p[["sigma2"]], 4), "."),
-                "The standard error has a process part (over-dispersed Poisson) and a parameter part (the curve and the ultimates)."))
+                "The standard error has a process part (over-dispersed Poisson) and a parameter part (the curve and the ultimates).",
+                k$notes))
   })
 
   output$clark_plot <- netsimr_chart(function(dark) {
@@ -791,9 +791,15 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
   # the spot rates typed, as shares
   yield_curve <- reactive({
     text <- or_default(input$yield_curve, "0")
-    rates <- suppressWarnings(as.numeric(trimws(strsplit(gsub(";", ",", text), ",")[[1]])))
-    rates <- rates[!is.na(rates) | FALSE]
-    validate(need(length(rates) > 0 && all(is.finite(rates)) && all(rates > -100),
+    # every entry is a rate, in its place: one that is not a number (or is left empty between
+    # commas) would move the later rates to the wrong terms, so it is refused; a % sign is fine
+    parts <- trimws(strsplit(gsub(";", ",", text), ",")[[1]])
+    while (length(parts) > 0 && !nzchar(parts[length(parts)])) parts <- parts[-length(parts)]
+    rates <- suppressWarnings(as.numeric(sub("\\s*%$", "", parts)))
+    bad <- parts[is.na(rates)]
+    validate(need(length(bad) == 0, paste0("Spot rate ", which(is.na(rates))[1], " (", if (length(bad) && nzchar(bad[1])) dQuote(bad[1], FALSE) else "empty",
+                                           ") is not a number: enter the spot rates in %, separated by commas, such as 3.0, 3.2, 3.4.")),
+             need(length(rates) > 0 && all(is.finite(rates)) && all(rates > -100),
                   "Enter the spot rates in %, separated by commas, such as 3.0, 3.2, 3.4."))
     rates / 100
   })
@@ -1112,7 +1118,17 @@ rsv_server_report <- function(input, output, session, tool) {
         Bootstrap = if (!is.null(boot)) boot$by_origin,
         `Discounted reserves` = quiet(discounted()$by_origin),
         `Cash flows` = quiet(discounted()$cash_flows),
-        `Paid and incurred` = quiet(munich()$by_origin)
+        `Paid and incurred` = quiet(munich()$by_origin),
+        `Risk adjustment` = quiet({
+          r <- ra()
+          if (identical(r$method, "Percentile")) {
+            data.frame(method = "Percentile of the bootstrap's total reserves", confidence_level = r$confidence_level,
+                       risk_adjustment = r$risk_adjustment, discounting_scale = r$scale, check.names = FALSE)
+          } else {
+            data.frame(r$run_off, method = "Cost of capital", capital_now = r$capital, coc_rate = r$coc_rate,
+                       risk_adjustment = r$risk_adjustment, confidence_level = r$confidence_level, check.names = FALSE)
+          }
+        })
       ), file)
     }
   )
@@ -1172,7 +1188,7 @@ rsv_server_settings <- function(input, output, session, tool) {
   )
 
   observeEvent(input$load_settings, {
-    v <- load_settings_values(input$load_settings$datapath, rsv_settings_tool, rsv_settings_version)
+    v <- load_settings_values(input$load_settings$datapath, rsv_settings_tool, rsv_settings_version, input$load_settings$name)
     if (is.null(v)) return()
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("reserving", reserving_tool_UI)

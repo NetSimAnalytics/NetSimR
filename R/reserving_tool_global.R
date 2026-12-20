@@ -528,3 +528,25 @@ rsv_exclusion_matrix <- function(labels, ratios) {
   }
   excluded
 }
+
+# Why origins have no ultimate (rsv_method_results()), by what each one's method needs: Cape
+# Cod every origin's premium, Bornhuetter-Ferguson and Benktander the origin's premium and an
+# a priori loss ratio.
+rsv_missing_ultimate_note <- function(r) {
+  missing <- !is.finite(r$ultimate)
+  premium <- is.finite(r$premium) & r$premium > 0
+  prior <- is.finite(r$prior_loss_ratio)
+  no_premium <- r$origin[!premium]
+  cape_cod <- missing & r$method == "Cape Cod"
+  others <- missing & !cape_cod
+  list_of <- function(x) paste(x, collapse = ", ")
+  c(
+    if (any(cape_cod)) paste0("No ultimate for ", list_of(r$origin[cape_cod]), ": Cape Cod needs every origin's premium, and ",
+                              list_of(no_premium), if (length(no_premium) == 1) " has none." else " have none."),
+    if (any(others & !premium)) paste0("No ultimate for ", list_of(r$origin[others & !premium]),
+                                       ": its method needs the origin's premium."),
+    if (any(others & premium & !prior)) paste0("No ultimate for ", list_of(r$origin[others & premium & !prior]),
+                                               ": its method needs an a priori loss ratio."),
+    if (any(others & premium & prior)) paste0("No ultimate for ", list_of(r$origin[others & premium & prior]), ".")
+  )
+}

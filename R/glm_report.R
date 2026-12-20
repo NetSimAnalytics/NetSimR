@@ -85,9 +85,10 @@ write_glm_report <- function(file, r, generated = Sys.time()) {
   co <- summary(model)$coefficients
   coefficients <- frame(Term = rownames(co), Estimate = netsimr_fmt(co[, 1], 5), `Std. error` = netsimr_fmt(co[, 2], 4),
                         `p-value` = formatC(co[, 4], format = "g", digits = 3))
-  if (identical(spec$link, "log")) coefficients$Relativity <- netsimr_fmt(exp(co[, 1]), 4)
+  # the intercept's exp() is the base rate, not a relativity: a dash, as in the app
+  if (identical(spec$link, "log")) coefficients$Relativity <- ifelse(rownames(co) == "(Intercept)", netsimr_dash, netsimr_fmt(exp(co[, 1]), 4))
   coefficient_section <- list(id = "coefficients", title = "Coefficients", content = netsimr_report_table(
-    coefficients, note = if (identical(spec$link, "log")) "Relativity: exp(estimate)."))
+    coefficients, note = if (identical(spec$link, "log")) "Relativity: exp(estimate); the intercept's is the base rate, so it has none."))
 
   rates_section <- if (ok(r$rates) && length(r$rates$factors) > 0) {
     rates <- r$rates

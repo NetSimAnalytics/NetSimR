@@ -133,3 +133,32 @@ test_that("the rank chart orders tied losses the same way each time and leaves t
   expect_length(unique(u[1:40]), 40)
   expect_equal(sort(u[1:40]), ((1:40) - 0.5) / 100)
 })
+
+test_that("the capital is named for what it is, thin tails are noted, and the downloads hold the standard formula", {
+  skip_server_on_cran()
+  testServer(portfolio_tool_Server, {
+    session$setInputs(line_source = "model", n_lines = 3, copula = "t", copula_df = 4, corr_mode = "all", corr_all = 0.5,
+                      n_sims = 1000, level = "0.999", seed = 1)
+    # Kendall's tau is exact for the t copula; Spearman's rho formula is the Gaussian copula's only
+    expect_match(output$dependence_stats$html, "Kendall's tau 0.333", fixed = TRUE)
+    expect_no_match(output$dependence_stats$html, "Spearman")
+    session$setInputs(run = 1)
+    expect_match(output$capital_table$html, "Allocated TVaR")
+    expect_match(output$capital_stats$html, "only 1 simulated year beyond the VaR")
+    summary <- utils::read.csv(output$download_summary)
+    expect_identical(unique(summary$copula), "t")
+    expect_equal(unique(summary$df), 4)
+    expect_equal(unique(summary$seed), 1)
+    html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "TVaR allocated by line")
+    expect_match(html, "Standard formula")
+    expect_match(html, "sum of the lines' VaR on their own less the VaR of their total", fixed = TRUE)
+    sf <- utils::read.csv(output$download_sf)
+    expect_true(all(c("geographical_diversification", "np_adjustment") %in% names(sf)))
+    expect_identical(utils::tail(sf$name, 1), "Total")
+    skip_if_not_installed("writexl")
+    skip_if_not_installed("readxl")
+    sheets <- readxl::excel_sheets(output$download_excel)
+    expect_true(all(c("Standard formula", "Standard formula total") %in% sheets))
+  })
+})

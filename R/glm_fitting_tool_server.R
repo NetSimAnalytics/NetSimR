@@ -127,6 +127,7 @@ glm_server_data <- function(input, output, session, tool) {
       }
       df_input
     }, error = function(e) {
+      if (inherits(e, "netsimr_excel_error")) return(import_error(conditionMessage(e)))
       import_error(paste0(
         "Check the settings and try again. The error was: ", conditionMessage(e)
       ))
@@ -305,8 +306,9 @@ glm_server_model <- function(input, output, session, tool) {
     result <- tryCatch(
       glm_fit_model(spec, import$data),
       error = function(e) {
-        showNotification(paste("Model fitting failed:", conditionMessage(e)), type = "error", duration = 10)
-        list(model = NULL, spec = spec, error = conditionMessage(e))
+        message <- glm_fit_error_hint(conditionMessage(e), spec)
+        showNotification(paste("Model fitting failed:", message), type = "error", duration = 10)
+        list(model = NULL, spec = spec, error = message)
       }
     )
     # the import the model was fitted to, so that the Model tab can say when the data has changed since
@@ -955,6 +957,11 @@ glm_server_validation <- function(input, output, session, tool) {
     same_rows <- identical(stored$import$id, result$import$id) &&
       identical(or_default(stored$spec$holdout, "0"), result$spec$holdout) && identical(or_default(stored$spec$seed, 1L), result$spec$seed)
     validate(need(same_rows, paste0("Model ", choice, " was fitted to other data or other rows held out, so the two cannot be compared row by row.")))
+    # predictions of another response (or on another exposure) are on another scale
+    same_response <- identical(stored$spec$response, result$spec$response) && identical(stored$spec$offset, result$spec$offset) &&
+      identical(isTRUE(stored$spec$offset_log), isTRUE(result$spec$offset_log))
+    validate(need(same_response, paste0("Model ", choice, " is of another response or offset (", stored$spec$response, "), so its ",
+                                        "predictions are not on the same scale as this model's: compare models of the same response.")))
     other <- tryCatch(glm_fit_model(stored$spec, isolate(imported()$data)), error = function(e) NULL)
     validate(need(!is.null(other), paste0("Model ", choice, " could not be fitted again.")))
     other_predicted <- model_predictions(other)
@@ -1007,6 +1014,7 @@ glm_server_rates <- function(input, output, session, tool) {
   validation_words <- tool$validation_words
   validation_measures <- tool$validation_measures
   validation_rows <- tool$validation_rows
+  validation_bands <- tool$validation_bands
   validation_y_title <- tool$validation_y_title
 
   # the rating table of the shown model (see glm_rate_table()), from the rows it was fitted to
@@ -1187,7 +1195,7 @@ glm_server_rates <- function(input, output, session, tool) {
       test <- if (any(v$test)) validation_measures(v, v$test)
       rows <- if (any(v$test)) v$test else !v$test
       lift <- glm_lift_table(v$actual[rows], v$predicted[rows], v$predicted[rows] / v$exposure[rows], v$exposure[rows],
-                             v$weight[rows], bands = 10L)
+                             v$weight[rows], bands = validation_bands())
       write_glm_report(file, list(
         source = result$import$source, rows = nrow(result$data), spec = result$spec, model = model,
         rates = tryCatch(rate_table(), error = function(e) e), training = training, test = test, lift = lift,
@@ -1355,19 +1363,26 @@ glm_server_settings <- function(input, output, session, tool) {
     req(file_info$datapath)
     settings <- tryCatch(read_settings_file(file_info$datapath, glm_settings_tool), error = function(e) e)
     if (inherits(settings, "error")) {
-      showNotification(paste0("'", file_info$name, "' was not loaded. ", conditionMessage(settings)), type = "error", duration = 8)
+      showNotification(netsimr_settings_not_loaded(conditionMessage(settings), file_info$name), type = "error", duration = 8)
+      return(invisible(NULL))
+    }
+    # as in the other tools: a newer version's file may mean its settings differently
+    if (settings$version > glm_settings_version) {
+      showNotification(netsimr_settings_not_loaded("it was saved by a newer version of NetSimR.", file_info$name),
+                       type = "error", duration = 10)
       return(invisible(NULL))
     }
     values <- glm_settings_values(settings$values)
     if (is.null(values)) {
-      showNotification(paste0("'", file_info$name, "' has no settings this version of the GLM fitting tool can use."), type = "error", duration = 8)
+      showNotification(netsimr_settings_not_loaded("it has no settings this version of the GLM fitting tool can use.", file_info$name),
+                       type = "error", duration = 8)
       return(invisible(NULL))
     }
     # a formula that calls anything but the formula functions would run its author's code at the
     # next click of Fit model, so the file is refused here
     problem <- if (!is.null(values$formula)) glm_formula_problem(values$formula)
     if (!is.null(problem)) {
-      showNotification(paste0("'", file_info$name, "' was not loaded. ", toupper(substr(problem, 1, 1)), substring(problem, 2)),
+      showNotification(netsimr_settings_not_loaded(paste0(problem, if (!grepl("[.]$", problem)) "."), file_info$name),
                        type = "error", duration = 10)
       return(invisible(NULL))
     }

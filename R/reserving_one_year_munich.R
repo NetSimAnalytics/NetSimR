@@ -14,8 +14,9 @@
 #'   \eqn{\hat C_{iJ}^2 \hat\sigma_j^2 / (\hat f_j^2 C_{ij})}, plus the error of the
 #'   factors, which counts each later factor's error by the share \eqn{\alpha} of its
 #'   estimate that the year's claims change; the total adds the correlation of the
-#'   origins. The results match the ChainLadder package's \code{CDR()}, and for the
-#'   Taylor and Ashe triangle Merz and Wuthrich's paper.
+#'   origins. The results match the ChainLadder package's \code{CDR()} (for the
+#'   Taylor and Ashe triangle a total one-year standard error of 1,778,968), and the
+#'   example of Merz and Wuthrich's paper, a 9-year triangle of its own.
 #' @inheritParams chain_ladder
 #' @return An object of class \code{netsimr_reserve}: a list with \code{by_origin}, a
 #'   data frame with each origin's latest claims, ultimate, IBNR, the standard error
@@ -46,7 +47,8 @@ merz_wuthrich <- function(triangle, sigma = c("log-linear", "Mack")) {
   parameter <- numeric(m)
   for (i in which(latest < n)) {
     j <- latest[i]
-    process[i] <- ultimate[i]^2 * ratio[j] / full[i, j]
+    # (an origin with no claims yet has an ultimate of 0 and no error, rather than 0 / 0)
+    process[i] <- if (full[i, j] == 0) 0 else ultimate[i]^2 * ratio[j] / full[i, j]
     later <- if (j < n - 1) (j + 1):(n - 1) else integer(0)
     parameter[i] <- ratio[j] / estimate_sum[j] + sum(share[later] * ratio[later] / estimate_sum[later])
   }
@@ -134,7 +136,13 @@ munich_chain_ladder <- function(paid, incurred, sigma = c("log-linear", "Mack"))
     }
     known <- which(is.finite(rho) & rho > 0)
     if (anyNA(rho)) {
-      if (length(known) < 2) stop("Too few origins to estimate the Munich chain ladder.", call. = FALSE)
+      if (length(known) < 2) {
+        # every ratio of a period the same (as when the paid and incurred triangles are equal)
+        # leaves no spread to estimate the sigmas from
+        stop(if (sum(is.finite(rho)) >= 2) paste("The paid to incurred ratios do not vary between origins (are the paid and incurred",
+                                                 "triangles the same?), so the Munich chain ladder cannot estimate their spread.") else
+               "Too few origins to estimate the Munich chain ladder.", call. = FALSE)
+      }
       fit <- stats::lm.fit(cbind(1, known), log(rho[known]))$coefficients
       rho[is.na(rho)] <- exp(fit[1] + fit[2] * which(is.na(rho)))
     }

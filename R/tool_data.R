@@ -5,7 +5,8 @@
 # The data files the tools read (delimited text or Excel), their numeric columns, a preview
 # of the first rows, and a guess at which column holds what.
 
-# Converts a data column to numbers. Text is trimmed; thousands separators are
+# Converts a data column to numbers. Text is trimmed; a currency symbol or code before or
+# after the number ("$1,200", "1.200 EUR") is dropped; thousands separators are
 # removed ("1,234.5", or "1.234,5" with a decimal comma) and a decimal comma
 # becomes a point. Anything else that is not a number becomes NA.
 netsimr_as_numeric <- function(x, dec = ".") {
@@ -15,6 +16,11 @@ netsimr_as_numeric <- function(x, dec = ".") {
   # stop the text functions below (an error in an observer ends the session)
   x[!validUTF8(x)] <- NA
   x <- trimws(x)
+  # (the symbols written as escapes, to keep the code ASCII: pound, euro, yen)
+  currency <- paste0("^([-+]?)\\s*(\\$|", intToUtf8(163), "|", intToUtf8(8364), "|", intToUtf8(165),
+                     "|USD|EUR|GBP|CHF|JPY)\\s*|\\s*(\\$|", intToUtf8(163), "|", intToUtf8(8364), "|", intToUtf8(165),
+                     "|USD|EUR|GBP|CHF|JPY)$")
+  x <- gsub(currency, "\\1", x, perl = TRUE)
   if (identical(dec, ",")) {
     grouped <- grepl("^[-+]?[0-9]{1,3}([.][0-9]{3})+(,[0-9]*)?$", x)
     x[grouped] <- gsub(".", "", x[grouped], fixed = TRUE)
@@ -60,8 +66,14 @@ netsimr_read_excel <- function(path, header = TRUE) {
       "an Excel file needs the readxl package: install.packages(\"readxl\"), or save the sheet as a CSV file",
       call. = FALSE)
   }
-  df <- as.data.frame(readxl::read_excel(path, sheet = 1, col_names = isTRUE(header), .name_repair = "minimal"),
-                      stringsAsFactors = FALSE)
+  # readxl's error on a damaged file names the file's path on the server, which a message
+  # must not show: the condition has a class, so that the tools give it without advice on
+  # separators, which do not apply to a workbook
+  df <- tryCatch(readxl::read_excel(path, sheet = 1, col_names = isTRUE(header), .name_repair = "minimal"),
+                 error = function(e) stop(structure(class = c("netsimr_excel_error", "error", "condition"), list(
+                   message = "This Excel file could not be opened: it may be damaged or not a real workbook. Save it again from Excel, or as a CSV file.",
+                   call = NULL))))
+  df <- as.data.frame(df, stringsAsFactors = FALSE)
   column_names <- names(df)
   blank <- is.na(column_names) | column_names == ""
   column_names[blank] <- paste0("V", which(blank))
@@ -83,6 +95,20 @@ netsimr_is_utf8 <- function(path) {
   bytes <- readBin(path, "raw", file.size(path))
   if (any(bytes == as.raw(0))) return(all(validUTF8(readLines(path, warn = FALSE))))
   validUTF8(rawToChar(bytes))
+}
+
+# A UTF-8 copy of a file of UTF-16 text with a byte order mark (FF FE or FE FF), in a temporary
+# file, or NULL for any other file.
+netsimr_utf16_copy <- function(path) {
+  bom <- readBin(path, "raw", 2L)
+  from <- if (identical(bom, as.raw(c(0xff, 0xfe)))) "UTF-16LE" else if (identical(bom, as.raw(c(0xfe, 0xff)))) "UTF-16BE"
+  if (is.null(from)) return(NULL)
+  bytes <- readBin(path, "raw", file.size(path))[-(1:2)]
+  text <- iconv(list(bytes), from = from, to = "UTF-8")
+  if (is.na(text)) stop("the file looks like UTF-16 text but could not be read: save it from Excel as 'CSV UTF-8'.", call. = FALSE)
+  copy <- tempfile(fileext = ".csv")
+  writeBin(charToRaw(text), copy)
+  copy
 }
 
 # The number of blank lines at the start of a file, read a thousand lines at a time (none when
@@ -119,6 +145,15 @@ netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec 
   if (identical(magic, as.raw(c(0x50, 0x4b, 0x03, 0x04))) || identical(magic, as.raw(c(0xd0, 0xcf, 0x11, 0xe0)))) {
     return(netsimr_read_excel(path, header))
   }
+  # UTF-16 text (Excel's "Unicode Text", tab-separated) is read as UTF-8 from a copy; its tab
+  # separator is used when the header line has tabs and not the separator chosen
+  utf16 <- netsimr_utf16_copy(path)
+  if (!is.null(utf16)) {
+    path <- utf16
+    on.exit(unlink(utf16), add = TRUE)
+    first <- readLines(path, n = 1L, warn = FALSE, encoding = "UTF-8")
+    if (length(first) && grepl("\t", first) && !grepl(sep, first, fixed = TRUE)) sep <- "\t"
+  }
   has_bom <- identical(readBin(path, "raw", 3L), as.raw(c(0xef, 0xbb, 0xbf)))
   encoding <- if (has_bom) "UTF-8-BOM" else if (netsimr_is_utf8(path)) "" else "latin1"
   # the number of fields in the widest line from `skip` lines on (NA for a line
@@ -128,12 +163,13 @@ netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec 
     max(0L, fields, na.rm = TRUE)
   }
   read <- function(skip = 0L, columns, ...) {
-    utils::read.csv(
+    # a last line without a line ending is read whole: R's warning about it is not news to the user
+    withCallingHandlers(utils::read.csv(
       path, header = FALSE, sep = sep, quote = quote, dec = dec, skip = skip,
       col.names = paste0("V", seq_len(columns)), fill = TRUE,
       check.names = FALSE, stringsAsFactors = FALSE, strip.white = TRUE,
       fileEncoding = encoding, ...
-    )
+    ), warning = function(w) if (grepl("incomplete final line", conditionMessage(w))) invokeRestart("muffleWarning"))
   }
   # whether lines hold anything (bytes, not characters: the file need not be UTF-8)
   not_blank <- function(lines) grepl("[^[:space:]]", lines, useBytes = TRUE)

@@ -132,6 +132,10 @@ sim_tab_describe_settings <- function(s) {
       is_number(s$reinsuranceStructureReinstatementLimit)) {
     eel <- paste0(eel, " (", fmt(s$reinsuranceStructureReinstatementLimit), " reinst.)")
   }
+  if (!identical(s$reinsuranceStructureEEL, "No Reinsurance Structure") && is_number(s$reinsurance_structure_eel_premium) &&
+      s$reinsurance_structure_eel_premium > 0) {
+    eel <- paste0(eel, ", premium ", fmt(s$reinsurance_structure_eel_premium))
+  }
   al <- structure_text(s$reinsuranceStructureAL, s$reinsurance_structure_al_deductible_amount,
                        s$reinsurance_structure_al_limit_amount)
 
@@ -139,8 +143,19 @@ sim_tab_describe_settings <- function(s) {
   severity <- distr_text(sev_dist_options, s$sevDistr, s$sev_params)
   if (isTRUE(s$sevTruncateAtZero) && identical(s$sevDistr, "Normal")) severity <- paste(severity, "truncated at zero")
 
+  #each slice's threshold and alpha, so that runs of a tail sensitivity can be told apart
   slices <- if (isTRUE(s$paretoSlice) && is_number(s$pareto_slice_times)) {
-    paste(fmt(s$pareto_slice_times), if (s$pareto_slice_times == 1) "Pareto slice" else "Pareto slices")
+    k <- as.integer(s$pareto_slice_times)
+    alphas <- unlist(s$slice_pareto_alphas)
+    thresholds <- unlist(s$slice_pareto_x_ms)
+    each <- vapply(seq_len(k), function(j) {
+      if (j <= length(thresholds) && j <= length(alphas) && is_number(thresholds[j]) && is_number(alphas[j])) {
+        paste0(fmt(thresholds[j]), " ", intToUtf8(945), " ", fmt_param(alphas[j]))
+      } else {
+        "?"
+      }
+    }, character(1))
+    paste0(if (k == 1) "Pareto slice " else "Pareto slices ", paste(each, collapse = "; "))
   }
   cap <- if (isTRUE(s$sevCapBinary)) paste("cap", fmt(s$sev_cap_amount))
   seed <- if (isTRUE(s$seedSetBinary) && is_number(s$seedValue)) paste("seed", fmt(s$seedValue))

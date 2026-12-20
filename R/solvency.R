@@ -170,7 +170,8 @@ print.netsimr_discounted <- function(x, ...) {
 #' @param method \code{"percentile"} or \code{"cost of capital"}.
 #' @param boot The \code{\link{bootstrap_chain_ladder}} of the reserves: needed for the
 #'   percentile method, and for the confidence level of the cost of capital method.
-#' @param level The confidence level of the percentile method, such as 0.75.
+#' @param level The confidence level of the percentile method, such as 0.75: at least the
+#'   confidence level of the mean reserve, where the risk adjustment is 0.
 #' @param discounted The \code{\link{discount_reserves}} of the reserves: its payments
 #'   give the run-off of the cost of capital method, its yield curve the discounting,
 #'   and its ratio of discounted to undiscounted reserve scales the percentile method.
@@ -197,7 +198,7 @@ print.netsimr_discounted <- function(x, ...) {
 risk_adjustment <- function(method = c("percentile", "cost of capital"), boot = NULL, level = 0.75, discounted = NULL,
                             capital = NULL, coc_rate = 0.06) {
   method <- match.arg(method)
-  if (!is.null(boot) && !inherits(boot, "netsimr_bootstrap") && is.null(boot$total_reserves)) {
+  if (!is.null(boot) && !inherits(boot, "netsimr_bootstrap") && (!is.list(boot) || is.null(boot$total_reserves))) {
     stop("boot must be a bootstrap_chain_ladder() result.", call. = FALSE)
   }
   if (!is.null(discounted) && !inherits(discounted, "netsimr_discounted")) {
@@ -213,6 +214,13 @@ risk_adjustment <- function(method = c("percentile", "cost of capital"), boot = 
     }
     totals <- boot$total_reserves
     ra <- (stats::quantile(totals, level, names = FALSE) - mean(totals)) * scale
+    # a risk adjustment is not negative: below the confidence level of the mean the quantile
+    # is under the mean
+    if (ra < 0) {
+      at_mean <- mean(totals <= mean(totals))
+      stop("level ", format(100 * level), "% is below the confidence level of the mean reserve (", format(round(100 * at_mean, 1)),
+           "%), so the risk adjustment would be negative: use a higher level.", call. = FALSE)
+    }
     return(list(method = "Percentile", risk_adjustment = ra, confidence_level = level, scale = scale))
   }
   if (is.null(discounted)) stop("The cost of capital method needs the discounted reserves (discounted).", call. = FALSE)
@@ -317,8 +325,9 @@ sii_nonlife_correlation <- matrix(c(
 #'   standard ones, named by segment number (such as \code{c("4" = 0.06)}), or
 #'   \code{NULL}.
 #' @return A list with \code{by_segment}, a data frame with each segment's volumes, its
-#'   standard deviations, its volume measure and its capital on its own (\eqn{3
-#'   \sigma_s V_s}); \code{total}, the volume measure, the standard deviation, the
+#'   standard deviations, its volume measure, its capital on its own (\eqn{3
+#'   \sigma_s V_s}), its geographical diversification and whether the premium standard
+#'   deviation has the non-proportional adjustment; \code{total}, the volume measure, the standard deviation, the
 #'   capital requirement, the sum of the segments' capital and the diversification
 #'   between them; and \code{reserve_risk} and \code{premium_risk}, the capital of each
 #'   risk alone (the same formula with the other volume set to zero).
@@ -393,7 +402,8 @@ sii_premium_reserve_risk <- function(volumes, np_adjustment = NULL, premium_sd =
   }
   both <- compute(vp, vr)
   by_segment <- data.frame(segment = seg, name = standard$name, premium = vp, reserve = vr, premium_sd = sp, reserve_sd = sr,
-                           sd = both$sd, volume = both$v, capital = 3 * both$sd * both$v, stringsAsFactors = FALSE,
+                           sd = both$sd, volume = both$v, capital = 3 * both$sd * both$v,
+                           geographical_diversification = div, np_adjustment = seg %in% np_adjustment, stringsAsFactors = FALSE,
                            row.names = NULL)
   standalone <- sum(by_segment$capital)
   list(

@@ -100,7 +100,7 @@ test_that("distribution fitting tool explains unusable columns instead of failin
     session$setInputs(counts_var = "frac", counts_weighted_var = FALSE, execute_freq_analysis = 1)
     expect_error(counts_data(), "whole numbers")
     session$setInputs(counts_var = "txt", execute_freq_analysis = 2)
-    expect_error(counts_data(), "at least two")
+    expect_error(counts_data(), "The column txt has no numbers")
     session$setInputs(severity_var = "same", execute_sev_analysis = 1)
     expect_error(severity_data(), "are the same")
     #claims below 1: the gamma fit still fits
@@ -427,7 +427,7 @@ test_that("GLM fitting tool refuses files that are not its settings, with a noti
     list(path = rds, name = "settings.rds", message = "not a NetSimR settings file"),
     list(path = old_rds, name = "glm_tool_settings.rds", message = "not a NetSimR settings file"),
     list(path = junk, name = "notes.txt", message = "not a NetSimR settings file"),
-    list(path = simulator, name = "simulator.txt", message = "for the claims simulator, not the GLM fitting tool"),
+    list(path = simulator, name = "simulator.txt", message = "for the Claims simulator, not the GLM fitting tool"),
     list(path = code, name = "code.txt", message = "'formula' has a value that cannot be read"),
     list(path = invalid, name = "invalid.txt", message = "has no settings this version of the GLM fitting tool can use")
   )

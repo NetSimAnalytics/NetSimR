@@ -341,6 +341,15 @@ sev_dist_options <- c(
       totals <- numeric(length(counts))
       totals[in_range] <- stats::rnorm(sum(in_range), mean = totals_mean[in_range], sd = totals_sd[in_range])
       overflow <- which(!in_range & counts > 0)
+      #too many claims to draw one by one (a count near the largest double is beyond rnorm()'s
+      #n): their total is infinite, of the sign of the mean, or of the spread when only the sd
+      #overflows
+      many <- overflow[counts[overflow] > 1e7]
+      if (length(many) > 0) {
+        sign_of <- ifelse(is.finite(totals_mean[many]), sample(c(-1, 1), length(many), replace = TRUE), sign(totals_mean[many]))
+        totals[many] <- sign_of * Inf
+        overflow <- setdiff(overflow, many)
+      }
       if (length(overflow) > 0) {
         claims <- stats::rnorm(sum(counts[overflow]), mean = p[1], sd = p[2])
         totals[overflow] <- rowsum(claims, rep.int(seq_along(overflow), counts[overflow]), reorder = FALSE)[, 1]

@@ -5,9 +5,25 @@
 \alias{qsliced_lnorm_pareto}
 \title{The inverse cumulative distribution function of a Sliced LogNormal Pareto severity distribution}
 \usage{
-qSlicedLNormPareto(q, mu, sigma, SlicePoint, shape)
+qSlicedLNormPareto(
+  q,
+  mu,
+  sigma,
+  SlicePoint,
+  shape,
+  lower.tail = TRUE,
+  log.p = FALSE
+)
 
-qsliced_lnorm_pareto(q, mu, sigma, SlicePoint, shape)
+qsliced_lnorm_pareto(
+  q,
+  mu,
+  sigma,
+  SlicePoint,
+  shape,
+  lower.tail = TRUE,
+  log.p = FALSE
+)
 }
 \arguments{
 \item{q}{A real number between 0 and 1 -  the probability where the inverse cumulative distribution function will be evaluated. Values outside [0, 1] give \code{NaN} with a warning, as in \code{qlnorm()}.}
@@ -19,6 +35,10 @@ qsliced_lnorm_pareto(q, mu, sigma, SlicePoint, shape)
 \item{SlicePoint}{A positive real number - the slice point and the scale parameter of the tail Claim Severity's Pareto distribution. An infinite slice point gives the LogNormal distribution.}
 
 \item{shape}{A positive real number - the shape parameter of the tail Claim Severity's Pareto distribution.}
+
+\item{lower.tail}{TRUE (the default) if \code{q} is the probability that a claim is at most the amount; FALSE if it is the probability that it is larger.}
+
+\item{log.p}{TRUE if \code{q} is given as the logarithm of the probability.}
 }
 \value{
 The value of the inverse cumulative distribution function at \code{q} with an attritional claim LogNormal distribution with parameters \code{mu} and \code{sigma} and a large claim Pareto distribution with parameters \code{SlicePoint} and \code{shape}. A non-numeric argument or a non-positive \code{sigma}, \code{SlicePoint} or \code{shape} is an error; \code{NA} values give \code{NA}.
@@ -41,6 +61,8 @@ Other sliced distribution functions:
 \code{\link[=dSlicedLNormPareto]{dSlicedLNormPareto()}},
 \code{\link[=pSlicedGammaPareto]{pSlicedGammaPareto()}},
 \code{\link[=pSlicedLNormPareto]{pSlicedLNormPareto()}},
-\code{\link[=qSlicedGammaPareto]{qSlicedGammaPareto()}}
+\code{\link[=qSlicedGammaPareto]{qSlicedGammaPareto()}},
+\code{\link[=rSlicedGammaPareto]{rSlicedGammaPareto()}},
+\code{\link[=rSlicedLNormPareto]{rSlicedLNormPareto()}}
 }
 \concept{sliced distribution functions}

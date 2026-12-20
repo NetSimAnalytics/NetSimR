@@ -19,7 +19,9 @@ casualty_exposure_rating(
   limit,
   severity,
   severity_params,
-  loss_ratio = NULL
+  loss_ratio = NULL,
+  pareto_thresholds = NULL,
+  pareto_alphas = NULL
 )
 }
 \arguments{
@@ -45,6 +47,13 @@ band. NULL (the default) takes the profile's \code{loss_ratio} column.}
 scale), "Exponential" (rate) or "Pareto" (alpha, x_m).}
 
 \item{severity_params}{Its parameters, in that order or named.}
+
+\item{pareto_thresholds, pareto_alphas}{Pareto tails for the casualty claim sizes, as the
+Pareto slices of \code{\link{simulate_claims}} and the sliced fits of the
+distribution fitting tool: above each increasing threshold the claim sizes follow a
+Pareto with that alpha, keeping the probability of exceeding the threshold. NULL (the
+default) for none. One threshold with \code{severity = "LogNormal"} is the sliced
+LogNormal-Pareto of \code{\link{SlicedLNormParetoCappedMean}}.}
 }
 \value{
 An object of class \code{netsimr_exposure_rating}, a list with
@@ -74,6 +83,11 @@ rating$bands[, c("band", "sum_insured", "layer_share", "layer_loss")]
 
 casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6,
                          severity = "LogNormal", severity_params = c(10, 2), loss_ratio = 0.65)
+
+# with a Pareto tail above 500,000
+casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6,
+                         severity = "LogNormal", severity_params = c(10, 2), loss_ratio = 0.65,
+                         pareto_thresholds = 5e5, pareto_alphas = 1.5)
 }
 \seealso{
 \code{\link{burning_cost}} and \code{\link{pareto_rating}}, the experience

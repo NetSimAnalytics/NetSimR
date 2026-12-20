@@ -121,7 +121,7 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
     for (s in shares) boot_df[[paste0(sub("^p", "", s), "%")]] <- amount(c(o[[s]], boot$total[[s]]))
     tagList(
       netsimr_report_table(boot_df, title = "Bootstrap",
-                           note = paste0(boot$method, ", ", format(length(boot$total_reserves), big.mark = ",", scientific = FALSE), " simulations, ",
+                           note = paste0(boot$method, ", ",
                                          if (isTRUE(boot$tail != 1)) paste("tail factor", netsimr_fmt(boot$tail, 4)) else "no tail", ".")),
       netsimr_report_chart(function(dark) rsv_bootstrap_chart(boot$total_reserves, boot$total[["ibnr"]],
                                                               c(`75th percentile` = boot$total[["p75"]],
@@ -155,7 +155,7 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
     }
     if (ok(r$clark) || ok(r$inflation)) {
       rows <- list(c("Chain ladder", amount(cl$total[["ibnr"]]), amount(cl$total[["se"]])))
-      if (ok(r$clark)) rows[[length(rows) + 1]] <- c(paste("Clark", r$clark$method), amount(r$clark$total[["ibnr"]]),
+      if (ok(r$clark)) rows[[length(rows) + 1]] <- c(r$clark$method, amount(r$clark$total[["ibnr"]]),
                                                      amount(r$clark$total[["se"]]))
       if (ok(r$inflation)) rows[[length(rows) + 1]] <- c("Chain ladder with claims inflation", amount(r$inflation$total[["ibnr"]]),
                                                          netsimr_dash)
@@ -207,7 +207,7 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
                             "The chain ladder's IBNR (not every origin has a selected ultimate), "
                           } else "The selected IBNR, ", "paid as the chain ladder pays it. Spot rates ", paste(formatC(100 * d$yield_curve, format = "f", digits = 2), collapse = ", "),
                           "% for 1, 2, 3, ... years; payments ", c("0" = "at the start", "0.5" = "mid-period", "1" = "at the end")[[
-                            as.character(d$timing)]], " of each period of ", format(d$period), " years.")),
+                            as.character(d$timing)]], " of each period", if (isTRUE(d$period == 1)) " of a year." else paste0(" of ", format(d$period), " years."))),
           netsimr_report_chart(function(dark) {
             cf <- d$cash_flows
             netsimr_category_chart(as.character(cf$period),

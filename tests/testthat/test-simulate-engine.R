@@ -91,7 +91,14 @@ test_that("the warnings of parallel chunks are raised in the caller", {
     i
   }
   environment(warn) <- globalenv()
-  expect_warning(result <- run_chunks_on_workers(use_shared_workers(), warn, as.list(1:3)), "chunk 1 warns")
+  #each chunk's warning reaches the caller
+  warnings <- character(0)
+  result <- withCallingHandlers(run_chunks_on_workers(use_shared_workers(), warn, as.list(1:3)),
+                                warning = function(w) {
+                                  warnings <<- c(warnings, conditionMessage(w))
+                                  invokeRestart("muffleWarning")
+                                })
+  expect_setequal(warnings, paste("chunk", 1:3, "warns"))
   expect_identical(result, as.list(1:3))
 })
 
