@@ -99,7 +99,7 @@ reserving_tool_UI <- function(request) {
           class = "sim-stat",
           div(class = "sim-stat-label", icon("calculator"), "Methods"),
           div(class = "sim-stat-value", paste(c("Chain ladder", "Bornhuetter-Ferguson", "Benktander", "Cape Cod",
-                                                "Munich chain ladder"), collapse = dot))
+                                                "Munich chain ladder", "Case outstanding"), collapse = dot))
         ),
         div(
           class = "sim-stat",
@@ -249,9 +249,9 @@ reserving_tool_UI <- function(request) {
           div(class = "sim-section-label", "Tail"),
           selectInput("tail_method", "Tail factor", selectize = FALSE,
                       choices = c("None" = "none", "Exponential curve" = "exponential", "Inverse power curve" = "inverse power",
-                                  "Enter a factor" = "factor")),
+                                  "Bondy curve" = "bondy", "Enter a factor" = "factor")),
           conditionalPanel(
-            condition = "input.tail_method == 'exponential' || input.tail_method == 'inverse power'",
+            condition = "input.tail_method == 'exponential' || input.tail_method == 'inverse power' || input.tail_method == 'bondy'",
             selectInput("tail_from", "Fit the curve from factor", choices = c("1" = 1), selectize = FALSE),
             numericInput("tail_periods", "Extrapolate over (periods)", value = 100, min = 1, max = 1000, step = 10),
             netsimr_help("The curve is fitted to the factors above 1 from this one on, and extrapolated over these periods.",
@@ -280,6 +280,15 @@ reserving_tool_UI <- function(request) {
                            p(class = "dft-table-note", "Each line is an origin, from the oldest (lightest) to the latest (darkest).")),
           bslib::nav_panel("Link ratios", netsimr_plot_output("link_ratio_plot")),
           bslib::nav_panel("Tail curve", netsimr_plot_output("tail_plot"), uiOutput("tail_comparison")),
+          bslib::nav_panel("Tests", uiOutput("mack_tests_table")),
+          bslib::nav_panel(
+            "Back-test",
+            div(class = "d-flex flex-wrap align-items-end gap-3 mb-2",
+                selectInput("backtest_diagonals", "Diagonals predicted", choices = 1:5, selected = 3, width = "180px",
+                            selectize = FALSE),
+                actionButton("backtest_apply", "Use the top choice", icon = icon("check"), class = "btn-outline-rsv mb-3")),
+            uiOutput("backtest_table")
+          ),
           bslib::nav_panel("Projected triangle", uiOutput("projected_table"))
         )
       )
@@ -447,7 +456,10 @@ reserving_tool_UI <- function(request) {
             "the average of its development period, so the two projections meet."),
           netsimr_help("It uses the volume-weighted factors of every link ratio, without a tail, and the sigma setting",
                    "of the Development tab. It needs the incurred claims: an incurred column on the Data tab, or the",
-                   "motor or Quarg and Mack example.")
+                   "motor or Quarg and Mack example."),
+          p(class = "mb-2 mt-3",
+            "The case outstanding method below projects each origin from its case reserves alone (incurred less",
+            "paid), with the average and calendar periods of the Development tab.")
         ),
         uiOutput("munich_stats"),
         bslib::card(
@@ -456,6 +468,10 @@ reserving_tool_UI <- function(request) {
             uiOutput("munich_table"),
             uiOutput("munich_download")
           )
+        ),
+        bslib::card(
+          netsimr_card_header("folder-open", "Case outstanding", "Payments and case reserves projected from the case reserves."),
+          bslib::card_body(uiOutput("case_outstanding_table"))
         ),
         netsimr_result_tabs(
           id = "munich_tabs",

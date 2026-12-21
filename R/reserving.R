@@ -66,11 +66,12 @@ reserving_recent_ratios <- function(ratios, latest, periods) {
 
 # The tail factor of a curve fitted to the development factors of periods from
 # `from` onwards that are above 1: an exponential decay of log(f - 1) with the
-# period, or an inverse power (log(f - 1) linear in the log of the period),
+# period, an inverse power (log(f - 1) linear in the log of the period), or Bondy's
+# generalised curve f_j = f^(B^j) (log(log(f)) linear in the period, B = exp(slope)),
 # extrapolated over the next `periods` periods (100 by default). When the last two
 # factors multiply to 1.0001 or less the development has stopped (or reversed), and
 # the tail is 1, as ChainLadder's tailfactor() gives (`stopped` is TRUE).
-reserving_tail_curve <- function(factors, curve = c("exponential", "inverse power"), from = 1, periods = 100) {
+reserving_tail_curve <- function(factors, curve = c("exponential", "inverse power", "bondy"), from = 1, periods = 100) {
   curve <- match.arg(curve)
   if (!is.numeric(periods) || length(periods) != 1 || !is.finite(periods) || periods < 1 || periods != round(periods)) {
     stop("tail_periods must be a whole number of periods, at least 1.", call. = FALSE)
@@ -89,8 +90,9 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
   if (sum(use) < 2) {
     stop("A tail curve needs at least two development factors above 1 from the period it is fitted from.", call. = FALSE)
   }
-  x <- if (curve == "exponential") j[use] else log(j[use])
-  fit <- stats::lm.fit(cbind(1, x), log(factors[use] - 1))
+  x <- if (curve == "inverse power") log(j[use]) else j[use]
+  y <- if (curve == "bondy") log(log(factors[use])) else log(factors[use] - 1)
+  fit <- stats::lm.fit(cbind(1, x), y)
   a <- unname(fit$coefficients[1])
   b <- unname(fit$coefficients[2])
   if (!is.finite(b) || b >= 0) {
@@ -98,14 +100,18 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
          "factor instead.", call. = FALSE)
   }
   later <- (n + 1):(n + periods)
-  excess <- if (curve == "exponential") exp(a + b * later) else exp(a) * later^b
-  tail <- prod(1 + excess)
+  # the curve's factor of each period
+  curve_at <- function(period) {
+    switch(curve, exponential = 1 + exp(a + b * period), `inverse power` = 1 + exp(a) * period^b,
+           bondy = exp(exp(a + b * period)))
+  }
+  tail <- if (curve == "bondy") exp(sum(exp(a + b * later))) else prod(curve_at(later))
   if (!is.finite(tail) || tail > 2) {
     stop("The fitted tail factor is over 2, which would more than double the claims: fit the curve from a later ",
          "period, or enter a tail factor.", call. = FALSE)
   }
   list(tail = tail, curve = curve, from = from, periods = periods, stopped = FALSE, intercept = a, slope = b, used = which(use),
-       fitted = function(period) 1 + if (curve == "exponential") exp(a + b * period) else exp(a) * period^b)
+       fitted = curve_at)
 }
 
 #' Chain ladder reserves with Mack's standard errors
@@ -154,9 +160,15 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
 #'   and a column per development factor (\code{TRUE} to leave out), or
 #'   \code{NULL} (the default) for none.
 #' @param tail The tail factor from the last development period to ultimate: a
-#'   positive number (1, the default, for none), or \code{"exponential"} or
-#'   \code{"inverse power"} for a curve fitted to the development factors above 1
-#'   and extrapolated over \code{tail_periods} periods.
+#'   positive number (1, the default, for none), or \code{"exponential"},
+#'   \code{"inverse power"} or \code{"bondy"} for a curve fitted to the
+#'   development factors above 1 and extrapolated over \code{tail_periods}
+#'   periods. The exponential curve fits \eqn{\log(f_j - 1)} linearly in the
+#'   period \eqn{j}, the inverse power curve in \eqn{\log j}, and Bondy's
+#'   generalised curve \eqn{f_j = f^{B^j}} fits \eqn{\log(\log f_j)} linearly in
+#'   \eqn{j}: its tail beyond the last factor \eqn{f_n} is close to
+#'   \eqn{f_n^{B / (1 - B)}}, which is \eqn{f_n} itself, Bondy's original tail,
+#'   when \eqn{B = 1/2}.
 #' @param tail_from The first development factor the tail curve is fitted to.
 #' @param tail_periods The number of periods beyond the triangle over which a tail
 #'   curve is extrapolated (100, the default). An inverse power curve falls slowly,
@@ -298,8 +310,8 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
   # the tail
   tail_curve <- NULL
   if (is.character(tail)) {
-    if (length(tail) != 1 || !(tail %in% c("exponential", "inverse power"))) {
-      stop("tail must be a positive number, \"exponential\" or \"inverse power\".", call. = FALSE)
+    if (length(tail) != 1 || !(tail %in% c("exponential", "inverse power", "bondy"))) {
+      stop("tail must be a positive number, \"exponential\", \"inverse power\" or \"bondy\".", call. = FALSE)
     }
     if (!is.numeric(tail_from) || length(tail_from) != 1 || !is.finite(tail_from) || tail_from != round(tail_from) ||
         tail_from < 1 || tail_from > length(factors)) {
@@ -313,7 +325,7 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
     }
   } else {
     if (!is.numeric(tail) || length(tail) != 1 || !is.finite(tail) || tail <= 0) {
-      stop("tail must be a positive number, \"exponential\" or \"inverse power\".", call. = FALSE)
+      stop("tail must be a positive number, \"exponential\", \"inverse power\" or \"bondy\".", call. = FALSE)
     }
     tail_factor <- tail
   }

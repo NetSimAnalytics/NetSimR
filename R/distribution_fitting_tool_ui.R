@@ -140,7 +140,8 @@ distribution_fitting_tool_UI <- function(request) {
           class = "sim-stat",
           div(class = "sim-stat-label", icon("scissors"), "Tail models"),
           div(class = "sim-stat-value",
-              paste(c("Sliced LogNormal-Pareto", "Piecewise Pareto", "Hill plot"), collapse = paste0(" ", intToUtf8(183), " ")))
+              paste(c("Sliced LogNormal-Pareto", "Piecewise Pareto", "Hill plot", "MBBEFD exposure curve"),
+                    collapse = paste0(" ", intToUtf8(183), " ")))
         )
       ),
 
@@ -369,6 +370,49 @@ distribution_fitting_tool_UI <- function(request) {
         bslib::card(
           netsimr_card_header("chart-line", "CDF fit", "Empirical against fitted cumulative distribution."),
           bslib::card_body(netsimr_plot_output("piecewise_pareto_cdf_plot"))
+        )
+      )
+    ),
+
+    # --------------------------------------------------------- Exposure curve
+    bslib::nav_panel(
+      title = "Exposure curve",
+      value = "exposure",
+      icon = icon("house-crack"),
+
+      netsimr_page_intro("Exposure curve",
+                         "Fit an MBBEFD exposure curve to property losses as shares of their sums insured, for exposure rating."),
+
+      netsimr_layout(
+        netsimr_settings_card(
+          "sliders", "Settings", "Choose the losses and their risks, and run the fit.",
+          netsimr_column_select("ec_loss_var", "Loss column"),
+          selectizeInput("ec_si_var", "Sum insured column", choices = NULL, options = list(placeholder = "Upload a data file first")),
+          netsimr_help("The sum insured (or maximum possible loss) of each loss's risk. With none, the loss column must hold",
+                       "destruction rates, the losses as shares from 0 to 1."),
+          selectizeInput("ec_deductible_var", "Deductible column (optional)", choices = NULL,
+                         options = list(placeholder = "Upload a data file first")),
+          selectizeInput("ec_limit_var", "Limit column (optional)", choices = NULL,
+                         options = list(placeholder = "Upload a data file first")),
+          netsimr_help("Losses are only reported above their deductible, so the fit allows for those left out (truncation).",
+                       "A loss paid at a limit below the sum insured was at least that large (censored)."),
+          numericInput("ec_boot", "Bootstrap samples", value = 200, min = 0, max = 1000, step = 50),
+          dft_run_button("execute_exposure_analysis"),
+          netsimr_help("A loss at or above its sum insured is a total loss. Rows without a loss above 0 and above the",
+                       "deductible, or without a sum insured above 0, are left out."),
+          uiOutput("exposure_download"),
+          netsimr_help("The curve's file sets it in NetTreaty: load it with Load settings on NetTreaty's Layer tab, and the",
+                       "property exposure rating uses the fitted b and g.")
+        ),
+        uiOutput("exposure_stats"),
+        bslib::card(
+          netsimr_card_header("table-cells", "Curves compared", "The fitted curve against the Swiss Re and Lloyd's curves."),
+          bslib::card_body(uiOutput("exposure_table"))
+        ),
+        netsimr_result_tabs(
+          id = "exposure_tabs",
+          bslib::nav_panel("Exposure curve", netsimr_plot_output("exposure_curve_plot")),
+          bslib::nav_panel("Destruction rates", netsimr_plot_output("destruction_cdf_plot"))
         )
       )
     ),

@@ -33,9 +33,15 @@ and a column per development factor (\code{TRUE} to leave out), or
 \code{NULL} (the default) for none.}
 
 \item{tail}{The tail factor from the last development period to ultimate: a
-positive number (1, the default, for none), or \code{"exponential"} or
-\code{"inverse power"} for a curve fitted to the development factors above 1
-and extrapolated over \code{tail_periods} periods.}
+positive number (1, the default, for none), or \code{"exponential"},
+\code{"inverse power"} or \code{"bondy"} for a curve fitted to the
+development factors above 1 and extrapolated over \code{tail_periods}
+periods. The exponential curve fits \eqn{\log(f_j - 1)} linearly in the
+period \eqn{j}, the inverse power curve in \eqn{\log j}, and Bondy's
+generalised curve \eqn{f_j = f^{B^j}} fits \eqn{\log(\log f_j)} linearly in
+\eqn{j}: its tail beyond the last factor \eqn{f_n} is close to
+\eqn{f_n^{B / (1 - B)}}, which is \eqn{f_n} itself, Bondy's original tail,
+when \eqn{B = 1/2}.}
 
 \item{tail_from}{The first development factor the tail curve is fitted to.}
 

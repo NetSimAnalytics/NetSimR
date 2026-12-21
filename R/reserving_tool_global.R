@@ -406,6 +406,27 @@ rsv_link_ratio_chart <- function(cl, dark = FALSE) {
                       x_labels = colnames(ratios), y_format = list(type = "amount", digits = 3))
 }
 
+# Mack's tests (mack_tests()) as a table: each test's statistic, range and result.
+rsv_mack_test_rows <- function(t) {
+  cal <- t$calendar
+  cor <- t$correlation
+  list(
+    list("Calendar period effects", formatC(cal$z, format = "f", digits = 0),
+         paste0(formatC(cal$range[1], format = "f", digits = 2), " to ", formatC(cal$range[2], format = "f", digits = 2),
+                " (", 100 * cal$level, "%)"),
+         if (cal$passed) "None found" else "Found: some diagonals are mostly high or mostly low"),
+    list("Correlation of the factors", formatC(cor$t, format = "f", digits = 4),
+         paste0(formatC(cor$range[1], format = "f", digits = 4), " to ", formatC(cor$range[2], format = "f", digits = 4),
+                " (", 100 * cor$level, "%)"),
+         if (cor$passed) "None found" else "Found: the factors are correlated")
+  )
+}
+
+# The name of a tail curve, as the tool shows it.
+rsv_curve_label <- function(curve) {
+  c(exponential = "Exponential", `inverse power` = "Inverse power", bondy = "Bondy")[[curve]]
+}
+
 # The development factors and the tail curve fitted to them, continued for ten
 # periods beyond the triangle.
 rsv_tail_chart <- function(cl, dark = FALSE) {
@@ -416,7 +437,7 @@ rsv_tail_chart <- function(cl, dark = FALSE) {
   periods <- seq_len(d + 10)
   fitted <- curve$fitted(periods)
   used <- seq_len(d) %in% curve$used
-  curve_name <- paste0(if (curve$curve == "exponential") "Exponential" else "Inverse power", " curve, tail ", rsv_ratio(cl$tail, 4))
+  curve_name <- paste0(rsv_curve_label(curve$curve), " curve, tail ", rsv_ratio(cl$tail, 4))
   legend <- list(list(label = "Factors the curve is fitted to", colour = colours$accent, type = "marker", pch = 19),
                  list(label = "Other factors", colour = plot_colours$muted, type = "marker", pch = 1),
                  list(label = curve_name, colour = netsimr_palette[1], type = "line"))
@@ -584,6 +605,7 @@ rsv_settings_inputs <- c(
   listing_origin_col = "column", listing_date_col = "column", listing_origin_period = "select", listing_development_period = "select",
   listing_valuation = "text", listing_values = "radio", listing_claim_col = "column", listing_large_loss = "numeric",
   listing_large_losses = "radio", listing_filter_col = "column", listing_filter_value = "column",
+  backtest_diagonals = "select",
   average = "radio", periods = "select", tail_method = "select", tail_from = "select", tail_factor = "numeric", tail_periods = "numeric",
   yield_curve = "text", period_length = "select", payment_timing = "radio", ra_method = "radio", ra_level = "numeric",
   coc_rate = "numeric", ra_capital = "radio", sii_segment = "select",

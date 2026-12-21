@@ -102,7 +102,7 @@ reference:
   - reinstatement_premium
   - compare_reinsurance
 - title: Claims reserving
-  desc: Chain ladder with Mack's standard errors, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, Clark's growth curves, inflation and actual vs expected.
+  desc: Chain ladder with Mack's standard errors and tests, back-tests of the factor choices, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, case outstanding development, Berquist-Sherman adjustments, Clark's growth curves, inflation and actual vs expected.
   contents:
   - chain_ladder
   - bornhuetter_ferguson
@@ -113,6 +113,10 @@ reference:
   - actual_vs_expected
   - clark_growth
   - inflation_adjusted_chain_ladder
+  - mack_tests
+  - backtest_development
+  - berquist_sherman
+  - case_outstanding
   - as_triangle
   - claims_triangle
 - title: IFRS 17 and Solvency II
@@ -123,12 +127,14 @@ reference:
   - sii_premium_reserve_risk
   - sii_nonlife_segments
 - title: Excess of loss pricing
-  desc: Burning cost, Pareto rating, exposure rating with MBBEFD curves or a claim size distribution, and the technical premium.
+  desc: Burning cost, Pareto rating, exposure rating with MBBEFD curves (the Swiss Re curves, or one fitted to the losses) or a claim size distribution, and the technical premium.
   contents:
   - burning_cost
   - pareto_rating
   - property_exposure_rating
   - mbbefd_curve
+  - fit_mbbefd
+  - simulate_destruction_rates
   - technical_premium
   - credibility_weight
 - title: Pricing models and rate reviews
@@ -180,6 +186,7 @@ reference:
   - xl_large_losses
   - xl_premium
   - xl_property_profile
+  - xl_property_losses
   - xl_casualty_profile
   - motor_policies
   - liability_claims

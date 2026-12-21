@@ -354,7 +354,7 @@ test_that("the charts of the reserving tool render", {
     }
     #without a tail curve, the tail chart explains itself
     session$setInputs(tail_method = "none")
-    expect_error(output$tail_plot, "Choose an exponential or inverse power tail curve")
+    expect_error(output$tail_plot, "Choose a tail curve")
   })
 })
 
@@ -524,5 +524,52 @@ test_that("a claims listing is turned into a triangle at the chosen periods, row
     # a numeric column is not taken for dates
     session$setInputs(listing_origin_col = "paid")
     expect_error(triangle(), "holds numbers, not dates")
+  })
+})
+
+test_that("the Development tab tests the chain ladder's assumptions and offers a Bondy tail; case outstanding shows beside Munich", {
+  skip_server_on_cran()
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "motor", average = "volume", tail_method = "none", sigma = "log-linear")
+    t <- mack_tests(triangle())
+    tests <- ui_text(output$mack_tests_table)
+    expect_match(tests, "Calendar period effects", fixed = TRUE)
+    expect_match(tests, formatC(t$correlation$t, format = "f", digits = 4), fixed = TRUE)
+    expect_match(tests, "Correlation of the factors", fixed = TRUE)
+    session$setInputs(tail_method = "bondy", tail_from = "1", tail_periods = 100)
+    expect_equal(cl()$tail, chain_ladder(triangle(), tail = "bondy")$tail)
+    expect_match(ui_text(output$development_stats), "Bondy curve", fixed = TRUE)
+    expect_match(ui_text(output$tail_comparison), "Bondy curve, from factor 1", fixed = TRUE)
+    co <- case_outstanding(triangle(), data_input()$incurred)
+    table <- ui_text(output$case_outstanding_table)
+    expect_match(table, netsimr_amount(co$total[["ultimate"]]), fixed = TRUE)
+    session$setInputs(average = "simple")
+    expect_identical(case_os()$average, "simple")
+    html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "Mack&#39;s tests|Mack's tests")
+    expect_match(html, "Case outstanding development", fixed = TRUE)
+    skip_if_not_installed("writexl")
+    skip_if_not_installed("readxl")
+    excel <- output$download_excel
+    expect_true(all(c("Case outstanding", "Mack tests") %in% readxl::excel_sheets(excel)))
+    expect_equal(readxl::read_excel(excel, "Mack tests")$statistic[2], t$correlation$t, tolerance = 1e-9)
+  })
+})
+
+test_that("the Back-test tab ranks the factor choices with the one in use, and applies the top one", {
+  skip_server_on_cran()
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "raa", average = "simple", periods = "all", tail_method = "none",
+                      sigma = "log-linear", backtest_diagonals = "2")
+    bt <- backtest()
+    expect_identical(bt$diagonals, 2L)
+    expect_true(any(bt$table$selected & bt$table$choice == "Your selection"))
+    expect_equal(bt$table$ibnr[bt$table$selected], cl()$total[["ibnr"]])
+    expect_match(ui_text(output$backtest_table), "Your selection", fixed = TRUE)
+    best <- bt$table[!bt$table$selected & !is.na(bt$table$rank), ][1, ]
+    session$setInputs(backtest_apply = 1)
+    expect_identical(sum(excluded()), if (best$high_low) sum(reserving_high_low(triangle(), if (is.na(best$periods)) NULL else best$periods)) else 0L)
+    html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "Back-test of the factor choices", fixed = TRUE)
   })
 })

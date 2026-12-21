@@ -79,6 +79,22 @@ plot(x, swiss_re_curve(x, "Y1"), type = "l", xlab = "Deductible as a share of th
 for (c in c("Y2", "Y3", "Y4", "Lloyds")) lines(x, swiss_re_curve(x, c))
 ```
 
+A portfolio with enough losses of its own can have its own curve. `xl_property_losses` holds the losses of a property portfolio with the sum insured, deductible and limit of each risk. `fit_mbbefd()` fits an MBBEFD curve to the destruction rates, the losses as shares of their sums insured, by maximum likelihood: a loss at the sum insured is a total loss, the losses under a deductible that were never reported are allowed for (truncation), and a loss paid at a limit below the sum insured counts as at least that large (censoring). The bootstrap band shows how far the curve is pinned down by the losses:
+
+```{r fit-curve}
+losses <- xl_property_losses
+fit <- fit_mbbefd(losses$loss / losses$sum_insured,
+                  truncation = losses$deductible / losses$sum_insured,
+                  censored = losses$loss >= losses$limit & losses$limit < losses$sum_insured,
+                  boot = 100, seed = 1)
+fit
+fitted <- property_exposure_rating(xl_property_profile, deductible = 1e6, limit = 4e6,
+                                   curve = c(b = fit$b, g = fit$g), loss_ratio = 0.55)
+c(Y3 = exposure$expected_loss, fitted = fitted$expected_loss)
+```
+
+Without the deductibles, the small losses that were never reported would make the curve look flatter than it is, and the layer's share too large. In the distribution fitting tool, the Exposure curve tab does the same and saves the fitted curve as a settings file that NetTreaty loads.
+
 For casualty business, `casualty_exposure_rating()` does the same with the policy limits of the profile and a claim size distribution, such as one fitted with the distribution fitting tool:
 
 ```{r casualty}
