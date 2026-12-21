@@ -403,6 +403,22 @@ rbind(percentile = c(percentile$risk_adjustment, percentile$confidence_level),
     ## percentile      605291.1 0.750
     ## cost_of_capital 537018.9 0.729
 
+The rate of 6% is Solvency II’s until 29 January 2027. From 30 January
+2027 it is 4.75%, and each later year’s capital is reduced by a factor
+of 0.96 a year, to no less than half; Solvency UK’s rate has been 4%
+since the end of 2023. `cost_of_capital_regimes` holds them, and
+`regime` chooses one:
+
+``` r
+
+sapply(c("solvency_ii", "solvency_ii_2027", "solvency_uk"), function(regime)
+  risk_adjustment("cost of capital", discounted = be, capital = 3 * 0.09 * be$total[["discounted"]],
+                  regime = regime)$risk_adjustment)
+```
+
+    ##      solvency_ii solvency_ii_2027      solvency_uk 
+    ##         537018.9         403572.2         358012.6
+
 The capital of the cost of capital method was the reserve risk of
 Solvency II’s standard formula: three times the 9% standard deviation of
 motor vehicle liability (segment 1) times the best estimate.

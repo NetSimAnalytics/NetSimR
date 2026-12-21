@@ -422,6 +422,17 @@ IFRS 17 asks to disclose:</p>
 <pre><code><span><span class="co">##                     [,1]  [,2]</span></span>
 <span><span class="co">## percentile      605291.1 0.750</span></span>
 <span><span class="co">## cost_of_capital 537018.9 0.729</span></span></code></pre>
+<p>The rate of 6% is Solvency II’s until 29 January 2027. From 30
+January 2027 it is 4.75%, and each later year’s capital is reduced by a
+factor of 0.96 a year, to no less than half; Solvency UK’s rate has been
+4% since the end of 2023. <code>cost_of_capital_regimes</code> holds
+them, and <code>regime</code> chooses one:</p>
+<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"solvency_ii"</span>, <span class="st">"solvency_ii_2027"</span>, <span class="st">"solvency_uk"</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">regime</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/risk_adjustment.html">risk_adjustment</a></span><span class="op">(</span><span class="st">"cost of capital"</span>, discounted <span class="op">=</span> <span class="va">be</span>, capital <span class="op">=</span> <span class="fl">3</span> <span class="op">*</span> <span class="fl">0.09</span> <span class="op">*</span> <span class="va">be</span><span class="op">$</span><span class="va">total</span><span class="op">[[</span><span class="st">"discounted"</span><span class="op">]</span><span class="op">]</span>,</span>
+<span>                  regime <span class="op">=</span> <span class="va">regime</span><span class="op">)</span><span class="op">$</span><span class="va">risk_adjustment</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##      solvency_ii solvency_ii_2027      solvency_uk </span></span>
+<span><span class="co">##         537018.9         403572.2         358012.6</span></span></code></pre>
 <p>The capital of the cost of capital method was the reserve risk of
 Solvency II’s standard formula: three times the 9% standard deviation of
 motor vehicle liability (segment 1) times the best estimate.
@@ -429,7 +440,7 @@ motor vehicle liability (segment 1) times the best estimate.
 premium and reserve risk of several segments together, with their
 correlations; here the motor reserves with next year’s motor premium,
 and a property segment:</p>
-<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">volumes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>segment <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">4</span><span class="op">)</span>, premium <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">gross_premium</span>, <span class="fl">1.2e6</span><span class="op">)</span>,</span>
 <span>                      reserve <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">be</span><span class="op">$</span><span class="va">total</span><span class="op">[[</span><span class="st">"discounted"</span><span class="op">]</span><span class="op">]</span>, <span class="fl">0.4e6</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">sii</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sii_premium_reserve_risk.html">sii_premium_reserve_risk</a></span><span class="op">(</span><span class="va">volumes</span><span class="op">)</span></span>
