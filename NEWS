@@ -1,5 +1,14 @@
 Changes in Version 0.4.1
 
+  o The cost of capital risk adjustment has regimes: risk_adjustment(regime =)
+    takes Solvency II's rules until 29 January 2027 (6%, the default, as
+    before), from 30 January 2027 (4.75%, with each later year's capital
+    reduced by max(0.96^t, 50%), as Delegated Regulation C(2025) 7206 amends
+    Articles 37 and 39), or Solvency UK's (4%; tapered by 0.9 to 25% for
+    long-term business). taper and taper_floor give other tapers, and
+    cost_of_capital_regimes lists the regimes. NetReserve offers them as a
+    Regime choice, by default the one in force on the day, with a custom
+    rate, taper and floor; it shows the regime and each year's taper.
   o fit_mbbefd() fits an MBBEFD exposure curve to property losses as shares
     of their sums insured, by maximum likelihood with a point mass for total
     losses, allowing for losses below a deductible that were not reported

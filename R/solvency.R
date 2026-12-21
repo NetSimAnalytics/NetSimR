@@ -159,10 +159,17 @@ print.netsimr_discounted <- function(x, ...) {
 #'   The cost of capital method projects the capital \code{capital} held now over the
 #'   run-off of the reserves, in proportion to the reserve still to be paid at the start
 #'   of each period, and charges \code{coc_rate} of it for each period, discounted to
-#'   now: \eqn{RA = \code{coc\_rate} \sum_t C_t (1 + r_t)^{-t}}, as the Solvency II risk
-#'   margin is found. With the bootstrap given too, the confidence level that IFRS 17
-#'   asks to disclose is the share of the simulated reserves at or below the mean plus
-#'   the risk adjustment.
+#'   now, as the Solvency II risk margin is found:
+#'   \deqn{RA = CoC \sum_{t \ge 0} \max(\lambda^t, f) \, SCR(t) \, (1 + r_{t+1})^{-(t+1)}}
+#'   where \eqn{SCR(t)} is the capital at the start of year \eqn{t + 1}, and the taper
+#'   \eqn{\lambda} with its floor \eqn{f} reduces the capital of later years. The
+#'   \code{regime} sets the rate, taper and floor (\code{\link{cost_of_capital_regimes}}):
+#'   Solvency II's 6\% without a taper until 29 January 2027, and 4.75\% with a taper of
+#'   0.96 a year down to 50\% from 30 January 2027; Solvency UK's 4\%, with a taper of 0.9
+#'   down to 25\% for long-term (life) business only. \code{coc_rate}, \code{taper} and
+#'   \code{taper_floor} override the regime's values. With the bootstrap given too, the
+#'   confidence level that IFRS 17 asks to disclose is the share of the simulated
+#'   reserves at or below the mean plus the risk adjustment.
 #'
 #'   The discounting of the reserves applies to the risk adjustment too: with a
 #'   discounted best estimate (\code{\link{discount_reserves}}), the percentile risk
@@ -179,10 +186,18 @@ print.netsimr_discounted <- function(x, ...) {
 #' @param capital The capital held now for the reserves, such as their Solvency II
 #'   reserve risk (\code{\link{sii_premium_reserve_risk}}) or the bootstrap's 99.5\%
 #'   quantile less its mean. Needed for the cost of capital method.
-#' @param coc_rate The cost of capital rate a year: 6\% under Solvency II before 2027.
+#' @param coc_rate The cost of capital rate a year, or \code{NULL} (the default) for the
+#'   regime's.
+#' @param regime The regime of the cost of capital method, one of
+#'   \code{cost_of_capital_regimes$regime}: \code{"solvency_ii"} (the default, 6\%, the
+#'   rules until 29 January 2027), \code{"solvency_ii_2027"}, \code{"solvency_uk"}
+#'   (general business) or \code{"solvency_uk_life"}.
+#' @param taper,taper_floor The taper \eqn{\lambda} of the capital of each later year and
+#'   its floor, or \code{NULL} (the default) for the regime's. A taper of 1 is none.
 #' @return A list with the method, the risk adjustment, the confidence level (NA without
 #'   the bootstrap for the cost of capital method), and for the cost of capital method
-#'   the projected capital and its discounted cost by period.
+#'   the regime, rate, taper and floor, and the projected capital, its taper and its
+#'   discounted cost by period.
 #' @seealso \code{\link{discount_reserves}}, \code{\link{bootstrap_chain_ladder}}.
 #' @export
 #' @examples
@@ -195,8 +210,11 @@ print.netsimr_discounted <- function(x, ...) {
 #' capital <- boot$total[["p99.5"]] - boot$total[["ibnr"]]
 #' ra <- risk_adjustment("cost of capital", boot = boot, discounted = be, capital = capital)
 #' c(ra$risk_adjustment, ra$confidence_level)
+#' # the Solvency II rules from 30 January 2027, and Solvency UK's
+#' sapply(c("solvency_ii", "solvency_ii_2027", "solvency_uk"), function(r)
+#'   risk_adjustment("cost of capital", discounted = be, capital = capital, regime = r)$risk_adjustment)
 risk_adjustment <- function(method = c("percentile", "cost of capital"), boot = NULL, level = 0.75, discounted = NULL,
-                            capital = NULL, coc_rate = 0.06) {
+                            capital = NULL, coc_rate = NULL, regime = "solvency_ii", taper = NULL, taper_floor = NULL) {
   method <- match.arg(method)
   if (!is.null(boot) && !inherits(boot, "netsimr_bootstrap") && (!is.list(boot) || is.null(boot$total_reserves))) {
     stop("boot must be a bootstrap_chain_ladder() result.", call. = FALSE)
@@ -227,8 +245,21 @@ risk_adjustment <- function(method = c("percentile", "cost of capital"), boot = 
   if (!is.numeric(capital) || length(capital) != 1 || !is.finite(capital) || capital < 0) {
     stop("capital must be the capital held now for the reserves, at least 0.", call. = FALSE)
   }
+  if (!is.character(regime) || length(regime) != 1 || !(regime %in% cost_of_capital_regimes$regime)) {
+    stop("regime must be one of ", paste0('"', cost_of_capital_regimes$regime, '"', collapse = ", "), ".", call. = FALSE)
+  }
+  preset <- cost_of_capital_regimes[cost_of_capital_regimes$regime == regime, ]
+  if (is.null(coc_rate)) coc_rate <- preset$coc_rate
+  if (is.null(taper)) taper <- preset$taper
+  if (is.null(taper_floor)) taper_floor <- preset$taper_floor
   if (!is.numeric(coc_rate) || length(coc_rate) != 1 || !is.finite(coc_rate) || coc_rate < 0) {
     stop("coc_rate must be a rate of at least 0.", call. = FALSE)
+  }
+  if (!is.numeric(taper) || length(taper) != 1 || !is.finite(taper) || taper <= 0 || taper > 1) {
+    stop("taper must be above 0 and at most 1 (1 for none).", call. = FALSE)
+  }
+  if (!is.numeric(taper_floor) || length(taper_floor) != 1 || !is.finite(taper_floor) || taper_floor < 0 || taper_floor > 1) {
+    stop("taper_floor must be from 0 to 1.", call. = FALSE)
   }
   cf <- discounted$cash_flows
   total <- sum(cf$payments)
@@ -237,12 +268,15 @@ risk_adjustment <- function(method = c("percentile", "cost of capital"), boot = 
   years <- seq_len(nrow(cf)) * discounted$period
   factor <- (1 + solvency_spot_rate(discounted$yield_curve, years))^(-years)
   projected <- capital * outstanding
-  cost <- coc_rate * projected * discounted$period * factor
+  # the taper of the capital of year t + 1, from t = 0 for the first year
+  tapered <- pmax(taper^(years - discounted$period), taper_floor)
+  cost <- coc_rate * projected * tapered * discounted$period * factor
   ra <- sum(cost)
   confidence <- if (!is.null(boot)) mean(boot$total_reserves * scale <= mean(boot$total_reserves) * scale + ra) else NA_real_
   list(method = "Cost of capital", risk_adjustment = ra, confidence_level = confidence, coc_rate = coc_rate,
-       capital = capital, run_off = data.frame(period = seq_len(nrow(cf)), capital = projected, discount_factor = factor,
-                                               cost = cost))
+       regime = regime, taper = taper, taper_floor = taper_floor,
+       capital = capital, run_off = data.frame(period = seq_len(nrow(cf)), capital = projected, taper = tapered,
+                                               discount_factor = factor, cost = cost))
 }
 
 #' The Solvency II standard formula's non-life segments
@@ -288,6 +322,47 @@ sii_nonlife_correlation <- matrix(c(
   0.25, 0.25, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25, 0.5, 0.25, 1, 0.25,
   0.25, 0.25, 0.25, 0.5, 0.25, 0.25, 0.25, 0.5, 0.25, 0.25, 0.25, 1
 ), 12, 12, byrow = TRUE, dimnames = list(1:12, 1:12))
+
+#' Cost of capital regimes
+#'
+#' @description The cost of capital rate, and the taper of the capital of later years,
+#'   of the Solvency II and Solvency UK risk margins: the presets of
+#'   \code{\link{risk_adjustment}}'s cost of capital method.
+#' @format A data frame with 4 rows and 6 columns: \code{regime}, its name in
+#'   \code{risk_adjustment()}; \code{label}; \code{coc_rate}, the cost of capital rate a
+#'   year; \code{taper}, the factor \eqn{\lambda} by which each later year's capital is
+#'   reduced (1 for none); \code{taper_floor}, the floor of \eqn{\lambda^t} (0 for none); and
+#'   \code{from}, the date the rules apply from.
+#' @details The risk margin is
+#'   \eqn{CoC \sum_{t \ge 0} \max(\lambda^t, f) \, SCR(t) / (1 + r_{t+1})^{t+1}}.
+#'   \itemize{
+#'     \item Solvency II until 29 January 2027: 6\%, no taper (Delegated Regulation (EU)
+#'       2015/35, Articles 37 and 39).
+#'     \item Solvency II from 30 January 2027: 4.75\%, \eqn{\max(0.96^t, 50\%)} (Directive
+#'       (EU) 2025/2 and the Commission Delegated Regulation of 29 October 2025, C(2025)
+#'       7206, amending Articles 37 and 39).
+#'     \item Solvency UK from 31 December 2023: 4\%; a taper of 0.9 with a floor of 25\% for
+#'       long-term insurance obligations, none (1) for general insurance (the Insurance
+#'       and Reinsurance Undertakings (Prudential Requirements) (Risk Margin) Regulations
+#'       2023, SI 2023/1347).
+#'   }
+#' @source The texts above.
+#' @seealso \code{\link{risk_adjustment}}.
+#' @examples
+#' cost_of_capital_regimes
+#' # the taper of each year's capital from 2027
+#' pmax(0.96^(0:20), 0.5)
+#' @export
+cost_of_capital_regimes <- data.frame(
+  regime = c("solvency_ii", "solvency_ii_2027", "solvency_uk", "solvency_uk_life"),
+  label = c("Solvency II until 29 January 2027", "Solvency II from 30 January 2027", "Solvency UK, general business",
+            "Solvency UK, long-term business"),
+  coc_rate = c(0.06, 0.0475, 0.04, 0.04),
+  taper = c(1, 0.96, 1, 0.9),
+  taper_floor = c(0, 0.5, 0, 0.25),
+  from = as.Date(c("2016-01-01", "2027-01-30", "2023-12-31", "2023-12-31")),
+  stringsAsFactors = FALSE
+)
 
 #' Solvency II standard formula: non-life premium and reserve risk
 #'

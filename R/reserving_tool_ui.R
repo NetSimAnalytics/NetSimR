@@ -410,7 +410,16 @@ reserving_tool_UI <- function(request) {
             ),
             conditionalPanel(
               condition = "input.ra_method == 'cost of capital'",
-              numericInput("coc_rate", "Cost of capital (% a year)", value = 6, min = 0, step = 0.5),
+              selectInput("coc_regime", "Regime", rsv_coc_regime_choices, selected = rsv_default_coc_regime(), selectize = FALSE),
+              conditionalPanel(
+                condition = "input.coc_regime == 'custom'",
+                numericInput("coc_rate", "Cost of capital (% a year)", value = 6, min = 0, step = 0.25),
+                numericInput("coc_taper", "Taper of each later year (1 for none)", value = 1, min = 0.01, max = 1, step = 0.01),
+                numericInput("coc_taper_floor", "Floor of the taper (%)", value = 0, min = 0, max = 100, step = 5)
+              ),
+              netsimr_help("Solvency II's rate falls from 6% to 4.75% on 30 January 2027, when each later year's capital is",
+                           "also reduced by 4% a year, to no less than half. Solvency UK's rate has been 4% since",
+                           "31 December 2023."),
               div(class = "sim-section-label", "Capital"),
               div(class = "pill-radio",
                   netsimr_hidden_label(radioButtons("ra_capital", "Capital", c("Standard formula" = "sii", "Bootstrap 99.5%" = "bootstrap"),

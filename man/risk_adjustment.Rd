@@ -10,7 +10,10 @@ risk_adjustment(
   level = 0.75,
   discounted = NULL,
   capital = NULL,
-  coc_rate = 0.06
+  coc_rate = NULL,
+  regime = "solvency_ii",
+  taper = NULL,
+  taper_floor = NULL
 )
 }
 \arguments{
@@ -31,12 +34,22 @@ Needed for the cost of capital method.}
 reserve risk (\code{\link{sii_premium_reserve_risk}}) or the bootstrap's 99.5\%
 quantile less its mean. Needed for the cost of capital method.}
 
-\item{coc_rate}{The cost of capital rate a year: 6\% under Solvency II before 2027.}
+\item{coc_rate}{The cost of capital rate a year, or \code{NULL} (the default) for the
+regime's.}
+
+\item{regime}{The regime of the cost of capital method, one of
+\code{cost_of_capital_regimes$regime}: \code{"solvency_ii"} (the default, 6\%, the
+rules until 29 January 2027), \code{"solvency_ii_2027"}, \code{"solvency_uk"}
+(general business) or \code{"solvency_uk_life"}.}
+
+\item{taper, taper_floor}{The taper \eqn{\lambda} of the capital of each later year and
+its floor, or \code{NULL} (the default) for the regime's. A taper of 1 is none.}
 }
 \value{
 A list with the method, the risk adjustment, the confidence level (NA without
   the bootstrap for the cost of capital method), and for the cost of capital method
-  the projected capital and its discounted cost by period.
+  the regime, rate, taper and floor, and the projected capital, its taper and its
+  discounted cost by period.
 }
 \description{
 The compensation for bearing the uncertainty of the claims, the risk
@@ -52,10 +65,17 @@ The percentile method takes the bootstrap's total reserves: the risk
   The cost of capital method projects the capital \code{capital} held now over the
   run-off of the reserves, in proportion to the reserve still to be paid at the start
   of each period, and charges \code{coc_rate} of it for each period, discounted to
-  now: \eqn{RA = \code{coc\_rate} \sum_t C_t (1 + r_t)^{-t}}, as the Solvency II risk
-  margin is found. With the bootstrap given too, the confidence level that IFRS 17
-  asks to disclose is the share of the simulated reserves at or below the mean plus
-  the risk adjustment.
+  now, as the Solvency II risk margin is found:
+  \deqn{RA = CoC \sum_{t \ge 0} \max(\lambda^t, f) \, SCR(t) \, (1 + r_{t+1})^{-(t+1)}}
+  where \eqn{SCR(t)} is the capital at the start of year \eqn{t + 1}, and the taper
+  \eqn{\lambda} with its floor \eqn{f} reduces the capital of later years. The
+  \code{regime} sets the rate, taper and floor (\code{\link{cost_of_capital_regimes}}):
+  Solvency II's 6\% without a taper until 29 January 2027, and 4.75\% with a taper of
+  0.96 a year down to 50\% from 30 January 2027; Solvency UK's 4\%, with a taper of 0.9
+  down to 25\% for long-term (life) business only. \code{coc_rate}, \code{taper} and
+  \code{taper_floor} override the regime's values. With the bootstrap given too, the
+  confidence level that IFRS 17 asks to disclose is the share of the simulated
+  reserves at or below the mean plus the risk adjustment.
 
   The discounting of the reserves applies to the risk adjustment too: with a
   discounted best estimate (\code{\link{discount_reserves}}), the percentile risk
@@ -71,6 +91,9 @@ risk_adjustment("percentile", boot = boot, level = 0.75, discounted = be)$risk_a
 capital <- boot$total[["p99.5"]] - boot$total[["ibnr"]]
 ra <- risk_adjustment("cost of capital", boot = boot, discounted = be, capital = capital)
 c(ra$risk_adjustment, ra$confidence_level)
+# the Solvency II rules from 30 January 2027, and Solvency UK's
+sapply(c("solvency_ii", "solvency_ii_2027", "solvency_uk"), function(r)
+  risk_adjustment("cost of capital", discounted = be, capital = capital, regime = r)$risk_adjustment)
 }
 \seealso{
 \code{\link{discount_reserves}}, \code{\link{bootstrap_chain_ladder}}.
