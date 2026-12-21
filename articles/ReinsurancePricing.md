@@ -198,6 +198,51 @@ for (c in c("Y2", "Y3", "Y4", "Lloyds")) lines(x, swiss_re_curve(x, c))
 
 ![](ReinsurancePricing_files/figure-html/curves-1.png)
 
+A portfolio with enough losses of its own can have its own curve.
+`xl_property_losses` holds the losses of a property portfolio with the
+sum insured, deductible and limit of each risk.
+[`fit_mbbefd()`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md)
+fits an MBBEFD curve to the destruction rates, the losses as shares of
+their sums insured, by maximum likelihood: a loss at the sum insured is
+a total loss, the losses under a deductible that were never reported are
+allowed for (truncation), and a loss paid at a limit below the sum
+insured counts as at least that large (censoring). The bootstrap band
+shows how far the curve is pinned down by the losses:
+
+``` r
+
+losses <- xl_property_losses
+fit <- fit_mbbefd(losses$loss / losses$sum_insured,
+                  truncation = losses$deductible / losses$sum_insured,
+                  censored = losses$loss >= losses$limit & losses$limit < losses$sum_insured,
+                  boot = 100, seed = 1)
+fit
+```
+
+    ## MBBEFD exposure curve fitted to 568 losses (23 total, 2 censored, 568 truncated)
+    ## 
+    ## b = 3.498 (se 1.83)   g = 49.84 (se 11) 
+    ## Probability of a total loss: 0.0201   log likelihood: 973.623   AIC: -1943.25 
+    ## Best Swiss Re curve: c = 3.38 (b = 2.402, g = 55.21), AIC -1944.68
+    ## 
+    ## Exposure curve at 0.05, 0.1, 0.2, 0.5: 0.330, 0.451, 0.588, 0.798
+    ## 90% bootstrap band: 0.304-0.365, 0.420-0.498, 0.554-0.641, 0.770-0.833
+
+``` r
+
+fitted <- property_exposure_rating(xl_property_profile, deductible = 1e6, limit = 4e6,
+                                   curve = c(b = fit$b, g = fit$g), loss_ratio = 0.55)
+c(Y3 = exposure$expected_loss, fitted = fitted$expected_loss)
+```
+
+    ##      Y3  fitted 
+    ## 3705907 3438429
+
+Without the deductibles, the small losses that were never reported would
+make the curve look flatter than it is, and the layer’s share too large.
+In the distribution fitting tool, the Exposure curve tab does the same
+and saves the fitted curve as a settings file that NetTreaty loads.
+
 For casualty business,
 [`casualty_exposure_rating()`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md)
 does the same with the policy limits of the profile and a claim size

@@ -40,11 +40,14 @@
 <url><loc>https://netsimr.netsimanalytics.com/reference/actual_vs_expected.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/apply_deductible_limit.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/as_triangle.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/backtest_development.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/berquist_sherman.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/bootstrap_chain_ladder.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/bornhuetter_ferguson.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/buhlmann_straub.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/burning_cost.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/cape_cod.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/case_outstanding.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/chain_ladder.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/claims_triangle.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/clark_growth.html</loc></url>
@@ -57,12 +60,14 @@
 <url><loc>https://netsimr.netsimanalytics.com/reference/distribution_fitting_tool_Server.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/distribution_fitting_tool_UI.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/erf.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/fit_mbbefd.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/freq_dist_options.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/freq_dist_parameter_placeholders.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/index.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/indicated_rate_change.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/liability_claims.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/mack_tests.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/max_number_of_pareto_slices.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/mbbefd_curve.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/merz_wuthrich.html</loc></url>
@@ -104,6 +109,7 @@
 <url><loc>https://netsimr.netsimanalytics.com/reference/sii_nonlife_segments.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/simulate_claims.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/simulate_destruction_rates.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/simulate_function.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/simulate_portfolio.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/simulated_motor_claims.html</loc></url>
@@ -113,6 +119,7 @@
 <url><loc>https://netsimr.netsimanalytics.com/reference/xl_casualty_profile.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/xl_large_losses.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/xl_premium.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/xl_property_losses.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/xl_property_profile.html</loc></url>
 </urlset>
 

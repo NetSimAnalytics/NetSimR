@@ -50,9 +50,14 @@ chain_ladder(
 - tail:
 
   The tail factor from the last development period to ultimate: a
-  positive number (1, the default, for none), or `"exponential"` or
-  `"inverse power"` for a curve fitted to the development factors above
-  1 and extrapolated over `tail_periods` periods.
+  positive number (1, the default, for none), or `"exponential"`,
+  `"inverse power"` or `"bondy"` for a curve fitted to the development
+  factors above 1 and extrapolated over `tail_periods` periods. The
+  exponential curve fits \\\log(f_j - 1)\\ linearly in the period \\j\\,
+  the inverse power curve in \\\log j\\, and Bondy's generalised curve
+  \\f_j = f^{B^j}\\ fits \\\log(\log f_j)\\ linearly in \\j\\: its tail
+  beyond the last factor \\f_n\\ is close to \\f_n^{B / (1 - B)}\\,
+  which is \\f_n\\ itself, Bondy's original tail, when \\B = 1/2\\.
 
 - tail_from:
 

@@ -129,8 +129,10 @@ and
 Other reinsurance pricing functions:
 [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md),
 [`credibility_weight()`](https://netsimr.netsimanalytics.com/reference/credibility_weight.md),
+[`fit_mbbefd()`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md),
 [`mbbefd_curve()`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md),
 [`property_exposure_rating()`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md),
+[`simulate_destruction_rates()`](https://netsimr.netsimanalytics.com/reference/simulate_destruction_rates.md),
 [`technical_premium()`](https://netsimr.netsimanalytics.com/reference/technical_premium.md)
 
 ## Examples

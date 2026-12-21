@@ -37,9 +37,10 @@ portfolios of lines joined by a copula.
 
 ## Claims reserving
 
-Chain ladder with Mack’s standard errors, methods with premiums, the
-bootstrap, the one-year view, the Munich chain ladder, Clark’s growth
-curves, inflation and actual vs expected.
+Chain ladder with Mack’s standard errors and tests, back-tests of the
+factor choices, methods with premiums, the bootstrap, the one-year view,
+the Munich chain ladder, case outstanding development, Berquist-Sherman
+adjustments, Clark’s growth curves, inflation and actual vs expected.
 
 - [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
   : Chain ladder reserves with Mack's standard errors
@@ -60,6 +61,17 @@ curves, inflation and actual vs expected.
   : Clark's growth curve reserves
 - [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md)
   : Chain ladder for claims inflation
+- [`mack_tests()`](https://netsimr.netsimanalytics.com/reference/mack_tests.md)
+  [`print(`*`<netsimr_mack_tests>`*`)`](https://netsimr.netsimanalytics.com/reference/mack_tests.md)
+  : Mack's tests of the chain ladder's assumptions
+- [`backtest_development()`](https://netsimr.netsimanalytics.com/reference/backtest_development.md)
+  [`print(`*`<netsimr_backtest>`*`)`](https://netsimr.netsimanalytics.com/reference/backtest_development.md)
+  : Back-test development factor selections
+- [`berquist_sherman()`](https://netsimr.netsimanalytics.com/reference/berquist_sherman.md)
+  [`print(`*`<netsimr_berquist_sherman>`*`)`](https://netsimr.netsimanalytics.com/reference/berquist_sherman.md)
+  : Berquist-Sherman adjustments of paid and incurred triangles
+- [`case_outstanding()`](https://netsimr.netsimanalytics.com/reference/case_outstanding.md)
+  : Case outstanding development
 - [`as_triangle()`](https://netsimr.netsimanalytics.com/reference/as_triangle.md)
   : Build a claims triangle from a table
 - [`claims_triangle()`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md)
@@ -82,8 +94,9 @@ non-life premium and reserve risk.
 
 ## Excess of loss pricing
 
-Burning cost, Pareto rating, exposure rating with MBBEFD curves or a
-claim size distribution, and the technical premium.
+Burning cost, Pareto rating, exposure rating with MBBEFD curves (the
+Swiss Re curves, or one fitted to the losses) or a claim size
+distribution, and the technical premium.
 
 - [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md)
   : Burning cost of an excess of loss layer
@@ -96,6 +109,11 @@ claim size distribution, and the technical premium.
   [`swiss_re_parameters()`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md)
   [`swiss_re_curve()`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md)
   : MBBEFD exposure curves
+- [`fit_mbbefd()`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md)
+  [`print(`*`<netsimr_mbbefd_fit>`*`)`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md)
+  : Fit an MBBEFD exposure curve to losses
+- [`simulate_destruction_rates()`](https://netsimr.netsimanalytics.com/reference/simulate_destruction_rates.md)
+  : Simulate destruction rates
 - [`technical_premium()`](https://netsimr.netsimanalytics.com/reference/technical_premium.md)
   : Technical premium of an excess of loss layer
 - [`credibility_weight()`](https://netsimr.netsimanalytics.com/reference/credibility_weight.md)
@@ -249,6 +267,8 @@ LogNormal or Gamma bodies with a Pareto tail.
   : Subject premiums of an excess of loss treaty
 - [`xl_property_profile`](https://netsimr.netsimanalytics.com/reference/xl_property_profile.md)
   : Risk profile of a property portfolio
+- [`xl_property_losses`](https://netsimr.netsimanalytics.com/reference/xl_property_losses.md)
+  : Property losses with their sums insured
 - [`xl_casualty_profile`](https://netsimr.netsimanalytics.com/reference/xl_casualty_profile.md)
   : Risk profile of a casualty portfolio
 - [`motor_policies`](https://netsimr.netsimanalytics.com/reference/motor_policies.md)

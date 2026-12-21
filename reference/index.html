@@ -161,7 +161,7 @@
       </dl></div><div class="section level2">
       <h2 id="claims-reserving">Claims reserving<a class="anchor" aria-label="anchor" href="#claims-reserving"></a></h2>
 
-      <div class="section-desc"><p>Chain ladder with Mack’s standard errors, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, Clark’s growth curves, inflation and actual vs expected.</p></div>
+      <div class="section-desc"><p>Chain ladder with Mack’s standard errors and tests, back-tests of the factor choices, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, case outstanding development, Berquist-Sherman adjustments, Clark’s growth curves, inflation and actual vs expected.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -233,6 +233,34 @@
 
         <dt>
 
+          <code><a href="mack_tests.html">mack_tests()</a></code> <code><a href="mack_tests.html">print(<i>&lt;netsimr_mack_tests&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Mack's tests of the chain ladder's assumptions</dd>
+
+        <dt>
+
+          <code><a href="backtest_development.html">backtest_development()</a></code> <code><a href="backtest_development.html">print(<i>&lt;netsimr_backtest&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Back-test development factor selections</dd>
+
+        <dt>
+
+          <code><a href="berquist_sherman.html">berquist_sherman()</a></code> <code><a href="berquist_sherman.html">print(<i>&lt;netsimr_berquist_sherman&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Berquist-Sherman adjustments of paid and incurred triangles</dd>
+
+        <dt>
+
+          <code><a href="case_outstanding.html">case_outstanding()</a></code>
+
+        </dt>
+        <dd>Case outstanding development</dd>
+
+        <dt>
+
           <code><a href="as_triangle.html">as_triangle()</a></code>
 
         </dt>
@@ -284,7 +312,7 @@
       </dl></div><div class="section level2">
       <h2 id="excess-of-loss-pricing">Excess of loss pricing<a class="anchor" aria-label="anchor" href="#excess-of-loss-pricing"></a></h2>
 
-      <div class="section-desc"><p>Burning cost, Pareto rating, exposure rating with MBBEFD curves or a claim size distribution, and the technical premium.</p></div>
+      <div class="section-desc"><p>Burning cost, Pareto rating, exposure rating with MBBEFD curves (the Swiss Re curves, or one fitted to the losses) or a claim size distribution, and the technical premium.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -318,6 +346,20 @@
 
         </dt>
         <dd>MBBEFD exposure curves</dd>
+
+        <dt>
+
+          <code><a href="fit_mbbefd.html">fit_mbbefd()</a></code> <code><a href="fit_mbbefd.html">print(<i>&lt;netsimr_mbbefd_fit&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Fit an MBBEFD exposure curve to losses</dd>
+
+        <dt>
+
+          <code><a href="simulate_destruction_rates.html">simulate_destruction_rates()</a></code>
+
+        </dt>
+        <dd>Simulate destruction rates</dd>
 
         <dt>
 
@@ -682,6 +724,13 @@
 
         </dt>
         <dd>Risk profile of a property portfolio</dd>
+
+        <dt>
+
+          <code><a href="xl_property_losses.html">xl_property_losses</a></code>
+
+        </dt>
+        <dd>Property losses with their sums insured</dd>
 
         <dt>
 

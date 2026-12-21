@@ -265,10 +265,46 @@ Lloyd’s curve (c = 5) has more total losses still:</p>
 <span>     ylab <span class="op">=</span> <span class="st">"Share of the expected loss below it"</span><span class="op">)</span></span>
 <span><span class="kw">for</span> <span class="op">(</span><span class="va">c</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Y2"</span>, <span class="st">"Y3"</span>, <span class="st">"Y4"</span>, <span class="st">"Lloyds"</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/graphics/lines.html" class="external-link">lines</a></span><span class="op">(</span><span class="va">x</span>, <span class="fu"><a href="../reference/mbbefd_curve.html">swiss_re_curve</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">c</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><img src="ReinsurancePricing_files/figure-html/curves-1.png" class="r-plt" alt="" width="672"></p>
+<p>A portfolio with enough losses of its own can have its own curve.
+<code>xl_property_losses</code> holds the losses of a property portfolio
+with the sum insured, deductible and limit of each risk.
+<code><a href="../reference/fit_mbbefd.html">fit_mbbefd()</a></code> fits an MBBEFD curve to the destruction rates,
+the losses as shares of their sums insured, by maximum likelihood: a
+loss at the sum insured is a total loss, the losses under a deductible
+that were never reported are allowed for (truncation), and a loss paid
+at a limit below the sum insured counts as at least that large
+(censoring). The bootstrap band shows how far the curve is pinned down
+by the losses:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">losses</span> <span class="op">&lt;-</span> <span class="va">xl_property_losses</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_mbbefd.html">fit_mbbefd</a></span><span class="op">(</span><span class="va">losses</span><span class="op">$</span><span class="va">loss</span> <span class="op">/</span> <span class="va">losses</span><span class="op">$</span><span class="va">sum_insured</span>,</span>
+<span>                  truncation <span class="op">=</span> <span class="va">losses</span><span class="op">$</span><span class="va">deductible</span> <span class="op">/</span> <span class="va">losses</span><span class="op">$</span><span class="va">sum_insured</span>,</span>
+<span>                  censored <span class="op">=</span> <span class="va">losses</span><span class="op">$</span><span class="va">loss</span> <span class="op">&gt;=</span> <span class="va">losses</span><span class="op">$</span><span class="va">limit</span> <span class="op">&amp;</span> <span class="va">losses</span><span class="op">$</span><span class="va">limit</span> <span class="op">&lt;</span> <span class="va">losses</span><span class="op">$</span><span class="va">sum_insured</span>,</span>
+<span>                  boot <span class="op">=</span> <span class="fl">100</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">fit</span></span></code></pre></div>
+<pre><code><span><span class="co">## MBBEFD exposure curve fitted to 568 losses (23 total, 2 censored, 568 truncated)</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## b = 3.498 (se 1.83)   g = 49.84 (se 11) </span></span>
+<span><span class="co">## Probability of a total loss: 0.0201   log likelihood: 973.623   AIC: -1943.25 </span></span>
+<span><span class="co">## Best Swiss Re curve: c = 3.38 (b = 2.402, g = 55.21), AIC -1944.68</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Exposure curve at 0.05, 0.1, 0.2, 0.5: 0.330, 0.451, 0.588, 0.798</span></span>
+<span><span class="co">## 90% bootstrap band: 0.304-0.365, 0.420-0.498, 0.554-0.641, 0.770-0.833</span></span></code></pre>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fitted</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/property_exposure_rating.html">property_exposure_rating</a></span><span class="op">(</span><span class="va">xl_property_profile</span>, deductible <span class="op">=</span> <span class="fl">1e6</span>, limit <span class="op">=</span> <span class="fl">4e6</span>,</span>
+<span>                                   curve <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>b <span class="op">=</span> <span class="va">fit</span><span class="op">$</span><span class="va">b</span>, g <span class="op">=</span> <span class="va">fit</span><span class="op">$</span><span class="va">g</span><span class="op">)</span>, loss_ratio <span class="op">=</span> <span class="fl">0.55</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>Y3 <span class="op">=</span> <span class="va">exposure</span><span class="op">$</span><span class="va">expected_loss</span>, fitted <span class="op">=</span> <span class="va">fitted</span><span class="op">$</span><span class="va">expected_loss</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##      Y3  fitted </span></span>
+<span><span class="co">## 3705907 3438429</span></span></code></pre>
+<p>Without the deductibles, the small losses that were never reported
+would make the curve look flatter than it is, and the layer’s share too
+large. In the distribution fitting tool, the Exposure curve tab does the
+same and saves the fitted curve as a settings file that NetTreaty
+loads.</p>
 <p>For casualty business, <code><a href="../reference/property_exposure_rating.html">casualty_exposure_rating()</a></code> does
 the same with the policy limits of the profile and a claim size
 distribution, such as one fitted with the distribution fitting tool:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/property_exposure_rating.html">casualty_exposure_rating</a></span><span class="op">(</span><span class="va">xl_casualty_profile</span>, deductible <span class="op">=</span> <span class="fl">1e6</span>, limit <span class="op">=</span> <span class="fl">4e6</span>, severity <span class="op">=</span> <span class="st">"LogNormal"</span>,</span>
 <span>                         severity_params <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>meanlog <span class="op">=</span> <span class="fl">10</span>, sdlog <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>, loss_ratio <span class="op">=</span> <span class="fl">0.65</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Exposure rating (casualty) of 4,000,000 xs 1,000,000</span></span>
@@ -289,11 +325,11 @@ for
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>
 losses in the layer; the standard of 1,082 losses for full credibility
 is a strict one for a layer, and a lower one is often chosen:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">z</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/credibility_weight.html">credibility_weight</a></span><span class="op">(</span><span class="va">bc</span><span class="op">$</span><span class="va">n_layer_losses</span>, full <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
 <span><span class="va">z</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 0.5</span></span></code></pre>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rate</span> <span class="op">&lt;-</span> <span class="va">z</span> <span class="op">*</span> <span class="va">bc</span><span class="op">$</span><span class="va">rate</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="va">z</span><span class="op">)</span> <span class="op">*</span> <span class="va">exposure</span><span class="op">$</span><span class="va">rate</span></span>
 <span><span class="va">expected_loss</span> <span class="op">&lt;-</span> <span class="va">rate</span> <span class="op">*</span> <span class="fl">60e6</span></span>
 <span><span class="va">expected_loss</span></span></code></pre></div>
@@ -307,12 +343,12 @@ years exceed the one reinstated limit, so the expected loss over the
 limit would overstate it; the burning cost’s years, at the rating year’s
 premium and scaled to the blended expected loss, give a better
 estimate:</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">years</span> <span class="op">&lt;-</span> <span class="va">bc</span><span class="op">$</span><span class="va">by_year</span><span class="op">$</span><span class="va">at_rating_premium</span> <span class="op">*</span> <span class="va">expected_loss</span> <span class="op">/</span> <span class="va">bc</span><span class="op">$</span><span class="va">expected_loss</span></span>
 <span><span class="va">used</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">pmin</a></span><span class="op">(</span><span class="va">years</span>, <span class="fl">1</span> <span class="op">*</span> <span class="fl">4e6</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="fl">4e6</span></span>
 <span><span class="va">used</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 0.5219395</span></span></code></pre>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">premium</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/technical_premium.html">technical_premium</a></span><span class="op">(</span><span class="va">expected_loss</span>, limit <span class="op">=</span> <span class="fl">4e6</span>, loading <span class="op">=</span> <span class="fl">0.25</span>, reinstatements <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>                             reinstatement_rate <span class="op">=</span> <span class="fl">1</span>, used <span class="op">=</span> <span class="va">used</span><span class="op">)</span></span>
 <span><span class="va">premium</span></span></code></pre></div>

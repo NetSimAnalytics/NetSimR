@@ -1558,7 +1558,7 @@ body {
           </div>
         </div>
         <h1>Reserving Report</h1>
-        <p class="report-date">Generated 20 December 2026, 15:46</p>
+        <p class="report-date">Generated 21 December 2026, 18:17</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1795,6 +1795,11 @@ body {
                   <td class="num">16,914,234</td>
                 </tr>
                 <tr>
+                  <td>Bondy curve, from factor 1</td>
+                  <td class="num">1.0019</td>
+                  <td class="num">15,175,054</td>
+                </tr>
+                <tr>
                   <td>Clark log-logistic</td>
                   <td class="num">1.1361</td>
                   <td class="num">26,489,498</td>
@@ -1808,6 +1813,170 @@ body {
             </table>
             <p class="table-note">The tail each curve gives beyond the last development period, with the chain ladder's IBNR.</p>
           </div>
+        </div>
+        <div class="table-card">
+          <h3>Mack's tests</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Test</th>
+                <th class="num">Statistic</th>
+                <th class="num">Range</th>
+                <th class="num">Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Calendar period effects</td>
+                <td class="num">16</td>
+                <td class="num">15.55 to 24.59 (95%)</td>
+                <td class="num">None found</td>
+              </tr>
+              <tr>
+                <td>Correlation of the factors</td>
+                <td class="num">-0.1922</td>
+                <td class="num">-0.1005 to 0.1005 (50%)</td>
+                <td class="num">Found: the factors are correlated</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Mack's (1997) tests of the chain ladder's assumptions on every link ratio: calendar period effects (Z below its range when diagonals are mostly high or low link ratios) and correlation between neighbouring development factors.</p>
+        </div>
+        <div class="table-card">
+          <h3>Back-test of the factor choices</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th class="num">Choice</th>
+                <th class="num">Actual / expected</th>
+                <th class="num">RMSE</th>
+                <th class="num">Error</th>
+                <th class="num">CDR</th>
+                <th class="num">IBNR</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td class="num">Volume-weighted, latest 5 periods</td>
+                <td class="num">1.027</td>
+                <td class="num">109,606</td>
+                <td class="num">14.7%</td>
+                <td class="num">273,778</td>
+                <td class="num">15,619,748</td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td class="num">Volume-weighted, latest 3 periods</td>
+                <td class="num">0.988</td>
+                <td class="num">110,903</td>
+                <td class="num">13.8%</td>
+                <td class="num">721,579</td>
+                <td class="num">15,605,436</td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td class="num">Simple, latest 5 periods</td>
+                <td class="num">1.027</td>
+                <td class="num">112,983</td>
+                <td class="num">14.9%</td>
+                <td class="num">257,965</td>
+                <td class="num">15,657,135</td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td class="num">Simple, latest 3 periods</td>
+                <td class="num">0.987</td>
+                <td class="num">114,669</td>
+                <td class="num">14.2%</td>
+                <td class="num">693,447</td>
+                <td class="num">15,644,024</td>
+              </tr>
+              <tr>
+                <td>5</td>
+                <td class="num">Simple, latest 5 periods, without the highest and lowest</td>
+                <td class="num">1.031</td>
+                <td class="num">118,588</td>
+                <td class="num">15.8%</td>
+                <td class="num">379,371</td>
+                <td class="num">15,674,087</td>
+              </tr>
+              <tr>
+                <td>6</td>
+                <td class="num">Volume-weighted, latest 5 periods, without the highest and lowest</td>
+                <td class="num">1.029</td>
+                <td class="num">119,981</td>
+                <td class="num">15.9%</td>
+                <td class="num">393,041</td>
+                <td class="num">15,677,889</td>
+              </tr>
+              <tr>
+                <td>7</td>
+                <td class="num">Volume-weighted, all periods</td>
+                <td class="num">1.052</td>
+                <td class="num">124,914</td>
+                <td class="num">16.5%</td>
+                <td class="num">365,269</td>
+                <td class="num">15,018,544</td>
+              </tr>
+              <tr>
+                <td>8</td>
+                <td class="num">Your selection (in use)</td>
+                <td class="num">1.052</td>
+                <td class="num">124,914</td>
+                <td class="num">16.5%</td>
+                <td class="num">365,269</td>
+                <td class="num">15,018,544</td>
+              </tr>
+              <tr>
+                <td>9</td>
+                <td class="num">Simple, all periods</td>
+                <td class="num">1.053</td>
+                <td class="num">125,446</td>
+                <td class="num">16.6%</td>
+                <td class="num">374,728</td>
+                <td class="num">15,013,522</td>
+              </tr>
+              <tr>
+                <td>10</td>
+                <td class="num">Volume-weighted, latest 3 periods, without the highest and lowest</td>
+                <td class="num">0.990</td>
+                <td class="num">126,352</td>
+                <td class="num">15.3%</td>
+                <td class="num">1,086,600</td>
+                <td class="num">15,340,448</td>
+              </tr>
+              <tr>
+                <td>11</td>
+                <td class="num">Simple, latest 3 periods, without the highest and lowest</td>
+                <td class="num">0.990</td>
+                <td class="num">126,359</td>
+                <td class="num">15.3%</td>
+                <td class="num">1,080,531</td>
+                <td class="num">15,342,537</td>
+              </tr>
+              <tr>
+                <td>12</td>
+                <td class="num">Simple, all periods, without the highest and lowest</td>
+                <td class="num">1.061</td>
+                <td class="num">131,408</td>
+                <td class="num">17.5%</td>
+                <td class="num">445,854</td>
+                <td class="num">14,958,550</td>
+              </tr>
+              <tr>
+                <td>13</td>
+                <td class="num">Volume-weighted, all periods, without the highest and lowest</td>
+                <td class="num">1.058</td>
+                <td class="num">131,734</td>
+                <td class="num">17.4%</td>
+                <td class="num">425,139</td>
+                <td class="num">15,027,297</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Each choice fitted to the triangle without its latest 3 diagonals in turn, predicting the next; ranked by RMSE. IBNR from the whole triangle, without a tail.</p>
         </div>
         <div class="chart-card">
           <h3>Development</h3>
@@ -2657,113 +2826,223 @@ body {
       </section>
       <section id="munich">
         <h2>Paid and incurred</h2>
-        <div class="table-card">
-          <h3>Munich chain ladder</h3>
-          <table class="report-table">
-            <thead>
-              <tr>
-                <th>Origin</th>
-                <th class="num">CL paid</th>
-                <th class="num">CL incurred</th>
-                <th class="num">Munich paid</th>
-                <th class="num">Munich incurred</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>2014</td>
-                <td class="num">5,322,407</td>
-                <td class="num">5,328,268</td>
-                <td class="num">5,322,407</td>
-                <td class="num">5,328,268</td>
-              </tr>
-              <tr>
-                <td>2015</td>
-                <td class="num">5,752,006</td>
-                <td class="num">5,759,629</td>
-                <td class="num">5,753,192</td>
-                <td class="num">5,758,214</td>
-              </tr>
-              <tr>
-                <td>2016</td>
-                <td class="num">6,473,957</td>
-                <td class="num">6,470,979</td>
-                <td class="num">6,457,649</td>
-                <td class="num">6,490,285</td>
-              </tr>
-              <tr>
-                <td>2017</td>
-                <td class="num">7,026,956</td>
-                <td class="num">7,028,262</td>
-                <td class="num">7,020,339</td>
-                <td class="num">7,035,382</td>
-              </tr>
-              <tr>
-                <td>2018</td>
-                <td class="num">6,013,065</td>
-                <td class="num">5,999,685</td>
-                <td class="num">6,010,117</td>
-                <td class="num">6,000,869</td>
-              </tr>
-              <tr>
-                <td>2019</td>
-                <td class="num">6,903,429</td>
-                <td class="num">6,925,275</td>
-                <td class="num">6,901,780</td>
-                <td class="num">6,926,455</td>
-              </tr>
-              <tr>
-                <td>2020</td>
-                <td class="num">6,332,839</td>
-                <td class="num">6,407,393</td>
-                <td class="num">6,355,537</td>
-                <td class="num">6,388,312</td>
-              </tr>
-              <tr>
-                <td>2021</td>
-                <td class="num">8,604,127</td>
-                <td class="num">8,596,618</td>
-                <td class="num">8,589,386</td>
-                <td class="num">8,610,707</td>
-              </tr>
-              <tr>
-                <td>2022</td>
-                <td class="num">6,801,772</td>
-                <td class="num">6,882,265</td>
-                <td class="num">6,830,303</td>
-                <td class="num">6,855,349</td>
-              </tr>
-              <tr>
-                <td>2023</td>
-                <td class="num">7,311,556</td>
-                <td class="num">7,441,385</td>
-                <td class="num">7,361,421</td>
-                <td class="num">7,388,955</td>
-              </tr>
-              <tr>
-                <td>2024</td>
-                <td class="num">9,692,085</td>
-                <td class="num">9,563,432</td>
-                <td class="num">9,613,093</td>
-                <td class="num">9,637,418</td>
-              </tr>
-              <tr>
-                <td>2025</td>
-                <td class="num">8,078,939</td>
-                <td class="num">9,248,129</td>
-                <td class="num">8,668,084</td>
-                <td class="num">8,715,947</td>
-              </tr>
-              <tr style="font-weight: 700;">
-                <td>Total</td>
-                <td class="num">84,313,138</td>
-                <td class="num">85,651,321</td>
-                <td class="num">84,883,308</td>
-                <td class="num">85,136,161</td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="table-note">The ultimates of paid and incurred claims projected together.</p>
+        <div class="two-col">
+          <div class="table-card">
+            <h3>Munich chain ladder</h3>
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>Origin</th>
+                  <th class="num">CL paid</th>
+                  <th class="num">CL incurred</th>
+                  <th class="num">Munich paid</th>
+                  <th class="num">Munich incurred</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>2014</td>
+                  <td class="num">5,322,407</td>
+                  <td class="num">5,328,268</td>
+                  <td class="num">5,322,407</td>
+                  <td class="num">5,328,268</td>
+                </tr>
+                <tr>
+                  <td>2015</td>
+                  <td class="num">5,752,006</td>
+                  <td class="num">5,759,629</td>
+                  <td class="num">5,753,192</td>
+                  <td class="num">5,758,214</td>
+                </tr>
+                <tr>
+                  <td>2016</td>
+                  <td class="num">6,473,957</td>
+                  <td class="num">6,470,979</td>
+                  <td class="num">6,457,649</td>
+                  <td class="num">6,490,285</td>
+                </tr>
+                <tr>
+                  <td>2017</td>
+                  <td class="num">7,026,956</td>
+                  <td class="num">7,028,262</td>
+                  <td class="num">7,020,339</td>
+                  <td class="num">7,035,382</td>
+                </tr>
+                <tr>
+                  <td>2018</td>
+                  <td class="num">6,013,065</td>
+                  <td class="num">5,999,685</td>
+                  <td class="num">6,010,117</td>
+                  <td class="num">6,000,869</td>
+                </tr>
+                <tr>
+                  <td>2019</td>
+                  <td class="num">6,903,429</td>
+                  <td class="num">6,925,275</td>
+                  <td class="num">6,901,780</td>
+                  <td class="num">6,926,455</td>
+                </tr>
+                <tr>
+                  <td>2020</td>
+                  <td class="num">6,332,839</td>
+                  <td class="num">6,407,393</td>
+                  <td class="num">6,355,537</td>
+                  <td class="num">6,388,312</td>
+                </tr>
+                <tr>
+                  <td>2021</td>
+                  <td class="num">8,604,127</td>
+                  <td class="num">8,596,618</td>
+                  <td class="num">8,589,386</td>
+                  <td class="num">8,610,707</td>
+                </tr>
+                <tr>
+                  <td>2022</td>
+                  <td class="num">6,801,772</td>
+                  <td class="num">6,882,265</td>
+                  <td class="num">6,830,303</td>
+                  <td class="num">6,855,349</td>
+                </tr>
+                <tr>
+                  <td>2023</td>
+                  <td class="num">7,311,556</td>
+                  <td class="num">7,441,385</td>
+                  <td class="num">7,361,421</td>
+                  <td class="num">7,388,955</td>
+                </tr>
+                <tr>
+                  <td>2024</td>
+                  <td class="num">9,692,085</td>
+                  <td class="num">9,563,432</td>
+                  <td class="num">9,613,093</td>
+                  <td class="num">9,637,418</td>
+                </tr>
+                <tr>
+                  <td>2025</td>
+                  <td class="num">8,078,939</td>
+                  <td class="num">9,248,129</td>
+                  <td class="num">8,668,084</td>
+                  <td class="num">8,715,947</td>
+                </tr>
+                <tr style="font-weight: 700;">
+                  <td>Total</td>
+                  <td class="num">84,313,138</td>
+                  <td class="num">85,651,321</td>
+                  <td class="num">84,883,308</td>
+                  <td class="num">85,136,161</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="table-note">The ultimates of paid and incurred claims projected together.</p>
+          </div>
+          <div class="table-card">
+            <h3>Case outstanding development</h3>
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>Origin</th>
+                  <th class="num">Case reserve</th>
+                  <th class="num">Future payments</th>
+                  <th class="num">Ultimate</th>
+                  <th class="num">IBNR</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>2014</td>
+                  <td class="num">5,861</td>
+                  <td class="num">0</td>
+                  <td class="num">5,328,268</td>
+                  <td class="num">0</td>
+                </tr>
+                <tr>
+                  <td>2015</td>
+                  <td class="num">18,239</td>
+                  <td class="num">8,883</td>
+                  <td class="num">5,759,450</td>
+                  <td class="num">-2,540</td>
+                </tr>
+                <tr>
+                  <td>2016</td>
+                  <td class="num">29,946</td>
+                  <td class="num">12,245</td>
+                  <td class="num">6,475,307</td>
+                  <td class="num">-12,266</td>
+                </tr>
+                <tr>
+                  <td>2017</td>
+                  <td class="num">71,795</td>
+                  <td class="num">91,549</td>
+                  <td class="num">7,028,857</td>
+                  <td class="num">26,726</td>
+                </tr>
+                <tr>
+                  <td>2018</td>
+                  <td class="num">98,796</td>
+                  <td class="num">125,348</td>
+                  <td class="num">5,995,732</td>
+                  <td class="num">31,826</td>
+                </tr>
+                <tr>
+                  <td>2019</td>
+                  <td class="num">237,752</td>
+                  <td class="num">303,337</td>
+                  <td class="num">6,932,004</td>
+                  <td class="num">73,134</td>
+                </tr>
+                <tr>
+                  <td>2020</td>
+                  <td class="num">407,666</td>
+                  <td class="num">510,178</td>
+                  <td class="num">6,426,615</td>
+                  <td class="num">110,245</td>
+                </tr>
+                <tr>
+                  <td>2021</td>
+                  <td class="num">719,166</td>
+                  <td class="num">946,112</td>
+                  <td class="num">8,594,270</td>
+                  <td class="num">235,601</td>
+                </tr>
+                <tr>
+                  <td>2022</td>
+                  <td class="num">956,403</td>
+                  <td class="num">1,281,860</td>
+                  <td class="num">6,905,314</td>
+                  <td class="num">333,024</td>
+                </tr>
+                <tr>
+                  <td>2023</td>
+                  <td class="num">1,489,266</td>
+                  <td class="num">2,186,234</td>
+                  <td class="num">7,484,604</td>
+                  <td class="num">705,151</td>
+                </tr>
+                <tr>
+                  <td>2024</td>
+                  <td class="num">2,569,684</td>
+                  <td class="num">4,032,172</td>
+                  <td class="num">9,520,945</td>
+                  <td class="num">1,472,147</td>
+                </tr>
+                <tr>
+                  <td>2025</td>
+                  <td class="num">3,756,230</td>
+                  <td class="num">7,132,898</td>
+                  <td class="num">9,564,369</td>
+                  <td class="num">3,387,289</td>
+                </tr>
+                <tr style="font-weight: 700;">
+                  <td>Total</td>
+                  <td class="num">10,360,804</td>
+                  <td class="num">16,630,816</td>
+                  <td class="num">86,015,734</td>
+                  <td class="num">6,360,336</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="table-note">Payments and case reserves projected from each origin's case reserve; IBNR is the ultimate less incurred.</p>
+          </div>
         </div>
       </section>
       <section id="how-to-read">
@@ -2780,7 +3059,7 @@ body {
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 20 December 2026, 15:46
+         · 21 December 2026, 18:17
       </footer>
     </main>
   </div>

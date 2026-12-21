@@ -147,6 +147,32 @@ triangle the claims not yet reported, for a paid one the case reserves
 as well. These results match those of the ChainLadder package’s
 `MackChainLadder()`.
 
+### Testing the assumptions
+
+The chain ladder assumes that calendar periods have no effect of their
+own and that an origin’s development factors are uncorrelated.
+[`mack_tests()`](https://netsimr.netsimanalytics.com/reference/mack_tests.md)
+runs Mack’s (1997) two tests of these. RAA passes both, with the same
+figures as the ChainLadder package’s `cyEffTest()` and `dfCorTest()`:
+
+``` r
+
+mack_tests(raa_triangle)
+```
+
+    ## Mack's tests of the chain ladder's assumptions
+    ## 
+    ## Calendar period effects: Z = 14, expected 12.88, 95% range 8.97 to 16.78: no calendar effect found.
+    ## Correlation of the development factors: T = 0.0696, 50% range -0.1275 to 0.1275: no correlation found.
+
+When the calendar test fails, some diagonals are mostly high or mostly
+low link ratios, as claims inflation or a change in case reserving makes
+them.
+[`berquist_sherman()`](https://netsimr.netsimanalytics.com/reference/berquist_sherman.md)
+restates past paid and incurred claims at the latest settlement rates
+and case reserve adequacy, from triangles of reported and settled claim
+counts, before the chain ladder.
+
 ### Choosing the factors
 
 The volume-weighted factors can be replaced by simple averages, limited
@@ -184,11 +210,46 @@ selected$total[c("ultimate", "ibnr", "se")]
     ##  ultimate      ibnr        se 
     ## 236873.41  75886.41  27435.99
 
+Which choice is better can be tested on the triangle itself.
+[`backtest_development()`](https://netsimr.netsimanalytics.com/reference/backtest_development.md)
+cuts the latest diagonals off in turn, fits each choice of averages,
+calendar periods and outliers left out to what is left, and scores how
+well it predicts the next diagonal. On RAA the volume-weighted factors
+of all periods predict best, and the best three choices’ IBNR shows how
+much the selection matters:
+
+``` r
+
+bt <- backtest_development(raa_triangle)
+head(bt$table[, c("rank", "choice", "actual_to_expected", "rmse", "ibnr")], 5)
+```
+
+    ##   rank                                                       choice
+    ## 1    1                                 Volume-weighted, all periods
+    ## 2    2 Volume-weighted, all periods, without the highest and lowest
+    ## 3    3                            Volume-weighted, latest 5 periods
+    ## 4    4                            Volume-weighted, latest 3 periods
+    ## 5    5     Simple, latest 3 periods, without the highest and lowest
+    ##   actual_to_expected     rmse     ibnr
+    ## 1          0.9860177 2255.197 52135.23
+    ## 2          1.0078726 2387.989 52449.76
+    ## 3          0.9280410 2408.223 61792.21
+    ## 4          0.7935179 2901.582 55891.53
+    ## 5          0.7782532 2941.152 62379.55
+
+``` r
+
+bt$ibnr_range
+```
+
+    ## [1] 52135.23 61792.21
+
 ### A tail
 
 The triangle stops at ten years, but claims can develop after that. A
 tail factor takes the last development period to ultimate. It can be
-entered, or fitted as a curve to the factors and extrapolated:
+entered, or fitted as a curve to the factors and extrapolated: an
+exponential or inverse power curve, or Bondy’s generalised curve:
 
 ``` r
 
@@ -205,6 +266,13 @@ tailed$total[c("ultimate", "ibnr", "se")]
 
     ##  ultimate      ibnr        se 
     ## 215133.20  54146.20  27153.69
+
+``` r
+
+chain_ladder(raa_triangle, tail = "bondy")$tail
+```
+
+    ## [1] 1.0118
 
 ## 4. Methods with premiums
 
@@ -349,6 +417,21 @@ shown
     ## 6           4672.40
     ## 7           7655.38
 
+The case outstanding method projects each origin from its case reserves
+alone: the payments of each period and the case reserves left, as ratios
+to the case reserves before them. It suits claims that are all reported,
+as in report-year triangles:
+
+``` r
+
+case_outstanding(quarg_mack_paid, quarg_mack_incurred)$total
+```
+
+    ##     latest_paid     latest_case latest_incurred future_payments        ultimate 
+    ##       25525.000        4169.000       29694.000        8528.722       34484.225 
+    ##            ibnr          unpaid 
+    ##        4790.225        8959.225
+
 ## 7. References
 
 Mack, T. (1993). Distribution-free calculation of the standard error of
@@ -362,3 +445,13 @@ result for solvency purposes. CAS E-Forum, Fall 2008, 542-568.
 
 Quarg, G. and Mack, T. (2004). Munich chain ladder. Blatter DGVFM 26(4),
 597-630.
+
+Mack, T. (1997). Measuring the variability of chain ladder reserve
+estimates. Casualty Actuarial Society Forum, Spring 1997, 101-182.
+
+Berquist, J. R. and Sherman, R. E. (1977). Loss reserve adequacy
+testing: a comprehensive, systematic approach. Proceedings of the
+Casualty Actuarial Society 64, 123-184.
+
+Friedland, J. (2010). Estimating Unpaid Claims Using Basic Techniques.
+Casualty Actuarial Society.

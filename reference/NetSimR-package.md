@@ -97,6 +97,10 @@ The NetSimR package provides eight categories of functions:
 [`actual_vs_expected`](https://netsimr.netsimanalytics.com/reference/actual_vs_expected.md)
 [`clark_growth`](https://netsimr.netsimanalytics.com/reference/clark_growth.md)
 [`inflation_adjusted_chain_ladder`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md)
+[`mack_tests`](https://netsimr.netsimanalytics.com/reference/mack_tests.md)
+[`backtest_development`](https://netsimr.netsimanalytics.com/reference/backtest_development.md)
+[`berquist_sherman`](https://netsimr.netsimanalytics.com/reference/berquist_sherman.md)
+[`case_outstanding`](https://netsimr.netsimanalytics.com/reference/case_outstanding.md)
 [`as_triangle`](https://netsimr.netsimanalytics.com/reference/as_triangle.md)
 [`claims_triangle`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md)
 
@@ -111,6 +115,8 @@ The NetSimR package provides eight categories of functions:
 [`property_exposure_rating`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md)
 [`casualty_exposure_rating`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md)
 [`mbbefd_curve`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md)
+[`fit_mbbefd`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md)
+[`simulate_destruction_rates`](https://netsimr.netsimanalytics.com/reference/simulate_destruction_rates.md)
 [`technical_premium`](https://netsimr.netsimanalytics.com/reference/technical_premium.md)
 [`credibility_weight`](https://netsimr.netsimanalytics.com/reference/credibility_weight.md)
 
