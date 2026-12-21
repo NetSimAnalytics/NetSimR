@@ -42,6 +42,17 @@ reserving_carry_exclusions <- function(exclude, ratios) {
   out
 }
 
+# The arguments of chain_ladder() for an earlier triangle X of C: of the factors entered for
+# C and their reasons, those of the development periods X has.
+reserving_carry_factors <- function(arguments, C, X) {
+  if (is.null(arguments[["factors"]]) && is.null(arguments[["reasons"]])) return(arguments)
+  labels <- colnames(reserving_link_ratios(X))
+  entered <- reserving_entered_factors(arguments[["factors"]], colnames(reserving_link_ratios(C)))
+  arguments[["factors"]] <- entered[labels]
+  arguments[["reasons"]] <- NULL
+  arguments
+}
+
 #' Back-test development factor selections
 #'
 #' @description Scores choices of development factors by how well they would have
@@ -85,9 +96,11 @@ reserving_carry_exclusions <- function(exclude, ratios) {
 #' @param high_low Whether to try leaving out the highest and lowest link ratios:
 #'   \code{FALSE}, \code{TRUE} or both.
 #' @param selected A further choice to score, or \code{NULL}: a list with
-#'   \code{average}, \code{periods} (\code{NULL} for all) and \code{exclude} (a
+#'   \code{average}, \code{periods} (\code{NULL} for all), \code{exclude} (a
 #'   logical matrix for the link ratios of \code{triangle}, as for
-#'   \code{chain_ladder()}, or \code{NULL}), and optionally a \code{label}.
+#'   \code{chain_ladder()}, or \code{NULL}) and \code{factors} (factors entered by
+#'   judgement, or \code{NULL}), and optionally a \code{label}. Factors entered with
+#'   the latest diagonals in view have the advantage of hindsight over the others.
 #' @param rank_by The score the choices are ranked by: \code{"rmse"} (the default),
 #'   \code{"error"}, \code{"bias"} (the distance of actual to expected from 1) or
 #'   \code{"cdr"}.
@@ -147,14 +160,16 @@ backtest_development <- function(triangle, diagonals = 3, average = c("volume", 
       stop("selected must be a list with average (\"volume\", \"simple\" or \"regression\"), periods and exclude.", call. = FALSE)
     }
     choices <- c(choices, list(list(label = or_default(selected$label, "Selected"), average = selected$average,
-                                    periods = selected$periods, high_low = FALSE, exclude = selected$exclude, selected = TRUE)))
+                                    periods = selected$periods, high_low = FALSE, exclude = selected$exclude,
+                                    factors = selected$factors, selected = TRUE)))
   }
 
   fit <- function(X, choice) {
     exclude <- if (isTRUE(choice$high_low)) reserving_high_low(X, choice$periods) else if (!is.null(choice$exclude)) {
       reserving_carry_exclusions(choice$exclude, reserving_link_ratios(X))
     }
-    chain_ladder(X, average = choice$average, periods = choice$periods, exclude = exclude)
+    entered <- reserving_carry_factors(list(factors = choice$factors), C, X)$factors
+    chain_ladder(X, average = choice$average, periods = choice$periods, exclude = exclude, factors = entered)
   }
   scored <- lapply(choices, function(choice) {
     fits <- lapply(cuts, function(X) tryCatch(fit(X, choice), error = function(e) e))

@@ -12,7 +12,9 @@ chain_ladder(
   tail = 1,
   tail_from = 1,
   sigma = c("log-linear", "Mack"),
-  tail_periods = 100
+  tail_periods = 100,
+  factors = NULL,
+  reasons = NULL
 )
 }
 \arguments{
@@ -52,6 +54,15 @@ when \eqn{B = 1/2}.}
 curve is extrapolated (100, the default). An inverse power curve falls slowly,
 so its tail grows with this; an exponential one has nearly all of its tail in
 the first few periods.}
+
+\item{factors}{Development factors entered by judgement in place of the averages: a
+vector named by the factors it sets, such as \code{c("2-3" = 1.6)}, or one value
+for each factor with \code{NA} where the average stands. \code{NULL} (the default)
+for none.}
+
+\item{reasons}{The reasons for the entered factors, kept in the result's
+\code{selections}: text named by factor, such as
+\code{c("2-3" = "Excludes the 2019 flood")}, with \code{"tail"} for the tail's.}
 }
 \value{
 An object of class \code{netsimr_chain_ladder}, a list with:
@@ -65,6 +76,9 @@ An object of class \code{netsimr_chain_ladder}, a list with:
     factor from each period to ultimate (with the tail) and the tail factor;}
   \item{sigma, factor_se}{Mack's \eqn{\sigma} and the standard error of each
     factor, the tail's last;}
+  \item{selections}{a data frame with, for each development factor and the tail, the
+    average of its link ratios, the factor selected, whether it was entered, and the
+    reason given;}
   \item{link_ratios, used}{the link ratios and which of them the factors use;}
   \item{triangle, full_triangle}{the triangle and the triangle completed with the
     projections, with an ultimate column;}
@@ -83,6 +97,12 @@ The development factor from period \eqn{j} to \eqn{j + 1} is the weighted
   regression through the origin. Link ratios can be left out with
   \code{exclude}, or by using only the latest \code{periods} calendar periods.
   Link ratios from claims that are zero or negative are always left out.
+
+  A factor can also be entered by judgement, in \code{factors}, in place of its
+  average: the projection, the tail curve and the methods that build on the chain
+  ladder then use it. Its \eqn{\sigma} and standard error remain those of the link
+  ratios around their average, as the data say nothing of the uncertainty of a
+  judgement.
 
   The standard errors follow Mack (1993, 1999): the variance parameter of each
   period is \eqn{\sigma_j^2 = \sum w_{ij} C_{ij}^\alpha (F_{ij} - f_j)^2 / (n_j - 1)},
@@ -107,6 +127,10 @@ The development factor from period \eqn{j} to \eqn{j + 1} is the weighted
 cl <- chain_ladder(raa_triangle)
 cl
 cl$factors
+
+# a factor entered by judgement, with its reason
+chain_ladder(raa_triangle, factors = c("1-2" = 2.5),
+             reasons = c("1-2" = "1982's ratio of 40 distorts the average"))$selections
 
 # simple averages of the latest five years, with a fitted tail
 chain_ladder(raa_triangle, average = "simple", periods = 5, tail = "exponential")$total

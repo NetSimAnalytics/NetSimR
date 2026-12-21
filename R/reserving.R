@@ -64,6 +64,49 @@ reserving_recent_ratios <- function(ratios, latest, periods) {
   diagonal > newest - periods
 }
 
+# Development factors entered in place of the averages, as a vector with a value for each
+# factor (NA where the average stands), from a vector of all of them or a named one of some.
+reserving_entered_factors <- function(factors, labels) {
+  out <- stats::setNames(rep(NA_real_, length(labels)), labels)
+  if (is.null(factors)) return(out)
+  if (!is.numeric(factors) && !all(is.na(factors))) stop("factors must be numbers.", call. = FALSE)
+  if (is.null(names(factors))) {
+    if (length(factors) != length(labels)) {
+      stop("factors must have a value for each of the ", length(labels), " development factors (NA to keep the average), or ",
+           "be named by the factors it sets, such as c(\"", labels[1], "\" = 1.5).", call. = FALSE)
+    }
+    out[] <- as.numeric(factors)
+  } else {
+    unknown <- setdiff(names(factors), labels)
+    if (length(unknown)) {
+      stop("factors names \"", unknown[1], "\", which is not a development factor of the triangle: they are ",
+           paste(labels, collapse = ", "), ".", call. = FALSE)
+    }
+    if (anyDuplicated(names(factors))) stop("factors names a development factor more than once.", call. = FALSE)
+    out[names(factors)] <- as.numeric(factors)
+  }
+  bad <- which(!is.na(out) & !(is.finite(out) & out > 0))
+  if (length(bad)) stop("The factor entered for ", labels[bad[1]], " must be a number above 0.", call. = FALSE)
+  out
+}
+
+# The reasons recorded for the entered factors and the tail, by factor.
+reserving_factor_reasons <- function(reasons, entered) {
+  labels <- c(names(entered), "tail")
+  out <- stats::setNames(rep("", length(labels)), labels)
+  if (is.null(reasons)) return(out)
+  if (!is.character(reasons) || is.null(names(reasons)) || anyDuplicated(names(reasons))) {
+    stop("reasons must be text named by the factors it is for, such as c(\"", labels[1], "\" = \"...\"), or by \"tail\".",
+         call. = FALSE)
+  }
+  other <- setdiff(names(reasons), c(names(entered)[!is.na(entered)], "tail"))
+  if (length(other)) {
+    stop("reasons has one for \"", other[1], "\", which is not a factor entered in factors, or \"tail\".", call. = FALSE)
+  }
+  out[names(reasons)] <- ifelse(is.na(reasons), "", trimws(reasons))
+  out
+}
+
 # The tail factor of a curve fitted to the development factors of periods from
 # `from` onwards that are above 1: an exponential decay of log(f - 1) with the
 # period, an inverse power (log(f - 1) linear in the log of the period), or Bondy's
@@ -128,6 +171,12 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
 #'   \code{exclude}, or by using only the latest \code{periods} calendar periods.
 #'   Link ratios from claims that are zero or negative are always left out.
 #'
+#'   A factor can also be entered by judgement, in \code{factors}, in place of its
+#'   average: the projection, the tail curve and the methods that build on the chain
+#'   ladder then use it. Its \eqn{\sigma} and standard error remain those of the link
+#'   ratios around their average, as the data say nothing of the uncertainty of a
+#'   judgement.
+#'
 #'   The standard errors follow Mack (1993, 1999): the variance parameter of each
 #'   period is \eqn{\sigma_j^2 = \sum w_{ij} C_{ij}^\alpha (F_{ij} - f_j)^2 / (n_j - 1)},
 #'   and the reserve's mean squared error is the sum of the process and the
@@ -176,6 +225,13 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
 #'   the first few periods.
 #' @param sigma How \eqn{\sigma} is found for a period with a single link ratio:
 #'   \code{"log-linear"} or \code{"Mack"}.
+#' @param factors Development factors entered by judgement in place of the averages: a
+#'   vector named by the factors it sets, such as \code{c("2-3" = 1.6)}, or one value
+#'   for each factor with \code{NA} where the average stands. \code{NULL} (the default)
+#'   for none.
+#' @param reasons The reasons for the entered factors, kept in the result's
+#'   \code{selections}: text named by factor, such as
+#'   \code{c("2-3" = "Excludes the 2019 flood")}, with \code{"tail"} for the tail's.
 #' @return An object of class \code{netsimr_chain_ladder}, a list with:
 #'   \item{by_origin}{a data frame with, for each origin, the latest claims, the
 #'     share developed (latest over ultimate), the ultimate, the IBNR (ultimate less
@@ -187,6 +243,9 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
 #'     factor from each period to ultimate (with the tail) and the tail factor;}
 #'   \item{sigma, factor_se}{Mack's \eqn{\sigma} and the standard error of each
 #'     factor, the tail's last;}
+#'   \item{selections}{a data frame with, for each development factor and the tail, the
+#'     average of its link ratios, the factor selected, whether it was entered, and the
+#'     reason given;}
 #'   \item{link_ratios, used}{the link ratios and which of them the factors use;}
 #'   \item{triangle, full_triangle}{the triangle and the triangle completed with the
 #'     projections, with an ultimate column;}
@@ -206,10 +265,15 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
 #' cl
 #' cl$factors
 #'
+#' # a factor entered by judgement, with its reason
+#' chain_ladder(raa_triangle, factors = c("1-2" = 2.5),
+#'              reasons = c("1-2" = "1982's ratio of 40 distorts the average"))$selections
+#'
 #' # simple averages of the latest five years, with a fitted tail
 #' chain_ladder(raa_triangle, average = "simple", periods = 5, tail = "exponential")$total
 chain_ladder <- function(triangle, average = c("volume", "simple", "regression"), periods = NULL, exclude = NULL,
-                         tail = 1, tail_from = 1, sigma = c("log-linear", "Mack"), tail_periods = 100) {
+                         tail = 1, tail_from = 1, sigma = c("log-linear", "Mack"), tail_periods = 100,
+                         factors = NULL, reasons = NULL) {
   average <- match.arg(average)
   sigma_method <- match.arg(sigma)
   checked <- reserving_check_triangle(triangle)
@@ -221,6 +285,8 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
   notes <- character()
 
   ratios <- reserving_link_ratios(C)
+  entered <- reserving_entered_factors(factors, colnames(ratios))
+  reasons <- reserving_factor_reasons(reasons, entered)
   available <- !is.na(ratios)
   used <- available
   if (!is.null(periods)) {
@@ -306,6 +372,17 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
     }
   }
   factor_se <- sigma / sqrt(colSums(weight))
+
+  # the factors entered in place of their averages: sigma and the standard errors stay those
+  # of the link ratios around their averages
+  averages <- factors
+  by_hand <- !is.na(entered)
+  factors[by_hand] <- entered[by_hand]
+  if (any(by_hand)) {
+    notes <- c(notes, paste0(if (sum(by_hand) > 1) "Factors " else "Factor ", paste(names(factors)[by_hand], collapse = ", "),
+                             " entered in place of the average", if (sum(by_hand) > 1) "s", "; the standard errors are those of the ",
+                             "link ratios around their averages."))
+  }
 
   # the tail
   tail_curve <- NULL
@@ -412,6 +489,9 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
     method = "Chain ladder", by_origin = by_origin, total = total,
     factors = factors, cdf = cdf, tail = tail_factor, tail_curve = tail_curve,
     sigma = c(sigma, tail = tail_sigma), factor_se = c(factor_se, tail = tail_se),
+    selections = data.frame(factor = c(names(factors), "tail"), average = c(unname(averages), NA_real_),
+                            selected = c(unname(factors), tail_factor), entered = c(unname(by_hand), is.numeric(tail) && tail != 1),
+                            reason = unname(reasons), stringsAsFactors = FALSE),
     link_ratios = ratios, used = used, triangle = C, full_triangle = full, latest_period = latest,
     average = average, alpha = alpha, notes = notes
   ), class = c("netsimr_chain_ladder", "netsimr_reserve"))
@@ -588,6 +668,13 @@ reserving_expected_result <- function(method, cl, premium, loss_ratio, developed
 #'   it and projects its latest diagonal, then draws each future increment from a
 #'   gamma or over-dispersed Poisson distribution with that mean and variance
 #'   \eqn{\phi} times it. A tail factor scales each simulated ultimate.
+#'
+#'   The model is that of the volume-weighted factors of every link ratio. When other
+#'   factors were selected (another average, link ratios left out, factors entered by
+#'   judgement), give them in \code{factors}: each simulation's refitted factors are
+#'   multiplied by the selected factors over the volume-weighted ones, so that the
+#'   simulated reserves are centred on the selected chain ladder, with the variation of
+#'   the triangle.
 #' @param triangle A triangle of cumulative claims, as for \code{\link{chain_ladder}}.
 #' @param n The number of simulations.
 #' @param process The distribution of the future increments: \code{"gamma"} (the
@@ -598,6 +685,9 @@ reserving_expected_result <- function(method, cl, premium, loss_ratio, developed
 #' @param seed A whole number for a reproducible run, or \code{NULL} (the default)
 #'   to use the current random number stream. The stream of the R session is
 #'   restored after a run with a seed.
+#' @param factors The selected development factors to centre the simulations on, such
+#'   as \code{chain_ladder(...)$factors}, or \code{NULL} (the default) for the
+#'   volume-weighted ones: one for each development period, or named by those it sets.
 #' @return An object of class \code{netsimr_bootstrap}, a list with:
 #'   \item{by_origin}{a data frame with each origin's latest claims, mean ultimate,
 #'     mean IBNR, its standard deviation and coefficient of variation, and the
@@ -607,7 +697,8 @@ reserving_expected_result <- function(method, cl, premium, loss_ratio, developed
 #'     column per origin;}
 #'   \item{total_reserves}{the simulated total IBNR;}
 #'   \item{residuals, fitted, scale, factors}{the scaled Pearson residuals, the
-#'     fitted incremental claims, \eqn{\phi} and the chain ladder factors.}
+#'     fitted incremental claims, \eqn{\phi} and the volume-weighted factors;}
+#'   \item{selected_factors}{the factors the simulations are centred on.}
 #' @references England, P. D. and Verrall, R. J. (1999). Analytic and bootstrap
 #'   estimates of prediction errors in claims reserving. Insurance: Mathematics
 #'   and Economics 25(3), 281-293.
@@ -620,8 +711,9 @@ reserving_expected_result <- function(method, cl, premium, loss_ratio, developed
 #' boot$total
 #' hist(boot$total_reserves, main = "Total IBNR", xlab = NULL)
 bootstrap_chain_ladder <- function(triangle, n = 1000, process = c("gamma", "odp"), tail = 1,
-                                   probs = c(0.75, 0.9, 0.95, 0.99, 0.995), seed = NULL) {
+                                   probs = c(0.75, 0.9, 0.95, 0.99, 0.995), seed = NULL, factors = NULL) {
   process <- match.arg(process)
+  selected <- factors
   if (!is.numeric(n) || length(n) != 1 || !is.finite(n) || n < 2 || n != round(n)) {
     stop("n must be a whole number of at least 2.", call. = FALSE)
   }
@@ -656,6 +748,10 @@ bootstrap_chain_ladder <- function(triangle, n = 1000, process = c("gamma", "odp
     stop("The claims of a development period add up to zero or less, so the chain ladder cannot be bootstrapped.",
          call. = FALSE)
   }
+  # the selected factors over those of the model (exactly 1 where they are the same)
+  selected <- reserving_entered_factors(selected, colnames(reserving_link_ratios(C)))
+  selected <- ifelse(is.na(selected) | abs(selected / factors - 1) < 1e-12, factors, selected)
+  adjust <- selected / factors
   # fitted cumulative claims, back from the latest diagonal, and the increments
   backward <- rev(cumprod(rev(factors)))
   to_ultimate <- c(backward, 1)
@@ -702,6 +798,7 @@ bootstrap_chain_ladder <- function(triangle, n = 1000, process = c("gamma", "odp
       rows <- latest >= j + 1
       f <- colSums(pseudo[rows, j + 1, , drop = FALSE]) / colSums(pseudo[rows, j, , drop = FALSE])
       f[!is.finite(f)] <- factors[j]
+      f <- f * adjust[j]
       grow <- latest <= j
       if (any(grow)) {
         projected[grow, j + 1, ] <- projected[grow, j, , drop = FALSE] * rep(f, each = sum(grow))
@@ -737,7 +834,8 @@ bootstrap_chain_ladder <- function(triangle, n = 1000, process = c("gamma", "odp
                     format(n, big.mark = ",", scientific = FALSE), " simulations)"),
     by_origin = by_origin, total = summarise(totals, sum(latest_claims)),
     reserves = reserves, total_reserves = totals, residuals = adjusted, fitted = fitted, scale = scale,
-    factors = stats::setNames(factors, colnames(reserving_link_ratios(C))), tail = tail, process = process,
+    factors = stats::setNames(factors, colnames(reserving_link_ratios(C))),
+    selected_factors = stats::setNames(selected, colnames(reserving_link_ratios(C))), tail = tail, process = process,
     probs = probs, triangle = C
   ), class = c("netsimr_bootstrap", "netsimr_reserve"))
 }

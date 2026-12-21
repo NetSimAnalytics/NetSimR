@@ -10,7 +10,8 @@ bootstrap_chain_ladder(
   process = c("gamma", "odp"),
   tail = 1,
   probs = c(0.75, 0.9, 0.95, 0.99, 0.995),
-  seed = NULL
+  seed = NULL,
+  factors = NULL
 )
 }
 \arguments{
@@ -29,6 +30,10 @@ for none).}
 \item{seed}{A whole number for a reproducible run, or \code{NULL} (the default)
 to use the current random number stream. The stream of the R session is
 restored after a run with a seed.}
+
+\item{factors}{The selected development factors to centre the simulations on, such
+as \code{chain_ladder(...)$factors}, or \code{NULL} (the default) for the
+volume-weighted ones: one for each development period, or named by those it sets.}
 }
 \value{
 An object of class \code{netsimr_bootstrap}, a list with:
@@ -40,7 +45,8 @@ An object of class \code{netsimr_bootstrap}, a list with:
     column per origin;}
   \item{total_reserves}{the simulated total IBNR;}
   \item{residuals, fitted, scale, factors}{the scaled Pearson residuals, the
-    fitted incremental claims, \eqn{\phi} and the chain ladder factors.}
+    fitted incremental claims, \eqn{\phi} and the volume-weighted factors;}
+  \item{selected_factors}{the factors the simulations are centred on.}
 }
 \description{
 Simulates the distribution of the reserves with England and
@@ -62,6 +68,13 @@ The volume-weighted chain ladder factors of the whole triangle give
   it and projects its latest diagonal, then draws each future increment from a
   gamma or over-dispersed Poisson distribution with that mean and variance
   \eqn{\phi} times it. A tail factor scales each simulated ultimate.
+
+  The model is that of the volume-weighted factors of every link ratio. When other
+  factors were selected (another average, link ratios left out, factors entered by
+  judgement), give them in \code{factors}: each simulation's refitted factors are
+  multiplied by the selected factors over the volume-weighted ones, so that the
+  simulated reserves are centred on the selected chain ladder, with the variation of
+  the triangle.
 }
 \examples{
 boot <- bootstrap_chain_ladder(raa_triangle, n = 1000, seed = 1)

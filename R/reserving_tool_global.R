@@ -285,10 +285,15 @@ rsv_link_ratio_table <- function(cl, excluded, outside) {
            paste0("<td>", values, "</td>", collapse = ""), "</tr>")
   }
   developed <- 1 / cl$cdf
+  # the factors entered by judgement are underlined, over the averages they replace
+  by_hand <- cl$selections$entered[seq_len(d)]
+  selected <- rsv_ratio(cl$factors)
+  selected[by_hand] <- paste0("<span class=\"rsv-entered\" title=\"Entered\">", selected[by_hand], "</span>")
   footer <- paste0(
     footer_row("Volume-weighted, all", c(rsv_ratio(volume), "")),
     footer_row("Simple average, all", c(rsv_ratio(simple), "")),
-    footer_row("Selected", c(rsv_ratio(cl$factors), rsv_ratio(cl$tail, 4)), "rsv-selected"),
+    if (any(by_hand)) footer_row("Average used", c(rsv_ratio(cl$selections$average[seq_len(d)]), "")),
+    footer_row("Selected", c(selected, rsv_ratio(cl$tail, 4)), "rsv-selected"),
     footer_row("To ultimate", rsv_ratio(cl$cdf, 3)),
     footer_row("Developed", netsimr_percent(developed))
   )
@@ -605,13 +610,13 @@ rsv_settings_inputs <- c(
   listing_origin_col = "column", listing_date_col = "column", listing_origin_period = "select", listing_development_period = "select",
   listing_valuation = "text", listing_values = "radio", listing_claim_col = "column", listing_large_loss = "numeric",
   listing_large_losses = "radio", listing_filter_col = "column", listing_filter_value = "column",
-  backtest_diagonals = "select",
+  backtest_diagonals = "select", tail_reason = "text", cd_years = "numeric",
   average = "radio", periods = "select", tail_method = "select", tail_from = "select", tail_factor = "numeric", tail_periods = "numeric",
   yield_curve = "text", period_length = "select", payment_timing = "radio", ra_method = "radio", ra_level = "numeric",
   coc_regime = "select", coc_rate = "numeric", coc_taper = "numeric", coc_taper_floor = "numeric", ra_capital = "radio",
   sii_segment = "select",
   sigma = "radio", prior_loss_ratio = "numeric", decay = "slider", method_all = "select",
-  boot_n = "numeric", boot_process = "radio", boot_tail = "switch", boot_seed = "numeric",
+  boot_n = "numeric", boot_process = "radio", boot_tail = "switch", boot_factors = "switch", boot_seed = "numeric",
   clark_curve = "select", clark_method = "radio", clark_truncation = "numeric",
   inflation_past = "numeric", inflation_future = "numeric"
 )
@@ -632,6 +637,47 @@ rsv_exclusion_matrix <- function(labels, ratios) {
   }
   excluded
 }
+
+# The factors entered by judgement and their reasons from a settings file, each named by its
+# factor, without what is not a factor or a reason.
+rsv_entered_settings <- function(factors, reasons) {
+  named <- function(x) !is.null(names(x)) & !duplicated(or_default(names(x), character(0)))
+  if (!is.numeric(factors) || is.null(names(factors))) factors <- numeric(0)
+  if (!is.character(reasons) || is.null(names(reasons))) reasons <- character(0)
+  factors <- factors[named(factors) & is.finite(factors) & factors > 0]
+  reasons <- reasons[named(reasons) & !is.na(reasons)]
+  list(factors = factors, reasons = reasons)
+}
+
+# Whether a bootstrap is centred on other factors than its model's volume-weighted ones.
+rsv_boot_centred <- function(b) !isTRUE(all.equal(b$selected_factors, b$factors))
+
+# The claims development table (claims_development()) as text, blank where a figure does not
+# apply, and the note under it, in the tool and the report. The reconciliation, of the total
+# alone, is a table of its own beside it: under a wide table it would be far to the right.
+rsv_claims_development_cells <- function(cd) {
+  t <- cd$table[!is.na(cd$table[[2]]) | seq_len(nrow(cd$table)) <= ncol(cd$ultimates), ]
+  numbers <- t[-1]
+  scale <- unlist(numbers)
+  scale <- scale[is.finite(scale)]
+  text <- vapply(numbers, function(v) {
+    out <- rep("", length(v))
+    out[!is.na(v)] <- netsimr_amount(v[!is.na(v)], scale = scale)
+    out
+  }, character(nrow(t)))
+  out <- cbind(t$item, matrix(text, nrow(t)))
+  colnames(out) <- names(t)
+  out
+}
+rsv_claims_reconciliation_cells <- function(cd) {
+  r <- cd$reconciliation
+  cbind(names(r), netsimr_amount(unname(r), scale = r))
+}
+rsv_claims_development_note <- paste(
+  "IFRS 17's claims development (paragraph 130), rebuilt: the methods, premiums and loss ratios selected now, applied to the",
+  "triangle as it stood at the end of each earlier period. It is not what was estimated at the time: for the disclosure, use the",
+  "estimates on record (claims_development() in R takes them). Development beyond an earlier triangle is the latest triangle's."
+)
 
 # Why origins have no ultimate (rsv_method_results()), by what each one's method needs: Cape
 # Cod every origin's premium, Bornhuetter-Ferguson and Benktander the origin's premium and an

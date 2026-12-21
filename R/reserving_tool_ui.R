@@ -78,7 +78,7 @@ reserving_tool_UI <- function(request) {
               tags$li(div(div(class = "sim-step-title", "Load a triangle"),
                           div(class = "sim-step-text", "An example, or a file of paid or incurred claims."))),
               tags$li(div(div(class = "sim-step-title", "Select the factors"),
-                          div(class = "sim-step-text", "Choose the average, leave out link ratios, add a tail."))),
+                          div(class = "sim-step-text", "Choose the average, leave out link ratios or enter your own, add a tail."))),
               tags$li(div(div(class = "sim-step-title", "Choose the ultimates"),
                           div(class = "sim-step-text", "Compare the methods, origin by origin, with premiums."))),
               tags$li(div(div(class = "sim-step-title", "Measure the uncertainty"),
@@ -213,8 +213,8 @@ reserving_tool_UI <- function(request) {
           "floppy-disk", "Settings file", "Keep this session's choices and restore them later.",
           downloadButton("save_settings", "Save settings", class = "btn-outline-rsv"),
           fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
-          netsimr_help("The file keeps the data options, the development factors, the link ratios left out, each origin's",
-                   "premium, loss ratio and method, and the bootstrap settings. An uploaded data file is not kept:",
+          netsimr_help("The file keeps the data options, the development factors, the link ratios left out, the factors you",
+                   "entered with their reasons, each origin's premium, loss ratio and method, and the bootstrap settings. An uploaded data file is not kept:",
                    "upload it again, and its columns are chosen as they were.")
         )),
         uiOutput("data_overview"),
@@ -261,6 +261,10 @@ reserving_tool_UI <- function(request) {
             condition = "input.tail_method == 'factor'",
             numericInput("tail_factor", "Tail factor", value = 1.01, min = 0, step = 0.001)
           ),
+          conditionalPanel(
+            condition = "input.tail_method != 'none'",
+            textInput("tail_reason", "Reason for the tail (optional)")
+          ),
           tags$hr(class = "sim-divider"),
           div(class = "sim-section-label", "Standard errors"),
           div(class = "pill-radio",
@@ -273,6 +277,15 @@ reserving_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "Link ratios",
                           "Each origin's ratio of its claims at one period to the period before."),
           bslib::card_body(uiOutput("link_ratio_table"), uiOutput("development_notes"))
+        ),
+        bslib::card(
+          netsimr_card_header("pen-to-square", "Your factors",
+                          "Enter a factor to use it in place of the average, with the reason for the record."),
+          bslib::card_body(
+            uiOutput("factor_inputs"),
+            uiOutput("factor_note"),
+            div(actionButton("factors_clear", "Use every average", icon = icon("rotate-left"), class = "btn-outline-rsv"))
+          )
         ),
         netsimr_result_tabs(
           id = "development_tabs",
@@ -441,7 +454,12 @@ reserving_tool_UI <- function(request) {
         netsimr_result_tabs(
           id = "ifrs_tabs",
           bslib::nav_panel("Cash flows", netsimr_plot_output("cash_flow_plot"), uiOutput("cash_flow_table")),
-          bslib::nav_panel("Risk adjustment", uiOutput("ra_table"))
+          bslib::nav_panel("Risk adjustment", uiOutput("ra_table")),
+          bslib::nav_panel(
+            "Claims development",
+            numericInput("cd_years", "Origin periods shown", value = 10, min = 1, step = 1, width = "180px"),
+            uiOutput("claims_dev_table")
+          )
         )
       )
     ),
@@ -507,10 +525,13 @@ reserving_tool_UI <- function(request) {
               netsimr_hidden_label(radioButtons("boot_process", "Process distribution",
                                             c("Gamma" = "gamma", "Over-dispersed Poisson" = "odp"), "gamma", inline = TRUE))),
           bslib::input_switch("boot_tail", "Apply the tail factor", value = TRUE),
+          bslib::input_switch("boot_factors", "Centre on the selected factors", value = TRUE),
           numericInput("boot_seed", "Seed (optional)", value = NA, min = 0, step = 1),
           actionButton("run_bootstrap", "Run bootstrap", icon = icon("play"), class = "btn-run"),
           netsimr_help("The bootstrap refits the volume-weighted chain ladder of the whole triangle to each simulated",
-                   "triangle, so it leaves out the choices of the Development tab other than the tail.")
+                   "triangle. Centred on the selected factors, each simulation's factors are scaled by the Development",
+                   "tab's factors over the volume-weighted ones, so that the average, the link ratios left out and the",
+                   "factors entered there count.")
         ),
         uiOutput("uncertainty_stats"),
         bslib::card(
