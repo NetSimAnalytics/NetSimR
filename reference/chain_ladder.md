@@ -15,7 +15,9 @@ chain_ladder(
   tail = 1,
   tail_from = 1,
   sigma = c("log-linear", "Mack"),
-  tail_periods = 100
+  tail_periods = 100,
+  factors = NULL,
+  reasons = NULL
 )
 ```
 
@@ -75,6 +77,19 @@ chain_ladder(
   so its tail grows with this; an exponential one has nearly all of its
   tail in the first few periods.
 
+- factors:
+
+  Development factors entered by judgement in place of the averages: a
+  vector named by the factors it sets, such as `c("2-3" = 1.6)`, or one
+  value for each factor with `NA` where the average stands. `NULL` (the
+  default) for none.
+
+- reasons:
+
+  The reasons for the entered factors, kept in the result's
+  `selections`: text named by factor, such as
+  `c("2-3" = "Excludes the 2019 flood")`, with `"tail"` for the tail's.
+
 ## Value
 
 An object of class `netsimr_chain_ladder`, a list with:
@@ -101,6 +116,12 @@ An object of class `netsimr_chain_ladder`, a list with:
   Mack's \\\sigma\\ and the standard error of each factor, the tail's
   last;
 
+- selections:
+
+  a data frame with, for each development factor and the tail, the
+  average of its link ratios, the factor selected, whether it was
+  entered, and the reason given;
+
 - link_ratios, used:
 
   the link ratios and which of them the factors use;
@@ -124,6 +145,12 @@ average and 2 for the regression through the origin. Link ratios can be
 left out with `exclude`, or by using only the latest `periods` calendar
 periods. Link ratios from claims that are zero or negative are always
 left out.
+
+A factor can also be entered by judgement, in `factors`, in place of its
+average: the projection, the tail curve and the methods that build on
+the chain ladder then use it. Its \\\sigma\\ and standard error remain
+those of the link ratios around their average, as the data say nothing
+of the uncertainty of a judgement.
 
 The standard errors follow Mack (1993, 1999): the variance parameter of
 each period is \\\sigma_j^2 = \sum w\_{ij} C\_{ij}^\alpha (F\_{ij} -
@@ -187,6 +214,21 @@ cl$factors
 #> 2.999359 1.623523 1.270888 1.171675 1.113385 1.041935 1.033264 1.016936 
 #>     9-10 
 #> 1.009217 
+
+# a factor entered by judgement, with its reason
+chain_ladder(raa_triangle, factors = c("1-2" = 2.5),
+             reasons = c("1-2" = "1982's ratio of 40 distorts the average"))$selections
+#>    factor  average selected entered                                  reason
+#> 1     1-2 2.999359 2.500000    TRUE 1982's ratio of 40 distorts the average
+#> 2     2-3 1.623523 1.623523   FALSE                                        
+#> 3     3-4 1.270888 1.270888   FALSE                                        
+#> 4     4-5 1.171675 1.171675   FALSE                                        
+#> 5     5-6 1.113385 1.113385   FALSE                                        
+#> 6     6-7 1.041935 1.041935   FALSE                                        
+#> 7     7-8 1.033264 1.033264   FALSE                                        
+#> 8     8-9 1.016936 1.016936   FALSE                                        
+#> 9    9-10 1.009217 1.009217   FALSE                                        
+#> 10   tail       NA 1.000000   FALSE                                        
 
 # simple averages of the latest five years, with a fitted tail
 chain_ladder(raa_triangle, average = "simple", periods = 5, tail = "exponential")$total

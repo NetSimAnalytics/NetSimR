@@ -411,6 +411,11 @@ h3 {
   .report-layout { display: block; padding: 0; }
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
+  /* a wide table cannot be scrolled on paper: smaller, so that its last columns are not cut off */
+  .report-table:has(th:nth-child(10)) { font-size: 6.8pt; }
+  .report-table:has(th:nth-child(10)) th { font-size: 5.8pt; letter-spacing: 0; }
+  .report-table:has(th:nth-child(10)) th,
+  .report-table:has(th:nth-child(10)) td { padding: 3px; }
   .report-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }/* The interactive charts of the reports and the tools (inst/js/charts.js), with the values
    under the pointer. Their colours are the --r-* variables: a report sets them for its theme
@@ -1534,6 +1539,9 @@ body {
           <a href="#munich">Paid and incurred</a>
         </li>
         <li>
+          <a href="#not-included">Not in this report</a>
+        </li>
+        <li>
           <a href="#how-to-read">How to read this report</a>
         </li>
       </ul>
@@ -1558,7 +1566,7 @@ body {
           </div>
         </div>
         <h1>Reserving Report</h1>
-        <p class="report-date">Generated 21 December 2026, 22:07</p>
+        <p class="report-date">Generated 21 December 2026, 23:14</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1621,6 +1629,8 @@ body {
               <dd>All</dd>
               <dt>Link ratios left out</dt>
               <dd>0</dd>
+              <dt>Factors entered</dt>
+              <dd>None</dd>
               <dt>Tail</dt>
               <dd>None</dd>
               <dt>Single link ratio sigma</dt>
@@ -1660,6 +1670,8 @@ body {
               <dd>gamma</dd>
               <dt>Tail</dt>
               <dd>None</dd>
+              <dt>Factors</dt>
+              <dd>Volume-weighted</dd>
               <dt>Seed</dt>
               <dd>1</dd>
             </dl>
@@ -3045,6 +3057,13 @@ body {
           </div>
         </div>
       </section>
+      <section id="not-included">
+        <h2>Not in this report</h2>
+        <p class="section-intro">These parts of the tool are not in this report:</p>
+        <ul>
+          <li><strong>Claims development:</strong> Enter how many origin periods to show, at least 1.</li>
+        </ul>
+      </section>
       <section id="how-to-read">
         <h2>How to read this report</h2>
         <div class="callout">
@@ -3059,7 +3078,7 @@ body {
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 21 December 2026, 22:07
+         · 21 December 2026, 23:14
       </footer>
     </main>
   </div>

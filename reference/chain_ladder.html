@@ -78,7 +78,9 @@
 <span>  tail <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  tail_from <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  sigma <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"log-linear"</span>, <span class="st">"Mack"</span><span class="op">)</span>,</span>
-<span>  tail_periods <span class="op">=</span> <span class="fl">100</span></span>
+<span>  tail_periods <span class="op">=</span> <span class="fl">100</span>,</span>
+<span>  factors <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  reasons <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -138,6 +140,19 @@ curve is extrapolated (100, the default). An inverse power curve falls slowly,
 so its tail grows with this; an exponential one has nearly all of its tail in
 the first few periods.</p></dd>
 
+
+<dt id="arg-factors">factors<a class="anchor" aria-label="anchor" href="#arg-factors"></a></dt>
+<dd><p>Development factors entered by judgement in place of the averages: a
+vector named by the factors it sets, such as <code>c("2-3" = 1.6)</code>, or one value
+for each factor with <code>NA</code> where the average stands. <code>NULL</code> (the default)
+for none.</p></dd>
+
+
+<dt id="arg-reasons">reasons<a class="anchor" aria-label="anchor" href="#arg-reasons"></a></dt>
+<dd><p>The reasons for the entered factors, kept in the result's
+<code>selections</code>: text named by factor, such as
+<code>c("2-3" = "Excludes the 2019 flood")</code>, with <code>"tail"</code> for the tail's.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -160,6 +175,11 @@ the first few periods.</p></dd>
 <dd><p>Mack's \(\sigma\) and the standard error of each
     factor, the tail's last;</p></dd>
 
+  <dt>selections</dt>
+<dd><p>a data frame with, for each development factor and the tail, the
+    average of its link ratios, the factor selected, whether it was entered, and the
+    reason given;</p></dd>
+
   <dt>link_ratios, used</dt>
 <dd><p>the link ratios and which of them the factors use;</p></dd>
 
@@ -180,6 +200,11 @@ the first few periods.</p></dd>
   regression through the origin. Link ratios can be left out with
   <code>exclude</code>, or by using only the latest <code>periods</code> calendar periods.
   Link ratios from claims that are zero or negative are always left out.</p>
+<p>A factor can also be entered by judgement, in <code>factors</code>, in place of its
+  average: the projection, the tail curve and the methods that build on the chain
+  ladder then use it. Its \(\sigma\) and standard error remain those of the link
+  ratios around their average, as the data say nothing of the uncertainty of a
+  judgement.</p>
 <p>The standard errors follow Mack (1993, 1999): the variance parameter of each
   period is \(\sigma_j^2 = \sum w_{ij} C_{ij}^\alpha (F_{ij} - f_j)^2 / (n_j - 1)\),
   and the reserve's mean squared error is the sum of the process and the
@@ -237,6 +262,21 @@ the first few periods.</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2.999359 1.623523 1.270888 1.171675 1.113385 1.041935 1.033264 1.016936 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     9-10 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1.009217 </span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># a factor entered by judgement, with its reason</span></span></span>
+<span class="r-in"><span><span class="fu">chain_ladder</span><span class="op">(</span><span class="va">raa_triangle</span>, factors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1-2"</span> <span class="op">=</span> <span class="fl">2.5</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>             reasons <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1-2"</span> <span class="op">=</span> <span class="st">"1982's ratio of 40 distorts the average"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">selections</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    factor  average selected entered                                  reason</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1     1-2 2.999359 2.500000    TRUE 1982's ratio of 40 distorts the average</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2     2-3 1.623523 1.623523   FALSE                                        </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3     3-4 1.270888 1.270888   FALSE                                        </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 4     4-5 1.171675 1.171675   FALSE                                        </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 5     5-6 1.113385 1.113385   FALSE                                        </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 6     6-7 1.041935 1.041935   FALSE                                        </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 7     7-8 1.033264 1.033264   FALSE                                        </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 8     8-9 1.016936 1.016936   FALSE                                        </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 9    9-10 1.009217 1.009217   FALSE                                        </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 10   tail       NA 1.000000   FALSE                                        </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># simple averages of the latest five years, with a fitted tail</span></span></span>
 <span class="r-in"><span><span class="fu">chain_ladder</span><span class="op">(</span><span class="va">raa_triangle</span>, average <span class="op">=</span> <span class="st">"simple"</span>, periods <span class="op">=</span> <span class="fl">5</span>, tail <span class="op">=</span> <span class="st">"exponential"</span><span class="op">)</span><span class="op">$</span><span class="va">total</span></span></span>

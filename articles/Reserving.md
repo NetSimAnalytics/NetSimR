@@ -210,6 +210,37 @@ selected$total[c("ultimate", "ibnr", "se")]
     ##  ultimate      ibnr        se 
     ## 236873.41  75886.41  27435.99
 
+A factor can also be set by judgement, in place of its average. The
+reason goes with it, so that the selection can be explained later:
+`selections` shows each average, the factor used and why. The
+Bornhuetter-Ferguson, Cape Cod and discounting functions below take the
+selected factors, and `bootstrap_chain_ladder(factors = )` centres its
+simulations on them.
+
+``` r
+
+judged <- chain_ladder(raa_triangle, factors = c("1-2" = 2.5),
+                       reasons = c("1-2" = "The ratio of 40 for 1982 distorts the average"))
+head(judged$selections, 3)
+```
+
+    ##   factor  average selected entered
+    ## 1    1-2 2.999359 2.500000    TRUE
+    ## 2    2-3 1.623523 1.623523   FALSE
+    ## 3    3-4 1.270888 1.270888   FALSE
+    ##                                          reason
+    ## 1 The ratio of 40 for 1982 distorts the average
+    ## 2                                              
+    ## 3
+
+``` r
+
+judged$total[c("ultimate", "ibnr", "se")]
+```
+
+    ##  ultimate      ibnr        se 
+    ## 210058.43  49071.43  26664.44
+
 Which choice is better can be tested on the triangle itself.
 [`backtest_development()`](https://netsimr.netsimanalytics.com/reference/backtest_development.md)
 cuts the latest diagonals off in turn, fits each choice of averages,

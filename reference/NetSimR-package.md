@@ -101,6 +101,7 @@ The NetSimR package provides eight categories of functions:
 [`backtest_development`](https://netsimr.netsimanalytics.com/reference/backtest_development.md)
 [`berquist_sherman`](https://netsimr.netsimanalytics.com/reference/berquist_sherman.md)
 [`case_outstanding`](https://netsimr.netsimanalytics.com/reference/case_outstanding.md)
+[`claims_development`](https://netsimr.netsimanalytics.com/reference/claims_development.md)
 [`as_triangle`](https://netsimr.netsimanalytics.com/reference/as_triangle.md)
 [`claims_triangle`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md)
 

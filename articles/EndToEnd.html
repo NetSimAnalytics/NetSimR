@@ -433,6 +433,43 @@ them, and <code>regime</code> chooses one:</p>
 <span>                  regime <span class="op">=</span> <span class="va">regime</span><span class="op">)</span><span class="op">$</span><span class="va">risk_adjustment</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##      solvency_ii solvency_ii_2027      solvency_uk </span></span>
 <span><span class="co">##         537018.9         403572.2         358012.6</span></span></code></pre>
+<p>IFRS 17 also asks how the past estimates of the claims have turned
+out. <code><a href="../reference/claims_development.html">claims_development()</a></code> builds that table: the
+undiscounted ultimate of each accident year as estimated at each
+year-end, less the claims paid, reconciled to the liability for incurred
+claims. The estimates here are rebuilt, by applying the chain ladder to
+the triangle as it stood then; for a disclosure, give the ones recorded
+at the time in <code>ultimates</code>:</p>
+<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/claims_development.html">claims_development</a></span><span class="op">(</span><span class="va">paid</span>, years <span class="op">=</span> <span class="fl">5</span>, discounted <span class="op">=</span> <span class="va">be</span>, risk_adjustment <span class="op">=</span> <span class="va">coc</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Claims development: the estimates of the undiscounted ultimate claims</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">##                                                    2021       2022       2023</span></span>
+<span><span class="co">##  At the end of the year                       7,097,901  6,467,538  7,171,475</span></span>
+<span><span class="co">##  1 year later                                 8,257,533  6,930,339  7,618,292</span></span>
+<span><span class="co">##  2 years later                                8,571,889  6,791,114  7,311,556</span></span>
+<span><span class="co">##  3 years later                                8,709,735  6,801,772           </span></span>
+<span><span class="co">##  4 years later                                8,604,127                      </span></span>
+<span><span class="co">##  Claims paid                                 -7,639,503 -5,615,887 -5,290,187</span></span>
+<span><span class="co">##  Undiscounted liability of the origins shown    964,624  1,185,885  2,021,369</span></span>
+<span><span class="co">##  Liability of earlier origins                                                </span></span>
+<span><span class="co">##  Undiscounted liability                                                      </span></span>
+<span><span class="co">##  Effect of discounting                                                       </span></span>
+<span><span class="co">##  Risk adjustment                                                             </span></span>
+<span><span class="co">##  Liability for incurred claims                                               </span></span>
+<span><span class="co">##        2024       2025       Total</span></span>
+<span><span class="co">##   9,199,645  8,078,939            </span></span>
+<span><span class="co">##   9,692,085                       </span></span>
+<span><span class="co">##                                   </span></span>
+<span><span class="co">##                                   </span></span>
+<span><span class="co">##                                   </span></span>
+<span><span class="co">##  -5,479,114 -2,420,850 -26,445,541</span></span>
+<span><span class="co">##   4,212,971  5,658,089  14,042,937</span></span>
+<span><span class="co">##                            975,606</span></span>
+<span><span class="co">##                         15,018,544</span></span>
+<span><span class="co">##                           -982,607</span></span>
+<span><span class="co">##                            537,019</span></span>
+<span><span class="co">##                         14,572,956</span></span></code></pre>
 <p>The capital of the cost of capital method was the reserve risk of
 Solvency II’s standard formula: three times the 9% standard deviation of
 motor vehicle liability (segment 1) times the best estimate.
@@ -440,7 +477,7 @@ motor vehicle liability (segment 1) times the best estimate.
 premium and reserve risk of several segments together, with their
 correlations; here the motor reserves with next year’s motor premium,
 and a property segment:</p>
-<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">volumes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>segment <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">4</span><span class="op">)</span>, premium <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">gross_premium</span>, <span class="fl">1.2e6</span><span class="op">)</span>,</span>
 <span>                      reserve <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">be</span><span class="op">$</span><span class="va">total</span><span class="op">[[</span><span class="st">"discounted"</span><span class="op">]</span><span class="op">]</span>, <span class="fl">0.4e6</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">sii</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sii_premium_reserve_risk.html">sii_premium_reserve_risk</a></span><span class="op">(</span><span class="va">volumes</span><span class="op">)</span></span>

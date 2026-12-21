@@ -49,10 +49,12 @@ print(x, ...)
 - selected:
 
   A further choice to score, or `NULL`: a list with `average`, `periods`
-  (`NULL` for all) and `exclude` (a logical matrix for the link ratios
-  of `triangle`, as for
+  (`NULL` for all), `exclude` (a logical matrix for the link ratios of
+  `triangle`, as for
   [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md),
-  or `NULL`), and optionally a `label`.
+  or `NULL`) and `factors` (factors entered by judgement, or `NULL`),
+  and optionally a `label`. Factors entered with the latest diagonals in
+  view have the advantage of hindsight over the others.
 
 - rank_by:
 

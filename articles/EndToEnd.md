@@ -419,6 +419,48 @@ sapply(c("solvency_ii", "solvency_ii_2027", "solvency_uk"), function(regime)
     ##      solvency_ii solvency_ii_2027      solvency_uk 
     ##         537018.9         403572.2         358012.6
 
+IFRS 17 also asks how the past estimates of the claims have turned out.
+[`claims_development()`](https://netsimr.netsimanalytics.com/reference/claims_development.md)
+builds that table: the undiscounted ultimate of each accident year as
+estimated at each year-end, less the claims paid, reconciled to the
+liability for incurred claims. The estimates here are rebuilt, by
+applying the chain ladder to the triangle as it stood then; for a
+disclosure, give the ones recorded at the time in `ultimates`:
+
+``` r
+
+claims_development(paid, years = 5, discounted = be, risk_adjustment = coc)
+```
+
+    ## Claims development: the estimates of the undiscounted ultimate claims
+    ## 
+    ##                                                    2021       2022       2023
+    ##  At the end of the year                       7,097,901  6,467,538  7,171,475
+    ##  1 year later                                 8,257,533  6,930,339  7,618,292
+    ##  2 years later                                8,571,889  6,791,114  7,311,556
+    ##  3 years later                                8,709,735  6,801,772           
+    ##  4 years later                                8,604,127                      
+    ##  Claims paid                                 -7,639,503 -5,615,887 -5,290,187
+    ##  Undiscounted liability of the origins shown    964,624  1,185,885  2,021,369
+    ##  Liability of earlier origins                                                
+    ##  Undiscounted liability                                                      
+    ##  Effect of discounting                                                       
+    ##  Risk adjustment                                                             
+    ##  Liability for incurred claims                                               
+    ##        2024       2025       Total
+    ##   9,199,645  8,078,939            
+    ##   9,692,085                       
+    ##                                   
+    ##                                   
+    ##                                   
+    ##  -5,479,114 -2,420,850 -26,445,541
+    ##   4,212,971  5,658,089  14,042,937
+    ##                            975,606
+    ##                         15,018,544
+    ##                           -982,607
+    ##                            537,019
+    ##                         14,572,956
+
 The capital of the cost of capital method was the reserve risk of
 Solvency II’s standard formula: three times the 9% standard deviation of
 motor vehicle liability (segment 1) times the best estimate.

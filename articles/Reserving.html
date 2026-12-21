@@ -266,13 +266,35 @@ claims grew from 106 to 4,285.</p>
 <code class="sourceCode R"><span><span class="va">selected</span><span class="op">$</span><span class="va">total</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ultimate"</span>, <span class="st">"ibnr"</span>, <span class="st">"se"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <pre><code><span><span class="co">##  ultimate      ibnr        se </span></span>
 <span><span class="co">## 236873.41  75886.41  27435.99</span></span></code></pre>
+<p>A factor can also be set by judgement, in place of its average. The
+reason goes with it, so that the selection can be explained later:
+<code>selections</code> shows each average, the factor used and why. The
+Bornhuetter-Ferguson, Cape Cod and discounting functions below take the
+selected factors, and <code>bootstrap_chain_ladder(factors = )</code>
+centres its simulations on them.</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">judged</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/chain_ladder.html">chain_ladder</a></span><span class="op">(</span><span class="va">raa_triangle</span>, factors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1-2"</span> <span class="op">=</span> <span class="fl">2.5</span><span class="op">)</span>,</span>
+<span>                       reasons <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"1-2"</span> <span class="op">=</span> <span class="st">"The ratio of 40 for 1982 distorts the average"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">judged</span><span class="op">$</span><span class="va">selections</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##   factor  average selected entered</span></span>
+<span><span class="co">## 1    1-2 2.999359 2.500000    TRUE</span></span>
+<span><span class="co">## 2    2-3 1.623523 1.623523   FALSE</span></span>
+<span><span class="co">## 3    3-4 1.270888 1.270888   FALSE</span></span>
+<span><span class="co">##                                          reason</span></span>
+<span><span class="co">## 1 The ratio of 40 for 1982 distorts the average</span></span>
+<span><span class="co">## 2                                              </span></span>
+<span><span class="co">## 3</span></span></code></pre>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">judged</span><span class="op">$</span><span class="va">total</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ultimate"</span>, <span class="st">"ibnr"</span>, <span class="st">"se"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">##  ultimate      ibnr        se </span></span>
+<span><span class="co">## 210058.43  49071.43  26664.44</span></span></code></pre>
 <p>Which choice is better can be tested on the triangle itself.
 <code><a href="../reference/backtest_development.html">backtest_development()</a></code> cuts the latest diagonals off in
 turn, fits each choice of averages, calendar periods and outliers left
 out to what is left, and scores how well it predicts the next diagonal.
 On RAA the volume-weighted factors of all periods predict best, and the
 best three choices’ IBNR shows how much the selection matters:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bt</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/backtest_development.html">backtest_development</a></span><span class="op">(</span><span class="va">raa_triangle</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">bt</span><span class="op">$</span><span class="va">table</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rank"</span>, <span class="st">"choice"</span>, <span class="st">"actual_to_expected"</span>, <span class="st">"rmse"</span>, <span class="st">"ibnr"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">5</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   rank                                                       choice</span></span>
@@ -287,7 +309,7 @@ best three choices’ IBNR shows how much the selection matters:</p>
 <span><span class="co">## 3          0.9280410 2408.223 61792.21</span></span>
 <span><span class="co">## 4          0.7935179 2901.582 55891.53</span></span>
 <span><span class="co">## 5          0.7782532 2941.152 62379.55</span></span></code></pre>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bt</span><span class="op">$</span><span class="va">ibnr_range</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 52135.23 61792.21</span></span></code></pre>
 </div>
@@ -298,15 +320,15 @@ best three choices’ IBNR shows how much the selection matters:</p>
 tail factor takes the last development period to ultimate. It can be
 entered, or fitted as a curve to the factors and extrapolated: an
 exponential or inverse power curve, or Bondy’s generalised curve:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tailed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/chain_ladder.html">chain_ladder</a></span><span class="op">(</span><span class="va">raa_triangle</span>, tail <span class="op">=</span> <span class="st">"exponential"</span><span class="op">)</span></span>
 <span><span class="va">tailed</span><span class="op">$</span><span class="va">tail</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 1.009436</span></span></code></pre>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tailed</span><span class="op">$</span><span class="va">total</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ultimate"</span>, <span class="st">"ibnr"</span>, <span class="st">"se"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
 <pre><code><span><span class="co">##  ultimate      ibnr        se </span></span>
 <span><span class="co">## 215133.20  54146.20  27153.69</span></span></code></pre>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/chain_ladder.html">chain_ladder</a></span><span class="op">(</span><span class="va">raa_triangle</span>, tail <span class="op">=</span> <span class="st">"bondy"</span><span class="op">)</span><span class="op">$</span><span class="va">tail</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 1.0118</span></span></code></pre>
 </div>
@@ -321,7 +343,7 @@ latest claims plus the share of the a priori still to develop.
 Benktander iterates the method once more, and the Cape Cod estimates the
 loss ratio from the triangle itself. The simulated motor portfolio has
 premiums:</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">premium</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">simulated_motor_claims</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"accident_year"</span>, <span class="st">"earned_premium"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span><span class="op">$</span><span class="va">earned_premium</span></span>
 <span><span class="va">cl_motor</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/chain_ladder.html">chain_ladder</a></span><span class="op">(</span><span class="va">motor</span><span class="op">)</span></span>
 <span><span class="va">bf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bornhuetter_ferguson.html">bornhuetter_ferguson</a></span><span class="op">(</span><span class="va">cl_motor</span>, <span class="va">premium</span>, loss_ratio <span class="op">=</span> <span class="fl">0.68</span><span class="op">)</span></span>
@@ -329,7 +351,7 @@ premiums:</p>
 <span><span class="va">cc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cape_cod.html">cape_cod</a></span><span class="op">(</span><span class="va">cl_motor</span>, <span class="va">premium</span><span class="op">)</span></span>
 <span><span class="va">cc</span><span class="op">$</span><span class="va">total</span><span class="op">[[</span><span class="st">"loss_ratio"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 0.6971151</span></span></code></pre>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ultimates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  origin <span class="op">=</span> <span class="va">cl_motor</span><span class="op">$</span><span class="va">by_origin</span><span class="op">$</span><span class="va">origin</span>,</span>
 <span>  developed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">cl_motor</span><span class="op">$</span><span class="va">by_origin</span><span class="op">$</span><span class="va">developed</span>, <span class="fl">3</span><span class="op">)</span>,</span>
@@ -349,7 +371,7 @@ factors: for 2024, 57% developed, its ultimate is 9.7 million, against
 8.9 to 9.4 million from the methods that lean on the premium. For the
 older years all the methods agree. Divided by the premiums, the
 ultimates give each year’s loss ratio, a starting point for pricing:</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">tail</a></span><span class="op">(</span><span class="va">cc</span><span class="op">$</span><span class="va">by_origin</span><span class="op">$</span><span class="va">ultimate_loss_ratio</span>, <span class="fl">4</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 0.640 0.648 0.771 0.695</span></span></code></pre>
 </div>
@@ -364,12 +386,12 @@ every claim is paid. A bootstrap gives the whole distribution: England
 and Verrall’s method resamples the residuals of an over-dispersed
 Poisson chain ladder, refits it to each simulated triangle and simulates
 the future payments:</p>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">boot</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bootstrap_chain_ladder.html">bootstrap_chain_ladder</a></span><span class="op">(</span><span class="va">raa_triangle</span>, n <span class="op">=</span> <span class="fl">5000</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">boot</span><span class="op">$</span><span class="va">total</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ibnr"</span>, <span class="st">"se"</span>, <span class="st">"p75"</span>, <span class="st">"p99.5"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   ibnr     se    p75  p99.5 </span></span>
 <span><span class="co">##  54261  19720  66117 117015</span></span></code></pre>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/hist.html" class="external-link">hist</a></span><span class="op">(</span><span class="va">boot</span><span class="op">$</span><span class="va">total_reserves</span>, breaks <span class="op">=</span> <span class="fl">50</span>, main <span class="op">=</span> <span class="st">"Simulated total IBNR"</span>, xlab <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span>v <span class="op">=</span> <span class="va">boot</span><span class="op">$</span><span class="va">total</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ibnr"</span>, <span class="st">"p99.5"</span><span class="op">)</span><span class="op">]</span>, lty <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><img src="Reserving_files/figure-html/bootstrap-1.png" class="r-plt" alt="" width="672"></p>
@@ -382,7 +404,7 @@ next year’s claims emerge and the factors are estimated again, the
 claims development result. Merz and Wuthrich’s formulas give its
 standard error, which is below Mack’s, as part of the uncertainty is
 resolved only in later years:</p>
-<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/merz_wuthrich.html">merz_wuthrich</a></span><span class="op">(</span><span class="va">raa_triangle</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Merz-Wuthrich one-year claims development result </span></span>
 <span><span class="co">## </span></span>
@@ -409,7 +431,7 @@ projected low on paid and high on incurred. The Munich chain ladder of
 Quarg and Mack corrects each factor by how far the origin’s paid to
 incurred ratio is from its development period’s average, so that the two
 projections meet:</p>
-<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mcl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/munich_chain_ladder.html">munich_chain_ladder</a></span><span class="op">(</span><span class="va">quarg_mack_paid</span>, <span class="va">quarg_mack_incurred</span><span class="op">)</span></span>
 <span><span class="va">shown</span> <span class="op">&lt;-</span> <span class="va">mcl</span><span class="op">$</span><span class="va">by_origin</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"origin"</span>, <span class="st">"latest_ratio"</span>, <span class="st">"chain_ladder_paid"</span>, <span class="st">"chain_ladder_incurred"</span>,</span>
 <span>                           <span class="st">"ultimate_paid"</span>, <span class="st">"ultimate_incurred"</span><span class="op">)</span><span class="op">]</span></span>
@@ -435,7 +457,7 @@ projections meet:</p>
 reserves alone: the payments of each period and the case reserves left,
 as ratios to the case reserves before them. It suits claims that are all
 reported, as in report-year triangles:</p>
-<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/case_outstanding.html">case_outstanding</a></span><span class="op">(</span><span class="va">quarg_mack_paid</span>, <span class="va">quarg_mack_incurred</span><span class="op">)</span><span class="op">$</span><span class="va">total</span></span></code></pre></div>
 <pre><code><span><span class="co">##     latest_paid     latest_case latest_incurred future_payments        ultimate </span></span>
 <span><span class="co">##       25525.000        4169.000       29694.000        8528.722       34484.225 </span></span>

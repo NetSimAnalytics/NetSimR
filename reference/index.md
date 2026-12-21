@@ -79,10 +79,10 @@ adjustments, Clark’s growth curves, inflation and actual vs expected.
 
 ## IFRS 17 and Solvency II
 
-Discounted reserves, the risk adjustment (with the Solvency II and
-Solvency UK cost of capital rules, including Solvency II’s from 30
-January 2027), and the standard formula’s non-life premium and reserve
-risk.
+Discounted reserves, the claims development table, the risk adjustment
+(with the Solvency II and Solvency UK cost of capital rules, including
+Solvency II’s from 30 January 2027), and the standard formula’s non-life
+premium and reserve risk.
 
 - [`discount_reserves()`](https://netsimr.netsimanalytics.com/reference/discount_reserves.md)
   : Discounted reserves from the chain ladder's payment pattern
@@ -90,6 +90,9 @@ risk.
   : Risk adjustment for non-financial risk
 - [`cost_of_capital_regimes`](https://netsimr.netsimanalytics.com/reference/cost_of_capital_regimes.md)
   : Cost of capital regimes
+- [`claims_development()`](https://netsimr.netsimanalytics.com/reference/claims_development.md)
+  [`print(`*`<netsimr_claims_development>`*`)`](https://netsimr.netsimanalytics.com/reference/claims_development.md)
+  : IFRS 17 claims development table
 - [`sii_premium_reserve_risk()`](https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.md)
   : Solvency II standard formula: non-life premium and reserve risk
 - [`sii_nonlife_segments`](https://netsimr.netsimanalytics.com/reference/sii_nonlife_segments.md)

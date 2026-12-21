@@ -411,6 +411,11 @@ h3 {
   .report-layout { display: block; padding: 0; }
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
+  /* a wide table cannot be scrolled on paper: smaller, so that its last columns are not cut off */
+  .report-table:has(th:nth-child(10)) { font-size: 6.8pt; }
+  .report-table:has(th:nth-child(10)) th { font-size: 5.8pt; letter-spacing: 0; }
+  .report-table:has(th:nth-child(10)) th,
+  .report-table:has(th:nth-child(10)) td { padding: 3px; }
   .report-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }/* The interactive charts of the reports and the tools (inst/js/charts.js), with the values
    under the pointer. Their colours are the --r-* variables: a report sets them for its theme
@@ -1553,7 +1558,7 @@ body {
           </div>
         </div>
         <h1>Simulation Report</h1>
-        <p class="report-date">Generated 21 December 2026, 22:07</p>
+        <p class="report-date">Generated 21 December 2026, 23:13</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -2007,7 +2012,7 @@ body {
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 21 December 2026, 22:07
+         · 21 December 2026, 23:13
       </footer>
     </main>
   </div>

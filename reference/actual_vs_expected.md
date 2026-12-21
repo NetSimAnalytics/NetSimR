@@ -25,7 +25,9 @@ actual_vs_expected(triangle, ...)
   for the earlier triangle, such as `average` or `periods`. An `exclude`
   matrix is given for the link ratios of `triangle`, as for
   `chain_ladder(triangle)`: the ratios of the earlier triangle are taken
-  from it.
+  from it. `factors` entered by judgement are used for the development
+  periods the earlier triangle has; those chosen with the latest
+  diagonal in view are not a test of it.
 
 ## Value
 

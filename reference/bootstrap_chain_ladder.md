@@ -14,7 +14,8 @@ bootstrap_chain_ladder(
   process = c("gamma", "odp"),
   tail = 1,
   probs = c(0.75, 0.9, 0.95, 0.99, 0.995),
-  seed = NULL
+  seed = NULL,
+  factors = NULL
 )
 ```
 
@@ -49,6 +50,13 @@ bootstrap_chain_ladder(
   the current random number stream. The stream of the R session is
   restored after a run with a seed.
 
+- factors:
+
+  The selected development factors to centre the simulations on, such as
+  `chain_ladder(...)$factors`, or `NULL` (the default) for the
+  volume-weighted ones: one for each development period, or named by
+  those it sets.
+
 ## Value
 
 An object of class `netsimr_bootstrap`, a list with:
@@ -75,7 +83,11 @@ An object of class `netsimr_bootstrap`, a list with:
 - residuals, fitted, scale, factors:
 
   the scaled Pearson residuals, the fitted incremental claims, \\\phi\\
-  and the chain ladder factors.
+  and the volume-weighted factors;
+
+- selected_factors:
+
+  the factors the simulations are centred on.
 
 ## Details
 
@@ -93,6 +105,13 @@ refits the chain ladder to it and projects its latest diagonal, then
 draws each future increment from a gamma or over-dispersed Poisson
 distribution with that mean and variance \\\phi\\ times it. A tail
 factor scales each simulated ultimate.
+
+The model is that of the volume-weighted factors of every link ratio.
+When other factors were selected (another average, link ratios left out,
+factors entered by judgement), give them in `factors`: each simulation's
+refitted factors are multiplied by the selected factors over the
+volume-weighted ones, so that the simulated reserves are centred on the
+selected chain ladder, with the variation of the triangle.
 
 ## References
 
