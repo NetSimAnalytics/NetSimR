@@ -951,15 +951,28 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
       validate(need(is.numeric(level) && isTRUE(level > 0 && level < 100), "Enter a confidence level between 0% and 100%."))
       return(checked(risk_adjustment("percentile", boot = b, level = level / 100, discounted = discounted())))
     }
-    rate <- input$coc_rate
-    validate(need(is.numeric(rate) && isTRUE(rate >= 0), "Enter the cost of capital, at least 0%."))
+    # (a session without the regime, as from a settings file of before it, uses the rate as given)
+    regime <- or_default(input$coc_regime, "custom")
+    terms <- if (identical(regime, "custom")) {
+      rate <- input$coc_rate
+      taper <- or_default(input$coc_taper, 1)
+      floor <- or_default(input$coc_taper_floor, 0)
+      validate(need(is.numeric(rate) && isTRUE(rate >= 0), "Enter the cost of capital, at least 0%."),
+               need(is.numeric(taper) && isTRUE(taper > 0 && taper <= 1), "Enter a taper above 0 and at most 1 (1 for none)."),
+               need(is.numeric(floor) && isTRUE(floor >= 0 && floor <= 100), "Enter a floor of the taper from 0% to 100%."))
+      list(coc_rate = rate / 100, taper = taper, taper_floor = floor / 100)
+    } else {
+      list(regime = regime)
+    }
     capital <- if (identical(input$ra_capital, "bootstrap")) {
       validate(need(!is.null(b), "Capital at the bootstrap's 99.5% needs the bootstrap: run it on the Uncertainty tab."))
       (b$total[["p99.5"]] - b$total[["ibnr"]]) * discounted()$total[["discounted"]] / discounted()$total[["reserve"]]
     } else {
       sii_reserve()$capital
     }
-    checked(risk_adjustment("cost of capital", boot = b, discounted = discounted(), capital = capital, coc_rate = rate / 100))
+    r <- checked(do.call(risk_adjustment, c(list("cost of capital", boot = b, discounted = discounted(), capital = capital), terms)))
+    r$regime_label <- if (identical(regime, "custom")) "Custom" else names(rsv_coc_regime_choices)[rsv_coc_regime_choices == regime]
+    r
   })
 
   output$ifrs_stats <- renderUI({
@@ -1028,12 +1041,17 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     }
     ro <- r$run_off
     rows <- lapply(seq_len(nrow(ro)), function(i) {
-      list(format(ro$period[i]), netsimr_amount(ro$capital[i], scale = ro$capital), rsv_ratio(ro$discount_factor[i], 4), netsimr_amount(ro$cost[i], scale = ro$cost))
+      list(format(ro$period[i]), netsimr_amount(ro$capital[i], scale = ro$capital), rsv_ratio(ro$taper[i], 4),
+           rsv_ratio(ro$discount_factor[i], 4), netsimr_amount(ro$cost[i], scale = ro$cost))
     })
-    netsimr_table(c("Period", "Capital", "Discount factor", "Cost of capital"), rows,
-              list("Total", "", "", netsimr_amount(r$risk_adjustment)),
-              note = paste0("The capital of ", netsimr_amount(r$capital), " now runs off with the reserve still to pay; each period's ",
-                            "capital costs ", netsimr_percent(r$coc_rate), " a year, discounted.",
+    tapered <- r$taper < 1
+    netsimr_table(c("Period", "Capital", "Taper", "Discount factor", "Cost of capital"), rows,
+              list("Total", "", "", "", netsimr_amount(r$risk_adjustment)),
+              note = paste0(r$regime_label, ": the capital of ", netsimr_amount(r$capital), " now runs off with the reserve still to ",
+                            "pay; each period's capital costs ", netsimr_percent(r$coc_rate, if (rsv_whole_percent(r$coc_rate)) 0 else 2), " a year",
+                            if (tapered) paste0(", reduced by a taper of ", format(r$taper), " a year to no less than ",
+                                                netsimr_percent(r$taper_floor, 0)),
+                            ", discounted.",
                             if (is.finite(r$confidence_level)) paste0(" The best estimate plus this risk adjustment is the ",
                                                                        netsimr_percent(r$confidence_level), " quantile of the bootstrap.")))
   })
@@ -1218,8 +1236,12 @@ rsv_server_report <- function(input, output, session, tool) {
         c(list(`Spot rates` = paste0(or_default(input$yield_curve, "0"), "%"),
                `Risk adjustment` = if (method == "percentile") "Percentile" else "Cost of capital"),
           if (method == "percentile") list(`Confidence level` = percent_input(input$ra_level)) else {
-            list(`Cost of capital rate` = percent_input(input$coc_rate),
-                 Capital = if (identical(input$ra_capital, "bootstrap")) "Bootstrap 99.5%" else "Standard formula")
+            regime <- or_default(input$coc_regime, "custom")
+            c(if (!identical(regime, "custom")) list(Regime = names(rsv_coc_regime_choices)[rsv_coc_regime_choices == regime]),
+              if (identical(regime, "custom")) list(`Cost of capital rate` = percent_input(input$coc_rate),
+                                                    Taper = if (is_number(input$coc_taper)) format(input$coc_taper) else "1",
+                                                    `Floor of the taper` = percent_input(or_default(input$coc_taper_floor, 0))),
+              list(Capital = if (identical(input$ra_capital, "bootstrap")) "Bootstrap 99.5%" else "Standard formula"))
           })
       }
     )
@@ -1287,7 +1309,8 @@ rsv_server_report <- function(input, output, session, tool) {
             data.frame(method = "Percentile of the bootstrap's total reserves", confidence_level = r$confidence_level,
                        risk_adjustment = r$risk_adjustment, discounting_scale = r$scale, check.names = FALSE)
           } else {
-            data.frame(r$run_off, method = "Cost of capital", capital_now = r$capital, coc_rate = r$coc_rate,
+            data.frame(r$run_off, method = "Cost of capital", regime = r$regime_label, capital_now = r$capital, coc_rate = r$coc_rate,
+                       taper_rate = r$taper, taper_floor = r$taper_floor,
                        risk_adjustment = r$risk_adjustment, confidence_level = r$confidence_level, check.names = FALSE)
           }
         })
@@ -1368,6 +1391,8 @@ rsv_server_settings <- function(input, output, session, tool) {
       own_updates$expect("prior_loss_ratio", v$prior_loss_ratio)
     }
     if (usable("method_all") && !identical(v$method_all, input$method_all)) own_updates$expect("method_all", v$method_all)
+    # a file of before the cost of capital regimes has the rate only: it is a custom rate
+    if (usable("coc_rate") && is.null(v$coc_regime)) updateSelectInput(session, "coc_regime", selected = "custom")
     for (id in names(rsv_settings_inputs)) {
       if (usable(id) && !id %in% c("periods", "tail_from")) update_setting_input(session, id, rsv_settings_inputs[[id]], v[[id]])
     }

@@ -96,6 +96,43 @@ test_that("the risk adjustment is a percentile of the bootstrap, or the cost of 
   expect_error(risk_adjustment("cost of capital", discounted = be), "capital")
 })
 
+test_that("the cost of capital regimes taper the capital of later years as the 2027 rules do", {
+  paid <- motor_paid()
+  be <- discount_reserves(paid, 0.03)
+  cf <- be$cash_flows
+  outstanding <- (sum(cf$payments) - c(0, cumsum(cf$payments)[-nrow(cf)])) / sum(cf$payments)
+  years <- seq_len(nrow(cf))
+  ra <- function(...) risk_adjustment("cost of capital", discounted = be, capital = 1e6, ...)
+  # the default is the rules until 29 January 2027: 6%, no taper, as before the regimes
+  expect_equal(ra()$risk_adjustment, ra(coc_rate = 0.06)$risk_adjustment)
+  expect_identical(ra()$regime, "solvency_ii")
+  expect_true(all(ra()$run_off$taper == 1))
+  # from 30 January 2027: 4.75% of max(0.96^t, 50%) of the capital of year t + 1
+  new <- ra(regime = "solvency_ii_2027")
+  expect_equal(new$risk_adjustment, sum(0.0475 * 1e6 * outstanding * pmax(0.96^(years - 1), 0.5) * 1.03^(-years)))
+  expect_equal(new$run_off$taper[1:3], c(1, 0.96, 0.9216))
+  expect_lt(new$risk_adjustment, 0.0475 / 0.06 * ra()$risk_adjustment)
+  # Solvency UK: 4%, tapered for long-term business only
+  expect_equal(ra(regime = "solvency_uk")$risk_adjustment, 4 / 6 * ra()$risk_adjustment)
+  expect_equal(ra(regime = "solvency_uk_life")$risk_adjustment,
+               sum(0.04 * 1e6 * outstanding * pmax(0.9^(years - 1), 0.25) * 1.03^(-years)))
+  # the floor binds once the taper is below it
+  long <- ra(taper = 0.5, taper_floor = 0.2)$run_off$taper
+  expect_equal(long[1:4], c(1, 0.5, 0.25, 0.2))
+  # the rate, taper or floor given overrides the regime's
+  expect_equal(ra(regime = "solvency_ii_2027", coc_rate = 0.06)$risk_adjustment, 0.06 / 0.0475 * new$risk_adjustment)
+  expect_equal(ra(taper = 0.96, taper_floor = 0.5, coc_rate = 0.0475)$risk_adjustment, new$risk_adjustment)
+  expect_identical(cost_of_capital_regimes$coc_rate, c(0.06, 0.0475, 0.04, 0.04))
+  expect_error(ra(regime = "basel"), "regime must be one of")
+  expect_error(ra(taper = 0), "taper must be")
+  expect_error(ra(taper = 1.1), "taper must be")
+  expect_error(ra(taper_floor = -0.1), "taper_floor")
+  # the reserving tool's default regime is the one in force on the day
+  expect_identical(rsv_default_coc_regime(as.Date("2027-01-29")), "solvency_ii")
+  expect_identical(rsv_default_coc_regime(as.Date("2027-01-30")), "solvency_ii_2027")
+  expect_true(all(setdiff(rsv_coc_regime_choices, "custom") %in% cost_of_capital_regimes$regime))
+})
+
 test_that("the standard formula checks diversification and undertaking-specific deviations as Annex III does", {
   v <- data.frame(segment = c(1, 4), premium = c(1e6, 2e6), reserve = c(1e6, 1e6))
   expect_error(sii_premium_reserve_risk(v, premium_sd = 0.06), "named by a segment")

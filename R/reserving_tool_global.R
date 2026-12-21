@@ -608,7 +608,8 @@ rsv_settings_inputs <- c(
   backtest_diagonals = "select",
   average = "radio", periods = "select", tail_method = "select", tail_from = "select", tail_factor = "numeric", tail_periods = "numeric",
   yield_curve = "text", period_length = "select", payment_timing = "radio", ra_method = "radio", ra_level = "numeric",
-  coc_rate = "numeric", ra_capital = "radio", sii_segment = "select",
+  coc_regime = "select", coc_rate = "numeric", coc_taper = "numeric", coc_taper_floor = "numeric", ra_capital = "radio",
+  sii_segment = "select",
   sigma = "radio", prior_loss_ratio = "numeric", decay = "slider", method_all = "select",
   boot_n = "numeric", boot_process = "radio", boot_tail = "switch", boot_seed = "numeric",
   clark_curve = "select", clark_method = "radio", clark_truncation = "numeric",
@@ -653,3 +654,20 @@ rsv_missing_ultimate_note <- function(r) {
     if (any(others & premium & prior)) paste0("No ultimate for ", list_of(r$origin[others & premium & prior]), ".")
   )
 }
+
+# The cost of capital regimes the risk adjustment offers (cost_of_capital_regimes, but Solvency UK's
+# general business only: the tool's triangles are of general business), with their rates.
+rsv_coc_regime_choices <- c(
+  "Solvency II to 29 Jan 2027 (6%)" = "solvency_ii",
+  "Solvency II from 30 Jan 2027 (4.75%)" = "solvency_ii_2027",
+  "Solvency UK (4%)" = "solvency_uk",
+  "Custom" = "custom"
+)
+
+# The regime in force on a date: Solvency II's rules from 30 January 2027 once they apply.
+rsv_default_coc_regime <- function(today = Sys.Date()) {
+  if (today >= as.Date("2027-01-30")) "solvency_ii_2027" else "solvency_ii"
+}
+
+# Whether a rate is a whole percentage, such as 6%, to show it without decimals.
+rsv_whole_percent <- function(x) is.finite(x) && abs(100 * x - round(100 * x)) < 1e-9
