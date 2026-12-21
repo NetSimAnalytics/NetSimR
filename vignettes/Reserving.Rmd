@@ -85,6 +85,15 @@ round(selected$factors, 3)
 selected$total[c("ultimate", "ibnr", "se")]
 ```
 
+A factor can also be set by judgement, in place of its average. The reason goes with it, so that the selection can be explained later: `selections` shows each average, the factor used and why. The Bornhuetter-Ferguson, Cape Cod and discounting functions below take the selected factors, and `bootstrap_chain_ladder(factors = )` centres its simulations on them.
+
+```{r judgement}
+judged <- chain_ladder(raa_triangle, factors = c("1-2" = 2.5),
+                       reasons = c("1-2" = "The ratio of 40 for 1982 distorts the average"))
+head(judged$selections, 3)
+judged$total[c("ultimate", "ibnr", "se")]
+```
+
 Which choice is better can be tested on the triangle itself. `backtest_development()` cuts the latest diagonals off in turn, fits each choice of averages, calendar periods and outliers left out to what is left, and scores how well it predicts the next diagonal. On RAA the volume-weighted factors of all periods predict best, and the best three choices' IBNR shows how much the selection matters:
 
 ```{r backtest}

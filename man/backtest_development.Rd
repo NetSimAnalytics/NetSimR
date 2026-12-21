@@ -35,9 +35,11 @@ of them.}
 \code{FALSE}, \code{TRUE} or both.}
 
 \item{selected}{A further choice to score, or \code{NULL}: a list with
-\code{average}, \code{periods} (\code{NULL} for all) and \code{exclude} (a
+\code{average}, \code{periods} (\code{NULL} for all), \code{exclude} (a
 logical matrix for the link ratios of \code{triangle}, as for
-\code{chain_ladder()}, or \code{NULL}), and optionally a \code{label}.}
+\code{chain_ladder()}, or \code{NULL}) and \code{factors} (factors entered by
+judgement, or \code{NULL}), and optionally a \code{label}. Factors entered with
+the latest diagonals in view have the advantage of hindsight over the others.}
 
 \item{rank_by}{The score the choices are ranked by: \code{"rmse"} (the default),
 \code{"error"}, \code{"bias"} (the distance of actual to expected from 1) or

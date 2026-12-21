@@ -214,6 +214,12 @@ sapply(c("solvency_ii", "solvency_ii_2027", "solvency_uk"), function(regime)
                   regime = regime)$risk_adjustment)
 ```
 
+IFRS 17 also asks how the past estimates of the claims have turned out. `claims_development()` builds that table: the undiscounted ultimate of each accident year as estimated at each year-end, less the claims paid, reconciled to the liability for incurred claims. The estimates here are rebuilt, by applying the chain ladder to the triangle as it stood then; for a disclosure, give the ones recorded at the time in `ultimates`:
+
+```{r claims development}
+claims_development(paid, years = 5, discounted = be, risk_adjustment = coc)
+```
+
 The capital of the cost of capital method was the reserve risk of Solvency II's standard formula: three times the 9% standard deviation of motor vehicle liability (segment 1) times the best estimate. `sii_premium_reserve_risk()` gives the standard formula's premium and reserve risk of several segments together, with their correlations; here the motor reserves with next year's motor premium, and a property segment:
 
 ```{r standard formula}

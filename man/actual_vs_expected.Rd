@@ -12,7 +12,9 @@ actual_vs_expected(triangle, ...)
 \item{...}{Arguments passed to \code{chain_ladder()} for the earlier triangle,
 such as \code{average} or \code{periods}. An \code{exclude} matrix is given for
 the link ratios of \code{triangle}, as for \code{chain_ladder(triangle)}: the
-ratios of the earlier triangle are taken from it.}
+ratios of the earlier triangle are taken from it. \code{factors} entered by
+judgement are used for the development periods the earlier triangle has; those
+chosen with the latest diagonal in view are not a test of it.}
 }
 \value{
 An object of class \code{netsimr_reserve}: a list with \code{by_origin}, a

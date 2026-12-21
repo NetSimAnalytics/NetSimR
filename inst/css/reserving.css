@@ -163,6 +163,21 @@
   min-width: 560px;
 }
 
+/* the factors entered by judgement: many of them scroll in their card */
+.rsv-factor-wrap {
+  max-height: 30rem;
+  overflow-y: auto;
+}
+
+.rsv-factor-grid {
+  grid-template-columns: minmax(4.5rem, auto) minmax(5rem, auto) minmax(7rem, 0.7fr) minmax(14rem, 2.5fr);
+}
+
+.rsv-entered {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .rsv-origin-grid .shiny-input-container {
   margin-bottom: 0 !important;
   width: 100% !important;

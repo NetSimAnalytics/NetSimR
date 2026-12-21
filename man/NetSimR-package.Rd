@@ -99,6 +99,7 @@ The NetSimR package provides eight categories of functions:
 \code{\link{backtest_development}}
 \code{\link{berquist_sherman}}
 \code{\link{case_outstanding}}
+\code{\link{claims_development}}
 \code{\link{as_triangle}}
 \code{\link{claims_triangle}}
 }

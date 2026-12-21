@@ -120,11 +120,12 @@ reference:
   - as_triangle
   - claims_triangle
 - title: IFRS 17 and Solvency II
-  desc: Discounted reserves, the risk adjustment (with the Solvency II and Solvency UK cost of capital rules, including Solvency II's from 30 January 2027), and the standard formula's non-life premium and reserve risk.
+  desc: Discounted reserves, the claims development table, the risk adjustment (with the Solvency II and Solvency UK cost of capital rules, including Solvency II's from 30 January 2027), and the standard formula's non-life premium and reserve risk.
   contents:
   - discount_reserves
   - risk_adjustment
   - cost_of_capital_regimes
+  - claims_development
   - sii_premium_reserve_risk
   - sii_nonlife_segments
 - title: Excess of loss pricing

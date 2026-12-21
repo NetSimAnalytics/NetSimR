@@ -194,6 +194,15 @@ rsv_server_development <- function(input, output, session, tool) {
   # the same triangle read again (another premium column) keeps them, unless a settings file
   # loaded meanwhile has choices for it
   excluded <- reactiveVal(NULL)
+  # the factors entered by judgement and their reasons, by factor, as a settings file or a new
+  # triangle sets them. Their inputs get new ids (`id`) each time, so that what was typed for
+  # other factors is never read for these
+  entered_start <- reactiveVal(list(id = 0, factors = numeric(0), reasons = character(0)))
+  set_entered <- function(factors = NULL, reasons = NULL) {
+    start <- rsv_entered_settings(factors, reasons)
+    entered_start(c(list(id = isolate(entered_start())$id + 1), start))
+  }
+  factor_id <- function(kind, j) paste0("entered_", kind, "_", entered_start()$id, "_", j)
   last_triangle <- NULL
   generation <- reactiveVal(0)
   observeEvent(triangle(), {
@@ -211,6 +220,7 @@ rsv_server_development <- function(input, output, session, tool) {
     loaded$pending <- NULL
     choose <- function(value, choices, default) if (!is.null(value) && as.character(value) %in% choices) as.character(value) else default
     excluded(rsv_exclusion_matrix(if (is.null(wanted)) character(0) else wanted$exclusions, ratios))
+    set_entered(wanted$entered, wanted$reasons)
     updateSelectInput(session, "periods", choices = period_choices, selected = choose(wanted$periods, period_choices, "all"))
     updateSelectInput(session, "tail_from", choices = tail_choices, selected = choose(wanted$tail_from, tail_choices, "1"))
   }, priority = 10)
@@ -249,15 +259,87 @@ rsv_server_development <- function(input, output, session, tool) {
     method
   })
 
-  cl <- reactive({
-    tri <- triangle()
-    ex <- excluded()
-    if (!identical(dim(ex), dim(reserving_link_ratios(tri)))) ex <- NULL
-    from <- suppressWarnings(as.integer(or_default(input$tail_from, 1)))
-    checked(chain_ladder(tri, average = or_default(input$average, "volume"), periods = periods_used(), exclude = ex,
-                         tail = tail_setting(), tail_from = if (is.na(from)) 1 else from,
-                         sigma = or_default(input$sigma, "log-linear"), tail_periods = tail_periods()))
+  # what is typed for each development factor, or what the inputs start with before they show
+  entered <- reactive({
+    labels <- colnames(reserving_link_ratios(triangle()))
+    start <- entered_start()
+    factors <- vapply(seq_along(labels), function(j) {
+      x <- input[[factor_id("factor", j)]]
+      if (is.null(x)) x <- unname(start$factors[labels[j]])
+      if (length(x) == 1 && is.numeric(x)) as.numeric(x) else NA_real_
+    }, numeric(1))
+    reasons <- vapply(seq_along(labels), function(j) {
+      x <- input[[factor_id("reason", j)]]
+      if (is.null(x)) x <- unname(start$reasons[labels[j]])
+      if (length(x) == 1 && !is.na(x)) trimws(as.character(x)) else ""
+    }, character(1))
+    list(factors = stats::setNames(factors, labels), reasons = stats::setNames(reasons, labels))
   })
+
+  # the averages the factors are made with, and the whole choice of factors and tail: the
+  # arguments of chain_ladder()
+  average_settings <- reactive({
+    ex <- excluded()
+    if (!identical(dim(ex), dim(reserving_link_ratios(triangle())))) ex <- NULL
+    list(average = or_default(input$average, "volume"), periods = periods_used(), exclude = ex,
+         sigma = or_default(input$sigma, "log-linear"))
+  })
+  development_settings <- reactive({
+    from <- suppressWarnings(as.integer(or_default(input$tail_from, 1)))
+    typed <- entered()
+    reasons <- typed$reasons[!is.na(typed$factors) & nzchar(typed$reasons)]
+    tail_reason <- trimws(or_default(input$tail_reason, ""))
+    if (nzchar(tail_reason) && !identical(or_default(input$tail_method, "none"), "none")) reasons <- c(reasons, tail = tail_reason)
+    c(average_settings(), list(tail = tail_setting(), tail_from = if (is.na(from)) 1 else from, tail_periods = tail_periods(),
+                               factors = if (!all(is.na(typed$factors))) typed$factors,
+                               reasons = if (length(reasons)) reasons))
+  })
+  cl <- reactive(checked(do.call(chain_ladder, c(list(triangle()), development_settings()))))
+
+  # the averages, whatever is entered in their place: the card of the inputs is drawn again
+  # when these change, not when a factor is typed
+  averages <- reactive(checked(do.call(chain_ladder, c(list(triangle()), average_settings())))$factors)
+  # the chain ladder's IBNR with the averages alone, to show what the entered factors change
+  averages_ibnr <- reactive({
+    settings <- development_settings()
+    if (is.null(settings$factors)) return(NULL)
+    settings$factors <- settings$reasons <- NULL
+    tryCatch(suppressWarnings(do.call(chain_ladder, c(list(triangle()), settings)))$total[["ibnr"]], error = function(e) NULL)
+  })
+
+  output$factor_inputs <- renderUI({
+    f <- averages()
+    entered_start()
+    typed <- isolate(entered())
+    head <- function(x, class = NULL) div(class = paste(c("rsv-origin-head", class), collapse = " "), x)
+    cells <- lapply(seq_along(f), function(j) {
+      name <- names(f)[j]
+      tagList(
+        div(class = "rsv-origin-name", name),
+        div(class = "rsv-origin-latest", rsv_ratio(f[[j]], 4)),
+        netsimr_hidden_label(numericInput(factor_id("factor", j), paste("Factor entered for", name), value = typed$factors[[j]],
+                                          min = 0, step = 0.001, width = "100%")),
+        netsimr_hidden_label(textInput(factor_id("reason", j), paste("Reason for the factor of", name), value = typed$reasons[[j]],
+                                       width = "100%"))
+      )
+    })
+    div(class = "rsv-origin-wrap rsv-factor-wrap",
+        div(class = "rsv-origin-grid rsv-factor-grid",
+            head("Factor"), head("Average", "rsv-origin-latest"), head("Your factor"), head("Reason"), cells))
+  })
+  output$factor_note <- renderUI({
+    s <- cl()$selections
+    s <- s[s$entered & s$factor != "tail", ]
+    if (!nrow(s)) return(p(class = "dft-table-note", "Every factor is the average of its link ratios."))
+    without <- s$factor[!nzchar(s$reason)]
+    other <- averages_ibnr()
+    p(class = "dft-table-note", paste(c(
+      paste0(nrow(s), " factor", if (nrow(s) > 1) "s", " entered: the chain ladder's IBNR is ", netsimr_amount(cl()$total[["ibnr"]]),
+             if (!is.null(other)) paste0(", against ", netsimr_amount(other), " with the averages"), "."),
+      if (length(without)) paste0("No reason is given for ", paste(without, collapse = ", "), ".")
+    ), collapse = " "))
+  })
+  observeEvent(input$factors_clear, set_entered())
 
   # the periods a tail curve is extrapolated over
   tail_periods <- reactive({
@@ -393,7 +475,7 @@ rsv_server_development <- function(input, output, session, tool) {
     if (is.na(diagonals)) diagonals <- 3
     checked(backtest_development(fit$triangle, diagonals = diagonals, periods = c(NA, 3, 5),
                                  selected = list(average = fit$average, periods = periods_used(), exclude = ex,
-                                                 label = "Your selection")))
+                                                 factors = development_settings()$factors, label = "Your selection")))
   })
   output$backtest_table <- renderUI({
     bt <- backtest()
@@ -430,6 +512,7 @@ rsv_server_development <- function(input, output, session, tool) {
     ratios <- reserving_link_ratios(tri)
     excluded(if (best$high_low) reserving_high_low(tri, periods) else
       matrix(FALSE, nrow(ratios), ncol(ratios), dimnames = dimnames(ratios)))
+    set_entered()
     showNotification(paste0("Factors set to the top choice: ", best$choice, "."), type = "message", duration = 5)
   })
 
@@ -443,7 +526,8 @@ rsv_server_development <- function(input, output, session, tool) {
 
   list(excluded = excluded, last_triangle = last_triangle, generation = generation,
        periods_used = periods_used, tail_setting = tail_setting, cl = cl, tail_periods = tail_periods,
-       tail_options = tail_options, mack = mack, backtest = backtest)
+       tail_options = tail_options, mack = mack, backtest = backtest, entered = entered, set_entered = set_entered,
+       factor_id = factor_id, development_settings = development_settings, averages_ibnr = averages_ibnr)
 }
 
 # The Ultimates tab of the reserving tool: its outputs and observers. `tool` holds what the
@@ -644,8 +728,10 @@ rsv_server_more_methods <- function(input, output, session, tool) {
   # the latest calendar period against the chain ladder of the triangle before it, with the
   # averaging and periods of the Development tab
   # and the link ratios left out there
+  # (and the factors entered there, for the development periods the triangle before had)
   ave <- reactive(checked(actual_vs_expected(triangle(), average = or_default(input$average, "volume"),
-                                             periods = periods_used(), exclude = excluded_now())))
+                                             periods = periods_used(), exclude = excluded_now(),
+                                             factors = tool$development_settings()$factors)))
 
   clark <- reactive({
     method <- or_default(input$clark_method, "ldf")
@@ -825,7 +911,8 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
     tri <- triangle()
     tail <- if (isTRUE(input$boot_tail)) cl()$tail else 1
     process <- or_default(input$boot_process, "gamma")
-    result <- checked(bootstrap_chain_ladder(tri, n = n, process = process, tail = tail, seed = seed))
+    result <- checked(bootstrap_chain_ladder(tri, n = n, process = process, tail = tail, seed = seed,
+                                             factors = if (isTRUE(input$boot_factors)) cl()$factors))
     # (what the run was, for the report)
     attr(result, "run") <- list(n = n, process = process, seed = seed)
     result
@@ -838,6 +925,9 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
     validate(need(identical(unname(b$triangle), unname(triangle())), "The triangle has changed: run the bootstrap again."))
     tail <- if (isTRUE(input$boot_tail)) tryCatch(cl()$tail, error = function(e) NA_real_) else 1
     validate(need(isTRUE(all.equal(b$tail, tail)), "The tail has changed: run the bootstrap again."))
+    factors <- if (isTRUE(input$boot_factors)) tryCatch(cl()$factors, error = function(e) NA_real_) else b$factors
+    validate(need(isTRUE(all.equal(unname(b$selected_factors), unname(factors))),
+                  "The development factors have changed: run the bootstrap again."))
     b
   })
 
@@ -872,7 +962,8 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
     total <- c(list("Total", netsimr_amount(t[["ibnr"]]), netsimr_amount(t[["se"]]), netsimr_percent(t[["cv"]])), as.list(netsimr_amount(t[shares])))
     netsimr_table(c("Origin", "Mean IBNR", "Standard deviation", "CV", paste0(formatC(100 * b$probs, format = "fg"), "%")), rows, total,
               paste0(b$method, ", with a scale parameter of ", netsimr_fmt(b$scale, 4),
-                     if (b$tail != 1) paste0(" and the tail factor of ", rsv_ratio(b$tail, 4)), "."))
+                     if (b$tail != 1) paste0(" and the tail factor of ", rsv_ratio(b$tail, 4)),
+                     if (rsv_boot_centred(b)) ", centred on the factors of the Development tab", "."))
   })
 
   output$bootstrap_download <- renderUI({
@@ -901,6 +992,9 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 rsv_server_ifrs17 <- function(input, output, session, tool) {
   checked <- tool$checked
+  development_settings <- tool$development_settings
+  origin_values <- tool$origin_values
+  triangle <- tool$triangle
   cl <- tool$cl
   results <- tool$results
   current_boot <- tool$current_boot
@@ -1056,7 +1150,45 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
                                                                        netsimr_percent(r$confidence_level), " quantile of the bootstrap.")))
   })
 
-  list(yield_curve = yield_curve, discounted = discounted, sii_reserve = sii_reserve, ra = ra)
+  # the claims development table: the methods of the Ultimates tab applied to the triangle as it
+  # stood at each earlier year-end, with the reserves discounted above
+  claims_dev <- reactive({
+    years <- input$cd_years
+    validate(need(is.numeric(years) && isTRUE(years >= 1 && years == round(years)), "Enter how many origin periods to show, at least 1."))
+    d <- discounted()
+    v <- origin_values()
+    codes <- c(cl = "chain ladder", bf = "bornhuetter-ferguson", bk = "benktander", cc = "cape cod")
+    # (when an origin has no selected ultimate, the reserves discounted are the chain ladder's)
+    method <- if (identical(d$basis, "selected")) unname(codes[v$method]) else "chain ladder"
+    adjustment <- tryCatch(ra(), error = function(e) NULL)
+    unit <- c("1" = "year", "0.5" = "half-year", "0.25" = "quarter")[or_default(input$period_length, "1")]
+    cd <- checked(do.call(claims_development, c(
+      list(triangle(), years = years, method = method, premium = v$premium, loss_ratio = v$prior, decay = or_default(input$decay, 1),
+           discounted = d, risk_adjustment = adjustment, unit = if (is.na(unit)) "month" else unname(unit)),
+      development_settings())))
+    if (is.null(adjustment)) cd$notes <- c(cd$notes, "The risk adjustment is not included: see the Risk adjustment tab.")
+    cd
+  })
+  output$claims_dev_table <- renderUI({
+    cd <- claims_dev()
+    text <- rsv_claims_development_cells(cd)
+    rows <- lapply(seq_len(nrow(text)), function(i) as.list(unname(text[i, ])))
+    n <- length(rows)
+    reconciliation <- rsv_claims_reconciliation_cells(cd)
+    parts <- lapply(seq_len(nrow(reconciliation)), function(i) as.list(unname(reconciliation[i, ])))
+    tagList(
+      netsimr_table(c("Estimate of the ultimate", colnames(text)[-1]), rows[-n], rows[[n]],
+                    note = paste(c(rsv_claims_development_note, cd$notes), collapse = " ")),
+      if (length(parts) > 1) netsimr_table(c("Reconciliation", "Amount"), parts[-length(parts)], parts[[length(parts)]]),
+      div(class = "rsv-downloads", downloadButton("download_claims_dev", "Claims development (CSV)", class = "btn-outline-rsv"))
+    )
+  })
+  output$download_claims_dev <- downloadHandler(
+    filename = function() "claims_development.csv",
+    content = function(file) utils::write.csv(csv_safe(claims_dev()$table), file, row.names = FALSE, na = "")
+  )
+
+  list(yield_curve = yield_curve, discounted = discounted, sii_reserve = sii_reserve, ra = ra, claims_dev = claims_dev)
 }
 
 # The Paid and incurred tab of the reserving tool: its outputs and observers. `tool` holds what the
@@ -1191,6 +1323,8 @@ rsv_server_report <- function(input, output, session, tool) {
   results <- tool$results
   sii_reserve <- tool$sii_reserve
   tail_options <- tool$tail_options
+  claims_dev <- tool$claims_dev
+  averages_ibnr <- tool$averages_ibnr
 
   # the choices behind the figures, for the report
   report_settings <- function() {
@@ -1212,6 +1346,11 @@ rsv_server_report <- function(input, output, session, tool) {
       Development = list(Average = c(volume = "Volume-weighted", simple = "Simple", regression = "Regression")[[fit$average]],
                          `Calendar periods` = if (is.null(periods)) "All" else paste("Latest", periods),
                          `Link ratios left out` = format(sum(!is.na(fit$link_ratios) & !fit$used)),
+                         `Factors entered` = {
+                           s <- fit$selections
+                           by_hand <- s$factor[s$entered & s$factor != "tail"]
+                           if (length(by_hand)) paste(by_hand, collapse = ", ") else "None"
+                         },
                          Tail = tail_text,
                          `Single link ratio sigma` = if (identical(input$sigma, "Mack")) "Mack's rule" else "Log-linear"),
       Ultimates = list(Methods = paste(paste(counts, names(counts)), collapse = ", "),
@@ -1228,6 +1367,7 @@ rsv_server_report <- function(input, output, session, tool) {
         if (is.null(b)) list(Bootstrap = "Not run") else {
           list(Simulations = netsimr_amount(run$n), Process = run$process,
                Tail = if (b$tail == 1) "None" else rsv_ratio(b$tail, 4),
+               Factors = if (rsv_boot_centred(b)) "Centred on the selected factors" else "Volume-weighted",
                Seed = if (is.null(run$seed)) "None" else format(run$seed))
         }
       },
@@ -1260,7 +1400,8 @@ rsv_server_report <- function(input, output, session, tool) {
         backtest = netsimr_report_part(backtest()),
         boot = netsimr_report_part(current_boot()), tails = netsimr_report_part(tail_options()),
         discounted = netsimr_report_part(discounted()), risk_adjustment = netsimr_report_part(ra()),
-        sii = netsimr_report_part(sii_reserve())
+        sii = netsimr_report_part(sii_reserve()), claims_development = netsimr_report_part(claims_dev()),
+        averages_ibnr = averages_ibnr()
       ))
     }
   )
@@ -1276,8 +1417,7 @@ rsv_server_report <- function(input, output, session, tool) {
       boot <- quiet(current_boot())
       netsimr_write_excel(list(
         Ultimates = r,
-        `Development factors` = data.frame(factor = c(names(fit$factors), "tail"), selected = c(fit$factors, fit$tail),
-                                           to_ultimate = fit$cdf, check.names = FALSE),
+        `Development factors` = data.frame(fit$selections, to_ultimate = unname(fit$cdf), check.names = FALSE),
         `Projected triangle` = data.frame(origin = rownames(full), full, check.names = FALSE),
         `Mack standard errors` = fit$by_origin,
         `Actual vs expected` = quiet(ave()$by_origin),
@@ -1293,6 +1433,7 @@ rsv_server_report <- function(input, output, session, tool) {
         Bootstrap = if (!is.null(boot)) boot$by_origin,
         `Discounted reserves` = quiet(discounted()$by_origin),
         `Cash flows` = quiet(discounted()$cash_flows),
+        `Claims development` = quiet(claims_dev()$table),
         `Paid and incurred` = quiet(munich()$by_origin),
         `Case outstanding` = quiet(case_os()$by_origin),
         `Back-test` = quiet(backtest()$table),
@@ -1326,10 +1467,12 @@ rsv_server_report <- function(input, output, session, tool) {
 rsv_server_settings <- function(input, output, session, tool) {
   current_boot <- tool$current_boot
   data_premium <- tool$data_premium
+  entered <- tool$entered
   excluded <- tool$excluded
   loaded <- tool$loaded
   loaded_origins <- tool$loaded_origins
   origin_defaults <- tool$origin_defaults
+  set_entered <- tool$set_entered
   origin_id <- tool$origin_id
   origin_values <- tool$origin_values
   own_updates <- tool$own_updates
@@ -1348,6 +1491,8 @@ rsv_server_settings <- function(input, output, session, tool) {
         if (!is.null(pending$periods)) values$periods <- pending$periods
         if (!is.null(pending$tail_from)) values$tail_from <- pending$tail_from
         if (length(pending$exclusions) > 0) values$excluded_ratios <- pending$exclusions
+        if (length(pending$entered) > 0) values$entered_factors <- pending$entered
+        if (length(pending$reasons) > 0) values$factor_reasons <- pending$reasons
         saved <- loaded_origins()
         if (!is.null(saved)) {
           values$origin_labels <- saved$label
@@ -1363,6 +1508,9 @@ rsv_server_settings <- function(input, output, session, tool) {
         labels <- rsv_exclusion_labels(ex)
         if (length(labels) > 0) values$excluded_ratios <- labels
       }
+      typed <- entered()
+      if (!all(is.na(typed$factors))) values$entered_factors <- typed$factors[!is.na(typed$factors)]
+      if (any(nzchar(typed$reasons))) values$factor_reasons <- typed$reasons[nzchar(typed$reasons)]
       ov <- origin_values()
       values$origin_labels <- rownames(tri)
       values$origin_premium <- ov$premium
@@ -1393,6 +1541,8 @@ rsv_server_settings <- function(input, output, session, tool) {
     if (usable("method_all") && !identical(v$method_all, input$method_all)) own_updates$expect("method_all", v$method_all)
     # a file of before the cost of capital regimes has the rate only: it is a custom rate
     if (usable("coc_rate") && is.null(v$coc_regime)) updateSelectInput(session, "coc_regime", selected = "custom")
+    # and one of before the bootstrap took the selected factors was of the volume-weighted ones
+    if (usable("boot_n") && is.null(v$boot_factors)) bslib::update_switch("boot_factors", value = FALSE, session = session)
     for (id in names(rsv_settings_inputs)) {
       if (usable(id) && !id %in% c("periods", "tail_from")) update_setting_input(session, id, rsv_settings_inputs[[id]], v[[id]])
     }
@@ -1407,7 +1557,8 @@ rsv_server_settings <- function(input, output, session, tool) {
                           method = take(v$origin_method, numeric = FALSE)))
     }
     wanted <- list(periods = v$periods, tail_from = v$tail_from,
-                   exclusions = if (is.character(v$excluded_ratios)) v$excluded_ratios else character(0))
+                   exclusions = if (is.character(v$excluded_ratios)) v$excluded_ratios else character(0),
+                   entered = v$entered_factors, reasons = v$factor_reasons)
     if (new_triangle) {
       loaded$pending <- wanted
     } else {
@@ -1415,6 +1566,7 @@ rsv_server_settings <- function(input, output, session, tool) {
       tri <- triangle()
       ratios <- reserving_link_ratios(tri)
       excluded(rsv_exclusion_matrix(wanted$exclusions, ratios))
+      set_entered(wanted$entered, wanted$reasons)
       if (!is.null(wanted$periods)) updateSelectInput(session, "periods", selected = as.character(wanted$periods))
       if (!is.null(wanted$tail_from)) updateSelectInput(session, "tail_from", selected = as.character(wanted$tail_from))
       defaults <- origin_defaults(tri, data_premium(), v$prior_loss_ratio, or_default(v$method_all, "cl"))

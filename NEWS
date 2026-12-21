@@ -1,5 +1,20 @@
 Changes in Version 0.4.1
 
+  o chain_ladder() takes development factors entered by judgement (factors),
+    named by the factors they replace, with the reasons for them and the
+    tail (reasons); its selections table shows each average, the factor
+    selected and the reason. Bornhuetter-Ferguson, Cape Cod, the discounted
+    reserves, actual_vs_expected() and backtest_development() use them, and
+    bootstrap_chain_ladder(factors =) centres its simulations on the
+    selected factors. NetReserve has a Your factors card on its Development
+    tab; the reasons go into the report, the workbook and the settings file.
+    Its bootstrap is now centred on the Development tab's factors by default
+    (a switch turns it off; a settings file of before loads with it off).
+  o claims_development() builds IFRS 17's claims development table
+    (paragraph 130): the estimates of each origin's ultimate at each earlier
+    year-end, rebuilt with the method selected or as recorded at the time,
+    less the claims paid, reconciled to the liability for incurred claims.
+    NetReserve has it as a Claims development tab under IFRS 17 & SII.
   o The cost of capital risk adjustment has regimes: risk_adjustment(regime =)
     takes Solvency II's rules until 29 January 2027 (6%, the default, as
     before), from 30 January 2027 (4.75%, with each later year's capital
