@@ -70,6 +70,10 @@
 #' \code{\link{actual_vs_expected}}
 #' \code{\link{clark_growth}}
 #' \code{\link{inflation_adjusted_chain_ladder}}
+#' \code{\link{mack_tests}}
+#' \code{\link{backtest_development}}
+#' \code{\link{berquist_sherman}}
+#' \code{\link{case_outstanding}}
 #' \code{\link{as_triangle}}
 #' \code{\link{claims_triangle}}
 #'
@@ -82,6 +86,8 @@
 #' \code{\link{property_exposure_rating}}
 #' \code{\link{casualty_exposure_rating}}
 #' \code{\link{mbbefd_curve}}
+#' \code{\link{fit_mbbefd}}
+#' \code{\link{simulate_destruction_rates}}
 #' \code{\link{technical_premium}}
 #' \code{\link{credibility_weight}}
 #'

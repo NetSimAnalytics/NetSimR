@@ -393,3 +393,19 @@ test_that("the programmes grid refuses bad commissions and reinstatements, and t
     expect_equal(readxl::read_excel(output$download_excel, "Programmes")$programme, current_programmes()$summary$programme)
   })
 })
+
+test_that("NetTreaty rates the layer with a curve file from NetDisFit", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file), add = TRUE)
+  write_settings_file(list(profile_type = "property", curve = "bg", curve_b = 3.5, curve_g = 50), file, xlp_settings_tool,
+                      xlp_settings_version)
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(load_settings = list(datapath = file, name = "exposure_curve_nettreaty.txt"))
+    # (the test sets what the page would once the file has updated its inputs)
+    session$setInputs(curve = "bg", curve_b = 3.5, curve_g = 50)
+    expect_equal(curve(), c(b = 3.5, g = 50))
+    expect_equal(pricing_curve(curve())$label, pricing_curve(c(b = 3.5, g = 50))$label)
+  })
+})

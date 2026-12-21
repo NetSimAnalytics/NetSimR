@@ -287,6 +287,7 @@ rsv_server_development <- function(input, output, session, tool) {
       option(paste0("Exponential curve, from factor ", from), reserving_tail_curve(fit$factors, "exponential", from, tail_periods())$tail),
       option(paste0("Inverse power curve, from factor ", from),
              reserving_tail_curve(fit$factors, "inverse power", from, tail_periods())$tail),
+      option(paste0("Bondy curve, from factor ", from), reserving_tail_curve(fit$factors, "bondy", from, tail_periods())$tail),
       option(paste0("Clark log-logistic", if (is.finite(truncation)) paste0(", truncated at ", truncation)),
              1 / clark_growth(triangle(), "loglogistic", truncation = truncation)$growth(n)),
       option(paste0("Clark Weibull", if (is.finite(truncation)) paste0(", truncated at ", truncation)),
@@ -311,7 +312,7 @@ rsv_server_development <- function(input, output, session, tool) {
     fit <- cl()
     left_out <- sum(!is.na(fit$link_ratios) & !fit$used)
     tail_note <- if (!is.null(fit$tail_curve)) {
-      paste(if (fit$tail_curve$curve == "exponential") "Exponential" else "Inverse power", "curve",
+      paste(rsv_curve_label(fit$tail_curve$curve), "curve",
             if (isTRUE(fit$tail_curve$stopped)) "(the development has stopped)")
     } else if (fit$tail == 1) "No tail" else "Entered"
     div(
@@ -352,9 +353,85 @@ rsv_server_development <- function(input, output, session, tool) {
                                   alt = "Link ratios of each development period, with the selected factors")
   output$tail_plot <- netsimr_chart(function(dark) {
     fit <- cl()
-    validate(need(!is.null(fit$tail_curve), "Choose an exponential or inverse power tail curve to see it here."))
+    validate(need(!is.null(fit$tail_curve), "Choose a tail curve (exponential, inverse power or Bondy) to see it here."))
     rsv_tail_chart(fit, dark)
   }, alt = "Development factors and the fitted tail curve")
+
+  # Mack's tests of the chain ladder's assumptions, on every link ratio of the triangle
+  mack <- reactive(checked(mack_tests(cl()$triangle)))
+  output$mack_tests_table <- renderUI({
+    t <- mack()
+    cal <- t$calendar$table
+    cor <- t$correlation$table
+    cor <- cor[cor$pairs >= 2, ]
+    tagList(
+      netsimr_table(c("Test", "Statistic", "Range", "Result"), rsv_mack_test_rows(t),
+                    note = paste("Mack's (1997) tests, on every link ratio whatever the factors leave out. Calendar periods: in",
+                                 "each column a link ratio is small or large against the column's median, and Z, the sum over",
+                                 "the diagonals of the fewer of the two, is low when diagonals are mostly one or the other, as",
+                                 "inflation or a change in case reserving makes them. Correlation: Spearman's rank correlation of",
+                                 "neighbouring factors, averaged; the chain ladder assumes none.")),
+      bslib::layout_columns(
+          col_widths = bslib::breakpoints(sm = 12, lg = c(6, 6)), class = "mt-3",
+          netsimr_table(c("Diagonal", "Small", "Large", "Z", "E[Z]"),
+                        lapply(seq_len(nrow(cal)), function(i) list(format(cal$diagonal[i]), format(cal$small[i]), format(cal$large[i]),
+                                                                    format(cal$z[i]), formatC(cal$mean[i], format = "f", digits = 2))),
+                        note = "Each diagonal of link ratios, numbered by the calendar period it ends on."),
+          netsimr_table(c("Factors", "Origins", "Rank correlation"),
+                        lapply(seq_len(nrow(cor)), function(i) list(cor$factors[i], format(cor$pairs[i]),
+                                                                    formatC(cor$t[i], format = "f", digits = 3))),
+                        note = "Each pair of neighbouring factors, weighted by its origins less one."))
+    )
+  })
+
+  # the back-test of factor choices on the latest diagonals, with the choice in use
+  backtest <- reactive({
+    fit <- cl()
+    ex <- excluded()
+    if (!identical(dim(ex), dim(fit$link_ratios))) ex <- NULL
+    diagonals <- suppressWarnings(as.integer(or_default(input$backtest_diagonals, 3)))
+    if (is.na(diagonals)) diagonals <- 3
+    checked(backtest_development(fit$triangle, diagonals = diagonals, periods = c(NA, 3, 5),
+                                 selected = list(average = fit$average, periods = periods_used(), exclude = ex,
+                                                 label = "Your selection")))
+  })
+  output$backtest_table <- renderUI({
+    bt <- backtest()
+    t <- bt$table
+    rows <- lapply(seq_len(nrow(t)), function(i) {
+      label <- if (t$selected[i]) tags$strong(t$choice[i]) else t$choice[i]
+      list(if (is.na(t$rank[i])) netsimr_dash else format(t$rank[i]), label,
+           if (is.finite(t$actual_to_expected[i])) rsv_ratio(t$actual_to_expected[i], 3) else netsimr_dash,
+           if (is.finite(t$rmse[i])) netsimr_amount(t$rmse[i], scale = t$rmse) else netsimr_dash,
+           if (is.finite(t$error[i])) netsimr_percent(t$error[i]) else netsimr_dash,
+           if (is.finite(t$cdr[i])) netsimr_amount(t$cdr[i], scale = t$cdr) else netsimr_dash,
+           if (is.finite(t$ibnr[i])) netsimr_amount(t$ibnr[i], scale = t$ibnr) else netsimr_dash)
+    })
+    problems <- unique(t$note[nzchar(t$note)])
+    netsimr_table(c("Rank", "Choice", "Actual / expected", "RMSE", "Error", "CDR", "IBNR"), rows,
+                  note = paste0(
+                    "Each choice is fitted to the triangle without its latest ", bt$diagonals, " diagonal", if (bt$diagonals > 1) "s",
+                    " in turn and predicts the next one; ranked by the root mean square of the cells' actual less expected ",
+                    "development. Error: the absolute differences over the expected. CDR: the mean absolute change in the ",
+                    "projected claims when the next diagonal comes in. IBNR: from the whole triangle, without a tail. The IBNR of ",
+                    "the best ", min(bt$top, sum(!is.na(t$rank))), " runs from ", netsimr_amount(bt$ibnr_range[1]), " to ",
+                    netsimr_amount(bt$ibnr_range[2]), ". The tail is not tested: no diagonal of the triangle reaches it.",
+                    if (length(problems)) paste0(" Some choices cannot be fitted: ", paste(problems, collapse = " "))))
+  })
+  observeEvent(input$backtest_apply, {
+    bt <- tryCatch(backtest(), error = function(e) NULL)
+    if (is.null(bt)) return()
+    best <- bt$table[!is.na(bt$table$rank) & !bt$table$selected, , drop = FALSE][1, ]
+    if (is.na(best$rank)) return()
+    tri <- cl()$triangle
+    periods <- if (is.na(best$periods)) NULL else best$periods
+    updateRadioButtons(session, "average", selected = best$average)
+    updateSelectInput(session, "periods", selected = if (is.null(periods)) "all" else as.character(periods))
+    ratios <- reserving_link_ratios(tri)
+    excluded(if (best$high_low) reserving_high_low(tri, periods) else
+      matrix(FALSE, nrow(ratios), ncol(ratios), dimnames = dimnames(ratios)))
+    showNotification(paste0("Factors set to the top choice: ", best$choice, "."), type = "message", duration = 5)
+  })
 
   output$projected_table <- renderUI({
     fit <- cl()
@@ -366,7 +443,7 @@ rsv_server_development <- function(input, output, session, tool) {
 
   list(excluded = excluded, last_triangle = last_triangle, generation = generation,
        periods_used = periods_used, tail_setting = tail_setting, cl = cl, tail_periods = tail_periods,
-       tail_options = tail_options)
+       tail_options = tail_options, mack = mack, backtest = backtest)
 }
 
 # The Ultimates tab of the reserving tool: its outputs and observers. `tool` holds what the
@@ -971,13 +1048,44 @@ rsv_server_paid_incurred <- function(input, output, session, tool) {
   data_input <- tool$data_input
   triangle <- tool$triangle
 
-  munich <- reactive({
+  periods_used <- tool$periods_used
+  incurred_triangle <- function(method) {
     incurred <- data_input()$incurred
     validate(need(is.null(data_input()$incurred_problem), data_input()$incurred_problem))
     validate(need(!is.null(incurred), paste(
-      "The Munich chain ladder needs incurred claims: choose an incurred column on the Data tab (with a row per cell),",
-      "or load the simulated motor or the Quarg and Mack example.")))
+      "The", method, "needs incurred claims: choose an incurred column on the Data tab (with a row per cell or a claims",
+      "listing), or load the simulated motor or the Quarg and Mack example.")))
+    incurred
+  }
+  munich <- reactive({
+    incurred <- incurred_triangle("Munich chain ladder")
     checked(munich_chain_ladder(triangle(), incurred, sigma = or_default(input$sigma, "log-linear")))
+  })
+  # the case outstanding method, with the averages and calendar periods of the Development tab
+  # (volume-weighted for the regression)
+  case_os <- reactive({
+    incurred <- incurred_triangle("case outstanding method")
+    checked(case_outstanding(triangle(), incurred, average = if (identical(input$average, "simple")) "simple" else "volume",
+                             periods = periods_used()))
+  })
+  output$case_outstanding_table <- renderUI({
+    co <- case_os()
+    b <- co$by_origin
+    t <- co$total
+    cell <- function(x, all) netsimr_amount(x, scale = all)
+    rows <- lapply(seq_len(nrow(b)), function(i) {
+      list(b$origin[i], cell(b$latest_paid[i], b$latest_paid), cell(b$latest_case[i], b$latest_case),
+           cell(b$future_payments[i], b$future_payments), cell(b$ultimate[i], b$ultimate), cell(b$ibnr[i], b$ibnr),
+           cell(b$unpaid[i], b$unpaid))
+    })
+    total <- list("Total", netsimr_amount(t[["latest_paid"]]), netsimr_amount(t[["latest_case"]]), netsimr_amount(t[["future_payments"]]),
+                  netsimr_amount(t[["ultimate"]]), netsimr_amount(t[["ibnr"]]), netsimr_amount(t[["unpaid"]]))
+    netsimr_table(c("Origin", "Paid", "Case reserve", "Future payments", "Ultimate", "IBNR", "Unpaid"), rows, total,
+                  paste0("Each period's payments and case reserves as ", if (co$average == "simple") "simple averages" else
+                    "volume-weighted ratios", " to the case reserves before them",
+                    if (!is.null(periods_used())) paste0(" of the latest ", periods_used(), " calendar periods"),
+                    "; the case reserve left at the last period is paid as it stands. IBNR: the ultimate less incurred.",
+                    " For claims that are all reported, as in report-year triangles."))
   })
 
   output$munich_stats <- renderUI({
@@ -1042,7 +1150,7 @@ rsv_server_paid_incurred <- function(input, output, session, tool) {
     content = function(file) utils::write.csv(csv_safe(munich()$by_origin), file, row.names = FALSE)
   )
 
-  list(munich = munich, munich_colours = munich_colours)
+  list(munich = munich, munich_colours = munich_colours, case_os = case_os)
 }
 
 # The Report tab of the reserving tool: its outputs and observers. `tool` holds what the
@@ -1056,6 +1164,9 @@ rsv_server_report <- function(input, output, session, tool) {
   discounted <- tool$discounted
   inflation <- tool$inflation
   munich <- tool$munich
+  case_os <- tool$case_os
+  mack <- tool$mack
+  backtest <- tool$backtest
   one_year <- tool$one_year
   periods_used <- tool$periods_used
   ra <- tool$ra
@@ -1070,7 +1181,7 @@ rsv_server_report <- function(input, output, session, tool) {
     r <- results()
     periods <- periods_used()
     tail_text <- if (!is.null(fit$tail_curve)) {
-      paste0(if (fit$tail_curve$curve == "exponential") "Exponential" else "Inverse power", " curve from factor ",
+      paste0(rsv_curve_label(fit$tail_curve$curve), " curve from factor ",
              fit$tail_curve$from, ", ", rsv_ratio(fit$tail, 4))
     } else if (fit$tail == 1) "None" else paste("Entered,", rsv_ratio(fit$tail, 4))
     counts <- table(factor(r$method, levels = names(rsv_methods)))
@@ -1123,6 +1234,8 @@ rsv_server_report <- function(input, output, session, tool) {
         source = data_input()$source, settings = report_settings(), cl = cl(), results = results(),
         one_year = netsimr_report_part(one_year()), ave = netsimr_report_part(ave()), clark = netsimr_report_part(clark()),
         inflation = netsimr_report_part(inflation()), munich = netsimr_report_part(munich()),
+        case_outstanding = netsimr_report_part(case_os()), mack = netsimr_report_part(mack()),
+        backtest = netsimr_report_part(backtest()),
         boot = netsimr_report_part(current_boot()), tails = netsimr_report_part(tail_options()),
         discounted = netsimr_report_part(discounted()), risk_adjustment = netsimr_report_part(ra()),
         sii = netsimr_report_part(sii_reserve())
@@ -1159,6 +1272,15 @@ rsv_server_report <- function(input, output, session, tool) {
         `Discounted reserves` = quiet(discounted()$by_origin),
         `Cash flows` = quiet(discounted()$cash_flows),
         `Paid and incurred` = quiet(munich()$by_origin),
+        `Case outstanding` = quiet(case_os()$by_origin),
+        `Back-test` = quiet(backtest()$table),
+        `Mack tests` = quiet({
+          t <- mack()
+          data.frame(test = c("Calendar period effects", "Correlation of the factors"), statistic = c(t$calendar$z, t$correlation$t),
+                     expected = c(t$calendar$expected, 0), low = c(t$calendar$range[1], t$correlation$range[1]),
+                     high = c(t$calendar$range[2], t$correlation$range[2]), level = c(t$calendar$level, t$correlation$level),
+                     passed = c(t$calendar$passed, t$correlation$passed))
+        }),
         `Risk adjustment` = quiet({
           r <- ra()
           if (identical(r$method, "Percentile")) {

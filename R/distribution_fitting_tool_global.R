@@ -29,7 +29,8 @@ run_shiny_distribution_fitting_tool <- function(){
 # The example data sets of the Data tab: motor policies with claim counts and exposure
 # (for the Frequency tab) and liability claims at their policy limits (for the Severity tab).
 dft_examples <- c("Motor policies: claim counts and exposure" = "motor",
-                  "Liability claims: amounts and policy limits" = "liability")
+                  "Liability claims: amounts and policy limits" = "liability",
+                  "Property losses: sums insured, deductibles and limits" = "property")
 
 # The settings file of the tool: the inputs it keeps, each with its kind (how it is restored).
 # A column is chosen once data with that column is read; the slicing points and the piecewise
@@ -45,6 +46,7 @@ dft_settings_inputs <- c(
   sev_limit_col = "column", sev_fit_log_scale = "switch", severity_hist_bins = "slider",
   sliced_sev_var = "column", sev_cens_fit_log_scale = "switch",
   piecewise_pareto_var = "column", num_pareto_slices = "slider", piecewise_pareto_fit_log_scale = "switch",
+  ec_loss_var = "column", ec_si_var = "column", ec_deductible_var = "column", ec_limit_var = "column", ec_boot = "numeric",
   export_frequency = "select", export_severity = "select"
 )
 
@@ -215,6 +217,33 @@ dft_cdf_series <- function(data, colours = netsimr_palette[seq_along(data$fitted
   c(list(list(name = "Empirical", x = data$x, y = data$empirical, colour = "empirical", step = TRUE, lwd = 2.5)),
     unname(fitted))
 }
+
+# ---------------------------------------------------------------- Exposure curve
+
+# The destruction rates of the exposure curve tab from the data: each loss over its sum
+# insured (or the loss column as it is, with no sum insured column), the reporting
+# threshold of each (its deductible over the sum insured) and whether it is censored (paid
+# at a limit below the sum insured). Rows without a loss above 0, a sum insured above 0
+# or a loss above the deductible are left out, and counted.
+dft_destruction_rates <- function(df, loss, sum_insured = NULL, deductible = NULL, limit = NULL, dec = ".") {
+  number <- function(column) netsimr_as_numeric(df[[column]], dec)
+  given <- function(column) !is.null(column) && nzchar(column) && !identical(column, "none") && column %in% names(df)
+  x <- number(loss)
+  si <- if (given(sum_insured)) number(sum_insured) else rep(1, nrow(df))
+  d <- if (given(deductible)) number(deductible) else rep(0, nrow(df))
+  l <- if (given(limit)) number(limit) else rep(Inf, nrow(df))
+  d[is.na(d)] <- 0
+  l[is.na(l)] <- Inf
+  keep <- is.finite(x) & x > 0 & is.finite(si) & si > 0 & x > d & d / si < 1
+  rate <- x[keep] / si[keep]
+  censored <- l[keep] < si[keep] & x[keep] >= l[keep] * (1 - 1e-9)
+  list(x = rate, truncation = d[keep] / si[keep], censored = censored, dropped = sum(!keep), rows = keep,
+       has_sum_insured = given(sum_insured), above_one = any(x[is.finite(x)] > 1))
+}
+
+# The exposure curves the tab compares with the fit: the Swiss Re curves and Lloyd's.
+dft_reference_curves <- c("Swiss Re Y1" = "Y1", "Swiss Re Y2" = "Y2", "Swiss Re Y3" = "Y3", "Swiss Re Y4" = "Y4",
+                          "Lloyd's" = "Lloyds")
 
 # ---------------------------------------------------------------- To the simulator
 

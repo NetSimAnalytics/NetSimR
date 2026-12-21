@@ -30,9 +30,11 @@ credibility_weight(25, full = 100)
 \seealso{
 Other reinsurance pricing functions:
 \code{\link[=burning_cost]{burning_cost()}},
+\code{\link[=fit_mbbefd]{fit_mbbefd()}},
 \code{\link[=mbbefd_curve]{mbbefd_curve()}},
 \code{\link[=pareto_rating]{pareto_rating()}},
 \code{\link[=property_exposure_rating]{property_exposure_rating()}},
+\code{\link[=simulate_destruction_rates]{simulate_destruction_rates()}},
 \code{\link[=technical_premium]{technical_premium()}}
 }
 \concept{reinsurance pricing functions}

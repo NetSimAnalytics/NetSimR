@@ -73,3 +73,30 @@
 #' @examples
 #' xl_casualty_profile
 "xl_casualty_profile"
+
+#' Property losses with their sums insured
+#'
+#' @description The losses of a simulated property portfolio with the sum insured,
+#'   deductible and limit of each risk: the example of \code{\link{fit_mbbefd}} and of
+#'   the exposure curve tab of the distribution fitting tool. The destruction rates
+#'   follow the Swiss Re curve of c = 3.5. A loss is only reported above its risk's
+#'   deductible (1\% of the sum insured, at least 5,000), and risks over 10 million have a
+#'   first loss limit of half their sum insured, at which their larger losses are paid.
+#' @format A data frame with 568 rows and 5 columns:
+#' \describe{
+#'   \item{claim}{The claim's reference.}
+#'   \item{sum_insured}{The sum insured of the risk.}
+#'   \item{deductible}{The risk's deductible: losses at or below it are not reported.}
+#'   \item{limit}{The risk's limit: its sum insured, or half of it for a first loss
+#'     policy.}
+#'   \item{loss}{The loss, from the ground up, paid up to the limit.}
+#' }
+#' @source Simulated.
+#' @seealso \code{\link{fit_mbbefd}}.
+#' @examples
+#' x <- xl_property_losses$loss / xl_property_losses$sum_insured
+#' censored <- xl_property_losses$loss >= xl_property_losses$limit &
+#'   xl_property_losses$limit < xl_property_losses$sum_insured
+#' fit_mbbefd(x, truncation = xl_property_losses$deductible / xl_property_losses$sum_insured,
+#'            censored = censored)
+"xl_property_losses"

@@ -10,8 +10,9 @@
 # `r` is a list of what the tool shows: source, settings (a named list of labels and
 # values), cl (chain_ladder()), results (rsv_method_results()), and optionally one_year
 # (merz_wuthrich()), ave (actual_vs_expected()), clark (clark_growth()), inflation
-# (inflation_adjusted_chain_ladder()), munich (munich_chain_ladder()), boot
-# (bootstrap_chain_ladder()) and tails (the tail comparison), NULL or an error when missing;
+# (inflation_adjusted_chain_ladder()), munich (munich_chain_ladder()), case_outstanding
+# (case_outstanding()), mack (mack_tests()), backtest (backtest_development()), boot (bootstrap_chain_ladder()) and tails (the
+# tail comparison), NULL or an error when missing;
 # the report lists the parts that are errors, and why, in its section of what it leaves out.
 write_reserving_report <- function(file, r, generated = Sys.time()) {
   ok <- function(x) !is.null(x) && !inherits(x, "error")
@@ -59,12 +60,34 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
                          title = "Tail factors compared",
                          note = "The tail each curve gives beyond the last development period, with the chain ladder's IBNR.")
   }
+  tests_table <- if (ok(r$mack)) {
+    rows <- rsv_mack_test_rows(r$mack)
+    netsimr_report_table(frame(Test = vapply(rows, `[[`, "", 1), Statistic = vapply(rows, `[[`, "", 2),
+                               Range = vapply(rows, `[[`, "", 3), Result = vapply(rows, `[[`, "", 4)),
+                         title = "Mack's tests",
+                         note = paste("Mack's (1997) tests of the chain ladder's assumptions on every link ratio: calendar period",
+                                      "effects (Z below its range when diagonals are mostly high or low link ratios) and",
+                                      "correlation between neighbouring development factors."))
+  }
+  backtest_table <- if (ok(r$backtest)) {
+    bt <- r$backtest
+    t <- bt$table
+    netsimr_report_table(frame(Rank = ifelse(is.na(t$rank), "", t$rank), Choice = ifelse(t$selected, paste(t$choice, "(in use)"), t$choice),
+                               `Actual / expected` = rsv_ratio(t$actual_to_expected, 3), RMSE = amount(t$rmse),
+                               Error = pct(t$error), CDR = amount(t$cdr), IBNR = amount(t$ibnr)),
+                         title = "Back-test of the factor choices",
+                         note = paste0("Each choice fitted to the triangle without its latest ", bt$diagonals,
+                                       " diagonals in turn, predicting the next; ranked by RMSE. IBNR from the whole triangle, ",
+                                       "without a tail."))
+  }
   development <- list(id = "development", title = "Development factors", content = tagList(
     div(class = "two-col",
         netsimr_report_table(factors, title = "Factors",
                              note = paste(c(paste0("Averages: ", tolower(r$settings[["Development"]][["Average"]]), "."), cl$notes),
                                           collapse = " ")),
         tail_table),
+    tests_table,
+    backtest_table,
     netsimr_report_chart(function(dark) rsv_development_chart(cl, dark), "Cumulative claims by development period",
                          title = "Development", note = "Each line is an origin, from the oldest (lightest) to the latest (darkest)."),
     netsimr_report_chart(function(dark) rsv_link_ratio_chart(cl, dark), "Link ratios with the selected factors",
@@ -167,15 +190,28 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
   }
 
   # ---------- paid and incurred ----------
-  munich <- if (ok(r$munich)) {
+  munich_table <- if (ok(r$munich)) {
     mb <- r$munich$by_origin
     mt <- r$munich$total
-    list(id = "munich", title = "Paid and incurred", content = netsimr_report_table(with_total(
+    netsimr_report_table(with_total(
       frame(Origin = mb$origin, `CL paid` = amount(mb$chain_ladder_paid), `CL incurred` = amount(mb$chain_ladder_incurred),
             `Munich paid` = amount(mb$ultimate_paid), `Munich incurred` = amount(mb$ultimate_incurred)),
       list("Total", amount(mt[["chain_ladder_paid"]]), amount(mt[["chain_ladder_incurred"]]), amount(mt[["ultimate_paid"]]),
            amount(mt[["ultimate_incurred"]]))),
-      title = "Munich chain ladder", note = "The ultimates of paid and incurred claims projected together."))
+      title = "Munich chain ladder", note = "The ultimates of paid and incurred claims projected together.")
+  }
+  case_table <- if (ok(r$case_outstanding)) {
+    cb <- r$case_outstanding$by_origin
+    ct <- r$case_outstanding$total
+    netsimr_report_table(with_total(
+      frame(Origin = cb$origin, `Case reserve` = amount(cb$latest_case), `Future payments` = amount(cb$future_payments),
+            Ultimate = amount(cb$ultimate), IBNR = amount(cb$ibnr)),
+      list("Total", amount(ct[["latest_case"]]), amount(ct[["future_payments"]]), amount(ct[["ultimate"]]), amount(ct[["ibnr"]]))),
+      title = "Case outstanding development",
+      note = "Payments and case reserves projected from each origin's case reserve; IBNR is the ultimate less incurred.")
+  }
+  munich <- if (!is.null(munich_table) || !is.null(case_table)) {
+    list(id = "munich", title = "Paid and incurred", content = div(class = "two-col", munich_table, case_table))
   }
 
   # ---------- IFRS 17 and Solvency II ----------
@@ -229,7 +265,8 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
   omitted <- netsimr_report_omitted(list(
     `Tail factors` = r$tails, `One-year view` = r$one_year,
     `Actual against expected` = r$ave, `Clark's growth curves` = r$clark, `Chain ladder with claims inflation` = r$inflation,
-    `Munich chain ladder` = r$munich, `Discounted reserves` = r$discounted, `Risk adjustment` = r$risk_adjustment,
+    `Munich chain ladder` = r$munich, `Case outstanding development` = r$case_outstanding,
+    `Mack's tests` = r$mack, `Back-test of the factor choices` = r$backtest, `Discounted reserves` = r$discounted, `Risk adjustment` = r$risk_adjustment,
     `Reserve risk (Solvency II)` = r$sii
   ))
   netsimr_write_report(file, "Reserving Report", "NetReserve by NetSimR",

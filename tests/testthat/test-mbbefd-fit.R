@@ -1,0 +1,137 @@
+ec_text <- function(x) gsub("\\s+", " ", gsub("<[^>]+>", " ", as.character(x$html)))
+
+test_that("the MBBEFD pieces agree with the curve and its distribution", {
+  p <- swiss_re_parameters("Y3")
+  # the density integrates to the probability of a partial loss, 1 - 1/g
+  partial <- stats::integrate(function(x) exp(mbbefd_log_density(x, p$b, p$g)), 0, 1)$value
+  expect_equal(partial, 1 - 1 / p$g, tolerance = 1e-6)
+  # the survival function at 1 (just below) is the probability of a total loss
+  expect_equal(exp(mbbefd_log_survival(1 - 1e-12, p$b, p$g)), 1 / p$g, tolerance = 1e-6)
+  # the exposure curve is the limited mean over the mean: G(d) = E[min(X, d)] / E[X]
+  survival <- function(x) exp(mbbefd_log_survival(x, p$b, p$g))
+  mean_x <- stats::integrate(survival, 0, 1)$value
+  expect_equal(stats::integrate(survival, 0, 0.2)$value / mean_x, mbbefd_curve(0.2, p$b, p$g), tolerance = 1e-6)
+  # b = 1 is its own case, the limit of the general one
+  expect_equal(exp(mbbefd_log_density(0.3, 1, 10)), exp(mbbefd_log_density(0.3, 1 + 1e-5, 10)), tolerance = 1e-3)
+})
+
+test_that("simulated destruction rates follow the curve", {
+  set.seed(3)
+  x <- simulate_destruction_rates(20000, "Y2")
+  p <- swiss_re_parameters("Y2")
+  expect_true(all(x > 0 & x <= 1))
+  expect_equal(mean(x == 1), 1 / p$g, tolerance = 0.1)
+  expect_equal(mean(pmin(x, 0.1)) / mean(x), mbbefd_curve(0.1, p$b, p$g), tolerance = 0.02)
+  expect_length(simulate_destruction_rates(0), 0)
+  expect_error(simulate_destruction_rates(-1), "whole number")
+})
+
+test_that("fit_mbbefd finds the curve the losses come from", {
+  set.seed(1)
+  x <- simulate_destruction_rates(2000, "Y3")
+  fit <- fit_mbbefd(x)
+  expect_s3_class(fit, "netsimr_mbbefd_fit")
+  expect_true(fit$converged)
+  expect_equal(fit$n, 2000)
+  expect_equal(fit$total_losses, sum(x == 1))
+  # the curve, not each parameter, is what the data pins down
+  p <- swiss_re_parameters("Y3")
+  expect_equal(fit$curve(c(0.05, 0.2, 0.5)), mbbefd_curve(c(0.05, 0.2, 0.5), p$b, p$g), tolerance = 0.03)
+  expect_equal(fit$swiss_re$c, 3, tolerance = 0.05)
+  expect_true(all(is.finite(fit$se)))
+  # the maximum of the likelihood: no better nearby
+  ll <- function(b, g) mbbefd_loglik(b, g, x, x == 1, rep(FALSE, length(x)), rep(0, length(x)))
+  expect_equal(fit$loglik, ll(fit$b, fit$g))
+  expect_true(fit$loglik >= ll(fit$b * 1.02, fit$g))
+  expect_true(fit$loglik >= ll(fit$b, fit$g * 1.02))
+  # the Swiss Re curve has one parameter, so a likelihood no higher
+  expect_true(fit$swiss_re$loglik <= fit$loglik + 1e-6)
+  expect_equal(fit$empirical(1), 1)
+  expect_equal(fit$empirical(0.1), mean(pmin(x, 0.1)) / mean(x))
+  expect_output(print(fit), "MBBEFD exposure curve fitted to 2000 losses")
+})
+
+test_that("fit_mbbefd allows for deductibles and limits", {
+  d <- xl_property_losses
+  x <- d$loss / d$sum_insured
+  censored <- d$loss >= d$limit & d$limit < d$sum_insured
+  fit <- fit_mbbefd(x, truncation = d$deductible / d$sum_insured, censored = censored)
+  expect_equal(fit$truncated, nrow(d))
+  expect_equal(fit$censored, sum(censored))
+  # the losses come from Swiss Re c = 3.5: found when the deductibles are allowed for,
+  # missed (the small losses left out make the curve look flatter) when they are not
+  expect_equal(fit$swiss_re$c, 3.5, tolerance = 0.1)
+  naive <- fit_mbbefd(x)
+  expect_lt(naive$swiss_re$c, 3)
+  # a censored loss counts by its survival, not its density
+  ll <- function(b, g, cens) mbbefd_loglik(b, g, x, x >= 1, cens, d$deductible / d$sum_insured)
+  some <- seq_along(x) == which(!censored & x < 1)[1]
+  expect_false(isTRUE(all.equal(ll(fit$b, fit$g, censored), ll(fit$b, fit$g, censored | some))))
+})
+
+test_that("the bootstrap band holds the fitted curve and keeps the random state", {
+  set.seed(2)
+  x <- simulate_destruction_rates(300, "Y3")
+  set.seed(99)
+  before <- stats::runif(1)
+  set.seed(99)
+  fit <- fit_mbbefd(x, boot = 40, seed = 1)
+  expect_identical(stats::runif(1), before)
+  expect_equal(ncol(fit$boot), 2)
+  expect_gt(nrow(fit$boot), 30)
+  band <- fit$band(c(0.1, 0.5))
+  expect_true(all(band$low <= fit$curve(c(0.1, 0.5)) + 0.01 & fit$curve(c(0.1, 0.5)) <= band$high + 0.01))
+  expect_true(all(band$high - band$low > 0))
+  # the same seed gives the same band
+  expect_equal(fit_mbbefd(x, boot = 40, seed = 1)$boot, fit$boot)
+  expect_error(fit_mbbefd(x)$band(0.1), "no bootstrap")
+  expect_output(print(fit), "bootstrap band")
+})
+
+test_that("fit_mbbefd checks its inputs", {
+  expect_error(fit_mbbefd("a"), "destruction rates")
+  expect_error(fit_mbbefd(c(0.1, NA)), "destruction rates")
+  expect_error(fit_mbbefd(c(0, 0.5)), "above 0")
+  expect_error(fit_mbbefd(c(0.1, 0.2), truncation = 1), "truncation")
+  expect_error(fit_mbbefd(c(0.1, 0.2), truncation = c(0.1, 0.1, 0.1)), "truncation")
+  expect_error(fit_mbbefd(c(0.1, 0.2), censored = NA), "censored")
+  expect_error(fit_mbbefd(c(0.1, 0.2), boot = 1.5), "boot")
+  expect_error(fit_mbbefd(c(0.1, 0.2), truncation = 0.15), "above its truncation")
+  expect_error(fit_mbbefd(c(0.1, 1, 1)), "two partial losses")
+  expect_warning(f <- fit_mbbefd(c(0.05, 0.1, 0.3, 0.2, 1.4)), "1 destruction rate is above 1")
+  expect_equal(f$total_losses, 1)
+})
+
+test_that("the exposure curve tab fits the property losses and sends the curve to NetTreaty", {
+  skip_server_on_cran()
+  shiny::testServer(distribution_fitting_tool_Server, {
+    session$setInputs(data_source = "example", example = "property", dec = ".")
+    session$setInputs(ec_loss_var = "loss", ec_si_var = "sum_insured", ec_deductible_var = "deductible",
+                      ec_limit_var = "limit", ec_boot = 20, execute_exposure_analysis = 1)
+    fit <- exposure_fit()
+    expect_equal(fit$n, nrow(xl_property_losses))
+    expect_equal(nrow(fit$boot), 20, tolerance = 2)
+    expect_match(ec_text(output$exposure_table), "Fitted MBBEFD")
+    expect_match(ec_text(output$exposure_table), "Swiss Re Y4")
+    expect_match(ec_text(output$exposure_table), "empirical curve is left out")
+    expect_match(ec_text(output$exposure_stats), "Nearest Swiss Re c")
+    expect_chart(output$exposure_curve_plot)
+    expect_chart(output$destruction_cdf_plot)
+    # the curve file NetTreaty loads: its values are the ones NetTreaty's inputs take
+    saved <- read_settings_file(output$download_treaty_curve, xlp_settings_tool)
+    expect_identical(saved$values$curve, "bg")
+    expect_equal(saved$values$curve_b, fit$b, tolerance = 1e-5)
+    expect_equal(saved$values$curve_g, fit$g, tolerance = 1e-5)
+    choices <- tool_input_choices("reinsurance", reinsurance_pricing_tool_UI)
+    for (id in names(saved$values)) {
+      expect_true(setting_usable(saved$values[[id]], xlp_settings_inputs[[id]], choices[[id]]), info = id)
+    }
+    # the report has the curve
+    html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "Exposure curve")
+    expect_match(html, "Curves compared")
+    # with destruction rates in the loss column and no sum insured
+    session$setInputs(ec_si_var = "none", execute_exposure_analysis = 2)
+    expect_error(exposure_fit(), "destruction rates, from 0 to 1")
+  })
+})

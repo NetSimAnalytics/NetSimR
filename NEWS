@@ -1,5 +1,31 @@
 Changes in Version 0.4.1
 
+  o fit_mbbefd() fits an MBBEFD exposure curve to property losses as shares
+    of their sums insured, by maximum likelihood with a point mass for total
+    losses, allowing for losses below a deductible that were not reported
+    (truncation) and losses paid at a limit (censoring). It gives the
+    standard errors, the nearest Swiss Re curve, the empirical curve and a
+    bootstrap band. simulate_destruction_rates() draws from a curve, and
+    xl_property_losses is an example. NetDisFit has it as an Exposure curve
+    tab, whose file sets the fitted curve in NetTreaty.
+  o backtest_development() scores choices of development factors (averages,
+    calendar periods, the highest and lowest link ratios left out, and the
+    choice in use) by how well they predict the triangle's latest diagonals
+    from the triangle without them: actual to expected, RMSE, the error and
+    the claims development result, with the IBNR of each and the range of
+    the best. NetReserve has it as a Back-test tab of the Development tab,
+    whose button sets the factors to the top choice, and in its report and
+    Excel workbook.
+  o Reserving diagnostics and adjustments: mack_tests() runs Mack's (1997)
+    tests of calendar period effects and of correlation between development
+    factors (as ChainLadder's cyEffTest() and dfCorTest()); berquist_sherman()
+    restates paid and incurred triangles at the latest settlement rates and
+    case reserve adequacy; case_outstanding() projects payments and case
+    reserves from the case reserves; and chain_ladder() fits Bondy's
+    generalised tail curve (tail = "bondy"). NetReserve shows the tests on a
+    Tests tab of the Development tab, offers the Bondy curve, and shows the
+    case outstanding method on the Paid & incurred tab, in the report and in
+    the Excel workbook.
   o claims_triangle() builds triangles from a dated claims listing: a row per
     payment or movement (or a claim's value at a date), with the origin's
     date (accident, underwriting or reporting) and the transaction's. The

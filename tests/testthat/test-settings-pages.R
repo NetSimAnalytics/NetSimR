@@ -58,7 +58,7 @@ test_that("a loaded setting is checked against the choices the page offers", {
   choices <- page_input_choices(reserving_tool_UI(NULL))
   expect_identical(choices$sep, c(",", ";", "\t"))
   expect_identical(choices$quote, c("\"", "'", ""))
-  expect_identical(choices$tail_method, c("none", "exponential", "inverse power", "factor"))
+  expect_identical(choices$tail_method, c("none", "exponential", "inverse power", "bondy", "factor"))
   expect_identical(choices$sii_segment, as.character(sii_nonlife_segments$segment))
   expect_true(setting_usable("Mack", "radio", choices$sigma))
   expect_false(setting_usable("Mack's", "radio", choices$sigma))

@@ -33,7 +33,7 @@ distribution_fitting_tool_Server <- function(input, output, session) {
   }
   run_keys <- reactiveValues()
   for (button in c("execute_freq_analysis", "execute_sev_analysis", "execute_sliced_sev_analysis",
-                   "execute_piecewise_sev_analysis")) local({
+                   "execute_piecewise_sev_analysis", "execute_exposure_analysis")) local({
     id <- button
     observeEvent(input[[id]], run_keys[[id]] <- data_key(), priority = 10)
   })
@@ -116,6 +116,7 @@ distribution_fitting_tool_Server <- function(input, output, session) {
   tool <- c(tool, dft_server_severity(input, output, session, tool))
   tool <- c(tool, dft_server_sliced(input, output, session, tool))
   tool <- c(tool, dft_server_piecewise(input, output, session, tool))
+  tool <- c(tool, dft_server_exposure(input, output, session, tool))
   tool <- c(tool, dft_server_export(input, output, session, tool))
   tool <- c(tool, dft_server_settings(input, output, session, tool))
   tool <- c(tool, dft_server_report(input, output, session, tool))
@@ -137,7 +138,8 @@ dft_server_data <- function(input, output, session, tool) {
 
   data <- reactive({
     if (using_example()) {
-      return(switch(or_default(input$example, "motor"), liability = NetSimR::liability_claims, NetSimR::motor_policies))
+      return(switch(or_default(input$example, "motor"), liability = NetSimR::liability_claims,
+                    property = NetSimR::xl_property_losses, NetSimR::motor_policies))
     }
     netsimr_read_upload(input, input$file1, list(header = "data_includes_header", sep = "sep", dec = "dec", quote = "quote"),
                         "Upload a data file to see a preview here, or choose an example.")
@@ -221,6 +223,26 @@ dft_server_data <- function(input, output, session, tool) {
       limit <- or_default(by_name("limit|cap|maximum|max_|sum_insured"), first)
     }
     updateSelectizeInput(session, "sev_limit_col", choices = columns, selected = limit)
+    # the exposure curve tab: the loss, and the optional sum insured, deductible and limit
+    # columns, each the one chosen while the file has it, else one named like it
+    optional <- list(ec_loss_var = list(pattern = "loss|amount|claim|paid|incurred|damage", default = severity_default),
+                     ec_si_var = list(pattern = "sum_?insured|insured|tsi|mpl|pml|^si$|value", default = "none"),
+                     ec_deductible_var = list(pattern = "deductible|excess|retention|threshold", default = "none"),
+                     ec_limit_var = list(pattern = "limit", default = "none"))
+    for (id in names(optional)) {
+      current <- input[[id]]
+      loaded <- pending$columns[[id]]
+      choices <- if (id == "ec_loss_var") columns else c("None" = "none", columns)
+      chosen <- if (!is.null(loaded) && loaded %in% choices) {
+        pending$columns[[id]] <- NULL
+        loaded
+      } else if (!is.null(current) && current %in% choices && !(changed && id != "ec_loss_var" && identical(current, "none"))) {
+        current
+      } else {
+        or_default(by_name(optional[[id]]$pattern), optional[[id]]$default)
+      }
+      updateSelectizeInput(session, id, choices = choices, selected = chosen)
+    }
   })
 
   # the preview shows the first rows; the analyses use every row
@@ -1175,6 +1197,155 @@ dft_server_piecewise <- function(input, output, session, tool) {
        piecewise_table = piecewise_table)
 }
 
+# The exposure curve tab of the distribution fitting tool: an MBBEFD curve fitted to the
+# destruction rates of property losses (fit_mbbefd()), against the Swiss Re curves, and a
+# settings file that sets the curve in NetTreaty. `tool` holds what the earlier tabs define.
+dft_server_exposure <- function(input, output, session, tool) {
+  add_chart <- tool$add_chart
+  data <- tool$data
+  failed_fit <- tool$failed_fit
+  need_run <- tool$need_run
+  rows_left_out_note <- tool$rows_left_out_note
+
+  exposure_input <- eventReactive(input$execute_exposure_analysis, {
+    df <- data()
+    validate(need(!is.null(input$ec_loss_var) && input$ec_loss_var %in% names(df), "Choose the loss column."))
+    rates <- dft_destruction_rates(df, input$ec_loss_var, input$ec_si_var, input$ec_deductible_var, input$ec_limit_var,
+                                   or_default(input$dec, "."))
+    validate(need(rates$has_sum_insured || !rates$above_one,
+                  "Without a sum insured column the loss column must hold destruction rates, from 0 to 1: choose the sum insured column."))
+    validate(need(length(rates$x) >= 3, "The tab needs at least three losses above 0 (and above their deductibles)."))
+    rates
+  })
+  exposure_fit <- reactive({
+    rates <- exposure_input()
+    boot <- input$ec_boot
+    boot <- if (is.numeric(boot) && length(boot) == 1 && is.finite(boot)) min(max(round(boot), 0), 1000) else 200
+    fit <- tryCatch(suppressWarnings(fit_mbbefd(rates$x, truncation = rates$truncation, censored = rates$censored, boot = boot,
+                                                seed = 1)),
+                    error = function(e) e)
+    validate(need(!inherits(fit, "error"), if (inherits(fit, "error")) paste("The curve cannot be fitted:", conditionMessage(fit))))
+    fit
+  })
+  # the log likelihood of each reference curve at the data
+  reference_fits <- reactive({
+    fit <- exposure_fit()
+    rates <- exposure_input()
+    x <- pmin(rates$x, 1)
+    total <- x >= 1 - 1e-9
+    censored <- rates$censored & !total
+    do.call(rbind, lapply(names(dft_reference_curves), function(name) {
+      p <- swiss_re_parameters(dft_reference_curves[[name]])
+      ll <- mbbefd_loglik(p$b, p$g, x, total, censored, rates$truncation)
+      data.frame(curve = name, c = p$c, b = p$b, g = p$g, loglik = ll, aic = -2 * ll, stringsAsFactors = FALSE)
+    }))
+  })
+
+  output$exposure_stats <- renderUI({
+    need_run("execute_exposure_analysis", "loss")
+    fit <- exposure_fit()
+    rates <- exposure_input()
+    se <- function(v) if (is.finite(v)) paste("se", netsimr_fmt(v, 3))
+    div(
+      class = "dft-stats",
+      netsimr_stat_tile("Losses", netsimr_fmt_count(fit$n),
+                        note = paste(c(paste0(netsimr_fmt_count(fit$total_losses), " total (", netsimr_percent(fit$total_losses / fit$n),
+                                              "), ", netsimr_fmt_count(fit$censored), " censored"),
+                                       rows_left_out_note(rates$dropped)), collapse = "; "),
+                        icon_name = "hashtag"),
+      netsimr_stat_tile("b", netsimr_fmt(fit$b, 4), note = se(fit$se[["b"]]), icon_name = "sliders"),
+      netsimr_stat_tile("g", netsimr_fmt(fit$g, 4), note = paste0(se(fit$se[["g"]]), "; total loss ", netsimr_percent(fit$total_loss_probability, 2)),
+                        icon_name = "sliders"),
+      netsimr_stat_tile("Nearest Swiss Re c", netsimr_fmt(fit$swiss_re$c, 3), note = "The c of the best Swiss Re curve",
+                        icon_name = "ruler", accent = TRUE)
+    )
+  })
+  outputOptions(output, "exposure_stats", suspendWhenHidden = FALSE)
+
+  exposure_table <- function() {
+    fit <- exposure_fit()
+    refs <- reference_fits()
+    d <- c(0.1, 0.2, 0.5)
+    row <- function(name, b, g, c, ll, aic, curve) {
+      c(list(name, netsimr_fmt(b, 4), netsimr_fmt(g, 4), if (is.na(c)) netsimr_dash else netsimr_fmt(c, 3),
+             if (is.finite(aic)) netsimr_fmt(aic, 6) else netsimr_dash),
+        as.list(rsv_ratio(curve(d), 3)))
+    }
+    rows <- c(
+      list(row("Fitted MBBEFD", fit$b, fit$g, NA, fit$loglik, fit$aic, fit$curve),
+           row("Best Swiss Re curve", fit$swiss_re$b, fit$swiss_re$g, fit$swiss_re$c, fit$swiss_re$loglik, fit$swiss_re$aic,
+               function(v) mbbefd_curve(v, fit$swiss_re$b, fit$swiss_re$g))),
+      lapply(seq_len(nrow(refs)), function(k) row(refs$curve[k], refs$b[k], refs$g[k], refs$c[k], refs$loglik[k], refs$aic[k],
+                                                function(v) mbbefd_curve(v, refs$b[k], refs$g[k]))),
+      if (fit$truncated == 0 && fit$censored == 0) list(c(list("Empirical", netsimr_dash, netsimr_dash, netsimr_dash, netsimr_dash),
+                                                       as.list(rsv_ratio(fit$empirical(d), 3))))
+    )
+    list(header = c("Curve", "b", "g", "c", "AIC", paste0("G(", d, ")")), rows = rows,
+                  note = paste("The lower the AIC, the better the curve fits the losses (the fitted MBBEFD has two parameters, a",
+                               "Swiss Re curve of the best c one, the named curves none). G(d): the share of a risk's expected",
+                               "loss below a deductible of d times its sum insured.",
+                               if (fit$truncated > 0 || fit$censored > 0) paste("The empirical curve is left out: with deductibles",
+                                                                                "or limits the losses alone would bias it.")))
+  }
+  output$exposure_table <- renderUI({
+    need_run("execute_exposure_analysis", "loss")
+    do.call(netsimr_table, exposure_table())
+  })
+
+  output$download_treaty_curve <- downloadHandler(
+    filename = function() "exposure_curve_nettreaty.txt",
+    content = function(file) {
+      fit <- exposure_fit()
+      write_settings_file(list(profile_type = "property", curve = "bg", curve_b = signif(fit$b, 6), curve_g = signif(fit$g, 6)),
+                          file, xlp_settings_tool, xlp_settings_version)
+    }
+  )
+  output$exposure_download <- renderUI({
+    if (!isTruthy(input$execute_exposure_analysis) || inherits(try(exposure_fit(), silent = TRUE), "try-error")) return(NULL)
+    div(class = "dft-downloads", downloadButton("download_treaty_curve", "Curve for NetTreaty", class = "btn-outline-dft"))
+  })
+
+  add_chart("exposure_curve_plot", "execute_exposure_analysis", "loss", function(in_dark) {
+    fit <- exposure_fit()
+    d <- seq(0, 1, by = 0.01)
+    series <- list()
+    if (!is.null(fit$boot) && nrow(fit$boot) > 0) {
+      band <- fit$band(d)
+      series <- c(series, list(list(name = "90% bootstrap band", x = d, y = band$low, colour = "muted", lwd = 1),
+                               list(name = "90% bootstrap band", x = d, y = band$high, colour = "muted", lwd = 1)))
+    }
+    series <- c(list(list(name = "Fitted MBBEFD", x = d, y = fit$curve(d), colour = netsimr_palette[1], lwd = 2.5)), series,
+                list(list(name = paste0("Swiss Re c = ", netsimr_fmt(fit$swiss_re$c, 3)), x = d,
+                          y = mbbefd_curve(d, fit$swiss_re$b, fit$swiss_re$g), colour = netsimr_palette[2])))
+    if (fit$truncated == 0 && fit$censored == 0) {
+      series <- c(series, list(list(name = "Empirical", x = d, y = fit$empirical(d), colour = "empirical", lwd = 2)))
+    }
+    netsimr_line_chart(series, "Deductible as a share of the sum insured", "Share of the expected loss", in_dark,
+                       ylim = c(0, 1.02), x_percent = TRUE, y_percent = TRUE)
+  }, alt = "The fitted MBBEFD exposure curve with its bootstrap band and the nearest Swiss Re curve")
+
+  add_chart("destruction_cdf_plot", "execute_exposure_analysis", "loss", function(in_dark) {
+    fit <- exposure_fit()
+    rates <- exposure_input()
+    x <- sort(pmin(fit$x, 1))
+    grid <- sort(unique(c(seq(0, 0.999, length.out = 200), x[x < 1])))
+    # the fitted distribution of the losses as reported: each loss's given that it is above
+    # its deductible, averaged over the losses (with no deductibles, the fitted distribution)
+    survival <- function(q) exp(mbbefd_log_survival(q, fit$b, fit$g))
+    above <- survival(rates$truncation)
+    fitted_cdf <- function(q) vapply(q, function(v) mean(pmax(0, 1 - survival(v) / above) * (v > rates$truncation)), numeric(1))
+    truncated <- any(rates$truncation > 0)
+    series <- list(list(name = "Losses", x = x, y = seq_along(x) / length(x), colour = "empirical", step = TRUE, lwd = 2.5),
+                   list(name = if (truncated) "Fitted MBBEFD, above the deductibles" else "Fitted MBBEFD",
+                        x = c(grid, 1), y = c(fitted_cdf(grid), 1), colour = netsimr_palette[1]))
+    netsimr_line_chart(series, "Destruction rate (loss over sum insured)", "Cumulative probability", in_dark,
+                       ylim = c(0, 1.02), x_percent = TRUE, y_percent = TRUE)
+  }, alt = "Cumulative distribution of the destruction rates: the losses and the fitted MBBEFD, as reported above their deductibles")
+
+  list(exposure_input = exposure_input, exposure_fit = exposure_fit, reference_fits = reference_fits,
+       exposure_table = exposure_table)
+}
+
 # The to the simulator tab of the distribution fitting tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 dft_server_export <- function(input, output, session, tool) {
@@ -1378,7 +1549,8 @@ dft_server_settings <- function(input, output, session, tool) {
     columns <- v[intersect(ok, names(dft_settings_inputs)[dft_settings_inputs == "column"])]
     present <- if (!data_changes) tryCatch(names(data()), error = function(e) NULL)
     if (!data_changes && !is.null(present)) {
-      for (id in names(columns)) if (columns[[id]] %in% present) updateSelectizeInput(session, id, selected = columns[[id]])
+      # (the optional columns of the exposure curve tab may be "none")
+      for (id in names(columns)) if (columns[[id]] %in% c(present, "none")) updateSelectizeInput(session, id, selected = columns[[id]])
       pending$columns <- list()
     } else {
       pending$columns <- columns
@@ -1426,9 +1598,13 @@ dft_server_report <- function(input, output, session, tool) {
   sliced_input <- tool$sliced_input
   sliced_table <- tool$sliced_table
   slicing_points <- tool$slicing_points
+  exposure_fit <- tool$exposure_fit
+  exposure_input <- tool$exposure_input
+  exposure_table <- tool$exposure_table
 
   analyses <- c(frequency = "execute_freq_analysis", severity = "execute_sev_analysis",
-                sliced = "execute_sliced_sev_analysis", piecewise = "execute_piecewise_sev_analysis")
+                sliced = "execute_sliced_sev_analysis", piecewise = "execute_piecewise_sev_analysis",
+                exposure = "execute_exposure_analysis")
   ran <- function(analysis) has_data() && current_run(analyses[[analysis]])
   # (an analysis run on data replaced since is left out of the report)
   stale <- function() has_data() && any(vapply(analyses, function(b) isTruthy(input[[b]]) && !current_run(b), logical(1)))
@@ -1521,6 +1697,24 @@ dft_server_report <- function(input, output, session, tool) {
         tiles = list(Claims = count(length(x)), Layers = as.character(length(mu)), `K-S distance` = ks),
         table = piecewise_table(),
         charts = list(figure("piecewise_pareto_cdf_plot", "Cumulative distribution"))
+      )
+    })
+
+    if (ran("exposure")) r$exposure <- quiet({
+      fit <- exposure_fit()
+      rates <- exposure_input()
+      column <- function(id) if (is.null(input[[id]]) || identical(input[[id]], "none")) "None" else input[[id]]
+      list(
+        settings = list(Losses = input$ec_loss_var, `Sum insured` = column("ec_si_var"), Deductible = column("ec_deductible_var"),
+                        Limit = column("ec_limit_var"), `Bootstrap samples` = if (!is.null(fit$boot)) count(nrow(fit$boot)) else "None",
+                        `Rows left out` = left_out(rates$dropped)),
+        headline = list(label = "Exposure curve", value = paste0("b ", netsimr_fmt(fit$b, 4), ", g ", netsimr_fmt(fit$g, 4)),
+                        note = paste("Nearest Swiss Re c", netsimr_fmt(fit$swiss_re$c, 3))),
+        tiles = list(Losses = count(fit$n), `Total losses` = count(fit$total_losses), Censored = count(fit$censored),
+                     `Probability of a total loss` = netsimr_percent(fit$total_loss_probability, 2),
+                     `Nearest Swiss Re c` = netsimr_fmt(fit$swiss_re$c, 3)),
+        table = exposure_table(),
+        charts = list(figure("exposure_curve_plot", "Exposure curve"), figure("destruction_cdf_plot", "Destruction rates"))
       )
     })
     r

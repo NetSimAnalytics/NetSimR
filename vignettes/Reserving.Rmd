@@ -62,6 +62,16 @@ round(cl$factors, 3)
 
 The IBNR is the ultimate less the latest claims: for an incurred triangle the claims not yet reported, for a paid one the case reserves as well. These results match those of the ChainLadder package's `MackChainLadder()`.
 
+### Testing the assumptions
+
+The chain ladder assumes that calendar periods have no effect of their own and that an origin's development factors are uncorrelated. `mack_tests()` runs Mack's (1997) two tests of these. RAA passes both, with the same figures as the ChainLadder package's `cyEffTest()` and `dfCorTest()`:
+
+```{r mack tests}
+mack_tests(raa_triangle)
+```
+
+When the calendar test fails, some diagonals are mostly high or mostly low link ratios, as claims inflation or a change in case reserving makes them. `berquist_sherman()` restates past paid and incurred claims at the latest settlement rates and case reserve adequacy, from triangles of reported and settled claim counts, before the chain ladder.
+
 ### Choosing the factors
 
 The volume-weighted factors can be replaced by simple averages, limited to the latest calendar periods, or computed without the link ratios that look out of line. The first link ratio of 1982 is 40: its claims grew from 106 to 4,285.
@@ -75,14 +85,23 @@ round(selected$factors, 3)
 selected$total[c("ultimate", "ibnr", "se")]
 ```
 
+Which choice is better can be tested on the triangle itself. `backtest_development()` cuts the latest diagonals off in turn, fits each choice of averages, calendar periods and outliers left out to what is left, and scores how well it predicts the next diagonal. On RAA the volume-weighted factors of all periods predict best, and the best three choices' IBNR shows how much the selection matters:
+
+```{r backtest}
+bt <- backtest_development(raa_triangle)
+head(bt$table[, c("rank", "choice", "actual_to_expected", "rmse", "ibnr")], 5)
+bt$ibnr_range
+```
+
 ### A tail
 
-The triangle stops at ten years, but claims can develop after that. A tail factor takes the last development period to ultimate. It can be entered, or fitted as a curve to the factors and extrapolated:
+The triangle stops at ten years, but claims can develop after that. A tail factor takes the last development period to ultimate. It can be entered, or fitted as a curve to the factors and extrapolated: an exponential or inverse power curve, or Bondy's generalised curve:
 
 ```{r tail}
 tailed <- chain_ladder(raa_triangle, tail = "exponential")
 tailed$tail
 tailed$total[c("ultimate", "ibnr", "se")]
+chain_ladder(raa_triangle, tail = "bondy")$tail
 ```
 
 ## 4. Methods with premiums
@@ -147,6 +166,12 @@ shown[-1] <- round(shown[-1], 2)
 shown
 ```
 
+The case outstanding method projects each origin from its case reserves alone: the payments of each period and the case reserves left, as ratios to the case reserves before them. It suits claims that are all reported, as in report-year triangles:
+
+```{r case outstanding}
+case_outstanding(quarg_mack_paid, quarg_mack_incurred)$total
+```
+
 ## 7. References
 
 Mack, T. (1993). Distribution-free calculation of the standard error of chain ladder reserve estimates. ASTIN Bulletin 23(2), 213-225.
@@ -156,3 +181,9 @@ England, P. D. and Verrall, R. J. (2002). Stochastic claims reserving in general
 Merz, M. and Wuthrich, M. V. (2008). Modelling the claims development result for solvency purposes. CAS E-Forum, Fall 2008, 542-568.
 
 Quarg, G. and Mack, T. (2004). Munich chain ladder. Blatter DGVFM 26(4), 597-630.
+
+Mack, T. (1997). Measuring the variability of chain ladder reserve estimates. Casualty Actuarial Society Forum, Spring 1997, 101-182.
+
+Berquist, J. R. and Sherman, R. E. (1977). Loss reserve adequacy testing: a comprehensive, systematic approach. Proceedings of the Casualty Actuarial Society 64, 123-184.
+
+Friedland, J. (2010). Estimating Unpaid Claims Using Basic Techniques. Casualty Actuarial Society.

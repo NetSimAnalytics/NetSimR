@@ -60,3 +60,30 @@ for (name in c("xl_large_losses", "xl_premium", "xl_property_profile", "xl_casua
   assign(name, get(name), envir = e)
   save(list = name, envir = e, file = file.path(out, paste0(name, ".rda")), compress = "xz", version = 2)
 }
+
+# property losses with the sums insured of their risks, for fitting an exposure curve:
+# risks of the property profile, a loss frequency in proportion to the premium, and
+# destruction rates of the MBBEFD curve of Swiss Re c = 3.5. A loss is reported above the
+# risk's deductible (1% of the sum insured, at least 5,000), and risks over 10m have a
+# first loss limit of half the sum insured, so their larger losses are paid at the limit.
+set.seed(20261221)
+n <- 1200
+band <- sample(seq_len(nrow(xl_property_profile)), n, replace = TRUE, prob = xl_property_profile$premium)
+si <- round(stats::runif(n, pmax(xl_property_profile$lower[band], 5e4), xl_property_profile$upper[band]), -3)
+c35 <- exp(c(3.1 - 0.15 * 4.5 * 3.5, (0.78 + 0.12 * 3.5) * 3.5))  # b and g of Swiss Re c = 3.5
+u <- stats::runif(n)
+b <- c35[1]
+g <- c35[2]
+rate <- ifelse(u < 1 - 1 / g, 1 - log(((1 - b) / (1 - pmin(u, 1 - 1 / g - 1e-12)) - 1 + g * b) / (g - 1)) / log(b), 1)
+ground_up <- rate * si
+deductible <- pmax(round(0.01 * si, -2), 5000)
+limit <- ifelse(si > 1e7, si / 2, si)
+reported <- ground_up > deductible
+xl_property_losses <- data.frame(
+  claim = sprintf("P%03d", seq_len(sum(reported))), sum_insured = si[reported], deductible = deductible[reported],
+  limit = limit[reported], loss = round(pmin(ground_up[reported], limit[reported]), -1)
+)
+xl_property_losses$loss <- pmax(xl_property_losses$loss, xl_property_losses$deductible + 10)
+e <- new.env()
+assign("xl_property_losses", xl_property_losses, envir = e)
+save(list = "xl_property_losses", envir = e, file = file.path(out, "xl_property_losses.rda"), compress = "xz", version = 2)

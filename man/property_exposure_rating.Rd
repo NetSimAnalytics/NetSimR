@@ -96,8 +96,10 @@ casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6,
 Other reinsurance pricing functions:
 \code{\link[=burning_cost]{burning_cost()}},
 \code{\link[=credibility_weight]{credibility_weight()}},
+\code{\link[=fit_mbbefd]{fit_mbbefd()}},
 \code{\link[=mbbefd_curve]{mbbefd_curve()}},
 \code{\link[=pareto_rating]{pareto_rating()}},
+\code{\link[=simulate_destruction_rates]{simulate_destruction_rates()}},
 \code{\link[=technical_premium]{technical_premium()}}
 }
 \concept{reinsurance pricing functions}
