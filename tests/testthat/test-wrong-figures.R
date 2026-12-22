@@ -1,6 +1,6 @@
 #Figures the QA review found wrong (the low-severity ones that gave a wrong number)
 
-test_that("a fitted tail is 1 when the development has stopped, as MackChainLadder() gives", {
+test_that("a fitted tail is 1 when the development has stopped", {
   flat <- raa_triangle
   flat[1, 8:10] <- flat[1, 7]
   flat[2, 8:9] <- flat[2, 7]

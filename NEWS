@@ -40,7 +40,7 @@ Changes in Version 0.4.1
     the best. NetReserve has it as a Back-test tab of the Development tab,
     whose button sets the factors to the top choice, and in its report and
     Excel workbook.
-  o Reserving diagnostics and adjustments: mack_tests() runs Mack's (1997)
+  o Reserving diagnostics and adjustments: mack_tests() runs Mack's (1994)
     tests of calendar period effects and of correlation between development
     factors (as ChainLadder's cyEffTest() and dfCorTest()); berquist_sherman()
     restates paid and incurred triangles at the latest settlement rates and
@@ -106,6 +106,14 @@ Changes in Version 0.4.1
     Munich chain ladder gives no process variance for a cell of 0 claims, and
     its help cites the paper's own example. munich_chain_ladder() of the same
     triangle twice says that the ratios do not vary between origins.
+  o The website has a validation article: the reserving, severity, reinsurance,
+    simulation and credibility results beside those of ChainLadder, actuar,
+    mbbefd, fitdistrplus and statmod, and the tables of Mack (1993, 1994),
+    Merz and Wuthrich (2008) and Clark (2003), computed each time the website
+    is built, with the reasons where they differ.
+  o The help of chain_ladder() said that MackChainLadder() sets a fitted tail
+    to 1 in the same cases. It tests the two factors before the last, not the
+    last two, so it can still add a tail; the figures are as before.
   o risk_adjustment() gives its own message for a numeric boot and refuses a
     level below the confidence level of the mean reserve. The reserving tool
     reads spot rates with a % and refuses ones it cannot read, its Excel

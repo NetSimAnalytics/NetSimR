@@ -205,6 +205,7 @@ articles:
   - CappedMean
   - SlicedDistributions
   - PureIBNR
+  - articles/validation
 - title: Shiny tools
   navbar: Shiny tools
   contents:

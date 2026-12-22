@@ -1,4 +1,4 @@
-# Reserving diagnostics and adjustments: Mack's (1997) tests of the chain ladder's
+# Reserving diagnostics and adjustments: Mack's (1994) tests of the chain ladder's
 # assumptions, Berquist and Sherman's adjustments of paid and incurred triangles for
 # changes in settlement rates and case reserve adequacy, and the case outstanding
 # development method.
@@ -19,7 +19,7 @@ reserving_check_level <- function(level, name) {
 #' Mack's tests of the chain ladder's assumptions
 #'
 #' @description Tests a triangle for calendar period effects and for correlation
-#'   between neighbouring development factors, the two tests of Mack (1997) that
+#'   between neighbouring development factors, the two tests of Mack (1994) that
 #'   a reviewer runs before relying on the chain ladder.
 #'
 #' @details \strong{Calendar periods.} In each column of link ratios, those below
@@ -61,8 +61,8 @@ reserving_check_level <- function(level, name) {
 #'   \item{correlation}{a list with \code{table} (each pair of development factors'
 #'     rank correlation, pairs and weight), the statistic \code{t}, its
 #'     \code{variance}, \code{range}, \code{level} and \code{passed}.}
-#' @references Mack, T. (1997). Measuring the variability of chain ladder reserve
-#'   estimates. Casualty Actuarial Society Forum, Spring 1997, 101-182 (Appendix H).
+#' @references Mack, T. (1994). Measuring the variability of chain ladder reserve
+#'   estimates. Casualty Actuarial Society Forum, Spring 1994, 101-182 (Appendix H).
 #' @seealso \code{\link{chain_ladder}}.
 #' @export
 #' @examples
