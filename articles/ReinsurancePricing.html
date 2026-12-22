@@ -54,6 +54,7 @@
     <li><a class="dropdown-item" href="../articles/CappedMean.html">Capped means, exposure curves and increased limit factors</a></li>
     <li><a class="dropdown-item" href="../articles/SlicedDistributions.html">Sliced LogNormal-Pareto and Gamma-Pareto distributions</a></li>
     <li><a class="dropdown-item" href="../articles/PureIBNR.html">Pure IBNR exposure from a reporting delay distribution</a></li>
+    <li><a class="dropdown-item" href="../articles/validation.html">Validation: NetSimR against other packages and published results</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="../articles/try-online.html">Try the Shiny tools in your browser</a></li>
@@ -299,8 +300,10 @@ by the losses:</p>
 <p>Without the deductibles, the small losses that were never reported
 would make the curve look flatter than it is, and the layer’s share too
 large. In the distribution fitting tool, the Exposure curve tab does the
-same and saves the fitted curve as a settings file that NetTreaty
-loads.</p>
+same and saves the fitted curve as a settings file that NetTreaty loads.
+The <a href="https://netsimr.netsimanalytics.com/articles/validation.html">validation
+article</a> on the package’s website compares the curves and the fits
+with those of the mbbefd package.</p>
 <p>For casualty business, <code><a href="../reference/property_exposure_rating.html">casualty_exposure_rating()</a></code> does
 the same with the policy limits of the profile and a claim size
 distribution, such as one fitted with the distribution fitting tool:</p>

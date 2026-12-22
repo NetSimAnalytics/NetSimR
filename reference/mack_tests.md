@@ -1,7 +1,7 @@
 # Mack's tests of the chain ladder's assumptions
 
 Tests a triangle for calendar period effects and for correlation between
-neighbouring development factors, the two tests of Mack (1997) that a
+neighbouring development factors, the two tests of Mack (1994) that a
 reviewer runs before relying on the chain ladder.
 
 ## Usage
@@ -90,8 +90,8 @@ origins.
 
 ## References
 
-Mack, T. (1997). Measuring the variability of chain ladder reserve
-estimates. Casualty Actuarial Society Forum, Spring 1997, 101-182
+Mack, T. (1994). Measuring the variability of chain ladder reserve
+estimates. Casualty Actuarial Society Forum, Spring 1994, 101-182
 (Appendix H).
 
 ## See also

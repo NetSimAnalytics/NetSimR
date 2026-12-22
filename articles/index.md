@@ -58,6 +58,13 @@
   reporting delay distribution, with the theory and worked examples in
   R.
 
+- [Validation: NetSimR against other packages and published
+  results](https://netsimr.netsimanalytics.com/articles/validation.md):
+
+  NetSimR’s reserving, severity, reinsurance and simulation results
+  beside those of ChainLadder, actuar, mbbefd, fitdistrplus and statmod,
+  and the tables of the papers the methods come from.
+
 ### Shiny tools
 
 - [Try the Shiny tools in your

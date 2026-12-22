@@ -145,14 +145,17 @@ round(cl$factors, 3)
 The IBNR is the ultimate less the latest claims: for an incurred
 triangle the claims not yet reported, for a paid one the case reserves
 as well. These results match those of the ChainLadder package’s
-`MackChainLadder()`.
+`MackChainLadder()`; the [validation
+article](https://netsimr.netsimanalytics.com/articles/validation.html)
+on the package’s website compares the two on 17 triangles, and with the
+tables of Mack’s papers.
 
 ### Testing the assumptions
 
 The chain ladder assumes that calendar periods have no effect of their
 own and that an origin’s development factors are uncorrelated.
 [`mack_tests()`](https://netsimr.netsimanalytics.com/reference/mack_tests.md)
-runs Mack’s (1997) two tests of these. RAA passes both, with the same
+runs Mack’s (1994) two tests of these. RAA passes both, with the same
 figures as the ChainLadder package’s `cyEffTest()` and `dfCorTest()`:
 
 ``` r
@@ -477,8 +480,8 @@ result for solvency purposes. CAS E-Forum, Fall 2008, 542-568.
 Quarg, G. and Mack, T. (2004). Munich chain ladder. Blatter DGVFM 26(4),
 597-630.
 
-Mack, T. (1997). Measuring the variability of chain ladder reserve
-estimates. Casualty Actuarial Society Forum, Spring 1997, 101-182.
+Mack, T. (1994). Measuring the variability of chain ladder reserve
+estimates. Casualty Actuarial Society Forum, Spring 1994, 101-182.
 
 Berquist, J. R. and Sherman, R. E. (1977). Loss reserve adequacy
 testing: a comprehensive, systematic approach. Proceedings of the

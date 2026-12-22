@@ -54,6 +54,7 @@
     <li><a class="dropdown-item" href="../articles/CappedMean.html">Capped means, exposure curves and increased limit factors</a></li>
     <li><a class="dropdown-item" href="../articles/SlicedDistributions.html">Sliced LogNormal-Pareto and Gamma-Pareto distributions</a></li>
     <li><a class="dropdown-item" href="../articles/PureIBNR.html">Pure IBNR exposure from a reporting delay distribution</a></li>
+    <li><a class="dropdown-item" href="../articles/validation.html">Validation: NetSimR against other packages and published results</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="../articles/try-online.html">Try the Shiny tools in your browser</a></li>
@@ -219,13 +220,15 @@ error (the randomness of the claims to come) and the parameter error
 <p>The IBNR is the ultimate less the latest claims: for an incurred
 triangle the claims not yet reported, for a paid one the case reserves
 as well. These results match those of the ChainLadder package’s
-<code>MackChainLadder()</code>.</p>
+<code>MackChainLadder()</code>; the <a href="https://netsimr.netsimanalytics.com/articles/validation.html">validation
+article</a> on the package’s website compares the two on 17 triangles,
+and with the tables of Mack’s papers.</p>
 <div class="section level3">
 <h3 id="testing-the-assumptions">Testing the assumptions<a class="anchor" aria-label="anchor" href="#testing-the-assumptions"></a>
 </h3>
 <p>The chain ladder assumes that calendar periods have no effect of
 their own and that an origin’s development factors are uncorrelated.
-<code><a href="../reference/mack_tests.html">mack_tests()</a></code> runs Mack’s (1997) two tests of these. RAA
+<code><a href="../reference/mack_tests.html">mack_tests()</a></code> runs Mack’s (1994) two tests of these. RAA
 passes both, with the same figures as the ChainLadder package’s
 <code>cyEffTest()</code> and <code>dfCorTest()</code>:</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
@@ -475,8 +478,8 @@ in general insurance. British Actuarial Journal 8(3), 443-518.</p>
 result for solvency purposes. CAS E-Forum, Fall 2008, 542-568.</p>
 <p>Quarg, G. and Mack, T. (2004). Munich chain ladder. Blatter DGVFM
 26(4), 597-630.</p>
-<p>Mack, T. (1997). Measuring the variability of chain ladder reserve
-estimates. Casualty Actuarial Society Forum, Spring 1997, 101-182.</p>
+<p>Mack, T. (1994). Measuring the variability of chain ladder reserve
+estimates. Casualty Actuarial Society Forum, Spring 1994, 101-182.</p>
 <p>Berquist, J. R. and Sherman, R. E. (1977). Loss reserve adequacy
 testing: a comprehensive, systematic approach. Proceedings of the
 Casualty Actuarial Society 64, 123-184.</p>

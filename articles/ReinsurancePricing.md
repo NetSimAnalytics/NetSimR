@@ -241,7 +241,11 @@ c(Y3 = exposure$expected_loss, fitted = fitted$expected_loss)
 Without the deductibles, the small losses that were never reported would
 make the curve look flatter than it is, and the layer’s share too large.
 In the distribution fitting tool, the Exposure curve tab does the same
-and saves the fitted curve as a settings file that NetTreaty loads.
+and saves the fitted curve as a settings file that NetTreaty loads. The
+[validation
+article](https://netsimr.netsimanalytics.com/articles/validation.html)
+on the package’s website compares the curves and the fits with those of
+the mbbefd package.
 
 For casualty business,
 [`casualty_exposure_rating()`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md)

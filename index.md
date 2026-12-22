@@ -23,6 +23,11 @@ in R or, on the website, in an R that runs inside your browser. A file
 you open in a tool is read there and is not sent anywhere. [How this
 works](https://netsimr.netsimanalytics.com/articles/try-online.html#your-data-stays-on-your-computer).
 
+**The results are checked** against ChainLadder, actuar, mbbefd and
+other packages, and against the tables of the papers the methods come
+from. [See the
+comparisons](https://netsimr.netsimanalytics.com/articles/validation.html).
+
 [![Try the Shiny apps in your browser, nothing to
 install](https://img.shields.io/badge/%E2%96%B6%20Try%20the%20Shiny%20apps-in%20your%20browser%2C%20nothing%20to%20install-2563eb?style=for-the-badge)](https://netsimr.netsimanalytics.com/articles/try-online.html)
 

@@ -31,6 +31,7 @@
     <li><a class="dropdown-item" href="../articles/CappedMean.html">Capped means, exposure curves and increased limit factors</a></li>
     <li><a class="dropdown-item" href="../articles/SlicedDistributions.html">Sliced LogNormal-Pareto and Gamma-Pareto distributions</a></li>
     <li><a class="dropdown-item" href="../articles/PureIBNR.html">Pure IBNR exposure from a reporting delay distribution</a></li>
+    <li><a class="dropdown-item" href="../articles/validation.html">Validation: NetSimR against other packages and published results</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="../articles/try-online.html">Try the Shiny tools in your browser</a></li>
@@ -218,11 +219,12 @@ for none.</p></dd>
   \(\sigma\) are extrapolated by log-linear regressions to where a curve
   through the factors reaches the tail factor. These choices are those of the
   ChainLadder package's <code>MackChainLadder()</code>, whose results the function
-  reproduces with an entered tail or none. A fitted tail curve differs in one
-  respect: it is extrapolated from the period after the triangle's last, where
+  reproduces with an entered tail or none. A fitted tail curve differs in two
+  respects. It is extrapolated from the period after the triangle's last, where
   <code>MackChainLadder()</code> extrapolates from the period after the last factor
-  above 1. Both give a tail of 1 when the last two factors multiply to 1.0001
-  or less, as the development has stopped.</p>
+  above 1. And the tail is 1, as the development has stopped, when the last two
+  factors multiply to 1.0001 or less, where <code>MackChainLadder()</code> tests the
+  two factors before the last, so that it can still add a tail.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
