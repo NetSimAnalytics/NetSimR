@@ -58,4 +58,5 @@ Suggests: knitr, rmarkdown, testthat (>= 3.0.0), shinytest2, chromote, pkgload, 
 VignetteBuilder: knitr
 LazyData: true
 Config/testthat/edition: 3
+Config/Needs/website: ChainLadder, actuar, fitdistrplus, mbbefd, statmod
 Config/roxygen2/version: 8.1.0

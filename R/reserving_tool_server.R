@@ -448,7 +448,7 @@ rsv_server_development <- function(input, output, session, tool) {
     cor <- cor[cor$pairs >= 2, ]
     tagList(
       netsimr_table(c("Test", "Statistic", "Range", "Result"), rsv_mack_test_rows(t),
-                    note = paste("Mack's (1997) tests, on every link ratio whatever the factors leave out. Calendar periods: in",
+                    note = paste("Mack's (1994) tests, on every link ratio whatever the factors leave out. Calendar periods: in",
                                  "each column a link ratio is small or large against the column's median, and Z, the sum over",
                                  "the diagonals of the fewer of the two, is low when diagonals are mostly one or the other, as",
                                  "inflation or a change in case reserving makes them. Correlation: Spearman's rank correlation of",

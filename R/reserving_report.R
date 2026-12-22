@@ -66,7 +66,7 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
     netsimr_report_table(frame(Test = vapply(rows, `[[`, "", 1), Statistic = vapply(rows, `[[`, "", 2),
                                Range = vapply(rows, `[[`, "", 3), Result = vapply(rows, `[[`, "", 4)),
                          title = "Mack's tests",
-                         note = paste("Mack's (1997) tests of the chain ladder's assumptions on every link ratio: calendar period",
+                         note = paste("Mack's (1994) tests of the chain ladder's assumptions on every link ratio: calendar period",
                                       "effects (Z below its range when diagonals are mostly high or low link ratios) and",
                                       "correlation between neighbouring development factors."))
   }

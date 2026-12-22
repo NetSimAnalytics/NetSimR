@@ -35,7 +35,7 @@ An object of class \code{netsimr_mack_tests}: a list with
 }
 \description{
 Tests a triangle for calendar period effects and for correlation
-  between neighbouring development factors, the two tests of Mack (1997) that
+  between neighbouring development factors, the two tests of Mack (1994) that
   a reviewer runs before relying on the chain ladder.
 }
 \details{
@@ -70,8 +70,8 @@ mack_tests(raa_triangle)
 mack_tests(raa_triangle)$calendar$table
 }
 \references{
-Mack, T. (1997). Measuring the variability of chain ladder reserve
-  estimates. Casualty Actuarial Society Forum, Spring 1997, 101-182 (Appendix H).
+Mack, T. (1994). Measuring the variability of chain ladder reserve
+  estimates. Casualty Actuarial Society Forum, Spring 1994, 101-182 (Appendix H).
 }
 \seealso{
 \code{\link{chain_ladder}}.

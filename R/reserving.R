@@ -113,7 +113,8 @@ reserving_factor_reasons <- function(reasons, entered) {
 # generalised curve f_j = f^(B^j) (log(log(f)) linear in the period, B = exp(slope)),
 # extrapolated over the next `periods` periods (100 by default). When the last two
 # factors multiply to 1.0001 or less the development has stopped (or reversed), and
-# the tail is 1, as ChainLadder's tailfactor() gives (`stopped` is TRUE).
+# the tail is 1 (`stopped` is TRUE). MackChainLadder() has the same rule, but its
+# tailfactor() applies it to the two factors before the last.
 reserving_tail_curve <- function(factors, curve = c("exponential", "inverse power", "bondy"), from = 1, periods = 100) {
   curve <- match.arg(curve)
   if (!is.numeric(periods) || length(periods) != 1 || !is.finite(periods) || periods < 1 || periods != round(periods)) {
@@ -190,11 +191,12 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
 #'   \eqn{\sigma} are extrapolated by log-linear regressions to where a curve
 #'   through the factors reaches the tail factor. These choices are those of the
 #'   ChainLadder package's \code{MackChainLadder()}, whose results the function
-#'   reproduces with an entered tail or none. A fitted tail curve differs in one
-#'   respect: it is extrapolated from the period after the triangle's last, where
+#'   reproduces with an entered tail or none. A fitted tail curve differs in two
+#'   respects. It is extrapolated from the period after the triangle's last, where
 #'   \code{MackChainLadder()} extrapolates from the period after the last factor
-#'   above 1. Both give a tail of 1 when the last two factors multiply to 1.0001
-#'   or less, as the development has stopped.
+#'   above 1. And the tail is 1, as the development has stopped, when the last two
+#'   factors multiply to 1.0001 or less, where \code{MackChainLadder()} tests the
+#'   two factors before the last, so that it can still add a tail.
 #'
 #' @param triangle A numeric matrix of cumulative claims: one row per origin period,
 #'   oldest first, and one column per development period, with \code{NA} for the
