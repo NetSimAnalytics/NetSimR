@@ -59,3 +59,21 @@ test_that("the reinsurance pricing tool rates the experience and the exposure, a
   expect_match(app_text(app, "#pricing_table"), "Blended")
   expect_app_logs_clean(app)
 })
+
+test_that("columns copied from a spreadsheet are pasted into the years' premiums, indices and development", {
+  skip_if_no_app_browser()
+  skip_if_not_installed("jsonlite")
+  app <- start_netsimr_app("reinsurance", "reinsurance-paste")
+  on.exit(app$stop(), add = TRUE)
+  app_goto(app, "experience")
+  app$wait_for_js("!!document.querySelector('#year_inputs [data-paste-row]')", timeout = 60000)
+  years <- unlist(app$get_js("Array.from(document.querySelectorAll('#year_inputs .xlp-year-name')).map(function (e) { return e.innerText; })"))
+  n <- length(years)
+  premium <- 40000000 + 1000000 * seq_len(n)
+  block <- paste(years, format(premium, big.mark = ",", trim = TRUE, scientific = FALSE), paste0(100 + seq_len(n), "%"), "1.05", sep = "\t", collapse = "\n")
+  expect_match(app_paste(app, "year_inputs", 0, 0, block),
+               paste0("Pasted the premiums, rate indices and development factors of ", n, " years, ", years[1], " to ", years[n]), fixed = TRUE)
+  expect_equal(app_paste_column(app, "year_inputs", 0), format(premium, big.mark = ",", trim = TRUE, scientific = FALSE))
+  expect_equal(as.numeric(app_paste_column(app, "year_inputs", 1)), 1 + seq_len(n) / 100)
+  expect_equal(app_paste_column(app, "year_inputs", 2), rep("1.05", n))
+})

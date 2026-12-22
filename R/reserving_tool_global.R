@@ -77,24 +77,26 @@ rsv_example_input <- function(id) {
 
 # The triangle, premiums and incurred triangle of an uploaded table. Long: a row
 # per origin and development period, with the origin, development, value and
-# (optionally) incurred and premium columns. Wide: a row per origin, the origin
-# column, an optional premium column and every other numeric column a development
-# period, in their order (no incurred triangle).
-rsv_upload_input <- function(df, layout, origin, development = NULL, value = NULL, premium = NULL,
+# (optionally) incurred, premium and a priori loss ratio columns. Wide: a row per
+# origin, the origin column, optional premium and loss ratio columns and every other
+# numeric column a development period, in their order (no incurred triangle). The loss
+# ratios are returned in percent, as `prior`.
+rsv_upload_input <- function(df, layout, origin, development = NULL, value = NULL, premium = NULL, loss_ratio = NULL,
                              cumulative = TRUE, dec = ".", incurred = NULL, listing = NULL) {
   number <- function(column) netsimr_as_numeric(df[[column]], dec)
   has <- function(column) !is.null(column) && nzchar(column) && column %in% names(df)
   if (identical(layout, "listing")) return(rsv_listing_input(df, value, incurred, listing, dec))
   if (!has(origin)) stop("Choose the origin column.", call. = FALSE)
   premium_column <- if (has(premium)) premium
+  prior_column <- if (has(loss_ratio)) loss_ratio
   incurred_triangle <- NULL
   incurred_problem <- NULL
   if (identical(layout, "long")) {
     if (!has(development) || !has(value)) stop("Choose the development period and value columns.", call. = FALSE)
     incurred_column <- if (has(incurred)) incurred
-    chosen <- c(origin, development, value, incurred_column, premium_column)
+    chosen <- c(origin, development, value, incurred_column, premium_column, prior_column)
     if (anyDuplicated(chosen)) {
-      stop("Choose a different column for each of the origin, development period, amounts and premium.", call. = FALSE)
+      stop("Choose a different column for each of the origin, development period, amounts, premium and loss ratio.", call. = FALSE)
     }
     triangle <- reserving_long_triangle(df[[origin]], df[[development]], df[[value]], cumulative, dec)
     # a problem with the (optional) incurred amounts leaves them out, with the reason, and
@@ -114,7 +116,10 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
     }
   } else {
     numbers <- netsimr_numeric_columns(df, dec)
-    columns <- setdiff(names(df), c(origin, premium_column))
+    if (!is.null(premium_column) && identical(premium_column, prior_column)) {
+      stop("Choose different columns for the premium and the loss ratio.", call. = FALSE)
+    }
+    columns <- setdiff(names(df), c(origin, premium_column, prior_column))
     columns <- columns[columns %in% numbers]
     if (length(columns) < 2) stop("The table needs at least two numeric development period columns besides the origin.", call. = FALSE)
     values <- vapply(columns, function(column) number(column), numeric(nrow(df)))
@@ -122,17 +127,33 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
     keep <- !is.na(df[[origin]]) & nzchar(trimws(as.character(df[[origin]])))
     triangle <- reserving_wide_triangle(values[keep, , drop = FALSE], df[[origin]][keep], columns, cumulative)
   }
-  premiums <- NULL
-  if (!is.null(premium_column)) {
-    amounts <- number(premium_column)
+  # the one value of each origin in a column
+  by_origin <- function(values, what) {
     labels <- as.character(df[[origin]])
-    premiums <- vapply(rownames(triangle), function(o) {
-      x <- unique(amounts[labels == o & !is.na(amounts)])
-      if (length(x) > 1) stop("The premium column has more than one value for origin ", o, ".", call. = FALSE)
+    vapply(rownames(triangle), function(o) {
+      x <- unique(values[labels == o & !is.na(values)])
+      if (length(x) > 1) stop("The ", what, " column has more than one value for origin ", o, ".", call. = FALSE)
       if (length(x) == 0) NA_real_ else x
     }, numeric(1), USE.NAMES = FALSE)
   }
-  list(triangle = triangle, incurred = incurred_triangle, premium = premiums, incurred_problem = incurred_problem)
+  list(triangle = triangle, incurred = incurred_triangle,
+       premium = if (!is.null(premium_column)) by_origin(number(premium_column), "premium"),
+       prior = if (!is.null(prior_column)) by_origin(rsv_percentages(df[[prior_column]], dec), "loss ratio"),
+       incurred_problem = incurred_problem)
+}
+
+# The names of a column of a priori loss ratios.
+rsv_loss_ratio_pattern <- "loss.?ratio|a.?priori|expected.?lr|(^|[^a-z])(i?elr|ilr|lr)([^a-z]|$)"
+
+# Loss ratios in percent, from a column that has them as 70, "70%" or shares (0.7, as Excel
+# keeps a cell that shows 70%): shares when none has a percent sign and none is above 5. A
+# paste from a spreadsheet has the same rule (inst/js/paste-grid.js).
+rsv_percentages <- function(x, dec = ".") {
+  signed <- if (is.numeric(x)) rep(FALSE, length(x)) else grepl("%\\s*$", x)
+  if (!is.numeric(x)) x <- sub("\\s*%\\s*$", "", as.character(x))
+  value <- netsimr_as_numeric(x, dec)
+  known <- value[is.finite(value)]
+  if (length(known) && !any(signed) && all(abs(known) <= 5)) signif(100 * value, 12) else value
 }
 
 # The periods of a claims listing's origins and development (claims_triangle()).
@@ -606,7 +627,7 @@ rsv_settings_version <- 1L
 rsv_settings_inputs <- c(
   data_source = "radio", example = "select", data_includes_header = "switch", sep = "radio", dec = "radio",
   quote = "radio", layout = "radio", origin_col = "column", development_col = "column", value_col = "column",
-  incurred_col = "column", premium_col = "column", cumulative = "radio",
+  incurred_col = "column", premium_col = "column", loss_ratio_col = "column", cumulative = "radio",
   listing_origin_col = "column", listing_date_col = "column", listing_origin_period = "select", listing_development_period = "select",
   listing_valuation = "text", listing_values = "radio", listing_claim_col = "column", listing_large_loss = "numeric",
   listing_large_losses = "radio", listing_filter_col = "column", listing_filter_value = "column",

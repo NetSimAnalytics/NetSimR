@@ -43,3 +43,23 @@ test_that("the portfolio tool sets the lines and their dependence, and measures 
   expect_true(app_bytes_contain(app_file_bytes(report), "Portfolio Capital Report"))
   expect_app_logs_clean(app)
 })
+
+test_that("a correlation matrix copied from a spreadsheet is pasted whole", {
+  skip_if_no_app_browser()
+  skip_if_not_installed("jsonlite")
+  app <- start_netsimr_app("portfolio", "portfolio-paste")
+  on.exit(app$stop(), add = TRUE)
+  app_goto(app, "dependence")
+  app_set(app, corr_mode = "matrix")
+  app$wait_for_js("!!document.getElementById('corr_2_3')", timeout = 30000)
+  shown <- function() vapply(c("corr_1_2", "corr_1_3", "corr_2_3"), function(id) app$get_js(sprintf("document.getElementById('%s').value", id)), "",
+                             USE.NAMES = FALSE)
+  matrix_text <- function(...) paste(c(...), collapse = "\n")
+  expect_match(app_paste(app, "corr_inputs", 1, 2, matrix_text("1\t0.5\t0.2", "0.5\t1\t10%", "0.2\t0.1\t1")), "^Pasted the 3 correlations")
+  expect_equal(shown(), c("0.5", "0.2", "0.1"))
+  #with the lines' names, and only the half below the diagonal filled in
+  expect_match(app_paste(app, "corr_inputs", 0, 1, matrix_text("\tA\tB\tC", "A\t1\t\t", "B\t0.3\t1\t", "C\t0.4\t0.6\t1")), "^Pasted")
+  expect_equal(shown(), c("0.3", "0.4", "0.6"))
+  expect_match(app_paste(app, "corr_inputs", 0, 1, matrix_text("1\t0.5\t0.2", "0.4\t1\t0.1", "0.2\t0.1\t1")), "not symmetric")
+  expect_equal(shown(), c("0.3", "0.4", "0.6"))
+})

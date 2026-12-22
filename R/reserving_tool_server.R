@@ -65,7 +65,9 @@ rsv_server_data <- function(input, output, session, tool) {
   observeEvent(upload_data(), {
     df <- upload_data()
     columns <- names(df)
-    numbers <- netsimr_numeric_columns(df, or_default(input$dec, "."))
+    # (a column of loss ratios is not the amounts, which "loss" would take it for)
+    loss_ratio_guess <- or_default(netsimr_guess_column(columns, rsv_loss_ratio_pattern), "none")
+    numbers <- setdiff(netsimr_numeric_columns(df, or_default(input$dec, ".")), loss_ratio_guess)
     # a column named in a loaded settings file, then the one the user chose, then a guess
     wanted <- loaded$columns
     keep <- function(id, guess) {
@@ -97,6 +99,8 @@ rsv_server_data <- function(input, output, session, tool) {
     updateSelectizeInput(session, "development_col", choices = columns, selected = development)
     updateSelectizeInput(session, "value_col", choices = columns, selected = value)
     updateSelectizeInput(session, "premium_col", choices = c("None" = "none", columns), selected = premium)
+    updateSelectizeInput(session, "loss_ratio_col", choices = c("None" = "none", columns),
+                         selected = keep("loss_ratio_col", loss_ratio_guess))
     updateSelectizeInput(session, "incurred_col", choices = c("None" = "none", columns), selected = incurred)
     # a claims listing: its date columns, the claim column and a column to keep rows by
     dates <- rsv_date_columns(df)
@@ -132,9 +136,11 @@ rsv_server_data <- function(input, output, session, tool) {
       if (identical(input$layout, "listing")) validate(netsimr_need_amount(input, "listing_large_loss", "the large loss"))
       premium <- input$premium_col
       incurred <- input$incurred_col
+      loss_ratio <- input$loss_ratio_col
       result <- checked(rsv_upload_input(
         df, or_default(input$layout, "long"), input$origin_col, input$development_col, input$value_col,
-        premium = if (!identical(premium, "none")) premium, cumulative = !identical(input$cumulative, "incremental"),
+        premium = if (!identical(premium, "none")) premium, loss_ratio = if (!identical(loss_ratio, "none")) loss_ratio,
+        cumulative = !identical(input$cumulative, "incremental"),
         dec = or_default(input$dec, "."), incurred = if (!identical(incurred, "none")) incurred,
         listing = list(origin = input$listing_origin_col, date = input$listing_date_col,
                        origin_period = input$listing_origin_period, development_period = input$listing_development_period,
@@ -152,6 +158,11 @@ rsv_server_data <- function(input, output, session, tool) {
   triangle <- reactive(data_input()$triangle)
   data_premium <- reactive({
     p <- data_input()$premium
+    if (is.null(p)) rep(NA_real_, nrow(triangle())) else p
+  })
+  # each origin's a priori loss ratio in the data, in percent
+  data_prior <- reactive({
+    p <- data_input()$prior
     if (is.null(p)) rep(NA_real_, nrow(triangle())) else p
   })
 
@@ -179,7 +190,8 @@ rsv_server_data <- function(input, output, session, tool) {
                                                           note = "Each period's claims: the change in the cumulative claims."))
   output$data_table <- renderUI(netsimr_data_preview(data_input()$data, 100))
 
-  list(upload_data = upload_data, data_input = data_input, triangle = triangle, data_premium = data_premium)
+  list(upload_data = upload_data, data_input = data_input, triangle = triangle, data_premium = data_premium,
+       data_prior = data_prior)
 }
 
 # The Development factors tab of the reserving tool: its outputs and observers. `tool` holds what the
@@ -312,20 +324,23 @@ rsv_server_development <- function(input, output, session, tool) {
     entered_start()
     typed <- isolate(entered())
     head <- function(x, class = NULL) div(class = paste(c("rsv-origin-head", class), collapse = " "), x)
+    cell <- function(input, ...) netsimr_paste_cell(netsimr_hidden_label(input), ...)
     cells <- lapply(seq_along(f), function(j) {
       name <- names(f)[j]
       tagList(
         div(class = "rsv-origin-name", name),
         div(class = "rsv-origin-latest", rsv_ratio(f[[j]], 4)),
-        netsimr_hidden_label(numericInput(factor_id("factor", j), paste("Factor entered for", name), value = typed$factors[[j]],
-                                          min = 0, step = 0.001, width = "100%")),
-        netsimr_hidden_label(textInput(factor_id("reason", j), paste("Reason for the factor of", name), value = typed$reasons[[j]],
-                                       width = "100%"))
+        cell(numericInput(factor_id("factor", j), paste("Factor entered for", name), value = typed$factors[[j]], min = 0, step = 0.001,
+                          width = "100%"), j, 1, "ratio", "factors", name),
+        cell(textInput(factor_id("reason", j), paste("Reason for the factor of", name), value = typed$reasons[[j]], width = "100%"),
+             j, 2, "text", "reasons", name)
       )
     })
-    div(class = "rsv-origin-wrap rsv-factor-wrap",
-        div(class = "rsv-origin-grid rsv-factor-grid",
-            head("Factor"), head("Average", "rsv-origin-latest"), head("Your factor"), head("Reason"), cells))
+    netsimr_paste_grid(
+      div(class = "rsv-origin-wrap rsv-factor-wrap",
+          div(class = "rsv-origin-grid rsv-factor-grid",
+              head("Factor"), head("Average", "rsv-origin-latest"), head("Your factor"), head("Reason"), cells)),
+      "period", "periods", "To paste from Excel, copy a row or a column of factors, click the first box and press Ctrl+V.")
   })
   output$factor_note <- renderUI({
     s <- cl()$selections
@@ -533,8 +548,10 @@ rsv_server_development <- function(input, output, session, tool) {
 # The Ultimates tab of the reserving tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 rsv_server_ultimates <- function(input, output, session, tool) {
+  checked <- tool$checked
   cl <- tool$cl
   data_premium <- tool$data_premium
+  data_prior <- tool$data_prior
   generation <- tool$generation
   loaded_origins <- tool$loaded_origins
   own_updates <- tool$own_updates
@@ -544,11 +561,19 @@ rsv_server_ultimates <- function(input, output, session, tool) {
   # triangle are never read for this one
   origin_id <- function(kind, i) paste0(kind, "_", generation(), "_", i)
 
+  # whether the loss ratio for all origins was set after the data's own loss ratios, and so
+  # takes their place
+  prior_for_all <- reactiveVal(FALSE)
+  observeEvent(data_prior(), prior_for_all(FALSE), priority = 5)
+
   # the defaults of each origin's inputs: those of a loaded settings file for an origin it
-  # names, otherwise the data's premium and the loss ratio and method for all origins
+  # names, otherwise the data's premium and loss ratio, or the loss ratio for all origins,
+  # and the method for all origins
   origin_defaults <- function(tri, premium, prior, method) {
-    defaults <- list(premium = premium, prior = rep(if (is.null(prior)) NA_real_ else prior, nrow(tri)),
+    defaults <- list(premium = premium, prior = rep(if (is.null(prior)) NA_real_ else as.numeric(prior), nrow(tri)),
                      method = rep(method, nrow(tri)))
+    in_data <- data_prior()
+    if (!prior_for_all()) defaults$prior[is.finite(in_data)] <- in_data[is.finite(in_data)]
     saved <- loaded_origins()
     if (!is.null(saved)) {
       at <- match(rownames(tri), saved$label)
@@ -560,36 +585,75 @@ rsv_server_ultimates <- function(input, output, session, tool) {
     defaults
   }
 
+  # the defaults the inputs showing were drawn with (or were since set to), so that drawing
+  # them again keeps what was typed or pasted: a value is only replaced when its default is new
+  shown_origins <- new.env(parent = emptyenv())
+  shown_origins$generation <- -1
+  shown_origins$defaults <- NULL
+  typed_or_default <- function(defaults) {
+    values <- defaults
+    if (identical(shown_origins$generation, generation())) {
+      for (kind in names(defaults)) for (i in seq_along(defaults[[kind]])) {
+        x <- input[[origin_id(kind, i)]]
+        if (length(x) == 1 && identical(defaults[[kind]][i], shown_origins$defaults[[kind]][i])) values[[kind]][i] <- x
+      }
+    }
+    shown_origins$generation <- generation()
+    shown_origins$defaults <- defaults
+    values
+  }
+
+  # sets a value of every origin (its loss ratio or method), in the defaults too: those of a
+  # loaded settings file keep the rest of what the file has
+  set_for_all <- function(kind, value) {
+    saved <- loaded_origins()
+    if (!is.null(saved)) {
+      saved[[kind]][] <- value
+      loaded_origins(saved)
+    }
+    if (!is.null(shown_origins$defaults)) shown_origins$defaults[[kind]][] <- value
+  }
+
   output$origin_inputs <- renderUI({
-    fit <- cl()
-    tri <- fit$triangle
-    defaults <- isolate(origin_defaults(tri, data_premium(), input$prior_loss_ratio, or_default(input$method_all, "cl")))
+    # (from the triangle, not the chain ladder: a factor changes nothing here)
+    known <- checked(reserving_check_triangle(triangle()))
+    tri <- known$triangle
+    latest <- tri[cbind(seq_len(nrow(tri)), known$latest)]
+    generation()
+    defaults <- isolate(typed_or_default(origin_defaults(tri, data_premium(), input$prior_loss_ratio, or_default(input$method_all, "cl"))))
     head <- function(x) div(class = "rsv-origin-head", x)
+    cell <- function(input, ...) netsimr_paste_cell(netsimr_hidden_label(input), ...)
     cells <- lapply(seq_len(nrow(tri)), function(i) {
       o <- rownames(tri)[i]
       tagList(
         div(class = "rsv-origin-name", o),
-        div(class = "rsv-origin-latest", netsimr_amount(fit$by_origin$latest[i], scale = fit$by_origin$latest)),
-        netsimr_hidden_label(netsimr_amount_input(origin_id("premium", i), paste("Premium of", o), value = defaults$premium[i], min = 0)),
-        netsimr_hidden_label(numericInput(origin_id("prior", i), paste("A priori loss ratio of", o, "(%)"), value = defaults$prior[i],
-                                      min = 0, step = 0.5, width = "100%")),
-        netsimr_hidden_label(selectInput(origin_id("method", i), paste("Method of", o), rsv_methods, selected = defaults$method[i],
-                                     selectize = FALSE, width = "100%"))
+        div(class = "rsv-origin-latest", netsimr_amount(latest[i], scale = latest)),
+        cell(netsimr_amount_input(origin_id("premium", i), paste("Premium of", o), value = defaults$premium[i], min = 0),
+             i, 1, "amount", "premiums", o),
+        cell(numericInput(origin_id("prior", i), paste("A priori loss ratio of", o, "(%)"), value = defaults$prior[i], min = 0, step = 0.5,
+                          width = "100%"), i, 2, "percent", "loss ratios", o),
+        cell(selectInput(origin_id("method", i), paste("Method of", o), rsv_methods, selected = defaults$method[i], selectize = FALSE,
+                         width = "100%"), i, 3, "choice", "methods", o)
       )
     })
-    div(class = "rsv-origin-wrap",
-        div(class = "rsv-origin-grid",
-            head("Origin"), div(class = "rsv-origin-head rsv-origin-latest", "Latest"), head("Premium"), head("A priori LR (%)"), head("Method"), cells))
+    netsimr_paste_grid(
+      div(class = "rsv-origin-wrap",
+          div(class = "rsv-origin-grid",
+              head("Origin"), div(class = "rsv-origin-head rsv-origin-latest", "Latest"), head("Premium"), head("A priori LR (%)"),
+              head("Method"), cells)),
+      "origin", "origins", paste("To paste from Excel, copy one or more columns, click the box of the first origin and press Ctrl+V.",
+                                 "With the origins in the first column, the values go to the origins they are for."))
   })
 
   observeEvent(input$prior_loss_ratio, {
     if (own_updates$is_echo("prior_loss_ratio", input$prior_loss_ratio)) return()
-    loaded_origins(NULL)
+    prior_for_all(TRUE)
+    set_for_all("prior", as.numeric(input$prior_loss_ratio))
     for (i in seq_len(nrow(triangle()))) updateNumericInput(session, origin_id("prior", i), value = input$prior_loss_ratio)
   }, ignoreInit = TRUE)
   observeEvent(input$method_all, {
     if (own_updates$is_echo("method_all", input$method_all)) return()
-    loaded_origins(NULL)
+    set_for_all("method", input$method_all)
     for (i in seq_len(nrow(triangle()))) updateSelectInput(session, origin_id("method", i), selected = input$method_all)
   }, ignoreInit = TRUE)
 
@@ -705,7 +769,7 @@ rsv_server_ultimates <- function(input, output, session, tool) {
     }
   )
 
-  list(origin_id = origin_id, origin_defaults = origin_defaults, origin_values = origin_values,
+  list(origin_id = origin_id, shown_origins = shown_origins, origin_defaults = origin_defaults, origin_values = origin_values,
        results = results, method_ultimates = method_ultimates)
 }
 
@@ -1472,6 +1536,7 @@ rsv_server_settings <- function(input, output, session, tool) {
   loaded <- tool$loaded
   loaded_origins <- tool$loaded_origins
   origin_defaults <- tool$origin_defaults
+  shown_origins <- tool$shown_origins
   set_entered <- tool$set_entered
   origin_id <- tool$origin_id
   origin_values <- tool$origin_values
@@ -1530,7 +1595,7 @@ rsv_server_settings <- function(input, output, session, tool) {
     # link ratios of the file; otherwise they are set on the triangle showing
     data_ids <- c("data_source", if (identical(v$data_source, "upload")) {
       c("data_includes_header", "sep", "dec", "quote", "layout", "origin_col", "development_col", "value_col",
-        "incurred_col", "premium_col", "cumulative", grep("^listing_", names(rsv_settings_inputs), value = TRUE))
+        "incurred_col", "premium_col", "loss_ratio_col", "cumulative", grep("^listing_", names(rsv_settings_inputs), value = TRUE))
     } else "example")
     changes <- vapply(data_ids, function(id) usable(id) && !identical(as.character(v[[id]]), as.character(input[[id]])), logical(1))
     new_triangle <- any(changes) || (identical(v$data_source, "upload") && is.null(input$file1))
@@ -1575,6 +1640,7 @@ rsv_server_settings <- function(input, output, session, tool) {
         updateNumericInput(session, origin_id("prior", i), value = defaults$prior[i])
         updateSelectInput(session, origin_id("method", i), selected = defaults$method[i])
       }
+      shown_origins$defaults <- defaults
     }
     showNotification(paste0("Loaded the settings of ", input$load_settings$name,
                             if (identical(v$data_source, "upload")) ". Upload the data file to apply its columns." else "."),

@@ -1,5 +1,20 @@
 Changes in Version 0.4.1
 
+  o A column, or several, copied from Excel can be pasted into the tables of
+    inputs: NetReserve's premiums, loss ratios and methods by origin and its
+    entered factors, NetTreaty's premiums, rate indices and development by
+    year, and NetCapital's correlation matrix, which is pasted whole. The
+    values fill the table from the box clicked, or go to the years named in
+    the first column. Thousands separators, currencies, percentages, decimal
+    commas and a row of headings are understood; a paste that does not fit
+    or has text for a number changes nothing and says why, and Undo takes
+    one back. Enter and the arrow keys move along a column.
+  o NetReserve's data can have a column of a priori loss ratios, as
+    percentages or shares, next to the premium column.
+  o NetReserve lost the premiums, loss ratios and methods typed on the
+    Ultimates tab when a factor or an average then changed on the
+    Development tab. They now stay. Changing the loss ratio or the method
+    for all origins no longer drops the premiums of a loaded settings file.
   o chain_ladder() takes development factors entered by judgement (factors),
     named by the factors they replace, with the reasons for them and the
     tail (reasons); its selections table shows each average, the factor

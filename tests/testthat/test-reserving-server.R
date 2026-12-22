@@ -309,9 +309,18 @@ test_that("a loaded settings file sets the triangle it names, its link ratios an
     expect_equal(v$premium[12], 13e6)
     expect_equal(v$prior, rep(0.65, 12))
     expect_false(is.null(loaded_origins()))
-    #a later change of the loss ratio for all origins sets it for every origin again
+    #a later change of the loss ratio for all origins sets it for every origin again, and
+    #keeps the file's premiums and methods; so does one of the method
     session$setInputs(prior_loss_ratio = 60)
-    expect_null(loaded_origins())
+    v <- origin_values()
+    expect_equal(v$prior, rep(0.6, 12))
+    expect_equal(v$premium, c(motor_premium()[-12], 13e6))
+    expect_identical(v$method[12], "bf")
+    session$setInputs(method_all = "cc")
+    v <- origin_values()
+    expect_identical(v$method, rep("cc", 12))
+    expect_equal(v$premium[12], 13e6)
+    expect_equal(v$prior, rep(0.6, 12))
   })
 })
 

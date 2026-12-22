@@ -312,3 +312,22 @@ app_contrast <- function(a, b) {
   l <- c(luminance(a), luminance(b))
   (max(l) + 0.05) / (min(l) + 0.05)
 }
+
+#pastes text into an input of a table that takes a spreadsheet's cells (R/paste_grid.R), given by
+#its table's output id, row and column (from 0), and returns the message over the table
+app_paste <- function(app, table, row, col, text) {
+  app$get_js(sprintf("(function () {
+    var el = document.querySelector('#%s [data-paste-row=\"%d\"][data-paste-col=\"%d\"]');
+    var copied = new DataTransfer();
+    copied.setData('text/plain', %s);
+    el.focus();
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: copied, bubbles: true, cancelable: true }));
+    return el.closest('.netsimr-paste').querySelector('.netsimr-paste-note').innerText;
+  })()", table, row, col, jsonlite::toJSON(text, auto_unbox = TRUE)))
+}
+
+#the values of a column of such a table, as the page shows them
+app_paste_column <- function(app, table, col) {
+  unlist(app$get_js(sprintf("Array.from(document.querySelectorAll('#%s [data-paste-col=\"%d\"]')).map(function (e) { return e.value; })",
+                            table, col)))
+}

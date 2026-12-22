@@ -255,16 +255,20 @@ pfo_server_dependence <- function(input, output, session, tool) {
       c(list(div(class = "pfo-corr-name", names[i])),
         lapply(seq_len(k), function(j) {
           if (j < i) div() else if (j == i) div(class = "pfo-corr-one", "1") else {
-            netsimr_hidden_label(numericInput(corr_id(i, j), paste("Correlation of", names[i], "and", names[j]),
-                                          value = corr_value(i, j), min = -0.99, max = 0.99, step = 0.05, width = "100%"))
+            netsimr_paste_cell(
+              netsimr_hidden_label(numericInput(corr_id(i, j), paste("Correlation of", names[i], "and", names[j]),
+                                                value = corr_value(i, j), min = -0.99, max = 0.99, step = 0.05, width = "100%")),
+              i, j, "ratio", names[j], names[i])
           }
         }))
     }), recursive = FALSE))
     tagList(
-      div(class = "pfo-grid-wrap",
-          div(class = "pfo-corr-grid", style = paste0("grid-template-columns: minmax(6rem, auto) repeat(", k, ", minmax(5rem, 1fr));",
-                                                      " min-width: ", 130 + 90 * k, "px;"),
-              div(), lapply(names, function(n) div(class = "pfo-head", n)), cells)),
+      netsimr_paste_grid(
+        div(class = "pfo-grid-wrap",
+            div(class = "pfo-corr-grid", style = paste0("grid-template-columns: minmax(6rem, auto) repeat(", k, ", minmax(5rem, 1fr));",
+                                                        " min-width: ", 130 + 90 * k, "px;"),
+                div(), lapply(names, function(n) div(class = "pfo-head", n)), cells)),
+        "line", "lines", "To paste from Excel, copy the whole matrix, click any box and press Ctrl+V.", matrix = TRUE),
       netsimr_help("The matrix must be positive definite: the correlations must be consistent with one another (A and B",
                "close, B and C close, but A and C far apart is not possible).")
     )

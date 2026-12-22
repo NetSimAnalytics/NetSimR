@@ -38,7 +38,8 @@ reserving_tool_UI <- function(request) {
     theme = netsimr_bs_theme("#c2410c"),
 
     header = tagList(
-      netsimr_tool_head("netsimr-reserving-theme", netsimr_css(c("tools", "analysis", "reserving")), tags$script(HTML(rsv_ratio_js))),
+      netsimr_tool_head("netsimr-reserving-theme", netsimr_css(c("tools", "analysis", "reserving")), tags$script(HTML(rsv_ratio_js)),
+                        netsimr_paste_script()),
       #tells the server which theme is showing, so the charts are drawn in matching colours
       netsimr_busy_indicators("#fdba74", "#ea580c")
     ),
@@ -200,6 +201,9 @@ reserving_tool_UI <- function(request) {
               condition = "input.layout != 'listing'",
               selectizeInput("premium_col", "Premium column (optional)", choices = NULL,
                              options = list(placeholder = "Upload a data file first")),
+              selectizeInput("loss_ratio_col", "A priori loss ratio column (optional)", choices = NULL,
+                             options = list(placeholder = "Upload a data file first")),
+              netsimr_help("Loss ratios as percentages (70 or 70%) or shares (0.7)."),
               div(class = "sim-section-label mt-2", "Amounts"),
               div(class = "pill-radio",
                   netsimr_hidden_label(radioButtons("cumulative", "Amounts", c("Cumulative" = "cumulative", "Incremental" = "incremental"),
@@ -320,13 +324,13 @@ reserving_tool_UI <- function(request) {
           "sliders", "Settings", "For all origins; change any origin below.",
           numericInput("prior_loss_ratio", "A priori loss ratio (%)", value = 70, min = 0, step = 0.5),
           netsimr_help("The expected loss ratio of the Bornhuetter-Ferguson and Benktander methods. Changing it here sets it",
-                   "for every origin."),
+                   "for every origin, in place of the loss ratios of the data."),
           sliderInput("decay", "Cape Cod decay", min = 0, max = 1, value = 1, step = 0.05),
           netsimr_help("1 for one Cape Cod loss ratio for all origins; below 1, each origin's loss ratio weighs the nearby",
                    "origins most."),
           selectInput("method_all", "Method for all origins", choices = rsv_methods, selectize = FALSE),
           netsimr_help("The Bornhuetter-Ferguson, Benktander and Cape Cod methods need premiums: they come from the data's",
-                   "premium column, or can be entered below.")
+                   "premium column, or can be typed or pasted from Excel below.")
         ),
         uiOutput("ultimate_stats"),
         bslib::card(

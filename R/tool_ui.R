@@ -350,7 +350,8 @@ shiny_tool_on_start <- function() {
 netsimr_css <- function(names) netsimr_asset_text("css", names, "style sheet")
 
 # The scripts of the tools and their reports (inst/js), one string for each name given: "charts"
-# (the interactive charts) and "browser-downloads" (see R/browser.R).
+# (the interactive charts), "paste-grid" (see R/paste_grid.R) and "browser-downloads" (see
+# R/browser.R).
 netsimr_js <- function(names) netsimr_asset_text("js", names, "script")
 
 # The text of the files `names` in the folder `type` of inst ("css" or "js"), one string each,

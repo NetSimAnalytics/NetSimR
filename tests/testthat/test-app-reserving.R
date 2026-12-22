@@ -274,3 +274,60 @@ test_that("saved settings bring back the data, the factors, the link ratios left
   expect_identical(app_text(fresh, "#ultimate_table"), expected_table)
   expect_app_logs_clean(fresh)
 })
+
+test_that("a column copied from a spreadsheet is pasted into the origins' premiums and loss ratios", {
+  skip_if_no_app_browser()
+  skip_if_not_installed("jsonlite")
+  app <- start_netsimr_app("reserving", "reserving-paste")
+  on.exit(app$stop(), add = TRUE)
+  app_goto(app, "ultimates")
+  app$wait_for_js("!!document.querySelector('#origin_inputs [data-paste-row]')", timeout = 60000)
+  paste_in <- function(row, col, ...) app_paste(app, "origin_inputs", row, col, paste(c(...), collapse = "\n"))
+  premiums <- function() app_paste_column(app, "origin_inputs", 0)
+  ratios <- function() app_paste_column(app, "origin_inputs", 1)
+
+  #a column as Excel shows it, with thousands separators and a currency, and its last line break
+  wanted <- format(seq(50000, 68000, 2000), big.mark = ",", trim = TRUE)
+  expect_match(paste_in(0, 0, paste0("$", wanted), ""), "^Pasted the premiums of 10 origins, 1981 to 1990. Undo")
+  expect_equal(premiums(), wanted)
+  #shares, and percentages
+  expect_match(paste_in(0, 1, seq(0.6, 0.69, 0.01)), "read as shares: 0.6 is 60%", fixed = TRUE)
+  expect_equal(ratios(), as.character(60:69))
+  paste_in(0, 1, "70%", "65.5%")
+  expect_equal(ratios()[1:3], c("70", "65.5", "62"))
+  rsv_wait_for_text(app, "ultimate_stats", "/loss ratio 3[0-9.]+%/i")
+
+  #what does not fit or cannot be read changes nothing
+  expect_match(paste_in(0, 0, 1:12), "Nothing was pasted. There are 12 rows to paste and 10 origins", fixed = TRUE)
+  expect_match(paste_in(4, 0, 1:8), "only 6 origins from 1985 on", fixed = TRUE)
+  expect_match(paste_in(0, 0, "n/a", 1:9), "1981 has \"n/a\", which is not a number", fixed = TRUE)
+  expect_match(paste_in(0, 2, "cl\tbf"), "2 columns to paste", fixed = TRUE)
+  expect_equal(premiums(), wanted)
+
+  #with the years in the first column, each row goes to its year
+  note <- paste_in(5, 0, "Year\tPremium\tLR\tMethod", "1979\t1\t50%\tCape Cod", "1982\t99,000\t71%\tBenktander", "1981\t88,000\t72%\tbf")
+  expect_match(note, "2 origins, 1981 to 1982. The first row was taken as headings. Left out, as they are not in the table: 1979", fixed = TRUE)
+  expect_equal(premiums(), c("88,000", "99,000", wanted[3:10]))
+  expect_equal(app_paste_column(app, "origin_inputs", 2)[1:3], c("bf", "bk", "cl"))
+
+  #a decimal comma, where only that reads the column; and Undo
+  before <- premiums()
+  paste_in(0, 0, "1.250.000", "980,5")
+  expect_equal(premiums()[1:2], c("1,250,000", "980.5"))
+  app_click(app, selector = "#origin_inputs .netsimr-paste-undo")
+  expect_equal(premiums(), before)
+
+  #Enter goes down the column
+  app$run_js("document.querySelector('#origin_inputs [data-paste-row=\"0\"][data-paste-col=\"1\"]').focus();
+              document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));")
+  expect_equal(app$get_js("document.activeElement.getAttribute('data-paste-row')"), "1")
+
+  #a row of factors goes down the factors, and a change of the factors keeps the premiums
+  app_goto(app, "development")
+  app$wait_for_js("!!document.querySelector('#factor_inputs [data-paste-row]')", timeout = 60000)
+  expect_match(app_paste(app, "factor_inputs", 0, 0, paste(c("3,1", "1,65", "1,28", "1,17", "1,11", "1,04", "1,03", "1,02", "1,01"), collapse = "\t")),
+               "Pasted the factors of 9 periods, 1-2 to 9-10", fixed = TRUE)
+  expect_equal(app_paste_column(app, "factor_inputs", 0)[1:2], c("3.1", "1.65"))
+  app_goto(app, "ultimates")
+  expect_equal(premiums(), before)
+})

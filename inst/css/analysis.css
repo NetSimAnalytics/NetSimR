@@ -584,3 +584,25 @@
 .dft-feature-list li .fa, .dft-feature-list li svg {
   color: var(--sim-accent-text);
 }
+
+/* ---------- Tables of inputs that take a paste from a spreadsheet ---------- */
+.netsimr-paste-note {
+  margin: 0 0 0.75rem 0;
+}
+
+.netsimr-paste-done {
+  color: var(--sim-label);
+  font-weight: 600;
+}
+
+.netsimr-paste-failed {
+  color: var(--bs-danger-text-emphasis);
+  font-weight: 600;
+}
+
+.netsimr-paste-undo {
+  padding: 0;
+  font-size: inherit;
+  font-weight: 700;
+  vertical-align: baseline;
+}

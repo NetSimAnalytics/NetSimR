@@ -31,7 +31,7 @@ portfolio_tool_UI <- function(request) {
     theme = netsimr_bs_theme("#15803d"),
 
     header = tagList(
-      netsimr_tool_head("netsimr-portfolio-theme", netsimr_css(c("tools", "analysis", "portfolio"))),
+      netsimr_tool_head("netsimr-portfolio-theme", netsimr_css(c("tools", "analysis", "portfolio")), netsimr_paste_script()),
       #tells the server which theme is showing, so the charts are drawn in matching colours
       netsimr_busy_indicators("#86efac", "#15803d")
     ),
