@@ -244,20 +244,25 @@ xlp_server_experience <- function(input, output, session, tool) {
     head <- function(x) div(class = "xlp-year-head", x)
     cells <- lapply(seq_along(ys), function(i) {
       y <- ys[i]
+      cell <- function(input, col, kind, name) netsimr_paste_cell(netsimr_hidden_label(input), i, col, kind, name, y)
       tagList(
         div(class = "xlp-year-name", y),
-        netsimr_hidden_label(netsimr_amount_input(year_id("premium", i), paste("Subject premium of", y), value = defaults$premium[i], min = 0)),
-        netsimr_hidden_label(numericInput(year_id("index", i), paste("Rate index of", y), value = defaults$index[i], min = 0,
-                                      step = 0.01, width = "100%")),
-        netsimr_hidden_label(numericInput(year_id("development", i), paste("Development of", y), value = defaults$development[i],
-                                      min = 0, step = 0.01, width = "100%")),
+        cell(netsimr_amount_input(year_id("premium", i), paste("Subject premium of", y), value = defaults$premium[i], min = 0),
+             1, "amount", "premiums"),
+        cell(numericInput(year_id("index", i), paste("Rate index of", y), value = defaults$index[i], min = 0, step = 0.01, width = "100%"),
+             2, "ratio", "rate indices"),
+        cell(numericInput(year_id("development", i), paste("Development of", y), value = defaults$development[i], min = 0, step = 0.01,
+                          width = "100%"), 3, "ratio", "development factors"),
         checkboxInput(year_id("include", i), span(class = "visually-hidden", paste("Include", y)), value = defaults$include[i])
       )
     })
     tagList(
-      div(class = "xlp-year-wrap",
-          div(class = "xlp-year-grid",
-              head("Year"), head("Subject premium"), head("Rate index"), head("Development"), head("Include"), cells)),
+      netsimr_paste_grid(
+        div(class = "xlp-year-wrap",
+            div(class = "xlp-year-grid",
+                head("Year"), head("Subject premium"), head("Rate index"), head("Development"), head("Include"), cells)),
+        "year", "years", paste("To paste from Excel, copy one or more columns, click the box of the first year and press Ctrl+V.",
+                               "With the years in the first column, the values go to the years they are for.")),
       netsimr_help("The rate index brings a year's premium to the rating year's rates and exposure (its on-level premium);",
                "the development factor takes its layer losses to ultimate. Clear Include to leave a year out.")
     )

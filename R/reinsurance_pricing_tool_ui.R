@@ -43,7 +43,8 @@ reinsurance_pricing_tool_UI <- function(request) {
     theme = netsimr_bs_theme("#be123c"),
 
     header = tagList(
-      netsimr_tool_head("netsimr-reinsurance-theme", netsimr_css(c("tools", "analysis", "reinsurance"))),
+      netsimr_tool_head("netsimr-reinsurance-theme", netsimr_css(c("tools", "analysis", "reinsurance")),
+                        netsimr_paste_script()),
       #tells the server which theme is showing, so the charts are drawn in matching colours
       netsimr_busy_indicators("#fda4af", "#e11d48")
     ),
