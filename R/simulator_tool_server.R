@@ -17,7 +17,8 @@
 shiny_simulator_server <- function(input, output, session) {
   # the parts of the server, each a function of its own (below), in the order of what they use of
   # each other: `tool` holds what the earlier parts define
-  tool <- list()
+  # (sign_off: who prepared and reviewed the work, see R/sign_off.R)
+  tool <- list(sign_off = netsimr_sign_off_server(input, output, session))
   tool <- c(tool, sim_server_processing(input, output, session, tool))
   tool <- c(tool, sim_server_remembered(input, output, session, tool))
   tool <- c(tool, sim_server_distributions(input, output, session, tool))
@@ -378,6 +379,7 @@ sim_server_settings <- function(input, output, session, tool) {
     ,apply = function(id, kind, value) {
       if (identical(id, "pareto_slice_times")) set_slice_count(value) else sim_settings_apply_update(session, id, kind, value)
     }
+    ,sign_off = tool$sign_off
   )
 
   list()
@@ -399,7 +401,7 @@ sim_server_run <- function(input, output, session, tool) {
   run_counter <- 0L
 
   #in-app Report and Compare tabs (R/simulator_tool_tabs.R); both follow last_run
-  sim_report_tab_server("report", last_run, reactive(input$sim_navbar))
+  sim_report_tab_server("report", last_run, reactive(input$sim_navbar), tool$sign_off)
   sim_compare_tab_server("compare", last_run)
 
   #the settings of a run, from the inputs
@@ -509,6 +511,7 @@ sim_server_run <- function(input, output, session, tool) {
 
     #collect the settings for this run
     new_settings <- collect_run_settings()
+    made_with <- tool$sign_off$now()
 
     #stop before running and tell the user which fields are empty
     missing_settings <- find_missing_simulation_settings(new_settings)
@@ -579,6 +582,7 @@ sim_server_run <- function(input, output, session, tool) {
       ,settings = new_settings
       ,data = results
       ,finished = Sys.time()
+      ,made_with = made_with
     ))
     #a run started from the foot of the settings on a narrow screen then opens the Report tab
     session$sendCustomMessage("netsimr-run-succeeded", run_counter)
@@ -638,7 +642,8 @@ sim_server_downloads <- function(input, output, session, tool) {
           write_simulation_report(
             file = file,
             settings = run$settings,
-            results = run$data
+            results = run$data,
+            sign_off = tool$sign_off$report(run$made_with)
           ),
           error = function(cond) {
             #without this the download just fails, with the reason only in the R console

@@ -6,7 +6,7 @@
 # dependence, each line's figures and capital, and the charts. `portfolio` is the result of
 # simulate_portfolio(), `spec` the run's settings (the lines described, the source, the
 # seed), `sf` the Standard formula tab's sii_premium_reserve_risk() result or NULL.
-write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated = Sys.time()) {
+write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated = Sys.time(), sign_off = NULL) {
   p <- portfolio
   s <- p$summary
   total <- s[s$line == "total", ]
@@ -114,5 +114,5 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
   netsimr_write_report(file, "Portfolio Capital Report", "NetCapital by NetSimR", Filter(Negate(is.null), list(key, model, capital, standard, charts, guide)),
                        accent = c(glow = "rgba(74, 222, 128, 0.30)", dark = "#052e16", middle = "#14532d", bright = "#15803d",
                                   eyebrow = "#86efac"),
-                       generated = generated)
+                       generated = generated, sign_off = sign_off)
 }

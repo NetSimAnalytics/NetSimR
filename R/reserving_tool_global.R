@@ -633,7 +633,7 @@ rsv_settings_inputs <- c(
   listing_origin_col = "column", listing_date_col = "column", listing_origin_period = "select", listing_development_period = "select",
   listing_valuation = "text", listing_values = "radio", listing_claim_col = "column", listing_large_loss = "numeric",
   listing_large_losses = "radio", listing_filter_col = "column", listing_filter_value = "column",
-  backtest_diagonals = "select", tail_reason = "text", cd_years = "numeric",
+  backtest_diagonals = "select", tail_reason = "text", exclusion_reason = "text", method_reason = "textarea", cd_years = "numeric",
   average = "radio", periods = "select", tail_method = "select", tail_from = "select", tail_factor = "numeric", tail_periods = "numeric",
   yield_curve = "text", period_length = "select", payment_timing = "radio", ra_method = "radio", ra_level = "numeric",
   coc_regime = "select", coc_rate = "numeric", coc_taper = "numeric", coc_taper_floor = "numeric", ra_capital = "radio",

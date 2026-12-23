@@ -21,8 +21,11 @@ portfolio_tool_Server <- function(input, output, session) {
   loaded <- new.env(parent = emptyenv())
   loaded$columns <- NULL
 
+  # who prepared and reviewed the work (R/sign_off.R), of the settings and files the last tab gives it
+  sign_off <- netsimr_sign_off_server(input, output, session)
+
   # the tabs, each a function of its own (below), in the order of what they use of each other
-  tool <- list(number = number, loaded = loaded)
+  tool <- list(number = number, loaded = loaded, sign_off = sign_off)
   tool <- c(tool, pfo_server_lines(input, output, session, tool))
   tool <- c(tool, pfo_server_dependence(input, output, session, tool))
   tool <- c(tool, pfo_server_capital(input, output, session, tool))
@@ -355,7 +358,8 @@ pfo_server_capital <- function(input, output, session, tool) {
       netsimr_checked(simulate_portfolio(spec$lines, correlation = spec$correlation, copula = spec$copula, df = spec$df, n = spec$n,
                                  level = spec$level, seed = spec$seed))
     })
-    list(portfolio = out, spec = spec)
+    # (the settings and data of the run, for the report's sign-off)
+    list(portfolio = out, spec = spec, made_with = tool$sign_off$now())
   })
 
   current <- reactive({
@@ -603,7 +607,12 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
     filename = function() "portfolio_report.html",
     content = function(file) {
       r <- current()
-      write_portfolio_report(file, r$portfolio, r$spec, sf = quiet(sf_result()))
+      # (the report is of the run, with the standard formula as it is now)
+      with <- r$made_with
+      current_values <- tool$sign_off$now()$settings
+      standard <- grepl("^sf_", names(current_values))
+      with$settings <- c(with$settings[!grepl("^sf_", names(with$settings))], current_values[standard])
+      write_portfolio_report(file, r$portfolio, r$spec, sf = quiet(sf_result()), sign_off = tool$sign_off$report(with))
     }
   )
 
@@ -629,37 +638,42 @@ pfo_server_settings <- function(input, output, session, tool) {
   sf_value <- tool$sf_value
   shown_distribution <- tool$shown_distribution
   upload_data <- tool$upload_data
+  sign_off <- tool$sign_off
 
-  output$save_settings <- downloadHandler(
-    filename = function() "portfolio_settings.txt",
-    content = function(file) {
-      values <- collect_setting_values(input, pfo_settings_inputs)
-      k <- n_lines()
-      for (field in names(pfo_default_lines)) {
-        values[[paste0("line_", field)]] <- if (field %in% c("name", "frequency", "severity")) {
-          vapply(seq_len(k), function(i) as.character(line_value(i, field)), character(1))
-        } else {
-          vapply(seq_len(k), function(i) number(line_value(i, field)), numeric(1))
-        }
+  # what the settings file keeps
+  settings_values <- function() {
+    values <- collect_setting_values(input, pfo_settings_inputs)
+    k <- n_lines()
+    for (field in names(pfo_default_lines)) {
+      values[[paste0("line_", field)]] <- if (field %in% c("name", "frequency", "severity")) {
+        vapply(seq_len(k), function(i) as.character(line_value(i, field)), character(1))
+      } else {
+        vapply(seq_len(k), function(i) number(line_value(i, field)), numeric(1))
       }
-      names <- tryCatch(line_names(), error = function(e) NULL)
-      if (length(names) >= 2) {
-        k <- length(names)
-        values$corr_matrix <- unlist(lapply(seq_len(k - 1), function(i) vapply((i + 1):k, function(j) number(corr_value(i, j)), numeric(1))))
-      }
-      if (length(input$upload_columns) > 0) values$upload_columns <- input$upload_columns
-      # the standard formula's volumes of the 12 segments
-      values$sf_premium <- vapply(1:12, function(s) number(sf_value("premium", s)), numeric(1))
-      values$sf_reserve <- vapply(1:12, function(s) number(sf_value("reserve", s)), numeric(1))
-      values$sf_div <- vapply(1:12, function(s) number(sf_value("div", s)), numeric(1))
-      values$sf_np <- vapply(1:12, function(s) isTRUE(sf_value("np", s)), logical(1))
-      write_settings_file(values, file, pfo_settings_tool, pfo_settings_version)
     }
+    names <- tryCatch(line_names(), error = function(e) NULL)
+    if (length(names) >= 2) {
+      k <- length(names)
+      values$corr_matrix <- unlist(lapply(seq_len(k - 1), function(i) vapply((i + 1):k, function(j) number(corr_value(i, j)), numeric(1))))
+    }
+    if (length(input$upload_columns) > 0) values$upload_columns <- input$upload_columns
+    # the standard formula's volumes of the 12 segments
+    values$sf_premium <- vapply(1:12, function(s) number(sf_value("premium", s)), numeric(1))
+    values$sf_reserve <- vapply(1:12, function(s) number(sf_value("reserve", s)), numeric(1))
+    values$sf_div <- vapply(1:12, function(s) number(sf_value("div", s)), numeric(1))
+    values$sf_np <- vapply(1:12, function(s) isTRUE(sf_value("np", s)), logical(1))
+    values
+  }
+  sign_off$setup(
+    pfo_settings_tool, pfo_settings_version, "portfolio_settings.txt", settings_values,
+    files = function() if (identical(input$line_source, "upload")) list(upload_file = input$upload_file) else list()
   )
+  output$save_settings <- downloadHandler(filename = function() "portfolio_settings.txt", content = function(file) sign_off$save(file))
 
   observeEvent(input$load_settings, {
     v <- load_settings_values(input$load_settings$datapath, pfo_settings_tool, pfo_settings_version, input$load_settings$name)
     if (is.null(v)) return()
+    sign_off$load(v)
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("portfolio", portfolio_tool_UI)
     usable <- function(id) setting_usable(v[[id]], pfo_settings_inputs[[id]], choices[[id]])

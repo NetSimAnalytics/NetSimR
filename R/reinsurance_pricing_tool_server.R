@@ -51,9 +51,13 @@ reinsurance_pricing_tool_Server <- function(input, output, session) {
   # whose defaults must then not overwrite the file's parameters
   own_updates <- netsimr_own_updates()
 
+  # who prepared and reviewed the work (R/sign_off.R), of the settings and files the last tab gives it
+  sign_off <- netsimr_sign_off_server(input, output, session)
+
   # the tabs, each a function of its own (below), in the order of what they use of each other
   tool <- list(number = number, charts = charts, add_chart = add_chart, attempt = attempt,
-               loaded = loaded, loaded_by_year = loaded_by_year, typed_by_year = typed_by_year, own_updates = own_updates)
+               loaded = loaded, loaded_by_year = loaded_by_year, typed_by_year = typed_by_year, own_updates = own_updates,
+               sign_off = sign_off)
   tool <- c(tool, xlp_server_layer(input, output, session, tool))
   tool <- c(tool, xlp_server_experience(input, output, session, tool))
   tool <- c(tool, xlp_server_exposure(input, output, session, tool))
@@ -1389,7 +1393,7 @@ xlp_server_report <- function(input, output, session, tool) {
 
   output$download_report <- downloadHandler(
     filename = function() "reinsurance_pricing_report.html",
-    content = function(file) write_reinsurance_report(file, report_data())
+    content = function(file) write_reinsurance_report(file, report_data(), sign_off = tool$sign_off$report())
   )
 
   list(report_data = report_data)
@@ -1412,40 +1416,47 @@ xlp_server_settings <- function(input, output, session, tool) {
   year_id <- tool$year_id
   year_values <- tool$year_values
   years <- tool$years
+  sign_off <- tool$sign_off
 
-  output$save_settings <- downloadHandler(
-    filename = function() "reinsurance_pricing_settings.txt",
-    content = function(file) {
-      values <- collect_setting_values(input, xlp_settings_inputs)
-      v <- tryCatch(year_values(), error = function(e) NULL)
-      if (!is.null(v)) {
-        values$year_labels <- v$year
-        values$year_premium <- v$premium
-        values$year_index <- v$index
-        values$year_development <- v$development
-        values$year_include <- v$include
-      }
-      # the Pareto tail of a fitted model that was loaded
-      tail <- prog_slices()
-      if (!is.null(tail)) {
-        values$prog_tail_thresholds <- tail$threshold
-        values$prog_tail_alphas <- tail$alpha
-      }
-      # the programmes' grid, a vector per column
-      for (field in prog_fields) {
-        values[[paste0("prog_", field, "s")]] <- if (field == "name") {
-          vapply(prog_rows, function(i) as.character(or_default(prog_value("name", i), "")), character(1))
-        } else {
-          vapply(prog_rows, function(i) number(prog_value(field, i)), numeric(1))
-        }
-      }
-      write_settings_file(values, file, xlp_settings_tool, xlp_settings_version)
+  # what the settings file keeps
+  settings_values <- function() {
+    values <- collect_setting_values(input, xlp_settings_inputs)
+    v <- tryCatch(year_values(), error = function(e) NULL)
+    if (!is.null(v)) {
+      values$year_labels <- v$year
+      values$year_premium <- v$premium
+      values$year_index <- v$index
+      values$year_development <- v$development
+      values$year_include <- v$include
     }
+    # the Pareto tail of a fitted model that was loaded
+    tail <- prog_slices()
+    if (!is.null(tail)) {
+      values$prog_tail_thresholds <- tail$threshold
+      values$prog_tail_alphas <- tail$alpha
+    }
+    # the programmes' grid, a vector per column
+    for (field in prog_fields) {
+      values[[paste0("prog_", field, "s")]] <- if (field == "name") {
+        vapply(prog_rows, function(i) as.character(or_default(prog_value("name", i), "")), character(1))
+      } else {
+        vapply(prog_rows, function(i) number(prog_value(field, i)), numeric(1))
+      }
+    }
+    values
+  }
+  sign_off$setup(
+    xlp_settings_tool, xlp_settings_version, "reinsurance_pricing_settings.txt", settings_values,
+    files = function() c(if (identical(input$loss_source, "upload")) list(loss_file = input$loss_file),
+                         if (identical(input$profile_source, "upload")) list(profile_file = input$profile_file))
   )
+  output$save_settings <- downloadHandler(filename = function() "reinsurance_pricing_settings.txt",
+                                          content = function(file) sign_off$save(file))
 
   observeEvent(input$load_settings, {
     v <- load_settings_values(input$load_settings$datapath, xlp_settings_tool, xlp_settings_version, input$load_settings$name)
     if (is.null(v)) return()
+    sign_off$load(v)
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("reinsurance", reinsurance_pricing_tool_UI)
     usable <- function(id) setting_usable(v[[id]], xlp_settings_inputs[[id]], choices[[id]])

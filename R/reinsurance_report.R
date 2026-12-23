@@ -20,7 +20,7 @@
 #' @param generated The time shown on the report.
 #' @return \code{file}, invisibly.
 #' @noRd
-write_reinsurance_report <- function(file, r, generated = Sys.time()) {
+write_reinsurance_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   parts <- list(
     pricing = list(title = "Pricing", intro = "The experience and exposure rates blended, and the technical premium of the layer."),
     experience = list(title = "Experience rating",
@@ -66,5 +66,5 @@ write_reinsurance_report <- function(file, r, generated = Sys.time()) {
                        c(list(key, settings), Filter(Negate(is.null), sections), list(netsimr_report_omitted(r$omitted), guide)),
                        accent = c(glow = "rgba(251, 113, 133, 0.32)", dark = "#4c0519", middle = "#881337", bright = "#e11d48",
                                   eyebrow = "#fda4af"),
-                       generated = generated)
+                       generated = generated, sign_off = sign_off)
 }

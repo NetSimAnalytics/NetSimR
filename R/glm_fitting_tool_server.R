@@ -13,8 +13,12 @@
 #' @import shiny
 GLMFittingToolServer <- function(input, output, session) {
 
+  # who prepared and reviewed the work (R/sign_off.R), of the settings and files the last tab gives it
+  sign_off <- netsimr_sign_off_server(input, output, session)
+
   # the tabs, each a function of its own (below), in the order of what they use of each other
-  tool <- glm_server_data(input, output, session, list())
+  tool <- list(sign_off = sign_off)
+  tool <- c(tool, glm_server_data(input, output, session, tool))
   tool <- c(tool, glm_server_columns(input, output, session, tool))
   tool <- c(tool, glm_server_model(input, output, session, tool))
   tool <- c(tool, glm_server_stored(input, output, session, tool))
@@ -140,7 +144,9 @@ glm_server_data <- function(input, output, session, tool) {
     if (!is.null(df_input)) {
       source <- switch(or_default(input$data_source, "CSV File"), Database = input$db_type,
                        Example = "Example: motor policies", input$csv_file$name)
-      imported(list(data = df_input, source = or_default(source, ""), id = next_import()))
+      # (the fingerprint of the file imported, for the sign-off: another may be chosen later)
+      fingerprint <- if (identical(or_default(input$data_source, "CSV File"), "CSV File")) netsimr_file_fingerprint(input$csv_file$datapath)
+      imported(list(data = df_input, source = or_default(source, ""), id = next_import(), fingerprint = fingerprint))
     }
   })
 
@@ -313,6 +319,7 @@ glm_server_model <- function(input, output, session, tool) {
     )
     # the import the model was fitted to, so that the Model tab can say when the data has changed since
     result$import <- import[c("id", "source")]
+    result$made_with <- tool$sign_off$now()
     if (length(result$left_out) > 0) {
       showNotification(paste0("Left out of '.': ", paste0(names(result$left_out), " (", result$left_out, ")", collapse = ", "),
                               ". Name a column in the formula to use it anyway."), type = "message", duration = 12)
@@ -1202,7 +1209,13 @@ glm_server_rates <- function(input, output, session, tool) {
         lorenz = glm_gini_curve(v$actual[rows], v$predicted[rows], v$exposure[rows], v$weight[rows]),
         used = if (any(v$test)) "test rows" else "training rows", y_title = validation_y_title(v),
         bar_name = validation_bar_name(v), words = validation_words(v), response = result$spec$response
-      ))
+      ), sign_off = {
+        # the settings the model was fitted with, and those of the tables and charts as they are now
+        with <- result$made_with
+        shown <- intersect(names(with$settings), glm_settings_shown_ids)
+        with$settings[shown] <- tool$sign_off$now()$settings[shown]
+        tool$sign_off$report(with)
+      })
     }
   )
 
@@ -1343,17 +1356,43 @@ glm_server_settings <- function(input, output, session, tool) {
   next_import <- tool$next_import
   pending_columns <- tool$pending_columns
   pending_link <- tool$pending_link
+  spec_value <- tool$spec_value
+  spec_inputs <- tool$spec_inputs
+  sign_off <- tool$sign_off
 
-  #save configurations as a text file: the import options and model choices, never the password
-  #or files; the database connection details only when the box is ticked
+  # the import options and model choices, never the password or files (nor the database connection
+  # details, which a report never has). A choice the tool set that the browser has not reported
+  # yet is the one a fit uses, so it is taken here too
+  settings_values <- function() {
+    ids <- setdiff(glm_settings_inputs$id, glm_settings_connection_ids)
+    values <- stats::setNames(lapply(ids, function(id) if (id %in% spec_inputs) spec_value(id) else input[[id]]), ids)
+    values$glm_distribution <- or_default(chosen_family(), values$glm_distribution)
+    values$link_function <- or_default(chosen_link(), values$link_function)
+    Filter(Negate(is.null), values)
+  }
+  sign_off$setup(
+    glm_settings_tool, glm_settings_version, "glm_fitting_tool_settings.txt", settings_values,
+    # the data imported, whose columns the choices wait for; a query's or the example's rows have a
+    # fingerprint of their values
+    files = function() {
+      import <- imported()
+      list(import = if (!is.null(import)) {
+        list(name = import$source, fingerprint = or_default(import$fingerprint, digest::digest(import$data, algo = "sha256")))
+      })
+    }
+  )
+
+  #save configurations as a text file, with the database connection details only when the box is ticked
   output$DownloadDataHandlerConf <- downloadHandler(
     filename = function() "glm_fitting_tool_settings.txt",
     contentType = "text/plain",
     content = function(file) {
-      ids <- glm_settings_inputs$id
-      if (!isTRUE(isolate(input$settings_include_db))) ids <- setdiff(ids, glm_settings_connection_ids)
-      values <- isolate(stats::setNames(lapply(ids, function(id) input[[id]]), ids))
-      write_settings_file(Filter(Negate(is.null), values), file, glm_settings_tool, glm_settings_version)
+      with <- sign_off$now()
+      if (isTRUE(isolate(input$settings_include_db))) {
+        details <- isolate(stats::setNames(lapply(glm_settings_connection_ids, function(id) input[[id]]), glm_settings_connection_ids))
+        with$settings <- c(with$settings, Filter(Negate(is.null), details))
+      }
+      sign_off$save(file, with)
     }
   )
 
@@ -1387,6 +1426,7 @@ glm_server_settings <- function(input, output, session, tool) {
       return(invisible(NULL))
     }
     applied <- apply_settings(values)
+    sign_off$load(settings$values)
     showNotification(
       paste0("Settings loaded from '", file_info$name, "'.", applied$link_note,
              if (applied$pending > 0) " The column choices are applied when the data is imported." else ""),

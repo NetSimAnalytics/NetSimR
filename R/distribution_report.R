@@ -21,7 +21,7 @@
 #' @param generated The time shown on the report.
 #' @return \code{file}, invisibly.
 #' @noRd
-write_distribution_report <- function(file, r, generated = Sys.time()) {
+write_distribution_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   parts <- c(frequency = "Frequency", severity = "Severity", sliced = "Sliced severity", piecewise = "Piecewise Pareto",
              exposure = "Exposure curve")
   parts <- parts[vapply(names(parts), function(part) !is.null(r[[part]]), logical(1))]
@@ -86,5 +86,5 @@ write_distribution_report <- function(file, r, generated = Sys.time()) {
                        c(list(key, settings), analyses, list(guide)),
                        accent = c(glow = "rgba(167, 139, 250, 0.35)", dark = "#1e1b4b", middle = "#4c1d95", bright = "#7c3aed",
                                   eyebrow = "#c4b5fd"),
-                       generated = generated)
+                       generated = generated, sign_off = sign_off)
 }

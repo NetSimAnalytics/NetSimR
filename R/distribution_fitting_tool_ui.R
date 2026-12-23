@@ -183,7 +183,8 @@ distribution_fitting_tool_UI <- function(request) {
           netsimr_help("The file keeps the data options, each tab's columns and options, the slicing points and thresholds,",
                    "and the models chosen on the Export tab. An uploaded data file is not kept: upload it again, and its",
                    "columns are chosen as they were. Run each analysis again to fit with the loaded settings.")
-        )),
+        ),
+        netsimr_sign_off_card()),
         uiOutput("data_overview"),
         bslib::card(
           netsimr_card_header("table-list", "Preview", "The first rows of the uploaded data, as the analysis tabs read them."),

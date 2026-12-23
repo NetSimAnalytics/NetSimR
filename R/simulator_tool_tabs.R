@@ -581,13 +581,22 @@ sim_report_tab_ui <- function(id) {
 #' @param id Module id.
 #' @param last_run Reactive holding NULL, or list(id, settings, data, finished) of the latest run.
 #' @param navbar_input Reactive returning the selected navbar tab value.
+#' @param sign_off The sign-off of the session (\code{netsimr_sign_off_server}), or NULL.
 #' @noRd
-sim_report_tab_server <- function(id, last_run, navbar_input) {
+sim_report_tab_server <- function(id, last_run, navbar_input, sign_off = NULL) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
-    #the report of one run: list(id, file, html, error)
+    #the report of one run: list(id, file, html, error). Its id is that of the run and of the
+    #sign-off, which can change after the run
     built <- reactiveVal(NULL)
+    sign_off_of <- function(run) if (!is.null(sign_off)) sign_off$report(run$made_with)
+    report_id <- reactive({
+      run <- last_run()
+      if (is.null(run$id)) return(NULL)
+      if (!is.null(sign_off)) sign_off$watch()
+      digest::digest(list(run$id, sign_off_of(run)))
+    })
 
     #remove the temporary report file when the session ends
     session$onSessionEnded(function() {
@@ -599,19 +608,21 @@ sim_report_tab_server <- function(id, last_run, navbar_input) {
       file <- tempfile("simulation_report_", fileext = ".html")
       shiny::withProgress(message = "Building report", value = 0.3, detail = "Preparing charts and tables", {
         #the report is assembled in R (see write_simulation_report), so no pandoc is needed
-        write_simulation_report(file = file, settings = run$settings, results = run$data)
+        write_simulation_report(file = file, settings = run$settings, results = run$data, sign_off = sign_off_of(run))
         incProgress(0.7, detail = "Done")
       })
-      list(id = run$id, file = file, html = sim_tab_report_frame_html(file), error = NULL)
+      list(id = isolate(report_id()), file = file, html = sim_tab_report_frame_html(file), error = NULL)
     }
 
-    #build lazily: only while the tab is showing and only once per run
+    #build lazily: only while the tab is showing and only once per run and sign-off
     observe({
       run <- last_run()
       if (is.null(run) || is.null(run$id)) return(NULL)
       if (!identical(navbar_input(), "report")) return(NULL)
       current <- isolate(built())
-      if (!is.null(current) && identical(current$id, run$id)) return(NULL)
+      #(read before anything is built, so that this follows a sign-off that changes later)
+      wanted <- report_id()
+      if (!is.null(current) && identical(current$id, wanted)) return(NULL)
 
       result <- tryCatch(
         build_report(run),
@@ -621,7 +632,7 @@ sim_report_tab_server <- function(id, last_run, navbar_input) {
             type = "error",
             duration = NULL
           )
-          list(id = run$id, file = NULL, html = NULL, error = conditionMessage(cond))
+          list(id = isolate(report_id()), file = NULL, html = NULL, error = conditionMessage(cond))
         }
       )
       if (!is.null(current$file)) unlink(current$file)
@@ -638,7 +649,7 @@ sim_report_tab_server <- function(id, last_run, navbar_input) {
         ))
       }
       current <- built()
-      if (is.null(current) || !identical(current$id, run$id)) {
+      if (is.null(current) || !identical(current$id, report_id())) {
         return(div(
           class = "sim-report-building",
           tags$span(class = "spinner-border spinner-border-sm", role = "status", `aria-hidden` = "true"),
@@ -679,13 +690,13 @@ sim_report_tab_server <- function(id, last_run, navbar_input) {
         )
         #the report shown in the tab is the same file, so reuse it when it is current
         current <- isolate(built())
-        if (!is.null(current) && identical(current$id, run$id) &&
+        if (!is.null(current) && identical(current$id, isolate(report_id())) &&
             !is.null(current$file) && file.exists(current$file)) {
           file.copy(current$file, file, overwrite = TRUE)
           return(invisible(file))
         }
         tryCatch(
-          write_simulation_report(file = file, settings = run$settings, results = run$data),
+          write_simulation_report(file = file, settings = run$settings, results = run$data, sign_off = sign_off_of(run)),
           error = function(cond) {
             #without this the download just fails, with the reason only in the R console
             showNotification(

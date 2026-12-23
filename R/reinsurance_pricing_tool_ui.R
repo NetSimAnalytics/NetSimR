@@ -153,7 +153,8 @@ reinsurance_pricing_tool_UI <- function(request) {
             fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
             netsimr_help("The file keeps the layer, the options of each tab and each year's premium and factors. Uploaded",
                      "files are not kept: upload them again, and their columns are chosen as they were.")
-          )
+          ),
+          netsimr_sign_off_card()
         ),
         uiOutput("layer_stats"),
         bslib::card(
