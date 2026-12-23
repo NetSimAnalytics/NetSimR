@@ -136,8 +136,8 @@ distribution, and the technical premium.
 ## Pricing models and rate reviews
 
 A Tweedie family for generalised linear models of the loss cost,
-on-level premiums, the indicated rate change and Buhlmann-Straub
-credibility.
+on-level premiums, the indicated rate change, its impact on each policy
+and Buhlmann-Straub credibility.
 
 - [`tweedie_family()`](https://netsimr.netsimanalytics.com/reference/tweedie_family.md)
   : Tweedie family for generalised linear models
@@ -145,6 +145,9 @@ credibility.
   : Premiums at today's rates: the parallelogram method
 - [`indicated_rate_change()`](https://netsimr.netsimanalytics.com/reference/indicated_rate_change.md)
   : The indicated rate change: the loss ratio method
+- [`rate_impact()`](https://netsimr.netsimanalytics.com/reference/rate_impact.md)
+  [`print(`*`<netsimr_rate_impact>`*`)`](https://netsimr.netsimanalytics.com/reference/rate_impact.md)
+  : The impact of new rates on a portfolio
 - [`buhlmann_straub()`](https://netsimr.netsimanalytics.com/reference/buhlmann_straub.md)
   : Buhlmann-Straub credibility
 

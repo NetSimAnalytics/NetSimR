@@ -69,7 +69,8 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   formula’s non-life premium and reserve risk.
 - **Pricing models and rate reviews**: a Tweedie family for GLMs of the
   loss cost, on-level premiums by the parallelogram method, the
-  indicated rate change, and Buhlmann-Straub credibility.
+  indicated rate change, its impact on each policy with caps and floors,
+  and Buhlmann-Straub credibility.
 - **Reinsurance programmes** compared by their cost and the capital they
   save.
 - **Excess of loss pricing**: the burning cost with indexation,
@@ -85,12 +86,12 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   saves as simulator settings; NetGLM, a GLM fitting tool with a Tweedie
   family, splines and bands, variable selection (stepwise, lasso,
   elastic net, ridge), validation on held-out rows (Gini, lift and
-  double lift), a rate table and scoring of new data; NetReserve, a
-  reserving tool with a report; NetTreaty, a reinsurance pricing tool;
-  and NetCapital, a portfolio capital tool with copulas and capital
-  allocation. Each records who prepared and reviewed the work, and its
-  report holds the settings and the data’s fingerprint, to give it
-  again.
+  double lift), a rate table, scoring of new data and the impact of new
+  rates on the policies in force; NetReserve, a reserving tool with a
+  report; NetTreaty, a reinsurance pricing tool; and NetCapital, a
+  portfolio capital tool with copulas and capital allocation. Each
+  records who prepared and reviewed the work, and its report holds the
+  settings and the data’s fingerprint, to give it again.
 
 ## Examples
 
