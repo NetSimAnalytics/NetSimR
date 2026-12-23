@@ -45,6 +45,8 @@ home:
   links:
   - text: Try the Shiny apps in your browser
     href: https://netsimr.netsimanalytics.com/articles/try-online.html
+  - text: IT and security fact sheet
+    href: https://netsimr.netsimanalytics.com/articles/it-security.html
   - text: Custom tools for insurers and reinsurers
     href: https://netsimr.netsimanalytics.com/articles/custom-tools.html
   - text: NetSim Analytics, the company behind NetSimR
@@ -213,6 +215,7 @@ articles:
   contents:
   - articles/try-online
   - articles/worked-example
+  - articles/it-security
 - title: Custom tools
   navbar: Custom tools
   contents:
