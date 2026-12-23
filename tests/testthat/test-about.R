@@ -25,6 +25,7 @@ test_that("every tool's About card links the website, the tools online and GitHu
     page <- as.character(htmltools::renderTags(ui(NULL))$html)
     expect_match(page, "Cite: ", fixed = TRUE)
     expect_match(page, "https://netsimr.netsimanalytics.com/articles/try-online.html", fixed = TRUE)
+    expect_match(page, "https://netsimr.netsimanalytics.com/articles/it-security.html", fixed = TRUE)
     expect_match(page, "https://github.com/NetSimAnalytics/NetSimR\"", fixed = TRUE)
     expect_match(page, "issues/new?template=bug_report.yml", fixed = TRUE)
     expect_match(page, "href=\"https://netsimanalytics.com/\"", fixed = TRUE)

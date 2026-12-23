@@ -16,6 +16,7 @@ with nothing to install.
 **Your data stays on your computer.** The tools run on your own machine: in R or, on the
 website, in an R that runs inside your browser. A file you open in a tool is read there and is
 not sent anywhere. [How this works](https://netsimr.netsimanalytics.com/articles/try-online.html#your-data-stays-on-your-computer).
+For your IT, security and legal teams, there is a [fact sheet](https://netsimr.netsimanalytics.com/articles/it-security.html).
 
 **The results are checked** against ChainLadder, actuar, mbbefd and other packages, and against the
 tables of the papers the methods come from. [See the comparisons](https://netsimr.netsimanalytics.com/articles/validation.html).
