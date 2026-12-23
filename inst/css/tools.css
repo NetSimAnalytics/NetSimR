@@ -815,6 +815,17 @@ body {
   }
 }
 
+/* nine tabs (the reserving tool's) need smaller text, up to 1200 px, to stay within the page */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .navbar .navbar-nav:has(> .nav-item:nth-child(9)) {
+    gap: 0;
+  }
+
+  .navbar .navbar-nav:has(> .nav-item:nth-child(9)) .nav-link {
+    font-size: 0.88rem;
+  }
+}
+
 @media (max-width: 991.98px) {
   .theme-switch {
     margin: 0.5rem 0;

@@ -52,7 +52,8 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   factors, Bornhuetter-Ferguson, Benktander and Cape Cod, a bootstrap of the
   reserves' distribution, the one-year view (Merz-Wuthrich), the Munich
   chain ladder of paid and incurred claims, Clark's growth curves, a chain
-  ladder for claims inflation, and actual against expected development.
+  ladder for claims inflation, actual against expected development, and the
+  roll-forward from the previous valuation, step by step.
 - **IFRS 17 and Solvency II**: reserves discounted with a yield curve, the
   risk adjustment by percentile or cost of capital, and the standard formula's
   non-life premium and reserve risk.

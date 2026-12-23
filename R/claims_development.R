@@ -95,23 +95,10 @@ claims_development <- function(triangle, years = 10, method = "chain ladder", pr
     stop("years must be a whole number of at least 1.", call. = FALSE)
   }
   if (!is.character(unit) || length(unit) != 1 || is.na(unit) || !nzchar(unit)) stop("unit must be a word, such as \"year\".", call. = FALSE)
-  methods <- c("chain ladder", "bornhuetter-ferguson", "benktander", "cape cod")
-  if (!is.character(method) || !(length(method) %in% c(1, m)) || !all(method %in% methods)) {
-    stop("method must be one of ", paste0("\"", methods, "\"", collapse = ", "), ": one for all origins, or one for each.", call. = FALSE)
-  }
-  method <- rep_len(method, m)
-  needs_prior <- method %in% c("bornhuetter-ferguson", "benktander")
-  if (any(needs_prior)) {
-    if (!is.numeric(premium) || length(premium) != m || !all(is.finite(premium[needs_prior]) & premium[needs_prior] > 0)) {
-      stop("premium must have a positive premium for each origin with an expected loss ratio method.", call. = FALSE)
-    }
-    if (!is.numeric(loss_ratio) || !(length(loss_ratio) %in% c(1, m))) stop("loss_ratio must be one a priori loss ratio, or one for each origin.", call. = FALSE)
-    loss_ratio <- rep_len(loss_ratio, m)
-    if (!all(is.finite(loss_ratio[needs_prior]) & loss_ratio[needs_prior] >= 0)) {
-      stop("loss_ratio must be at least 0 for each origin with an expected loss ratio method.", call. = FALSE)
-    }
-  }
-  if (any(method == "cape cod")) premium <- reserving_per_origin(premium, m, "premium", single = FALSE)
+  known <- reserving_check_methods(method, premium, loss_ratio, m)
+  method <- known$method
+  premium <- known$premium
+  loss_ratio <- known$loss_ratio
 
   if (is.null(paid)) {
     payments <- C[cbind(seq_len(m), latest)]
@@ -152,19 +139,7 @@ claims_development <- function(triangle, years = 10, method = "chain ladder", pr
       cl <- suppressWarnings(do.call(chain_ladder, c(list(X), then)))
     }
     rows <- seq_len(nrow(cl$triangle))
-    out <- cl$by_origin$ultimate
-    claims <- cl$by_origin$latest
-    developed <- unname(1 / cl$cdf[cl$latest_period])
-    bf <- needs_prior[rows]
-    if (any(bf)) {
-      prior <- (premium * loss_ratio)[rows]
-      ultimate <- claims + (1 - developed) * prior
-      ultimate <- ifelse(method[rows] == "benktander", claims + (1 - developed) * ultimate, ultimate)
-      out[bf] <- ultimate[bf]
-    }
-    cc <- method[rows] == "cape cod"
-    if (any(cc)) out[cc] <- cape_cod(cl, premium[rows], decay = decay)$by_origin$ultimate[cc]
-    out
+    reserving_selected_ultimates(cl, method[rows], premium[rows], loss_ratio[rows], decay)
   }
   estimates <- matrix(NA_real_, m, newest, dimnames = list(origin = rownames(C), after = seq_len(newest) - 1))
   notes <- character()

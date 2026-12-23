@@ -30,13 +30,16 @@ reserving_tool_Server <- function(input, output, session) {
   # the loss ratio and method for all origins that a loaded file sets, which must then
   # not overwrite the file's values of each origin
   own_updates <- netsimr_own_updates()
+  # the valuations of the settings files loaded, the latest file's first
+  recorded <- reactiveVal(list())
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
   tool <- list(checked = checked, loaded = loaded, loaded_origins = loaded_origins,
-               own_updates = own_updates)
+               own_updates = own_updates, recorded = recorded)
   tool <- c(tool, rsv_server_data(input, output, session, tool))
   tool <- c(tool, rsv_server_development(input, output, session, tool))
   tool <- c(tool, rsv_server_ultimates(input, output, session, tool))
+  tool <- c(tool, rsv_server_roll_forward(input, output, session, tool))
   tool <- c(tool, rsv_server_more_methods(input, output, session, tool))
   tool <- c(tool, rsv_server_one_year(input, output, session, tool))
   tool <- c(tool, rsv_server_uncertainty(input, output, session, tool))
@@ -773,6 +776,140 @@ rsv_server_ultimates <- function(input, output, session, tool) {
        results = results, method_ultimates = method_ultimates)
 }
 
+# The Roll-forward tab of the reserving tool: its outputs and observers. `tool` holds what the
+# earlier tabs define; the tab returns what it defines, for the tabs after it.
+rsv_server_roll_forward <- function(input, output, session, tool) {
+  checked <- tool$checked
+  development_settings <- tool$development_settings
+  origin_values <- tool$origin_values
+  recorded <- tool$recorded
+  results <- tool$results
+  triangle <- tool$triangle
+
+  # this valuation, with the choices of the Development and Ultimates tabs
+  valuation <- reactive({
+    r <- results()
+    validate(need(all(is.finite(r$ultimate)), paste(c("The roll-forward needs an ultimate for every origin.", rsv_missing_ultimate_note(r)),
+                                                    collapse = " ")))
+    v <- origin_values()
+    method <- unname(rsv_method_names[v$method])
+    method[is.na(method)] <- "chain ladder"
+    checked(do.call(reserving_valuation, c(
+      list(triangle(), method = method, premium = v$premium, loss_ratio = v$prior, decay = or_default(input$decay, 1)),
+      development_settings())))
+  })
+
+  # the first valuation of the settings files that can be the previous one of the triangle
+  # showing (a file saved during this valuation has it second), or why none can
+  from_file <- reactive({
+    candidates <- recorded()
+    if (!length(candidates)) return(NULL)
+    now <- reserving_check_triangle(triangle())
+    now <- list(by_origin = data.frame(origin = rownames(now$triangle), periods = now$latest, ultimate = 0, stringsAsFactors = FALSE),
+                periods = colnames(now$triangle))
+    problems <- lapply(candidates, reserving_roll_problem, now)
+    usable <- which(vapply(problems, is.null, logical(1)))
+    if (length(usable)) list(valuation = candidates[[usable[1]]]) else list(problem = problems[[1]])
+  })
+
+  # a file whose valuation can be compared with is, once the triangle after it shows
+  compared <- NULL
+  observe({
+    v <- quiet(from_file())$valuation
+    if (is.null(v) || identical(v, compared)) return()
+    compared <<- v
+    updateRadioButtons(session, "roll_source", selected = "file")
+    showNotification(paste0("The Roll-forward tab compares this triangle with the valuation of the settings file: ", rsv_valuation_label(v), "."),
+                     type = "message", duration = 8)
+  })
+  observeEvent(input$roll_file, {
+    v <- load_settings_values(input$roll_file$datapath, rsv_settings_tool, rsv_settings_version, input$roll_file$name)
+    if (is.null(v)) return()
+    found <- rsv_recorded_valuations(v)
+    if (!length(found)) {
+      showNotification(paste0("'", input$roll_file$name, "' has no estimates to compare with. They are saved from NetSimR 0.4.1 on, once every ",
+                              "origin has an ultimate: load the file and its triangle on the Data tab, and save the settings again."),
+                       type = "error", duration = 12)
+      return()
+    }
+    recorded(utils::head(c(found, recorded()), 6))
+  })
+
+  rolled <- reactive({
+    if (identical(input$roll_source, "file")) {
+      found <- from_file()
+      validate(need(!is.null(found), "Load the settings file saved at the previous valuation, to compare this one with it."),
+               need(is.null(found$problem), found$problem))
+      return(checked(roll_forward(valuation(), found$valuation)))
+    }
+    back <- or_default(input$roll_back, 1)
+    validate(need(is.numeric(back) && isTRUE(back >= 1 && back == round(back)), "Enter how many development periods to go back, at least 1."))
+    checked(roll_forward(valuation(), back))
+  })
+
+  output$roll_previous <- renderUI({
+    r <- rolled()
+    netsimr_help(if (r$rebuilt) {
+      paste("Rebuilt: this triangle without its latest claims, with the choices of now. It is not what was estimated at the time.")
+    } else paste0("Compared with ", rsv_valuation_label(r$previous), "."))
+  })
+
+  output$roll_stats <- renderUI({
+    r <- rolled()
+    t <- r$total
+    signed <- function(x) paste0(if (x > 0) "+", netsimr_amount(x, scale = c(t[["ultimate"]], x)))
+    yours <- sum(t[c("changed_factors", "changed_premiums", "changed_methods")])
+    div(
+      class = "dft-stats",
+      netsimr_stat_tile("IBNR then", netsimr_amount(r$previous$total[["ibnr"]]), icon_name = "clock-rotate-left"),
+      netsimr_stat_tile("Expected since", netsimr_amount(t[["expected"]]), icon_name = "bullseye"),
+      netsimr_stat_tile("Actual since", netsimr_amount(t[["actual"]]), icon_name = "layer-group", accent = TRUE,
+                    note = paste0(netsimr_percent(t[["actual_to_expected"]], 0), " of the expected",
+                                  if (is.finite(t[["z"]])) paste0(", ", netsimr_fmt(abs(t[["z"]]), 2), " standard errors ", if (t[["z"]] < 0) "below" else "above",
+                                                                  if (abs(t[["z"]]) > 2) ": worth a look"))),
+      netsimr_stat_tile("Change in ultimates", signed(t[["change"]]), icon_name = "arrows-up-down",
+                    note = paste0(netsimr_percent(t[["change_ratio"]]), " on the origins of both",
+                                  if (!r$rebuilt) paste0("; ", signed(yours), " from your changes"))),
+      netsimr_stat_tile("IBNR now", netsimr_amount(r$current$total[["ibnr"]]), icon_name = "hourglass-half",
+                    note = if (length(r$new_origins)) paste("With", paste(r$new_origins, collapse = ", ")))
+    )
+  })
+
+  output$roll_walk_table <- renderUI({
+    r <- rolled()
+    cells <- rsv_roll_walk_cells(r)
+    rows <- lapply(seq_len(nrow(cells)), function(i) as.list(unname(unlist(cells[i, ]))))
+    netsimr_table(names(cells), rows[-length(rows)], rows[[length(rows)]],
+                  note = paste(c("Claims and IBNR make the ultimate on every line, and the lines add up to this valuation. The steps are taken in",
+                                 "this order: another order would split the change differently.", r$notes), collapse = " "))
+  })
+  output$roll_origin_table <- renderUI({
+    r <- rolled()
+    cells <- rsv_roll_origin_cells(r)
+    far <- c(abs(r$by_origin$z), abs(r$total[["z"]])) > 2
+    rows <- lapply(seq_len(nrow(cells)), function(i) {
+      row <- as.list(unname(unlist(cells[i, ])))
+      if (isTRUE(far[i])) row[[match("z", names(cells))]] <- tags$strong(cells$z[i])
+      row
+    })
+    # (the notes on the valuations are under the table of steps; a z beyond 2 is in bold)
+    netsimr_table(names(cells), rows[-length(rows)], rows[[length(rows)]],
+                  note = paste(setdiff(rsv_roll_origin_note(r), r$notes), collapse = " "))
+  })
+  output$roll_walk_plot <- netsimr_chart(function(dark) rsv_roll_walk_chart(rolled(), dark),
+                                         alt = "The IBNR from the previous valuation to this one, step by step")
+  output$roll_development_plot <- netsimr_chart(function(dark) rsv_roll_development_chart(rolled(), dark),
+                                                alt = "Expected and actual development of each origin since the previous valuation")
+  output$roll_ultimate_plot <- netsimr_chart(function(dark) rsv_roll_ultimate_chart(rolled(), dark),
+                                             alt = "Ultimate of each origin at the previous valuation and at this one")
+  output$download_roll <- downloadHandler(
+    filename = function() "roll_forward.csv",
+    content = function(file) utils::write.csv(csv_safe(rolled()$by_origin), file, row.names = FALSE, na = "")
+  )
+
+  list(valuation = valuation, from_file = from_file, rolled = rolled)
+}
+
 # The More methods tab of the reserving tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 rsv_server_more_methods <- function(input, output, session, tool) {
@@ -1221,9 +1358,8 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     validate(need(is.numeric(years) && isTRUE(years >= 1 && years == round(years)), "Enter how many origin periods to show, at least 1."))
     d <- discounted()
     v <- origin_values()
-    codes <- c(cl = "chain ladder", bf = "bornhuetter-ferguson", bk = "benktander", cc = "cape cod")
     # (when an origin has no selected ultimate, the reserves discounted are the chain ladder's)
-    method <- if (identical(d$basis, "selected")) unname(codes[v$method]) else "chain ladder"
+    method <- if (identical(d$basis, "selected")) unname(rsv_method_names[v$method]) else "chain ladder"
     adjustment <- tryCatch(ra(), error = function(e) NULL)
     unit <- c("1" = "year", "0.5" = "half-year", "0.25" = "quarter")[or_default(input$period_length, "1")]
     cd <- checked(do.call(claims_development, c(
@@ -1389,6 +1525,12 @@ rsv_server_report <- function(input, output, session, tool) {
   tail_options <- tool$tail_options
   claims_dev <- tool$claims_dev
   averages_ibnr <- tool$averages_ibnr
+  rolled <- tool$rolled
+  # the roll-forward of the report and the workbook: from a valuation on record only
+  recorded_roll <- function() {
+    r <- quiet(rolled())
+    if (!is.null(r) && !r$rebuilt) r
+  }
 
   # the choices behind the figures, for the report
   report_settings <- function() {
@@ -1465,7 +1607,7 @@ rsv_server_report <- function(input, output, session, tool) {
         boot = netsimr_report_part(current_boot()), tails = netsimr_report_part(tail_options()),
         discounted = netsimr_report_part(discounted()), risk_adjustment = netsimr_report_part(ra()),
         sii = netsimr_report_part(sii_reserve()), claims_development = netsimr_report_part(claims_dev()),
-        averages_ibnr = averages_ibnr()
+        averages_ibnr = averages_ibnr(), roll_forward = recorded_roll()
       ))
     }
   )
@@ -1484,6 +1626,8 @@ rsv_server_report <- function(input, output, session, tool) {
         `Development factors` = data.frame(fit$selections, to_ultimate = unname(fit$cdf), check.names = FALSE),
         `Projected triangle` = data.frame(origin = rownames(full), full, check.names = FALSE),
         `Mack standard errors` = fit$by_origin,
+        `Roll-forward` = recorded_roll()$walk,
+        `Roll-forward by origin` = recorded_roll()$by_origin,
         `Actual vs expected` = quiet(ave()$by_origin),
         Clark = quiet(clark()$by_origin),
         `Claims inflation` = quiet(inflation()$by_origin),
@@ -1542,6 +1686,9 @@ rsv_server_settings <- function(input, output, session, tool) {
   origin_values <- tool$origin_values
   own_updates <- tool$own_updates
   triangle <- tool$triangle
+  recorded <- tool$recorded
+  valuation <- tool$valuation
+  from_file <- tool$from_file
 
   output$save_settings <- downloadHandler(
     filename = function() "reserving_settings.txt",
@@ -1565,6 +1712,9 @@ rsv_server_settings <- function(input, output, session, tool) {
           values$origin_prior <- saved$prior
           values$origin_method <- saved$method
         }
+        kept <- recorded()
+        if (length(kept)) values <- c(values, rsv_valuation_values(kept[[1]], "valuation", or_default(kept[[1]]$saved, "")))
+        if (length(kept) > 1) values <- c(values, rsv_valuation_values(kept[[2]], "previous", or_default(kept[[2]]$saved, "")))
         return(write_settings_file(values, file, rsv_settings_tool, rsv_settings_version))
       }
       ex <- excluded()
@@ -1581,6 +1731,12 @@ rsv_server_settings <- function(input, output, session, tool) {
       values$origin_premium <- ov$premium
       values$origin_prior <- 100 * ov$prior
       values$origin_method <- ov$method
+      # this valuation, for the next one's roll-forward (once every origin has an ultimate), and
+      # the one it is compared with
+      v <- quiet(valuation())
+      if (!is.null(v)) values <- c(values, rsv_valuation_values(v, "valuation"))
+      before <- quiet(from_file())$valuation
+      if (!is.null(before)) values <- c(values, rsv_valuation_values(before, "previous", or_default(before$saved, "")))
       write_settings_file(values, file, rsv_settings_tool, rsv_settings_version)
     }
   )
@@ -1611,6 +1767,8 @@ rsv_server_settings <- function(input, output, session, tool) {
     for (id in names(rsv_settings_inputs)) {
       if (usable(id) && !id %in% c("periods", "tail_from")) update_setting_input(session, id, rsv_settings_inputs[[id]], v[[id]])
     }
+    found <- rsv_recorded_valuations(v)
+    if (length(found)) recorded(utils::head(c(found, recorded()), 6))
     loaded$columns <- v[intersect(names(v), names(rsv_settings_inputs)[rsv_settings_inputs == "column"])]
     labels <- v$origin_labels
     if (is.character(labels) && length(labels) > 0) {
@@ -1649,7 +1807,7 @@ rsv_server_settings <- function(input, output, session, tool) {
 
   # the summary tiles are hidden while empty, and shiny does not render hidden outputs,
   # so they must render even when hidden or they would never appear
-  for (id in c("data_overview", "development_stats", "ultimate_stats", "uncertainty_stats", "munich_stats", "more_stats",
+  for (id in c("data_overview", "development_stats", "ultimate_stats", "uncertainty_stats", "munich_stats", "more_stats", "roll_stats",
               "ifrs_stats")) {
     outputOptions(output, id, suspendWhenHidden = FALSE)
   }

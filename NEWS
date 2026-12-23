@@ -1,5 +1,18 @@
 Changes in Version 0.4.1
 
+  o roll_forward() compares a reserving valuation with the one before it:
+    the development of each origin since then against what the previous
+    valuation expected, with Mack's standard error of the difference, and
+    the change in the ultimates and the IBNR step by step (the claims, the
+    factors updated with them, and the factors, premiums, loss ratios and
+    methods chosen differently). reserving_valuation() records a valuation
+    for it; without a record of the previous one it is rebuilt from the
+    triangle.
+  o NetReserve has a Roll-forward tab. Its settings file now keeps the
+    valuation's claims to date, factors and ultimates, so the file saved at
+    one valuation is what the next one is compared with; loaded on the Data
+    tab it also brings the previous choices to the new triangle. The
+    comparison goes into the report and the Excel workbook.
   o A column, or several, copied from Excel can be pasted into the tables of
     inputs: NetReserve's premiums, loss ratios and methods by origin and its
     entered factors, NetTreaty's premiums, rate indices and development by

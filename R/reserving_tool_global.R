@@ -38,6 +38,8 @@ rsv_examples <- c(
 # The methods of the Ultimates tab, by label, and their colours in the charts (none
 # of them the orange of the IBNR).
 rsv_methods <- c("Chain ladder" = "cl", "Bornhuetter-Ferguson" = "bf", "Benktander" = "bk", "Cape Cod" = "cc")
+# their names in claims_development() and reserving_valuation()
+rsv_method_names <- c(cl = "chain ladder", bf = "bornhuetter-ferguson", bk = "benktander", cc = "cape cod")
 rsv_method_colours <- c("Chain ladder" = "#3b82f6", "Bornhuetter-Ferguson" = "#10b981", "Benktander" = "#ec4899",
                         "Cape Cod" = "#8b5cf6", "A priori" = "empirical")
 
@@ -639,7 +641,8 @@ rsv_settings_inputs <- c(
   sigma = "radio", prior_loss_ratio = "numeric", decay = "slider", method_all = "select",
   boot_n = "numeric", boot_process = "radio", boot_tail = "switch", boot_factors = "switch", boot_seed = "numeric",
   clark_curve = "select", clark_method = "radio", clark_truncation = "numeric",
-  inflation_past = "numeric", inflation_future = "numeric"
+  inflation_past = "numeric", inflation_future = "numeric",
+  roll_source = "radio", roll_back = "numeric"
 )
 
 # The link ratios left out, as "origin | factor" labels, and back.
@@ -738,3 +741,158 @@ rsv_default_coc_regime <- function(today = Sys.Date()) {
 
 # Whether a rate is a whole percentage, such as 6%, to show it without decimals.
 rsv_whole_percent <- function(x) is.finite(x) && abs(100 * x - round(100 * x)) < 1e-9
+
+# A valuation (reserving_valuation()) as fields of a settings file, their names after `prefix`:
+# "valuation" for the one of the session that saved the file, "previous" for the one that was
+# compared with. It has what the next valuation needs, not the triangle.
+rsv_valuation_values <- function(v, prefix, saved = Sys.Date()) {
+  b <- v$by_origin
+  k <- v$choices
+  values <- list(
+    saved = format(saved), origins = b$origin, ages = b$periods, latest = b$latest, ultimate = b$ultimate, method = b$method,
+    premium = b$premium, loss_ratio = b$loss_ratio, decay = v$decay, periods = v$periods, factors = unname(v$factors), tail = v$tail,
+    later = v$later, sigma = v$sigma, factor_se = v$factor_se, average = k$average, calendar_periods = k$periods,
+    excluded = if (length(k$excluded)) k$excluded, tail_choice = k$tail, tail_from = k$tail_from, tail_periods = k$tail_periods,
+    sigma_rule = k$sigma, entered = k$factors
+  )
+  values <- values[!vapply(values, is.null, logical(1))]
+  stats::setNames(values, paste0(prefix, "_", names(values)))
+}
+
+# The valuation of a settings file's fields named after `prefix`, or NULL when it has none, or
+# one that is not whole (the file is text, which people can change).
+rsv_read_valuation <- function(values, prefix) {
+  g <- function(name) values[[paste0(prefix, "_", name)]]
+  m <- length(g("origins"))
+  n <- length(g("periods"))
+  numbers <- function(name, length_wanted, finite = TRUE) {
+    x <- g(name)
+    if (is.logical(x) && all(is.na(x)) && !finite) x <- as.numeric(x)
+    is.numeric(x) && length(x) == length_wanted && (!finite || all(is.finite(x)))
+  }
+  one_of <- function(name, choices) is.character(g(name)) && length(g(name)) == 1 && g(name) %in% choices
+  whole <- m >= 1 && n >= 2 && is.character(g("origins")) && !anyDuplicated(g("origins")) && is.character(g("periods")) &&
+    numbers("ages", m) && all(g("ages") >= 1 & g("ages") <= n & g("ages") == round(g("ages"))) &&
+    numbers("latest", m) && numbers("ultimate", m) && numbers("premium", m, FALSE) && numbers("loss_ratio", m, FALSE) &&
+    is.character(g("method")) && length(g("method")) == m && all(g("method") %in% rsv_method_names) && numbers("decay", 1) &&
+    numbers("factors", n - 1) && all(g("factors") > 0) && numbers("tail", 1) && g("tail") > 0 &&
+    numbers("sigma", n - 1, FALSE) && numbers("factor_se", n - 1, FALSE) && one_of("average", c("volume", "simple", "regression")) &&
+    one_of("sigma_rule", c("log-linear", "Mack")) && numbers("tail_from", 1) && numbers("tail_periods", 1) &&
+    (numbers("tail_choice", 1) || one_of("tail_choice", c("exponential", "inverse power", "bondy"))) &&
+    (is.null(g("later")) || (is.numeric(g("later")) && all(is.finite(g("later")) & g("later") > 0))) &&
+    (is.null(g("calendar_periods")) || numbers("calendar_periods", 1))
+  if (!isTRUE(whole)) return(NULL)
+  labels <- paste(g("periods")[-n], g("periods")[-1], sep = "-")
+  entered <- rsv_entered_settings(g("entered"), NULL)$factors
+  v <- reserving_new_valuation(
+    origin = g("origins"), age = g("ages"), latest = g("latest"), ultimate = g("ultimate"), method = g("method"),
+    premium = as.numeric(g("premium")), loss_ratio = as.numeric(g("loss_ratio")), decay = g("decay"), periods = g("periods"),
+    factors = stats::setNames(g("factors"), labels), tail = g("tail"), later = g("later"), sigma = as.numeric(g("sigma")),
+    factor_se = as.numeric(g("factor_se")),
+    choices = list(average = g("average"), periods = g("calendar_periods"),
+                   excluded = if (is.character(g("excluded"))) g("excluded") else character(0), tail = g("tail_choice"),
+                   tail_from = g("tail_from"), tail_periods = g("tail_periods"), sigma = g("sigma_rule"),
+                   factors = if (length(entered)) entered))
+  v$saved <- if (is.character(g("saved")) && length(g("saved")) == 1) g("saved")
+  v
+}
+
+# The valuations of a settings file: the one it was saved from, then the one that was compared with.
+rsv_recorded_valuations <- function(values) {
+  found <- list(rsv_read_valuation(values, "valuation"), rsv_read_valuation(values, "previous"))
+  found[!vapply(found, is.null, logical(1))]
+}
+
+# What a valuation is of, in a line.
+rsv_valuation_label <- function(v) {
+  b <- v$by_origin
+  date <- suppressWarnings(tryCatch(as.Date(or_default(v$saved, "")), error = function(e) NA))
+  paste0(b$origin[1], " to ", b$origin[nrow(b)], ", claims of ", netsimr_amount(v$total[["latest"]]), ", IBNR of ",
+         netsimr_amount(v$total[["ibnr"]]), if (!is.na(date)) paste0(", saved on ", format(date)))
+}
+
+# The walk of a roll_forward() as text: a row per step, its claims, IBNR and ultimate. The steps
+# of changed choices are left out of a rebuilt valuation, which has this one's choices.
+rsv_roll_walk_cells <- function(r) {
+  w <- r$walk
+  if (r$rebuilt) w <- w[!grepl("^Changed", w$item), ]
+  numbers <- unlist(w[-1])
+  text <- function(v) netsimr_amount(v, scale = numbers)
+  data.frame(Step = w$item, Claims = text(w$claims), IBNR = text(w$ibnr), Ultimate = text(w$ultimate), check.names = FALSE,
+             stringsAsFactors = FALSE)
+}
+
+# The origins of a roll_forward() as text, with their total (of the origins of both valuations).
+rsv_roll_origin_cells <- function(r) {
+  b <- r$by_origin
+  t <- as.list(r$total)
+  column <- function(name, format = netsimr_amount) c(format(b[[name]]), format(t[[name]]))
+  amount <- function(name) c(netsimr_amount(b[[name]]), netsimr_amount(t[[name]], scale = b[[name]]))
+  changed <- c("changed_factors", "changed_premiums", "changed_methods")
+  yours <- rowSums(b[changed])
+  cells <- data.frame(
+    Origin = c(b$origin, "Total"), `Claims then` = amount("previous_latest"), Expected = amount("expected"), Actual = amount("actual"),
+    `Actual / expected` = column("actual_to_expected", function(x) netsimr_percent(x, 0)), z = column("z", function(x) netsimr_fmt(x, 2)),
+    `Ultimate then` = amount("previous_ultimate"), Experience = amount("experience"), `Factors updated` = amount("updated_factors"),
+    `Your changes` = c(netsimr_amount(yours), netsimr_amount(sum(unlist(t[changed])), scale = yours)),
+    `Ultimate now` = c(netsimr_amount(b$ultimate), netsimr_amount(t$ultimate, scale = b$ultimate)),
+    Change = column("change_ratio", netsimr_percent), check.names = FALSE, stringsAsFactors = FALSE)
+  if (r$rebuilt) cells$`Your changes` <- NULL
+  cells
+}
+
+rsv_roll_origin_note <- function(r) {
+  c("Expected: what the previous valuation's ultimates and factors have developing since. z is the difference over Mack's standard",
+    "error: beyond about 2 either way is worth a look. Experience: the previous factors and methods on the claims as they are now.",
+    "Factors updated: the previous choices made again on the new triangle.", if (!r$rebuilt) "Your changes: factors, premiums, loss ratios and methods.",
+    if (length(r$new_origins)) paste0("The total is of the origins of both valuations, so without ", paste(r$new_origins, collapse = ", "), "."),
+    r$notes)
+}
+
+# The IBNR from the previous valuation to this one, as a waterfall: the two valuations from
+# zero, and each step from where the one before it ended.
+rsv_roll_walk_chart <- function(r, dark = FALSE) {
+  colours <- rsv_chart_colours(dark)
+  w <- r$walk
+  ends <- w$item %in% c("Previous valuation", "This valuation")
+  w <- w[ends | w$ibnr != 0, ]
+  ends <- w$item %in% c("Previous valuation", "This valuation")
+  short <- c("Previous valuation" = "Previous", "Origins no longer in the triangle" = "Left out", "Expected development" = "Expected",
+             "Actual less expected development" = "Experience", "Factors updated with the new claims" = "Factors updated",
+             "Factors updated and changed" = "Factors", "Changed factors and tail" = "Factors changed",
+             "Changed premiums and loss ratios" = "Premiums, LRs", "Changed methods" = "Methods", "New origins" = "New origins",
+             "This valuation" = "Now")
+  n <- nrow(w)
+  after <- cumsum(ifelse(seq_len(n) == n, 0, w$ibnr))
+  low <- ifelse(ends, 0, c(0, after[-n]))
+  high <- ifelse(ends, w$ibnr, after)
+  x <- seq_len(n)
+  bars <- function(rows, colour, name) {
+    if (any(rows)) netsimr_layer_rects(x[rows] - 0.38, x[rows] + 0.38, pmin(low, high)[rows], pmax(low, high)[rows], colour, name, values = w$ibnr[rows])
+  }
+  up <- !ends & w$ibnr > 0
+  down <- !ends & w$ibnr < 0
+  increase <- rsv_method_colours[["Benktander"]]
+  decrease <- rsv_method_colours[["Bornhuetter-Ferguson"]]
+  entry <- function(label, colour) list(label = label, colour = colour, type = "bar")
+  netsimr_chart_model(c(0.4, n + 0.6), netsimr_zero_range(c(low, high)), "", "IBNR",
+                      list(bars(ends, colours$latest, "IBNR"), bars(up, increase, "Increase"), bars(down, decrease, "Decrease")),
+                      c(list(entry("IBNR", colours$latest)), if (any(up)) list(entry("Increase", increase)),
+                        if (any(down)) list(entry("Decrease", decrease))), dark, x_labels = unname(short[w$item]))
+}
+
+# The expected and the actual development of each origin since the previous valuation.
+rsv_roll_development_chart <- function(r, dark = FALSE) {
+  b <- r$by_origin[is.finite(r$by_origin$expected), ]
+  netsimr_category_chart(b$origin, lines = list(list(name = "Expected", values = b$expected, colour = rsv_method_colours[["Chain ladder"]]),
+                                                list(name = "Actual", values = b$actual, colour = "empirical")),
+                         x_title = "Origin", y_title = "Development since the previous valuation", dark = dark)
+}
+
+# The ultimate of each origin at the previous valuation and at this one.
+rsv_roll_ultimate_chart <- function(r, dark = FALSE) {
+  b <- r$by_origin
+  netsimr_category_chart(b$origin, bars = list(name = "Previous valuation", values = b$previous_ultimate, colour = rsv_chart_colours(dark)$latest),
+                         lines = list(list(name = "This valuation", values = b$ultimate, colour = rsv_chart_colours(dark)$accent)),
+                         x_title = "Origin", y_title = "Ultimate claims", dark = dark)
+}

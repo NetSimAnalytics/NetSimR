@@ -102,7 +102,7 @@ reference:
   - reinstatement_premium
   - compare_reinsurance
 - title: Claims reserving
-  desc: Chain ladder with Mack's standard errors and tests, back-tests of the factor choices, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, case outstanding development, Berquist-Sherman adjustments, Clark's growth curves, inflation and actual vs expected.
+  desc: Chain ladder with Mack's standard errors and tests, back-tests of the factor choices, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, case outstanding development, Berquist-Sherman adjustments, Clark's growth curves, inflation, actual vs expected and the roll-forward from the previous valuation.
   contents:
   - chain_ladder
   - bornhuetter_ferguson
@@ -111,6 +111,8 @@ reference:
   - merz_wuthrich
   - munich_chain_ladder
   - actual_vs_expected
+  - reserving_valuation
+  - roll_forward
   - clark_growth
   - inflation_adjusted_chain_ladder
   - mack_tests
