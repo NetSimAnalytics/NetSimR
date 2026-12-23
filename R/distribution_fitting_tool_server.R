@@ -106,11 +106,14 @@ distribution_fitting_tool_Server <- function(input, output, session) {
          colours = netsimr_palette[which(has_cdf)])
   }
 
+  # who prepared and reviewed the work (R/sign_off.R), of the settings and files the last tab gives it
+  sign_off <- netsimr_sign_off_server(input, output, session)
+
   # the tabs, each a function of its own (below), in the order of what they use of each other
   tool <- list(using_example = using_example, has_data = has_data, failed_fit = failed_fit, current_run = current_run,
                need_run = need_run, claim_sizes = claim_sizes, rows_left_out_note = rows_left_out_note, fit_lnorm_mle = fit_lnorm_mle,
                fit_slice_pareto = fit_slice_pareto, charts = charts, add_chart = add_chart,
-               model_cdfs = model_cdfs)
+               model_cdfs = model_cdfs, sign_off = sign_off)
   tool <- c(tool, dft_server_data(input, output, session, tool))
   tool <- c(tool, dft_server_frequency(input, output, session, tool))
   tool <- c(tool, dft_server_severity(input, output, session, tool))
@@ -1512,25 +1515,34 @@ dft_server_settings <- function(input, output, session, tool) {
   data <- tool$data
   pending <- tool$pending
   slicing_range <- tool$slicing_range
+  sign_off <- tool$sign_off
 
   # the choices of the session: the data options, each tab's columns and options, the slicing
   # points and thresholds, and the models chosen on the Export tab (not the data file itself)
-  output$save_settings <- downloadHandler(
-    filename = function() "distribution_fitting_settings.txt",
-    content = function(file) {
-      values <- collect_setting_values(input, dft_settings_inputs)
-      points <- c(input$slicing_point_left, input$slicing_point_right)
-      if (!is.null(slicing_range()) && length(points) == 2) values$slicing_points <- points
-      n <- or_default(input$num_pareto_slices, 0)
-      thresholds <- unlist(lapply(seq_len(n), function(i) input[[paste0("slider_", i)]]))
+  # (those a loaded file sets when their data shows or their analysis runs, until then)
+  settings_values <- function() {
+    values <- collect_setting_values(input, dft_settings_inputs)
+    for (id in names(pending$columns)) if (is.null(values[[id]])) values[[id]] <- pending$columns[[id]]
+    points <- c(input$slicing_point_left, input$slicing_point_right)
+    if (!is.null(pending$slicing)) values$slicing_points <- pending$slicing else
+      if (!is.null(quiet(slicing_range())) && length(points) == 2) values$slicing_points <- points
+    n <- or_default(input$num_pareto_slices, 0)
+    thresholds <- unlist(lapply(seq_len(n), function(i) input[[paste0("slider_", i)]]))
+    if (!is.null(pending$thresholds)) values$piecewise_thresholds <- pending$thresholds$values else
       if (n > 0 && length(thresholds) == n) values$piecewise_thresholds <- thresholds
-      write_settings_file(values, file, dft_settings_tool, dft_settings_version)
-    }
+    values
+  }
+  sign_off$setup(
+    dft_settings_tool, dft_settings_version, "distribution_fitting_settings.txt", settings_values,
+    files = function() if (!identical(input$data_source, "example")) list(file1 = input$file1) else list()
   )
+  output$save_settings <- downloadHandler(filename = function() "distribution_fitting_settings.txt",
+                                          content = function(file) sign_off$save(file))
 
   observeEvent(input$load_settings, {
     v <- load_settings_values(input$load_settings$datapath, dft_settings_tool, dft_settings_version, input$load_settings$name)
     if (is.null(v)) return()
+    sign_off$load(v)
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("distribution", distribution_fitting_tool_UI)
     ok <- Filter(function(id) setting_usable(v[[id]], dft_settings_inputs[[id]], choices[[id]]), names(dft_settings_inputs))
@@ -1722,7 +1734,7 @@ dft_server_report <- function(input, output, session, tool) {
 
   output$download_report <- downloadHandler(
     filename = function() "distribution_fitting_report.html",
-    content = function(file) write_distribution_report(file, report_data())
+    content = function(file) write_distribution_report(file, report_data(), sign_off = tool$sign_off$report())
   )
 
   list(analyses = analyses, ran = ran, report_data = report_data)

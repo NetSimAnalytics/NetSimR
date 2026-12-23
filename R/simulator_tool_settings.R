@@ -320,6 +320,20 @@ sim_settings_plan <- function(inputs) {
   entries
 }
 
+#' The settings a run uses
+#'
+#' Leaves out the fields kept from other choices (another distribution's parameters, say) and
+#' how the run is processed, which do not change its results: what the sign-off compares.
+#'
+#' @param inputs The named list of input values.
+#' @return A named list of the values used.
+#' @noRd
+sim_settings_used <- function(inputs) {
+  entries <- sim_settings_plan(inputs)
+  values <- stats::setNames(lapply(entries, function(entry) entry$value), vapply(entries, function(entry) entry$id, character(1)))
+  values[names(values) != "processing"]
+}
+
 #' Built-in example settings for the simulator
 #'
 #' Each example is a named list of input values, in the same form as the inputs read
@@ -402,7 +416,8 @@ sim_settings_io_ui <- function() {
         ,icon = icon("wand-magic-sparkles"), class = "btn-outline-primary btn-sm"
       )
     ),
-    helpText("Settings are saved as a plain text (.txt) file that can be loaded back later.")
+    helpText("Settings are saved as a plain text (.txt) file that can be loaded back later."),
+    tags$details(class = "sim-sign-off", tags$summary("Sign-off"), netsimr_sign_off_inputs())
   )
 }
 
@@ -431,9 +446,10 @@ sim_settings_io_ui <- function() {
 #' @param apply NULL, or a function of an input id, kind and value that sends the update
 #' to the browser in place of \code{sim_settings_apply_update}, for the inputs whose sent
 #' values the server keeps track of itself (the number of slices).
+#' @param sign_off The sign-off of the session (\code{netsimr_sign_off_server}), or NULL.
 #' @return Called for its side effects.
 #' @noRd
-sim_settings_io_server <- function(input, output, session, remember = NULL, apply = NULL) {
+sim_settings_io_server <- function(input, output, session, remember = NULL, apply = NULL, sign_off = NULL) {
   #how long to wait for dynamic fields, and how to retry an update the browser lost
   timeout_seconds <- getOption("netsimr.settings_io_timeout", 6)
   retry_seconds <- 0.5
@@ -444,12 +460,17 @@ sim_settings_io_server <- function(input, output, session, remember = NULL, appl
   }
 
   #save the current settings
+  settings_values <- function() {
+    ids <- sim_settings_input_ids()
+    sim_settings_collect(stats::setNames(lapply(ids, function(id) input[[id]]), ids))
+  }
+  if (!is.null(sign_off)) {
+    sign_off$setup(sim_settings_tool, sim_settings_version, sim_settings_file_name, settings_values, compared = sim_settings_used)
+  }
   output$settingsIO_save <- downloadHandler(
     filename = function() sim_settings_file_name,
     content = function(file) {
-      ids <- sim_settings_input_ids()
-      values <- isolate(stats::setNames(lapply(ids, function(id) input[[id]]), ids))
-      sim_settings_write(values, file)
+      if (is.null(sign_off)) sim_settings_write(isolate(settings_values()), file) else sign_off$save(file)
     }
   )
 
@@ -563,11 +584,13 @@ sim_settings_io_server <- function(input, output, session, remember = NULL, appl
       )
       return(invisible(NULL))
     }
-    load_settings(
-      settings$inputs, settings$version
+    inputs <- settings$inputs[!names(settings$inputs) %in% netsimr_sign_off_fields]
+    loaded <- load_settings(
+      inputs, settings$version
       ,loaded_message = paste0("Settings loaded from ", file_label, ".")
       ,error_prefix = sub(" $", "", netsimr_settings_not_loaded("", file_info$name))
     )
+    if (isTRUE(loaded) && !is.null(sign_off)) sign_off$load(settings$inputs)
   })
 
   #load a built-in example

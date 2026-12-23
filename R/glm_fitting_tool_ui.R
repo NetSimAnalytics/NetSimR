@@ -417,10 +417,11 @@ GLMFittingToolUI <- function(request) {
       value = "settings",
       icon = icon("floppy-disk"),
 
-      netsimr_page_intro("Save & load", "Keep the settings of a session and restore them later."),
+      netsimr_page_intro("Save & load", "Sign the work off, keep the settings of a session and restore them later."),
 
       bslib::layout_columns(
-        col_widths = bslib::breakpoints(sm = 12, lg = c(5, 7)),
+        col_widths = bslib::breakpoints(sm = 12, lg = c(4, 4, 4)),
+        netsimr_sign_off_card(),
         bslib::card(
           netsimr_card_header("floppy-disk", "Settings file", "Import options, model choices and the formula."),
           bslib::card_body(

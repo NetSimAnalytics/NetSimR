@@ -54,6 +54,10 @@ glm_settings_inputs <- data.frame(
 # authentication and the data source are kept: they name no server or table.
 glm_settings_connection_ids <- c("db_host", "db_port", "db_name", "db_user", "sql_query")
 
+# Inputs of the tables and charts of a fitted model, which can change after its fit.
+glm_settings_shown_ids <- c("number_of_bands_input", "band_method", "visualize_variable", "select_criterion", "rate_values",
+                            "validation_rows", "validation_bands")
+
 # The tool and version written in the settings file (see write_settings_file()).
 glm_settings_tool <- "GLM fitting tool"
 glm_settings_version <- 1L

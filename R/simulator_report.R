@@ -1026,9 +1026,10 @@ sim_report_reading_guide <- function(r) {
 #' @param results The data frame returned by \code{simulate_function}. A numeric
 #'   vector of total claims is also accepted.
 #' @param generated Time stamp shown in the report.
+#' @param sign_off The sign-off and settings file (\code{report()} of \code{netsimr_sign_off_server}), or NULL.
 #' @return The path of the written file, invisibly.
 #' @noRd
-write_simulation_report <- function(file, settings, results, generated = Sys.time()) {
+write_simulation_report <- function(file, settings, results, generated = Sys.time(), sign_off = NULL) {
   r <- sim_report_facts(settings, results)
   sections <- list(
     sim_report_key_results(r),
@@ -1040,5 +1041,5 @@ write_simulation_report <- function(file, settings, results, generated = Sys.tim
     sim_report_charts(r),
     sim_report_reading_guide(r)
   )
-  netsimr_write_report(file, "Simulation Report", "NetSimulator by NetSimR", sections, generated = generated)
+  netsimr_write_report(file, "Simulation Report", "NetSimulator by NetSimR", sections, generated = generated, sign_off = sign_off)
 }

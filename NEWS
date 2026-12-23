@@ -1,5 +1,18 @@
 Changes in Version 0.4.1
 
+  o The six tools have a sign-off: who prepared and who reviewed the work, its
+    status (draft, reviewed or approved) and comments, kept in the settings
+    file and shown in the report. A work marked as reviewed or approved keeps
+    fingerprints (SHA-256) of its data files and settings, so that the tool
+    and the report say when either has changed since. The names are as typed:
+    a tool does not check who signs. Loading settings and then a data file
+    other than the one they were saved with gives a warning.
+  o The reports of the tools end with the settings file they were made with,
+    as text and as a link that saves it, so that a report alone, with its
+    data, gives the work again. The digest package, which shiny already
+    needs, is now imported.
+  o NetReserve takes a reason for the link ratios left out and for the
+    methods chosen, for the report.
   o roll_forward() compares a reserving valuation with the one before it:
     the development of each origin since then against what the previous
     valuation expected, with Mack's standard error of the difference, and

@@ -157,6 +157,7 @@ update_setting_input <- function(session, id, kind, x) {
          numeric = updateNumericInput(session, id, value = if (is.logical(x)) NA else x),
          slider = updateSliderInput(session, id, value = x),
          text = updateTextInput(session, id, value = x),
+         textarea = updateTextAreaInput(session, id, value = x),
          column = NULL,
          stop("Unknown input kind: ", kind))
   invisible(NULL)

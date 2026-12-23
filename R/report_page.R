@@ -72,8 +72,10 @@ netsimr_report_omitted <- function(parts) {
 
 # Writes a report: `sections` is a list of lists with an id, a title and the content; the
 # header shows the eyebrow and the title, in the colours of `accent` (the dark, middle and
-# bright colours of the banner and the eyebrow's).
-netsimr_write_report <- function(file, title, eyebrow, sections, accent = NULL, generated = Sys.time()) {
+# bright colours of the banner and the eyebrow's). `sign_off`, the report() of
+# netsimr_sign_off_server(), adds who prepared and reviewed the work and its settings file.
+netsimr_write_report <- function(file, title, eyebrow, sections, accent = NULL, generated = Sys.time(), sign_off = NULL) {
+  sections <- c(sections, list(netsimr_sign_off_section(sign_off), netsimr_settings_file_section(sign_off)))
   sections <- Filter(Negate(is.null), sections)
   nav <- tags$nav(
     class = "report-nav", `aria-label` = "Contents",
@@ -89,7 +91,8 @@ netsimr_write_report <- function(file, title, eyebrow, sections, accent = NULL, 
         class = "report-header",
         div(class = "report-header-top", tags$p(class = "report-eyebrow", eyebrow), netsimr_report_theme_switch()),
         tags$h1(title),
-        tags$p(class = "report-date", paste("Generated", generated_text))
+        tags$p(class = "report-date", paste("Generated", generated_text)),
+        netsimr_sign_off_line(sign_off)
       ),
       lapply(sections, function(s) tags$section(id = s$id, tags$h2(s$title), s$content)),
       netsimr_report_footer(generated_text)

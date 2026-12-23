@@ -886,3 +886,25 @@ body {
   outline: 2px solid var(--tool-focus-outline, #2563eb);
   outline-offset: 2px;
 }
+
+/* the sign-off: the data files' fingerprints, and a work that changed since it was signed off */
+.sign-files > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.sign-changed {
+  margin: 0.6rem 0 0 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #f59e0b;
+  border-left-width: 4px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+.sign-changed p {
+  margin: 0 0 0.6rem 0;
+}

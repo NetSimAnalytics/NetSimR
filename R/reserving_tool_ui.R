@@ -220,7 +220,8 @@ reserving_tool_UI <- function(request) {
           netsimr_help("The file keeps the data options, the development factors, the link ratios left out, the factors you",
                    "entered with their reasons, each origin's premium, loss ratio and method, and the bootstrap settings, and this valuation's claims to date, factors and ultimates, for the next one's roll-forward. An uploaded data file is not kept:",
                    "upload it again, and its columns are chosen as they were.")
-        )),
+        ),
+        netsimr_sign_off_card()),
         uiOutput("data_overview"),
         netsimr_result_tabs(
           id = "data_tabs",
@@ -248,6 +249,7 @@ reserving_tool_UI <- function(request) {
                                                                     "Regression" = "regression"), "volume", inline = TRUE))),
           selectInput("periods", "Calendar periods used", choices = c("All" = "all"), selectize = FALSE),
           netsimr_help("Click a link ratio in the table to leave it out of its factor, and again to bring it back."),
+          textInput("exclusion_reason", "Reason for those left out (optional)"),
           actionButton("include_all", "Include all link ratios", icon = icon("rotate-left"), class = "btn-outline-rsv mt-2 mb-3"),
           tags$hr(class = "sim-divider"),
           div(class = "sim-section-label", "Tail"),
@@ -329,6 +331,7 @@ reserving_tool_UI <- function(request) {
           netsimr_help("1 for one Cape Cod loss ratio for all origins; below 1, each origin's loss ratio weighs the nearby",
                    "origins most."),
           selectInput("method_all", "Method for all origins", choices = rsv_methods, selectize = FALSE),
+          textAreaInput("method_reason", "Reasons for the methods (optional)", rows = 2),
           netsimr_help("The Bornhuetter-Ferguson, Benktander and Cape Cod methods need premiums: they come from the data's",
                    "premium column, or can be typed or pasted from Excel below.")
         ),

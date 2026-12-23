@@ -15,7 +15,7 @@
 # tail comparison), claims_development (claims_development()), and averages_ibnr (the chain
 # ladder's IBNR without the factors entered) and roll_forward (roll_forward()), NULL or an error when missing;
 # the report lists the parts that are errors, and why, in its section of what it leaves out.
-write_reserving_report <- function(file, r, generated = Sys.time()) {
+write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   ok <- function(x) !is.null(x) && !inherits(x, "error")
   cl <- r$cl
   res <- r$results
@@ -91,10 +91,15 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
                          note = if (!is.null(r$averages_ibnr)) paste0("The chain ladder's IBNR is ", amount(cl$total[["ibnr"]]),
                                                                        ", against ", amount(r$averages_ibnr), " with the averages."))
   }
+  # the link ratios left out, and why
+  left_out <- if (any(!is.na(cl$link_ratios) & !cl$used)) {
+    reason <- or_default(r$exclusion_reason, "")
+    if (nzchar(reason)) paste0("Reason for the link ratios left out: ", sub("[.]$", "", reason), ".")
+  }
   development <- list(id = "development", title = "Development factors", content = tagList(
     div(class = "two-col",
         netsimr_report_table(factors, title = "Factors",
-                             note = paste(c(paste0("Averages: ", tolower(r$settings[["Development"]][["Average"]]), "."), cl$notes),
+                             note = paste(c(paste0("Averages: ", tolower(r$settings[["Development"]][["Average"]]), "."), left_out, cl$notes),
                                           collapse = " ")),
         tail_table),
     judgement_table,
@@ -126,6 +131,9 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
     netsimr_report_table(ultimates_df, text_cols = c(1, 8), title = "By origin",
                          note = paste0("BF: Bornhuetter-Ferguson. The selected method of each origin gives its ultimate.",
                                        if (is.finite(cc_ratio)) paste0(" The Cape Cod loss ratio is ", pct(cc_ratio), "."))),
+    if (nzchar(or_default(r$method_reason, ""))) {
+      div(class = "table-card sign-comments", tags$h3("Reasons for the methods"), tags$p(r$method_reason))
+    },
     netsimr_report_chart(function(dark) rsv_ultimate_chart(res$origin, res$latest, res$ibnr, method_ultimates, dark),
                          "Latest claims and IBNR of each origin, with the ultimate of each method", title = "Ultimates by origin")
   ))
@@ -316,5 +324,5 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
                        list(key, settings, development, ultimates, roll, uncertainty, ifrs, more, munich, omitted, guide),
                        accent = c(glow = "rgba(251, 146, 60, 0.35)", dark = "#431407", middle = "#7c2d12", bright = "#ea580c",
                                   eyebrow = "#fdba74"),
-                       generated = generated)
+                       generated = generated, sign_off = sign_off)
 }

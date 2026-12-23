@@ -45,7 +45,7 @@ glm_rate_chart <- function(f, rates, dark = FALSE) {
 # Gini and rows of each set; test NULL without rows held out), lift (glm_lift_table() of
 # the set charted), lorenz (glm_gini_curve()), used (the label of that set), y_title and
 # bar_name (the lift chart's titles), and response.
-write_glm_report <- function(file, r, generated = Sys.time()) {
+write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   ok <- function(x) !is.null(x) && !inherits(x, "error")
   model <- r$model
   spec <- r$spec
@@ -165,5 +165,5 @@ write_glm_report <- function(file, r, generated = Sys.time()) {
                        list(key, settings, coefficient_section, rates_section, validation, guide),
                        accent = c(glow = "rgba(45, 212, 191, 0.30)", dark = "#042f2e", middle = "#115e59", bright = "#0d9488",
                                   eyebrow = "#99f6e4"),
-                       generated = generated)
+                       generated = generated, sign_off = sign_off)
 }

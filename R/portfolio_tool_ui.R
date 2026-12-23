@@ -135,7 +135,8 @@ portfolio_tool_UI <- function(request) {
             fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
             netsimr_help("The file keeps the lines, the dependence and the simulation settings. An uploaded file is not",
                      "kept: upload it again, and its columns are chosen as they were.")
-          )
+          ),
+          netsimr_sign_off_card()
         ),
         uiOutput("lines_stats"),
         conditionalPanel(

@@ -33,9 +33,12 @@ reserving_tool_Server <- function(input, output, session) {
   # the valuations of the settings files loaded, the latest file's first
   recorded <- reactiveVal(list())
 
+  # who prepared and reviewed the work (R/sign_off.R), of the settings and files the last tab gives it
+  sign_off <- netsimr_sign_off_server(input, output, session)
+
   # the tabs, each a function of its own (below), in the order of what they use of each other
   tool <- list(checked = checked, loaded = loaded, loaded_origins = loaded_origins,
-               own_updates = own_updates, recorded = recorded)
+               own_updates = own_updates, recorded = recorded, sign_off = sign_off)
   tool <- c(tool, rsv_server_data(input, output, session, tool))
   tool <- c(tool, rsv_server_development(input, output, session, tool))
   tool <- c(tool, rsv_server_ultimates(input, output, session, tool))
@@ -1607,8 +1610,9 @@ rsv_server_report <- function(input, output, session, tool) {
         boot = netsimr_report_part(current_boot()), tails = netsimr_report_part(tail_options()),
         discounted = netsimr_report_part(discounted()), risk_adjustment = netsimr_report_part(ra()),
         sii = netsimr_report_part(sii_reserve()), claims_development = netsimr_report_part(claims_dev()),
-        averages_ibnr = averages_ibnr(), roll_forward = recorded_roll()
-      ))
+        averages_ibnr = averages_ibnr(), roll_forward = recorded_roll(),
+        exclusion_reason = trimws(or_default(input$exclusion_reason, "")), method_reason = trimws(or_default(input$method_reason, ""))
+      ), sign_off = tool$sign_off$report())
     }
   )
 
@@ -1689,61 +1693,74 @@ rsv_server_settings <- function(input, output, session, tool) {
   recorded <- tool$recorded
   valuation <- tool$valuation
   from_file <- tool$from_file
+  sign_off <- tool$sign_off
 
-  output$save_settings <- downloadHandler(
-    filename = function() "reserving_settings.txt",
-    content = function(file) {
-      values <- collect_setting_values(input, rsv_settings_inputs)
-      tri <- tryCatch(triangle(), error = function(e) NULL)
-      if (is.null(tri)) {
-        # no triangle yet (a file to upload): the page's settings, and those a loaded settings
-        # file keeps until its data is uploaded, so that saving does not fail or lose them
-        for (id in names(loaded$columns)) if (is.null(values[[id]])) values[[id]] <- loaded$columns[[id]]
-        pending <- loaded$pending
-        if (!is.null(pending$periods)) values$periods <- pending$periods
-        if (!is.null(pending$tail_from)) values$tail_from <- pending$tail_from
-        if (length(pending$exclusions) > 0) values$excluded_ratios <- pending$exclusions
-        if (length(pending$entered) > 0) values$entered_factors <- pending$entered
-        if (length(pending$reasons) > 0) values$factor_reasons <- pending$reasons
-        saved <- loaded_origins()
-        if (!is.null(saved)) {
-          values$origin_labels <- saved$label
-          values$origin_premium <- saved$premium
-          values$origin_prior <- saved$prior
-          values$origin_method <- saved$method
-        }
-        kept <- recorded()
-        if (length(kept)) values <- c(values, rsv_valuation_values(kept[[1]], "valuation", or_default(kept[[1]]$saved, "")))
-        if (length(kept) > 1) values <- c(values, rsv_valuation_values(kept[[2]], "previous", or_default(kept[[2]]$saved, "")))
-        return(write_settings_file(values, file, rsv_settings_tool, rsv_settings_version))
+  # the choices behind the figures, as the settings file keeps them
+  settings_values <- function() {
+    values <- collect_setting_values(input, rsv_settings_inputs)
+    tri <- tryCatch(triangle(), error = function(e) NULL)
+    if (is.null(tri)) {
+      # no triangle yet (a file to upload): the page's settings, and those a loaded settings
+      # file keeps until its data is uploaded, so that saving does not fail or lose them
+      for (id in names(loaded$columns)) if (is.null(values[[id]])) values[[id]] <- loaded$columns[[id]]
+      pending <- loaded$pending
+      if (!is.null(pending$periods)) values$periods <- pending$periods
+      if (!is.null(pending$tail_from)) values$tail_from <- pending$tail_from
+      if (length(pending$exclusions) > 0) values$excluded_ratios <- pending$exclusions
+      if (length(pending$entered) > 0) values$entered_factors <- pending$entered
+      if (length(pending$reasons) > 0) values$factor_reasons <- pending$reasons
+      saved <- loaded_origins()
+      if (!is.null(saved)) {
+        values$origin_labels <- saved$label
+        values$origin_premium <- saved$premium
+        values$origin_prior <- saved$prior
+        values$origin_method <- saved$method
       }
-      ex <- excluded()
-      if (identical(dim(ex), dim(reserving_link_ratios(tri)))) {
-        dimnames(ex) <- dimnames(reserving_link_ratios(tri))
-        labels <- rsv_exclusion_labels(ex)
-        if (length(labels) > 0) values$excluded_ratios <- labels
-      }
-      typed <- entered()
-      if (!all(is.na(typed$factors))) values$entered_factors <- typed$factors[!is.na(typed$factors)]
-      if (any(nzchar(typed$reasons))) values$factor_reasons <- typed$reasons[nzchar(typed$reasons)]
-      ov <- origin_values()
-      values$origin_labels <- rownames(tri)
-      values$origin_premium <- ov$premium
-      values$origin_prior <- 100 * ov$prior
-      values$origin_method <- ov$method
-      # this valuation, for the next one's roll-forward (once every origin has an ultimate), and
-      # the one it is compared with
-      v <- quiet(valuation())
-      if (!is.null(v)) values <- c(values, rsv_valuation_values(v, "valuation"))
-      before <- quiet(from_file())$valuation
-      if (!is.null(before)) values <- c(values, rsv_valuation_values(before, "previous", or_default(before$saved, "")))
-      write_settings_file(values, file, rsv_settings_tool, rsv_settings_version)
+      return(values)
     }
+    ex <- excluded()
+    if (identical(dim(ex), dim(reserving_link_ratios(tri)))) {
+      dimnames(ex) <- dimnames(reserving_link_ratios(tri))
+      labels <- rsv_exclusion_labels(ex)
+      if (length(labels) > 0) values$excluded_ratios <- labels
+    }
+    typed <- entered()
+    if (!all(is.na(typed$factors))) values$entered_factors <- typed$factors[!is.na(typed$factors)]
+    if (any(nzchar(typed$reasons))) values$factor_reasons <- typed$reasons[nzchar(typed$reasons)]
+    ov <- origin_values()
+    values$origin_labels <- rownames(tri)
+    values$origin_premium <- ov$premium
+    values$origin_prior <- 100 * ov$prior
+    values$origin_method <- ov$method
+    values
+  }
+
+  # this valuation, for the next one's roll-forward (once every origin has an ultimate), and
+  # the one it is compared with; without a triangle yet, those of the settings file loaded
+  valuation_values <- function() {
+    if (is.null(tryCatch(triangle(), error = function(e) NULL))) {
+      kept <- recorded()
+      return(c(if (length(kept)) rsv_valuation_values(kept[[1]], "valuation", or_default(kept[[1]]$saved, "")),
+               if (length(kept) > 1) rsv_valuation_values(kept[[2]], "previous", or_default(kept[[2]]$saved, ""))))
+    }
+    v <- quiet(valuation())
+    before <- quiet(from_file())$valuation
+    c(if (!is.null(v)) rsv_valuation_values(v, "valuation"),
+      if (!is.null(before)) rsv_valuation_values(before, "previous", or_default(before$saved, "")))
+  }
+
+  sign_off$setup(
+    rsv_settings_tool, rsv_settings_version, "reserving_settings.txt", settings_values, extra = valuation_values,
+    # (what this valuation is compared with is not part of it: loading a file sets it)
+    compared = function(values) values[!names(values) %in% c("roll_source", "roll_back")],
+    files = function() if (identical(input$data_source, "upload")) list(file1 = input$file1) else list()
   )
+  output$save_settings <- downloadHandler(filename = function() "reserving_settings.txt", content = function(file) sign_off$save(file))
 
   observeEvent(input$load_settings, {
     v <- load_settings_values(input$load_settings$datapath, rsv_settings_tool, rsv_settings_version, input$load_settings$name)
     if (is.null(v)) return()
+    sign_off$load(v)
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("reserving", reserving_tool_UI)
     usable <- function(id) setting_usable(v[[id]], rsv_settings_inputs[[id]], choices[[id]])
