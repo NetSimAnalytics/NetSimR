@@ -331,3 +331,66 @@ test_that("a column copied from a spreadsheet is pasted into the origins' premiu
   app_goto(app, "ultimates")
   expect_equal(premiums(), before)
 })
+
+test_that("last year's settings file is rolled forward onto this year's triangle", {
+  skip_if_no_app_browser()
+  data <- simulated_motor_claims
+  file <- function(d) {
+    path <- tempfile(fileext = ".csv")
+    utils::write.csv(d, path, row.names = FALSE)
+    path
+  }
+  this_year <- file(data)
+  last_year <- file(data[data$accident_year + data$development_year <= 2025, ])
+  on.exit(unlink(c(this_year, last_year)), add = TRUE)
+  upload_triangle <- function(app, path) {
+    app_goto(app, "data")
+    app_set(app, data_source = "upload")
+    app_upload(app, "file1", path)
+    app_wait_for_inputs(app, list(value_col = "paid", premium_col = "earned_premium"), "the file's columns")
+    app_set(app, cumulative = "incremental")
+  }
+
+  #last year: simple averages, and Bornhuetter-Ferguson for 2024
+  app <- start_netsimr_app("reserving", "reserving-roll-then")
+  on.exit(app$stop(), add = TRUE)
+  upload_triangle(app, last_year)
+  rsv_wait_for_text(app, "data_overview", "/2014 to 2024/")
+  app_set(app, average = "simple")
+  app_goto(app, "ultimates")
+  rsv_wait_for_text(app, "ultimate_table", "/2024/")
+  do.call(app_set, stats::setNames(list(app, "bf"), c("", rsv_origin_input(app, "method", "2024"))))
+  rsv_wait_for_text(app, "ultimate_stats", "/Mixed/")
+  app_goto(app, "data")
+  settings <- app_download(app, "save_settings")
+
+  premium <- unique(data[c("accident_year", "earned_premium")])$earned_premium
+  tri <- as_triangle(data, "accident_year", "development_year", "paid", cumulative = FALSE)
+  bf <- c(rep("chain ladder", 10), "bornhuetter-ferguson")
+  then <- reserving_valuation(reserving_cut_triangle(tri, 1), bf, premium[1:11], 0.7, average = "simple")
+
+  #this year starts from last year's choices, then takes volume-weighted averages
+  fresh <- start_netsimr_app("reserving", "reserving-roll-now")
+  on.exit(fresh$stop(), add = TRUE)
+  app_goto(fresh, "data")
+  app_upload(fresh, "load_settings", settings)
+  app_wait_for_inputs(fresh, list(data_source = "upload", average = "simple"), "last year's settings")
+  upload_triangle(fresh, this_year)
+  rsv_wait_for_text(fresh, "data_overview", "/2014 to 2025/")
+  app_goto(fresh, "roll")
+  app_wait_for_inputs(fresh, list(roll_source = "file"), "the settings file as the previous valuation")
+  same <- roll_forward(reserving_valuation(tri, c(bf, "chain ladder"), premium, 0.7, average = "simple"), then)
+  amount_in <- function(r, item) netsimr_amount(r$walk$ibnr[r$walk$item == item], scale = unlist(r$walk[-1]))
+  rsv_wait_for_text(fresh, "roll_stats", sprintf("/%s/", netsimr_amount(same$current$total[["ibnr"]])))
+  expect_identical(rsv_row(fresh, "roll_walk_table", "Changed factors and tail")[3], "0")
+  app_set(fresh, average = "volume")
+  changed <- roll_forward(reserving_valuation(tri, c(bf, "chain ladder"), premium, 0.7), then)
+  rsv_wait_for_text(fresh, "roll_stats", sprintf("/%s/", netsimr_amount(changed$current$total[["ibnr"]])))
+  for (item in c("Previous valuation", "Actual less expected development", "Factors updated with the new claims", "Changed factors and tail")) {
+    expect_identical(rsv_row(fresh, "roll_walk_table", item)[3], amount_in(changed, item))
+  }
+  expect_match(app_text(fresh, "#roll_previous"), "2014 to 2024, claims of", fixed = TRUE)
+  app_wait_for_chart(fresh, "roll_walk_plot")
+
+  expect_app_logs_clean(fresh)
+})

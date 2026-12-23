@@ -13,7 +13,7 @@
 # (inflation_adjusted_chain_ladder()), munich (munich_chain_ladder()), case_outstanding
 # (case_outstanding()), mack (mack_tests()), backtest (backtest_development()), boot (bootstrap_chain_ladder()) and tails (the
 # tail comparison), claims_development (claims_development()), and averages_ibnr (the chain
-# ladder's IBNR without the factors entered), NULL or an error when missing;
+# ladder's IBNR without the factors entered) and roll_forward (roll_forward()), NULL or an error when missing;
 # the report lists the parts that are errors, and why, in its section of what it leaves out.
 write_reserving_report <- function(file, r, generated = Sys.time()) {
   ok <- function(x) !is.null(x) && !inherits(x, "error")
@@ -129,6 +129,26 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
     netsimr_report_chart(function(dark) rsv_ultimate_chart(res$origin, res$latest, res$ibnr, method_ultimates, dark),
                          "Latest claims and IBNR of each origin, with the ultimate of each method", title = "Ultimates by origin")
   ))
+
+  # ---------- roll-forward ----------
+  roll <- if (ok(r$roll_forward)) {
+    rf <- r$roll_forward
+    origins <- rsv_roll_origin_cells(rf)
+    list(id = "roll-forward", title = "Roll-forward", content = tagList(
+      tags$p(class = "section-intro", paste0("From the previous valuation: ", rsv_valuation_label(rf$previous), ".")),
+      netsimr_report_table(rsv_roll_walk_cells(rf), title = "From the previous valuation to this one",
+                           note = paste(c("Claims and IBNR make the ultimate on every line, and the lines add up to this valuation.", rf$notes),
+                                        collapse = " ")),
+      netsimr_report_chart(function(dark) rsv_roll_walk_chart(rf, dark), "The IBNR from the previous valuation to this one, step by step",
+                           title = "IBNR walk"),
+      # (one table of every column would be wider than a printed page)
+      netsimr_report_table(origins[c("Origin", "Claims then", "Expected", "Actual", "Actual / expected", "z")],
+                           title = "Actual against expected development by origin"),
+      netsimr_report_table(origins[c("Origin", "Ultimate then", "Experience", "Factors updated", "Your changes", "Ultimate now", "Change")],
+                           title = "Change in the ultimates by origin",
+                           note = paste(setdiff(rsv_roll_origin_note(rf), rf$notes), collapse = " "))
+    ))
+  }
 
   # ---------- uncertainty ----------
   b <- cl$by_origin
@@ -293,7 +313,7 @@ write_reserving_report <- function(file, r, generated = Sys.time()) {
     `Reserve risk (Solvency II)` = r$sii, `Claims development` = r$claims_development
   ))
   netsimr_write_report(file, "Reserving Report", "NetReserve by NetSimR",
-                       list(key, settings, development, ultimates, uncertainty, ifrs, more, munich, omitted, guide),
+                       list(key, settings, development, ultimates, roll, uncertainty, ifrs, more, munich, omitted, guide),
                        accent = c(glow = "rgba(251, 146, 60, 0.35)", dark = "#431407", middle = "#7c2d12", bright = "#ea580c",
                                   eyebrow = "#fdba74"),
                        generated = generated)

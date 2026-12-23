@@ -181,7 +181,31 @@ The case outstanding method projects each origin from its case reserves alone: t
 case_outstanding(quarg_mack_paid, quarg_mack_incurred)$total
 ```
 
-## 7. References
+## 7. From one valuation to the next
+
+At the next valuation the first question is what changed. `reserving_valuation()` records a valuation: the ultimate selected for each origin, by its method, and the factors behind it. `roll_forward()` compares the next one with it. Here is the RAA triangle a year ago, valued with volume-weighted factors, and now, with those of the latest five calendar years:
+
+```{r roll forward}
+a_year_ago <- raa_triangle[1:9, 1:9]
+a_year_ago[row(a_year_ago) + col(a_year_ago) > 10] <- NA
+then <- reserving_valuation(a_year_ago)
+now <- reserving_valuation(raa_triangle, periods = 5)
+rolled <- roll_forward(now, then)
+rolled
+```
+
+The claims developed less than the previous valuation expected, which lowers the ultimates by more than the shortfall, as the chain ladder projects it forward. The next lines tell what the new diagonal does to the factors apart from the choice of five years, and the new origin has a line of its own. By origin, `z` is the difference from the expected development over Mack's standard error:
+
+```{r roll forward origins}
+shown <- rolled$by_origin[, c("origin", "expected", "actual", "z", "previous_ultimate", "ultimate")]
+shown[-c(1, 4)] <- round(shown[-c(1, 4)])
+shown$z <- round(shown$z, 1)
+shown
+```
+
+NetReserve does the same on its Roll-forward tab, from the settings file saved at the previous valuation.
+
+## 8. References
 
 Mack, T. (1993). Distribution-free calculation of the standard error of chain ladder reserve estimates. ASTIN Bulletin 23(2), 213-225.
 

@@ -54,7 +54,9 @@ netsimr_amount_digits <- function(scale) {
 netsimr_percent <- function(x, digits = 1) {
   out <- rep(netsimr_dash, length(x))
   ok <- is.finite(x)
-  out[ok] <- paste0(formatC(100 * x[ok], format = "f", digits = digits), "%")
+  # (a small fall that rounds to zero has no minus)
+  out[ok] <- sub("^-(0[.]?0*)$", "\\1", formatC(100 * x[ok], format = "f", digits = digits))
+  out[ok] <- paste0(out[ok], "%")
   out
 }
 

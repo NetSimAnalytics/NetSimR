@@ -218,7 +218,7 @@ reserving_tool_UI <- function(request) {
           downloadButton("save_settings", "Save settings", class = "btn-outline-rsv"),
           fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
           netsimr_help("The file keeps the data options, the development factors, the link ratios left out, the factors you",
-                   "entered with their reasons, each origin's premium, loss ratio and method, and the bootstrap settings. An uploaded data file is not kept:",
+                   "entered with their reasons, each origin's premium, loss ratio and method, and the bootstrap settings, and this valuation's claims to date, factors and ultimates, for the next one's roll-forward. An uploaded data file is not kept:",
                    "upload it again, and its columns are chosen as they were.")
         )),
         uiOutput("data_overview"),
@@ -352,6 +352,54 @@ reserving_tool_UI <- function(request) {
           id = "ultimate_tabs",
           bslib::nav_panel("Ultimates", netsimr_plot_output("ultimate_plot")),
           bslib::nav_panel("Loss ratios", netsimr_plot_output("loss_ratio_plot"))
+        )
+      )
+    ),
+
+    # --------------------------------------------------------- Roll-forward
+    bslib::nav_panel(
+      title = "Roll-forward",
+      value = "roll",
+      icon = icon("forward-step"),
+
+      netsimr_page_intro("Roll-forward", "What changed since the previous valuation: the claims, the factors and your choices."),
+
+      netsimr_layout(
+        netsimr_settings_card(
+          "clock-rotate-left", "Previous valuation", "What this valuation is compared with.",
+          div(class = "pill-radio",
+              netsimr_hidden_label(radioButtons("roll_source", "Previous valuation", c("Rebuilt" = "rebuilt", "A settings file" = "file"),
+                                            "rebuilt", inline = TRUE))),
+          conditionalPanel(
+            condition = "input.roll_source == 'rebuilt'",
+            numericInput("roll_back", "Development periods to go back", value = 1, min = 1, step = 1)
+          ),
+          conditionalPanel(
+            condition = "input.roll_source == 'file'",
+            fileInput("roll_file", "Settings file of the previous valuation", accept = ".txt", placeholder = "No file selected"),
+            netsimr_help("The file that Save settings on the Data tab gave you then. Loading it here compares with its estimates and",
+                     "changes nothing else. To start from its choices too, load it on the Data tab, then upload the new triangle.")
+          ),
+          uiOutput("roll_previous"),
+          netsimr_help("When this valuation is done, save the settings: the file is the previous valuation of the next one.")
+        ),
+        uiOutput("roll_stats"),
+        bslib::card(
+          netsimr_card_header("stairs", "From the previous valuation to this one", "The claims, the IBNR and the ultimate, step by step."),
+          bslib::card_body(uiOutput("roll_walk_table"))
+        ),
+        netsimr_result_tabs(
+          id = "roll_tabs",
+          bslib::nav_panel("IBNR walk", netsimr_plot_output("roll_walk_plot")),
+          bslib::nav_panel("Actual vs expected", netsimr_plot_output("roll_development_plot")),
+          bslib::nav_panel("Ultimates", netsimr_plot_output("roll_ultimate_plot"))
+        ),
+        bslib::card(
+          netsimr_card_header("table-cells", "By origin", "Each origin's expected and actual development, and what moved its ultimate."),
+          bslib::card_body(
+            uiOutput("roll_origin_table"),
+            div(class = "rsv-downloads", downloadButton("download_roll", "Roll-forward (CSV)", class = "btn-outline-rsv"))
+          )
         )
       )
     ),
