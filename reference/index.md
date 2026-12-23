@@ -40,7 +40,8 @@ portfolios of lines joined by a copula.
 Chain ladder with Mack’s standard errors and tests, back-tests of the
 factor choices, methods with premiums, the bootstrap, the one-year view,
 the Munich chain ladder, case outstanding development, Berquist-Sherman
-adjustments, Clark’s growth curves, inflation and actual vs expected.
+adjustments, Clark’s growth curves, inflation, actual vs expected and
+the roll-forward from the previous valuation.
 
 - [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
   : Chain ladder reserves with Mack's standard errors
@@ -57,6 +58,12 @@ adjustments, Clark’s growth curves, inflation and actual vs expected.
   : Munich chain ladder of paid and incurred claims
 - [`actual_vs_expected()`](https://netsimr.netsimanalytics.com/reference/actual_vs_expected.md)
   : Actual against expected development
+- [`reserving_valuation()`](https://netsimr.netsimanalytics.com/reference/reserving_valuation.md)
+  [`print(`*`<netsimr_valuation>`*`)`](https://netsimr.netsimanalytics.com/reference/reserving_valuation.md)
+  : A reserving valuation
+- [`roll_forward()`](https://netsimr.netsimanalytics.com/reference/roll_forward.md)
+  [`print(`*`<netsimr_roll_forward>`*`)`](https://netsimr.netsimanalytics.com/reference/roll_forward.md)
+  : Roll a reserving valuation forward
 - [`clark_growth()`](https://netsimr.netsimanalytics.com/reference/clark_growth.md)
   : Clark's growth curve reserves
 - [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md)

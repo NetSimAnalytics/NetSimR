@@ -466,7 +466,73 @@ case_outstanding(quarg_mack_paid, quarg_mack_incurred)$total
     ##            ibnr          unpaid 
     ##        4790.225        8959.225
 
-## 7. References
+## 7. From one valuation to the next
+
+At the next valuation the first question is what changed.
+[`reserving_valuation()`](https://netsimr.netsimanalytics.com/reference/reserving_valuation.md)
+records a valuation: the ultimate selected for each origin, by its
+method, and the factors behind it.
+[`roll_forward()`](https://netsimr.netsimanalytics.com/reference/roll_forward.md)
+compares the next one with it. Here is the RAA triangle a year ago,
+valued with volume-weighted factors, and now, with those of the latest
+five calendar years:
+
+``` r
+
+a_year_ago <- raa_triangle[1:9, 1:9]
+a_year_ago[row(a_year_ago) + col(a_year_ago) > 10] <- NA
+then <- reserving_valuation(a_year_ago)
+now <- reserving_valuation(raa_triangle, periods = 5)
+rolled <- roll_forward(now, then)
+rolled
+```
+
+    ## Roll-forward from the previous valuation
+    ## 
+    ##                                       Claims    IBNR Ultimate
+    ##  Previous valuation                  143,693  66,211  209,904
+    ##  Expected development                 22,360 -22,360        0
+    ##  Actual less expected development     -7,129  -8,445  -15,574
+    ##  Factors updated with the new claims       0     390      390
+    ##  Changed factors and tail                  0     571      571
+    ##  Changed premiums and loss ratios          0       0        0
+    ##  Changed methods                           0       0        0
+    ##  New origins                           2,063  25,425   27,488
+    ##  This valuation                      160,987  61,792  222,779
+    ## 
+    ## Actual to expected development: 68.1%, -0.62 standard errors from the expected
+
+The claims developed less than the previous valuation expected, which
+lowers the ultimates by more than the shortfall, as the chain ladder
+projects it forward. The next lines tell what the new diagonal does to
+the factors apart from the choice of five years, and the new origin has
+a line of its own. By origin, `z` is the difference from the expected
+development over Mack’s standard error:
+
+``` r
+
+shown <- rolled$by_origin[, c("origin", "expected", "actual", "z", "previous_ultimate", "ultimate")]
+shown[-c(1, 4)] <- round(shown[-c(1, 4)])
+shown$z <- round(shown$z, 1)
+shown
+```
+
+    ##    origin expected actual    z previous_ultimate ultimate
+    ## 1    1981        0    172   NA             18662    18834
+    ## 2    1982       47    535  4.1             16216    16858
+    ## 3    1983      868    603 -1.5             23800    24083
+    ## 4    1984     1147    984 -0.1             28346    28703
+    ## 5    1985     3958    225 -3.7             32508    28927
+    ## 6    1986     2111   2917  0.8             18845    19501
+    ## 7    1987     3203   1368 -0.6             20613    17803
+    ## 8    1988     4092   6165  0.7             20788    23604
+    ## 9    1989     6935   2262 -0.4             30126    16978
+    ## 10   1990       NA     NA   NA                NA    27488
+
+NetReserve does the same on its Roll-forward tab, from the settings file
+saved at the previous valuation.
+
+## 8. References
 
 Mack, T. (1993). Distribution-free calculation of the standard error of
 chain ladder reserve estimates. ASTIN Bulletin 23(2), 213-225.
