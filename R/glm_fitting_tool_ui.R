@@ -103,7 +103,9 @@ GLMFittingToolUI <- function(request) {
               tags$li(div(div(class = "sim-step-title", "Validate"),
                           div(class = "sim-step-text", "Hold out rows for testing: deviance, Gini, lift and double lift charts."))),
               tags$li(div(div(class = "sim-step-title", "Check and export"),
-                          div(class = "sim-step-text", "Actual against predicted, the rate table, and scores for a new file.")))
+                          div(class = "sim-step-text", "Actual against predicted, the rate table, and scores for a new file."))),
+              tags$li(div(div(class = "sim-step-title", "Weigh the impact"),
+                          div(class = "sim-step-text", "Who gets what change of premium in force, with caps and floors.")))
             )
           )
         )
@@ -407,6 +409,71 @@ GLMFittingToolUI <- function(request) {
         bslib::card(
           netsimr_card_header("chart-column", "Chart", "The relativity of each value of the rating factor."),
           bslib::card_body(netsimr_plot_output("rate_plot", height = 420))
+        )
+      )
+    ),
+
+    # ---------------------------------------------------------- Rate impact
+    bslib::nav_panel(
+      title = "Rate impact",
+      value = "impact",
+      icon = icon("scale-balanced"),
+
+      netsimr_page_intro("Rate impact",
+                     "Who gets what change: the premiums the in-force policies pay now, against those proposed."),
+
+      netsimr_layout(
+        netsimr_settings_card(
+          "sliders", "Settings", "The policies, the new premiums and their limits.",
+          div(class = "sim-section-label", "In-force policies"),
+          fileInput("impact_file", "File of policies", accept = netsimr_data_accept, placeholder = "No file selected"),
+          netsimr_private_note(),
+          actionButton("impact_example", "Use the example policies", icon = icon("wand-magic-sparkles"), class = "btn-outline-glm"),
+          uiOutput("impact_note"),
+          selectInput("impact_current", "Current premium", choices = NULL),
+          tags$hr(class = "sim-divider"),
+          div(class = "sim-section-label", "Proposed premium"),
+          div(class = "pill-radio",
+              radioButtons("impact_source", NULL, c("The fitted model" = "model", "A column of the file" = "file"), "model", inline = TRUE)),
+          conditionalPanel(
+            condition = "input.impact_source == 'model'",
+            selectInput("impact_exposure", "Multiply the predictions by", choices = c("None")),
+            netsimr_help("Only for a model whose predictions are per unit of exposure: one with the exposure as its weights, not as its offset.")
+          ),
+          conditionalPanel(
+            condition = "input.impact_source == 'file'",
+            selectInput("impact_proposed", "Column", choices = NULL)
+          ),
+          div(class = "sim-section-label", "Level"),
+          div(class = "pill-radio",
+              radioButtons("impact_basis", NULL, c("Set the overall change" = "overall", "Take them as they are" = "asis"), "overall", inline = TRUE)),
+          conditionalPanel(
+            condition = "input.impact_basis == 'overall'",
+            numericInput("impact_overall", "Change of the total premium, %", value = 0, step = 1)
+          ),
+          conditionalPanel(
+            condition = "input.impact_basis == 'asis' && input.impact_source == 'model'",
+            numericInput("impact_loss_ratio", "Target loss ratio, %", value = 65, min = 1, step = 1),
+            netsimr_help("The premium is the predicted claims cost over the target loss ratio.")
+          ),
+          tags$hr(class = "sim-divider"),
+          div(class = "sim-section-label", "Limits"),
+          numericInput("impact_cap", "Largest increase, %", value = NA, min = 0, step = 5),
+          numericInput("impact_floor", "Largest decrease, %", value = NA, min = 0, max = 100, step = 5),
+          bslib::input_switch("impact_rebalance", "The other policies make up for the limits", value = FALSE),
+          netsimr_help("Leave a limit empty for none. With the switch on, the total premium stays as it is without the limits."),
+          tags$hr(class = "sim-divider"),
+          div(class = "sim-section-label", "Results"),
+          selectInput("impact_segment", "Show the changes by", choices = NULL),
+          numericInput("impact_threshold", "Count the changes over, %", value = 10, min = 0, step = 5),
+          uiOutput("impact_downloads")
+        ),
+        uiOutput("impact_stats"),
+        netsimr_result_tabs(
+          id = "impact_tabs",
+          bslib::nav_panel("Distribution", netsimr_plot_output("impact_plot", height = 440), uiOutput("impact_plot_note")),
+          bslib::nav_panel("By segment", netsimr_plot_output("impact_segment_plot", height = 400), uiOutput("impact_segment_table")),
+          bslib::nav_panel("Largest changes", uiOutput("impact_largest"))
         )
       )
     ),

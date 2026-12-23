@@ -153,6 +153,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   guide <- list(id = "how-to-read", title = "How to read this report", content = div(class = "callout", tags$ul(
     tags$li("The deviance per row measures how far the predictions are from the actual values: on rows held out it shows how the model does on data it has not seen."),
     tags$li("The Gini coefficient measures how well the predictions rank the rows, from 0 (no better than chance) up."),
+    if (!is.null(r$impact)) tags$li("The rate impact compares each policy's premium now with the one proposed: the changes, and the premium at stake, not whether customers stay."),
     if (ok(r$rates)) tags$li(switch(
       if (identical(r$rates$link, "logit")) "logit" else if (identical(r$rates$relativity, "relativity")) "log" else "other",
       log = "The rate table gives every prediction as a base rate times a relativity for each rating factor, so a rating engine can price with it.",
@@ -162,7 +163,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   )))
 
   netsimr_write_report(file, "GLM Report", "NetGLM by NetSimR",
-                       list(key, settings, coefficient_section, rates_section, validation, guide),
+                       list(key, settings, coefficient_section, rates_section, validation, glm_impact_section(r$impact), guide),
                        accent = c(glow = "rgba(45, 212, 191, 0.30)", dark = "#042f2e", middle = "#115e59", bright = "#0d9488",
                                   eyebrow = "#99f6e4"),
                        generated = generated, sign_off = sign_off)

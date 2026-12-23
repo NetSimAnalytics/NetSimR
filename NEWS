@@ -1,5 +1,12 @@
 Changes in Version 0.4.1
 
+  o New function rate_impact(): the premium each policy pays now against the
+    one proposed (a dislocation analysis). It gives the change of each policy
+    and of the total premium, how the changes are spread and who gets what
+    change by segment, with a cap and a floor on the changes that the other
+    policies can make up for. NetGLM does the same on its new Rate impact
+    tab, for the fitted model or for a column of the in-force file, with the
+    comparison of every policy as a download and a section in the report.
   o The six tools have a sign-off: who prepared and who reviewed the work, its
     status (draft, reviewed or approved) and comments, kept in the settings
     file and shown in the report. A work marked as reviewed or approved keeps
