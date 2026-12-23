@@ -50,6 +50,7 @@ NetSimR is a free, open-source R package of actuarial methods for non-life insur
 - **Tests**: thousands of automated checks, set to run on Windows, macOS and Linux when the code changes. CRAN also checks each release.
 - **Results**: compared with other R packages and with published tables, in the [validation article](https://netsimr.netsimanalytics.com/articles/validation.html).
 - **Open code**: every line and its history are on [GitHub](https://github.com/NetSimAnalytics/NetSimR), to read, scan or build internally.
+- **Use of AI**: the tools use no AI service and send nothing to one. Since September 2026, much of the code and its documentation has been written with the help of an AI assistant (Claude, by Anthropic), as the public commit history shows. The author decides what is released, and the tests above cover that code like any other.
 - **Support**: the free package comes without a warranty or a service agreement. A company can stay on the version it has approved, and keep its own copy.
 - **Who maintains it**: Yiannis Parizas, [NetSim Analytics](https://netsimanalytics.com/), Cyprus.
 - **Reporting a security problem**: [hello@netsimanalytics.com](mailto:hello@netsimanalytics.com).
