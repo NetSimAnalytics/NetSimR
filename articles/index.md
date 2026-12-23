@@ -79,6 +79,13 @@
   The six Shiny tools of NetSimR run on the package’s example data, from
   pricing to reserves, with the report each one writes.
 
+- [IT and security fact
+  sheet](https://netsimr.netsimanalytics.com/articles/it-security.md):
+
+  For the IT, security and legal teams of insurers: what NetSimR
+  installs, where data goes, what connects to the network, how it is
+  tested and what its GPL-3 licence means for a company.
+
 ### Custom tools
 
 - [Custom tools for insurers and

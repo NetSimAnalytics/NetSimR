@@ -179,11 +179,16 @@ exact about.
   values was opened and fitted in NetDisFit on this website, while the
   browser logged every request it made to the network. The file’s name
   and its values were in none of them.
-- **In R, the same holds.** Installed from CRAN, the tools run in R on
-  your own computer, need no internet connection and make no request to
-  any other server, and count nothing. The GLM tool’s database source
-  connects only to the database you name. If your company’s rules
-  exclude any web tool, this is the way to use them.
+
+If your IT, security or legal team has to approve the tools, send them
+the [fact
+sheet](https://netsimr.netsimanalytics.com/articles/it-security.md):
+what is installed, what connects to the network, and what the licence
+means for a company. - **In R, the same holds.** Installed from CRAN,
+the tools run in R on your own computer, need no internet connection and
+make no request to any other server, and count nothing. The GLM tool’s
+database source connects only to the database you name. If your
+company’s rules exclude any web tool, this is the way to use them.
 
 The package’s code, and the workflow that builds this website from it,
 are public on [GitHub](https://github.com/NetSimAnalytics/NetSimR).
