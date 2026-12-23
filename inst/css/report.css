@@ -250,6 +250,8 @@ h3 {
   overflow-x: auto;
 }
 
+.kpi-grid + .chart-card,
+.table-card + .chart-card,
 .table-card + .table-card,
 .two-col + .table-card,
 .table-card + .two-col,

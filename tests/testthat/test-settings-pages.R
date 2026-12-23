@@ -15,11 +15,11 @@ page_input_kinds <- function(page) {
       a <- x$attribs
       id <- a$id
       if (identical(x$name, "div") && has_class(a, "shiny-input-radiogroup")) add(id, "radio")
-      if (identical(x$name, "select")) add(id, c("select", "column"))
+      if (identical(x$name, "select")) add(id, c("select", "column", "inforce"))
       if (identical(x$name, "input")) {
         type <- if (is.null(a$type)) "text" else a$type
         if (type == "checkbox") add(id, c("switch", "checkbox"))
-        if (type == "number" || has_class(a, "sim-amount-input")) add(id, "numeric")
+        if (type == "number" || has_class(a, "sim-amount-input")) add(id, c("numeric", "optional"))
         if (has_class(a, "js-range-slider")) add(id, "slider")
         if (type == "text" && !has_class(a, "sim-amount-input") && !has_class(a, "js-range-slider")) add(id, "text")
       }

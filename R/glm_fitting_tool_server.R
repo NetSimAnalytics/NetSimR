@@ -25,6 +25,7 @@ GLMFittingToolServer <- function(input, output, session) {
   tool <- c(tool, glm_server_downloads(input, output, session, tool))
   tool <- c(tool, glm_server_charts(input, output, session, tool))
   tool <- c(tool, glm_server_validation(input, output, session, tool))
+  tool <- c(tool, glm_server_impact(input, output, session, tool))
   tool <- c(tool, glm_server_rates(input, output, session, tool))
   tool <- c(tool, glm_server_selection(input, output, session, tool))
   tool <- c(tool, glm_server_settings(input, output, session, tool))
@@ -1153,12 +1154,7 @@ glm_server_rates <- function(input, output, session, tool) {
     }
     if (is.null(model)) return(fail("fit a model on the Model tab first."))
     result <- tryCatch({
-      dec <- or_default(input$csv_dec, ".")
-      df <- netsimr_read_data(file$datapath, header = !isFALSE(input$csv_header), sep = or_default(input$csv_sep, ","),
-                          quote = or_default(input$csv_quote, "\""), dec = dec)
-      df <- netsimr_convert_number_columns(df, dec)
-      if (nrow(df) == 0) stop("it has no rows")
-      glm_score(model, df, response = fit_result()$spec$response)
+      glm_score(model, glm_read_policies(file$datapath, input), response = fit_result()$spec$response)
     }, error = function(e) e)
     if (inherits(result, "error")) return(fail(conditionMessage(result)))
     result$name <- file$name
@@ -1208,12 +1204,20 @@ glm_server_rates <- function(input, output, session, tool) {
         rates = tryCatch(rate_table(), error = function(e) e), training = training, test = test, lift = lift,
         lorenz = glm_gini_curve(v$actual[rows], v$predicted[rows], v$exposure[rows], v$weight[rows]),
         used = if (any(v$test)) "test rows" else "training rows", y_title = validation_y_title(v),
-        bar_name = validation_bar_name(v), words = validation_words(v), response = result$spec$response
+        bar_name = validation_bar_name(v), words = validation_words(v), response = result$spec$response,
+        impact = tool$impact_for_report()
       ), sign_off = {
-        # the settings the model was fitted with, and those of the tables and charts as they are now
+        # the settings the model was fitted with, and those of the tables and charts, and the
+        # in-force policies, as they are now
         with <- result$made_with
-        shown <- intersect(names(with$settings), glm_settings_shown_ids)
-        with$settings[shown] <- tool$sign_off$now()$settings[shown]
+        now <- tool$sign_off$now()
+        with$settings <- with$settings[!names(with$settings) %in% glm_settings_shown_ids]
+        with$settings <- c(with$settings, now$settings[names(now$settings) %in% glm_settings_shown_ids])
+        for (part in c("files", "fingerprints")) {
+          fitted <- with$data[[part]]
+          with$data[[part]] <- c(fitted[names(fitted) != "inforce"], now$data[[part]][names(now$data[[part]]) == "inforce"])
+        }
+        with$data$waiting <- c(setdiff(with$data$waiting, "inforce"), intersect(now$data$waiting, "inforce"))
         tool$sign_off$report(with)
       })
     }
@@ -1359,6 +1363,7 @@ glm_server_settings <- function(input, output, session, tool) {
   spec_value <- tool$spec_value
   spec_inputs <- tool$spec_inputs
   sign_off <- tool$sign_off
+  inforce <- tool$inforce
 
   # the import options and model choices, never the password or files (nor the database connection
   # details, which a report never has). A choice the tool set that the browser has not reported
@@ -1368,17 +1373,30 @@ glm_server_settings <- function(input, output, session, tool) {
     values <- stats::setNames(lapply(ids, function(id) if (id %in% spec_inputs) spec_value(id) else input[[id]]), ids)
     values$glm_distribution <- or_default(chosen_family(), values$glm_distribution)
     values$link_function <- or_default(chosen_link(), values$link_function)
+    # the columns of the in-force policies, those of a settings file while the policies are to come
+    values[glm_impact_columns] <- lapply(glm_impact_columns, function(id) {
+      name <- tool$impact_column(id)
+      if (nzchar(name)) name
+    })
     Filter(Negate(is.null), values)
   }
   sign_off$setup(
     glm_settings_tool, glm_settings_version, "glm_fitting_tool_settings.txt", settings_values,
+    # (the rate impact's choices are of no work before there are policies to compare)
+    compared = function(settings) if (is.null(inforce())) settings[!startsWith(names(settings), "impact_")] else settings,
     # the data imported, whose columns the choices wait for; a query's or the example's rows have a
     # fingerprint of their values
     files = function() {
       import <- imported()
-      list(import = if (!is.null(import)) {
+      policies <- inforce()
+      files <- list(import = if (!is.null(import)) {
         list(name = import$source, fingerprint = or_default(import$fingerprint, digest::digest(import$data, algo = "sha256")))
       })
+      # the in-force policies, when there are any or the work signed off had them
+      if (!is.null(policies) || "inforce" %in% names(sign_off$signed()$data)) {
+        files <- c(files, list(inforce = if (!is.null(policies)) policies[c("name", "fingerprint")]))
+      }
+      files
     }
   )
 
@@ -1490,6 +1508,8 @@ glm_server_settings <- function(input, output, session, tool) {
           hold_spec_input(id, value)
           updateNumericInput(session, id, value = value)
         },
+        optional = updateNumericInput(session, id, value = if (is.na(value)) NA else value),
+        inforce = NULL,
         select = updateSelectInput(session, id, selected = value),
         column = if (!is.null(columns) && value %in% c("None", columns)) {
           hold_spec_input(id, value)
@@ -1500,6 +1520,8 @@ glm_server_settings <- function(input, output, session, tool) {
       )
     }
     pending_columns(pending)
+    of_policies <- intersect(names(values), glm_impact_columns)
+    if (length(of_policies)) tool$impact_choose(values[of_policies])
     list(link_note = link_note, pending = length(pending))
   }
 
@@ -1518,7 +1540,7 @@ glm_server_settings <- function(input, output, session, tool) {
 
   # the tiles and the formula helpers are hidden while empty, and shiny does not render
   # hidden outputs, so they must render even when hidden or they would never appear
-  for (id in c("data_overview", "model_stats", "formula_columns", "formula_lhs", "validation_stats", "rate_stats")) {
+  for (id in c("data_overview", "model_stats", "formula_columns", "formula_lhs", "validation_stats", "rate_stats", "impact_stats", "impact_downloads")) {
     outputOptions(output, id, suspendWhenHidden = FALSE)
   }
 

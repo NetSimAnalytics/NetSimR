@@ -31,20 +31,26 @@ run_shiny_glm_fitting_tool <- function(){
 
 # Inputs of the GLM fitting tool that its settings file keeps, with how each is
 # restored. Passwords and uploaded files are never kept; "column" inputs refer
-# to columns of the data and are applied once data with that column is imported.
+# to columns of the data and are applied once data with that column is imported, "inforce"
+# inputs to columns of the in-force policies of the Rate impact tab, and an "optional" number
+# may be empty.
 glm_settings_inputs <- data.frame(
   id = c("data_source", "csv_header", "csv_sep", "csv_dec", "csv_quote",
          "db_type", "db_host", "db_name", "db_port", "windows_auth", "db_user", "sql_query",
          "glm_distribution", "link_function", "offset_log", "formula", "number_of_bands_input", "band_method",
          "response_variable", "offset", "weights", "visualize_variable",
          "holdout_share", "holdout_seed", "select_criterion", "tweedie_power",
-         "rate_values", "validation_rows", "validation_bands"),
+         "rate_values", "validation_rows", "validation_bands",
+         "impact_source", "impact_basis", "impact_overall", "impact_loss_ratio", "impact_cap", "impact_floor",
+         "impact_rebalance", "impact_threshold", "impact_current", "impact_proposed", "impact_exposure", "impact_segment"),
   kind = c("radio", "switch", "radio", "radio", "radio",
            "select", "text", "text", "text", "switch", "text", "textarea",
            "select", "select", "switch", "textarea", "slider", "radio",
            "column", "column", "column", "column",
            "radio", "numeric", "radio", "numeric",
-           "numeric", "radio", "select"),
+           "numeric", "radio", "select",
+           "radio", "radio", "numeric", "numeric", "optional", "optional",
+           "switch", "numeric", "inforce", "inforce", "inforce", "inforce"),
   stringsAsFactors = FALSE
 )
 
@@ -56,7 +62,10 @@ glm_settings_connection_ids <- c("db_host", "db_port", "db_name", "db_user", "sq
 
 # Inputs of the tables and charts of a fitted model, which can change after its fit.
 glm_settings_shown_ids <- c("number_of_bands_input", "band_method", "visualize_variable", "select_criterion", "rate_values",
-                            "validation_rows", "validation_bands")
+                            "validation_rows", "validation_bands",
+                            "impact_source", "impact_basis", "impact_overall", "impact_loss_ratio", "impact_cap", "impact_floor",
+                            "impact_rebalance", "impact_threshold", "impact_current", "impact_proposed", "impact_exposure",
+                            "impact_segment")
 
 # The tool and version written in the settings file (see write_settings_file()).
 glm_settings_tool <- "GLM fitting tool"
@@ -75,7 +84,9 @@ glm_settings_choices <- list(
   holdout_share = c("0", "0.1", "0.2", "0.3"),
   select_criterion = c("AIC", "BIC", "lasso", "elastic", "ridge"),
   validation_rows = c("test", "training", "all"),
-  validation_bands = c("5", "10", "20")
+  validation_bands = c("5", "10", "20"),
+  impact_source = c("model", "file"),
+  impact_basis = c("overall", "asis")
 )
 
 # The usable values of a settings file (the values of read_settings_file()): a named
@@ -87,12 +98,13 @@ glm_settings_values <- function(inputs) {
   values <- list()
   for (id in intersect(names(inputs), names(kinds))) {
     value <- inputs[[id]]
-    if (!is.atomic(value) || length(value) != 1 || is.na(value)) next
+    if (!is.atomic(value) || length(value) != 1 || (is.na(value) && kinds[[id]] != "optional")) next
     ok <- switch(
       kinds[[id]],
       switch = is.logical(value),
       slider = is.numeric(value) && is.finite(value),
       numeric = is.numeric(value) && is.finite(value),
+      optional = is.na(value) || (is.numeric(value) && is.finite(value)),
       is.character(value)
     )
     if (!ok) next
@@ -104,6 +116,16 @@ glm_settings_values <- function(inputs) {
     values[[id]] <- value
   }
   if (length(values) == 0) NULL else values
+}
+
+# A file of policies to score or compare, read with the Data tab's file options.
+glm_read_policies <- function(path, input) {
+  dec <- or_default(input$csv_dec, ".")
+  df <- netsimr_read_data(path, header = !isFALSE(input$csv_header), sep = or_default(input$csv_sep, ","),
+                          quote = or_default(input$csv_quote, "\""), dec = dec)
+  df <- netsimr_convert_number_columns(df, dec)
+  if (nrow(df) == 0) stop("it has no rows")
+  df
 }
 
 # The range of the number-of-bands slider of the actual vs predicted chart.

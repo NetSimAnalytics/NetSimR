@@ -142,11 +142,12 @@ reference:
   - technical_premium
   - credibility_weight
 - title: Pricing models and rate reviews
-  desc: A Tweedie family for generalised linear models of the loss cost, on-level premiums, the indicated rate change and Buhlmann-Straub credibility.
+  desc: A Tweedie family for generalised linear models of the loss cost, on-level premiums, the indicated rate change, its impact on each policy and Buhlmann-Straub credibility.
   contents:
   - tweedie_family
   - on_level_premium
   - indicated_rate_change
+  - rate_impact
   - buhlmann_straub
 - title: Capped means
   contents:

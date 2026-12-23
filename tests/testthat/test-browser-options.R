@@ -36,7 +36,7 @@ test_that("in a web browser the simulator runs without workers, even when a sett
 test_that("every data upload says where its file is read, and claims no more than is true", {
   skip_if_not_installed("htmltools")
   page_text <- function(ui) as.character(htmltools::renderTags(ui(NULL))$html)
-  uploads <- list(list(distribution_fitting_tool_UI, 1), list(GLMFittingToolUI, 2), list(reserving_tool_UI, 1),
+  uploads <- list(list(distribution_fitting_tool_UI, 1), list(GLMFittingToolUI, 3), list(reserving_tool_UI, 1),
                   list(reinsurance_pricing_tool_UI, 2), list(portfolio_tool_UI, 1))
   notes <- function(ui) lengths(regmatches(page_text(ui), gregexpr("netsimr-private", page_text(ui), fixed = TRUE)))
   for (u in uploads) expect_identical(notes(u[[1]]), as.integer(u[[2]]))
