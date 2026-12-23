@@ -361,6 +361,42 @@ h3 {
   margin-top: 16px;
 }
 
+/* ---------- Sign-off and settings file ---------- */
+.fingerprint {
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.callout.sign-changed {
+  background: var(--r-amber-soft);
+  border-color: var(--r-amber-border);
+  border-left-color: var(--r-amber);
+  margin-bottom: 14px;
+}
+
+.sign-comments { margin-top: 12px; }
+
+.sign-comments p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.settings-link { color: var(--r-blue); font-weight: 600; }
+
+.settings-text {
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 0;
+  max-height: 420px;
+  overflow: auto;
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .report-footer {
   color: var(--r-muted);
   font-size: 0.85rem;
@@ -407,7 +443,8 @@ h3 {
 }
 
 @media print {
-  .report-nav { display: none; }
+  .report-nav, .settings-link { display: none; }
+  .settings-text { max-height: none; font-size: 7pt; }
   .report-layout { display: block; padding: 0; }
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
@@ -1526,6 +1563,12 @@ body {
         <li>
           <a href="#how-to-read">How to read this report</a>
         </li>
+        <li>
+          <a href="#sign-off">Sign-off</a>
+        </li>
+        <li>
+          <a href="#settings-file">Settings file</a>
+        </li>
       </ul>
     </nav>
     <main>
@@ -1548,7 +1591,7 @@ body {
           </div>
         </div>
         <h1>Distribution Fitting Report</h1>
-        <p class="report-date">Generated 23 December 2026, 21:18</p>
+        <p class="report-date">Generated 23 December 2026, 22:36</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1856,10 +1899,58 @@ body {
           </ul>
         </div>
       </section>
+      <section id="sign-off">
+        <h2>Sign-off</h2>
+        <div class="settings-grid">
+          <div class="setting-card">
+            <div class="setting-title">Sign-off</div>
+            <dl>
+              <dt>Status</dt>
+              <dd>Draft</dd>
+              <dt>Prepared by</dt>
+              <dd>Not given</dd>
+              <dt>Reviewed by</dt>
+              <dd>Not given</dd>
+            </dl>
+          </div>
+          <div class="setting-card">
+            <div class="setting-title">Fingerprints</div>
+            <dl>
+              <dt>Data file</dt>
+              <dd>None uploaded</dd>
+              <dt>Settings</dt>
+              <dd>
+                <code class="fingerprint">7d9d6d8b0ef2a46393a8bb6e2e0868c0d8e54c8ecfa6d988281d011b47cb2042</code>
+              </dd>
+            </dl>
+          </div>
+        </div>
+        <p class="table-note">The names are as typed in the tool, which does not check who signs. A fingerprint (SHA-256) changes when anything in the file, or in the settings, does: reports with the same fingerprints were made from the same data and settings.</p>
+      </section>
+      <section id="settings-file">
+        <h2>Settings file</h2>
+        <p class="section-intro">The settings this report was made with. Loaded in the tool they give this work again.</p>
+        <p>
+          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Distribution%20fitting%20tool%0ASettingsVersion%3A%201%0Adata_source%3A%20%22example%22%0Aexample%3A%20%22liability%22%0Adata_includes_header%3A%20TRUE%0Asep%3A%20%22%2C%22%0Adec%3A%20%22.%22%0Aquote%3A%20%22%5C%22%22%0Aseverity_var%3A%20%22amount%22%0Asev_limit_source%3A%20%22column%22%0Asev_limit_col%3A%20%22policy_limit%22%0Asev_fit_log_scale%3A%20TRUE%0Aseverity_hist_bins%3A%2020" download="distribution_fitting_settings.txt">Save as distribution_fitting_settings.txt</a>
+        </p>
+        <pre class="settings-text">NetSimRSettings: Distribution fitting tool
+SettingsVersion: 1
+data_source: "example"
+example: "liability"
+data_includes_header: TRUE
+sep: ","
+dec: "."
+quote: "\""
+severity_var: "amount"
+sev_limit_source: "column"
+sev_limit_col: "policy_limit"
+sev_fit_log_scale: TRUE
+severity_hist_bins: 20</pre>
+      </section>
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 23 December 2026, 21:18
+         · 23 December 2026, 22:36
       </footer>
     </main>
   </div>

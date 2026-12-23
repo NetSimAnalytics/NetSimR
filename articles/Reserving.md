@@ -530,7 +530,9 @@ shown
     ## 10   1990       NA     NA   NA                NA    27488
 
 NetReserve does the same on its Roll-forward tab, from the settings file
-saved at the previous valuation.
+saved at the previous valuation. That file, and the report, can also
+record who prepared and reviewed the valuation; both then say when the
+data or the settings changed after it was approved.
 
 ## 8. References
 

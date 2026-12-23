@@ -361,6 +361,42 @@ h3 {
   margin-top: 16px;
 }
 
+/* ---------- Sign-off and settings file ---------- */
+.fingerprint {
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.callout.sign-changed {
+  background: var(--r-amber-soft);
+  border-color: var(--r-amber-border);
+  border-left-color: var(--r-amber);
+  margin-bottom: 14px;
+}
+
+.sign-comments { margin-top: 12px; }
+
+.sign-comments p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.settings-link { color: var(--r-blue); font-weight: 600; }
+
+.settings-text {
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 0;
+  max-height: 420px;
+  overflow: auto;
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .report-footer {
   color: var(--r-muted);
   font-size: 0.85rem;
@@ -407,7 +443,8 @@ h3 {
 }
 
 @media print {
-  .report-nav { display: none; }
+  .report-nav, .settings-link { display: none; }
+  .settings-text { max-height: none; font-size: 7pt; }
   .report-layout { display: block; padding: 0; }
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
@@ -1558,7 +1595,7 @@ body {
           </div>
         </div>
         <h1>Simulation Report</h1>
-        <p class="report-date">Generated 23 December 2026, 21:18</p>
+        <p class="report-date">Generated 23 December 2026, 22:36</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -2012,7 +2049,7 @@ body {
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 23 December 2026, 21:18
+         · 23 December 2026, 22:36
       </footer>
     </main>
   </div>

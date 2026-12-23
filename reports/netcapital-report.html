@@ -361,6 +361,42 @@ h3 {
   margin-top: 16px;
 }
 
+/* ---------- Sign-off and settings file ---------- */
+.fingerprint {
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.callout.sign-changed {
+  background: var(--r-amber-soft);
+  border-color: var(--r-amber-border);
+  border-left-color: var(--r-amber);
+  margin-bottom: 14px;
+}
+
+.sign-comments { margin-top: 12px; }
+
+.sign-comments p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.settings-link { color: var(--r-blue); font-weight: 600; }
+
+.settings-text {
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 0;
+  max-height: 420px;
+  overflow: auto;
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .report-footer {
   color: var(--r-muted);
   font-size: 0.85rem;
@@ -407,7 +443,8 @@ h3 {
 }
 
 @media print {
-  .report-nav { display: none; }
+  .report-nav, .settings-link { display: none; }
+  .settings-text { max-height: none; font-size: 7pt; }
   .report-layout { display: block; padding: 0; }
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
@@ -1532,6 +1569,12 @@ body {
         <li>
           <a href="#how-to-read">How to read this report</a>
         </li>
+        <li>
+          <a href="#sign-off">Sign-off</a>
+        </li>
+        <li>
+          <a href="#settings-file">Settings file</a>
+        </li>
       </ul>
     </nav>
     <main>
@@ -1554,7 +1597,7 @@ body {
           </div>
         </div>
         <h1>Portfolio Capital Report</h1>
-        <p class="report-date">Generated 23 December 2026, 21:18</p>
+        <p class="report-date">Generated 23 December 2026, 22:36</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1847,10 +1890,68 @@ body {
           </ul>
         </div>
       </section>
+      <section id="sign-off">
+        <h2>Sign-off</h2>
+        <div class="settings-grid">
+          <div class="setting-card">
+            <div class="setting-title">Sign-off</div>
+            <dl>
+              <dt>Status</dt>
+              <dd>Draft</dd>
+              <dt>Prepared by</dt>
+              <dd>Not given</dd>
+              <dt>Reviewed by</dt>
+              <dd>Not given</dd>
+            </dl>
+          </div>
+          <div class="setting-card">
+            <div class="setting-title">Fingerprints</div>
+            <dl>
+              <dt>Data file</dt>
+              <dd>None uploaded</dd>
+              <dt>Settings</dt>
+              <dd>
+                <code class="fingerprint">8d4675d76488251274d9e780085eae1b0c128065d34e9c3b1d3654debdc56e84</code>
+              </dd>
+            </dl>
+          </div>
+        </div>
+        <p class="table-note">The names are as typed in the tool, which does not check who signs. A fingerprint (SHA-256) changes when anything in the file, or in the settings, does: reports with the same fingerprints were made from the same data and settings.</p>
+      </section>
+      <section id="settings-file">
+        <h2>Settings file</h2>
+        <p class="section-intro">The settings this report was made with. Loaded in the tool they give this work again.</p>
+        <p>
+          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Portfolio%20capital%20tool%0ASettingsVersion%3A%201%0Aline_source%3A%20%22model%22%0An_lines%3A%203%0Acopula%3A%20%22gaussian%22%0Acopula_df%3A%204%0Acorr_mode%3A%20%22all%22%0Acorr_all%3A%200.25%0An_sims%3A%2020000%0Alevel%3A%20%220.995%22%0Aseed%3A%201%0Aline_name%3A%20c%28%22Motor%22%2C%20%22Property%22%2C%20%22Liability%22%29%0Aline_frequency%3A%20c%28%22Poisson%22%2C%20%22Poisson%22%2C%20%22Negative%20Binomial%22%29%0Aline_f1%3A%20c%2850%2C%205%2C%204%29%0Aline_f2%3A%20c%28NA%2C%20NA%2C%202%29%0Aline_severity%3A%20c%28%22LogNormal%22%2C%20%22Pareto%22%2C%20%22LogNormal%22%29%0Aline_s1%3A%20c%288%2C%201.8%2C%209%29%0Aline_s2%3A%20c%281%2C%2020000%2C%201.5%29%0Acorr_matrix%3A%20c%280.25%2C%200.25%2C%200.25%29%0Asf_premium%3A%20c%284e%2B07%2C%202.5e%2B07%2C%200%2C%203e%2B07%2C%201e%2B07%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%29%0Asf_reserve%3A%20c%286e%2B07%2C%201e%2B07%2C%200%2C%202e%2B07%2C%201.5e%2B07%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%29%0Asf_div%3A%20c%281%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%29%0Asf_np%3A%20c%28FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%29" download="portfolio_settings.txt">Save as portfolio_settings.txt</a>
+        </p>
+        <pre class="settings-text">NetSimRSettings: Portfolio capital tool
+SettingsVersion: 1
+line_source: "model"
+n_lines: 3
+copula: "gaussian"
+copula_df: 4
+corr_mode: "all"
+corr_all: 0.25
+n_sims: 20000
+level: "0.995"
+seed: 1
+line_name: c("Motor", "Property", "Liability")
+line_frequency: c("Poisson", "Poisson", "Negative Binomial")
+line_f1: c(50, 5, 4)
+line_f2: c(NA, NA, 2)
+line_severity: c("LogNormal", "Pareto", "LogNormal")
+line_s1: c(8, 1.8, 9)
+line_s2: c(1, 20000, 1.5)
+corr_matrix: c(0.25, 0.25, 0.25)
+sf_premium: c(4e+07, 2.5e+07, 0, 3e+07, 1e+07, 0, 0, 0, 0, 0, 0, 0)
+sf_reserve: c(6e+07, 1e+07, 0, 2e+07, 1.5e+07, 0, 0, 0, 0, 0, 0, 0)
+sf_div: c(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+sf_np: c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE)</pre>
+      </section>
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 23 December 2026, 21:18
+         · 23 December 2026, 22:36
       </footer>
     </main>
   </div>

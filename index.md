@@ -88,7 +88,9 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   double lift), a rate table and scoring of new data; NetReserve, a
   reserving tool with a report; NetTreaty, a reinsurance pricing tool;
   and NetCapital, a portfolio capital tool with copulas and capital
-  allocation.
+  allocation. Each records who prepared and reviewed the work, and its
+  report holds the settings and the data’s fingerprint, to give it
+  again.
 
 ## Examples
 
