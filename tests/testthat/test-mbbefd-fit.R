@@ -135,3 +135,41 @@ test_that("the exposure curve tab fits the property losses and sends the curve t
     expect_error(exposure_fit(), "destruction rates, from 0 to 1")
   })
 })
+
+test_that("the exposure curve's report names the columns of its run, and its curve is not saved for other data", {
+  skip_server_on_cran()
+  shiny::testServer(distribution_fitting_tool_Server, {
+    session$setInputs(data_source = "example", example = "property", dec = ".")
+    session$setInputs(ec_loss_var = "loss", ec_si_var = "sum_insured", ec_deductible_var = "deductible",
+                      ec_limit_var = "limit", ec_boot = 0, execute_exposure_analysis = 1)
+    #other columns chosen since, without a run
+    session$setInputs(ec_loss_var = "limit", ec_deductible_var = "none", ec_limit_var = "none")
+    settings <- report_data()$exposure$settings
+    expect_equal(unlist(settings[c("Losses", "Sum insured", "Deductible", "Limit")], use.names = FALSE),
+                 c("loss", "sum_insured", "deductible", "limit"))
+    #with deductibles, the note says how the losses at their limits are drawn
+    expect_match(ec_text(output$destruction_note), "drawn as losses of that size")
+    expect_match(ec_text(output$exposure_download), "Curve for NetTreaty")
+    session$setInputs(example = "liability")
+    expect_null(output$exposure_download)
+    expect_error(output$exposure_table, "data has changed")
+  })
+})
+
+test_that("the destruction rates chart allows for the losses paid at a limit", {
+  skip_server_on_cran()
+  set.seed(2)
+  rate <- simulate_destruction_rates(1000, "Y3")
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(si = 1e6, loss = 1e6 * pmin(rate, 0.2), limit = 2e5), path, row.names = FALSE)
+  shiny::testServer(distribution_fitting_tool_Server, {
+    session$setInputs(file1 = list(datapath = path, name = "losses.csv"), data_includes_header = TRUE, sep = ",", quote = "\"", dec = ".")
+    session$setInputs(ec_loss_var = "loss", ec_si_var = "si", ec_deductible_var = "none", ec_limit_var = "limit", ec_boot = 0,
+                      execute_exposure_analysis = 1)
+    losses <- charts$destruction_cdf_plot$draw(FALSE)$layers[[1]]
+    #the line reached 100% at the limit, as if no loss were larger
+    expect_equal(max(losses$y), mean(rate < 0.2), tolerance = 1e-8)
+    expect_lt(abs(max(losses$y) - (1 - exp(mbbefd_log_survival(0.2, exposure_fit()$b, exposure_fit()$g)))), 0.03)
+    expect_match(ec_text(output$destruction_note), "Kaplan-Meier")
+  })
+})

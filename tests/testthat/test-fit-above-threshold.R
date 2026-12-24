@@ -198,3 +198,50 @@ test_that("the Anderson-Darling statistic and the Q-Q points measure a fit", {
   normal <- dft_model_quantiles(function(v) stats::pnorm(v, 0, 1), c(0.01, 0.5, 0.99), c(0.5, 1, 2))
   expect_equal(normal, stats::qnorm(c(0.01, 0.5, 0.99)), tolerance = 1e-9)
 })
+
+test_that("the settings file keeps whether the claim counts are of the claims above the threshold", {
+  skip_server_on_cran()
+  set.seed(7)
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(n = stats::rpois(300, 3), amount = round(stats::rlnorm(300, 8, 1.2))), path, row.names = FALSE)
+  saved <- list()
+  run <- function(session) {
+    session$setInputs(file1 = list(datapath = path, name = "claims.csv"), data_includes_header = TRUE, sep = ",", quote = "\"", dec = ".",
+                      counts_var = "n", execute_freq_analysis = 1, severity_var = "amount", sev_threshold = 3000,
+                      sev_limit_source = "none", execute_sev_analysis = 1, export_frequency = "Poisson", export_severity = "LogNormal")
+  }
+  testServer(distribution_fitting_tool_Server, {
+    run(session)
+    expect_lt(export_share(), 1)
+    #on, as it starts: the file is as those saved before it was kept, so that they still compare as unchanged
+    session$setInputs(export_counts_above_threshold = TRUE)
+    saved$on <<- readLines(output$save_settings)
+    expect_false(any(grepl("export_counts_above_threshold", saved$on)))
+    session$setInputs(export_counts_above_threshold = FALSE)
+    expect_equal(export_share(), 1)
+    saved$off <<- readLines(output$save_settings)
+    saved$lambda <<- export_values()$lamda
+  })
+  load <- function(session, lines, n) {
+    file <- tempfile(fileext = ".txt")
+    writeLines(lines, file)
+    session$setInputs(load_settings = list(datapath = file, name = paste0("settings", n, ".txt")))
+  }
+  testServer(distribution_fitting_tool_Server, {
+    load(session, saved$off, 1)
+    run(session)
+    #the switch is drawn off, and the frequency is the one that was sent
+    expect_match(output$export_threshold_option$html, "claims above the threshold")
+    expect_false(grepl("checked", output$export_threshold_option$html))
+    expect_equal(export_values()$lamda, saved$lambda)
+    #the page reports the switch, and the user turns it on
+    session$setInputs(export_counts_above_threshold = FALSE)
+    expect_equal(export_share(), 1)
+    session$setInputs(export_counts_above_threshold = TRUE)
+    expect_lt(export_share(), 1)
+    #a file without it is of counts above the threshold
+    session$setInputs(export_counts_above_threshold = FALSE)
+    load(session, saved$on, 2)
+    expect_lt(export_share(), 1)
+  })
+})
