@@ -117,6 +117,21 @@ rch_looks_percent <- function(x, dec = ".", ratio = FALSE) {
   if (ratio) stats::median(values) > 3 else max(values) > 1
 }
 
+# What to say when the rate changes of a file of plans look written in another way than its loss ratios,
+# as one setting, `percent`, says how both are; NULL when they do not. `results` has them as read.
+rch_mixed_units <- function(results, percent) {
+  if (!isTRUE(stats::median(results$plan_loss_ratio, na.rm = TRUE) <= 3)) return(NULL)
+  for (x in list(results$plan_rate_change, results$actual_rate_change)) {
+    most <- max(0, abs(x[is.finite(x)]))
+    like <- if (!percent && most > 1) "percentages, and the loss ratios like shares" else
+      if (percent && most > 0 && most < 0.01) "shares, and the loss ratios like percentages"
+    if (!is.null(like)) {
+      return(paste0("The rate changes of the file look like ", like, ": the largest rate change is read as ", netsimr_percent(most, 2),
+                    ". Write both in the same way in the file."))
+    }
+  }
+}
+
 # The renewals as rate_change() takes them, from the columns chosen (named by `name`).
 rch_renewals <- function(df, columns, dec = ".", percent = FALSE) {
   columns <- columns[nzchar(columns)]
@@ -180,7 +195,10 @@ rch_months <- function(x) {
                   format(first, "%Y"))
   factor(key, levels = levels, labels = labels)
 }
-rch_month_choice <- c("Renewal month" = "(month)")
+# The choice of the renewal month beside the file's columns, whose `names` can have that name too.
+rch_month_choice <- function(names) {
+  stats::setNames("(month)", if ("renewal month" %in% tolower(names)) "Renewal month (from the date)" else "Renewal month")
+}
 
 # A difference of loss ratios in points: "+2.8 pts".
 rch_points <- function(x) {
@@ -319,7 +337,7 @@ rch_rate_note <- paste("Policies renewed with a rate change, and their premiums.
 rch_adequacy_cells <- function(table, total, name) {
   t <- rch_with_total(table, total, "Total")
   out <- data.frame(level = t$level, charged = netsimr_amount(t$priced_premium), technical = netsimr_amount(t$technical_premium),
-                    adequacy = netsimr_percent(t$adequacy), below = netsimr_percent(t$share_below), new = netsimr_amount(t$new_premium),
+                    adequacy = netsimr_percent(t$adequacy), below = netsimr_percent(t$share_below), new = netsimr_amount(t$priced_new_premium),
                     stringsAsFactors = FALSE)
   names(out) <- c(name, "Premium", "Technical premium", "Price adequacy", "Written below technical", "Of it new business")
   out
@@ -399,13 +417,18 @@ rch_adequacy_figures <- function(result) {
   renewed <- p$status == "renewed" & !is.na(p$adequacy)
   new <- p$status == "new" & !is.na(p$adequacy)
   ratio <- function(which) if (any(which)) netsimr_percent(sum(p$renewing_premium[which]) / sum(p$technical_premium[which])) else netsimr_dash
-  list(
+  figures <- list(
     list(label = "Price adequacy", value = netsimr_percent(t$adequacy), icon = "bullseye",
          note = paste("Premium of", netsimr_amount(t$priced_premium), "against", netsimr_amount(t$technical_premium))),
     list(label = "Written below technical", value = netsimr_percent(t$share_below), icon = "arrow-down", note = "Of the premium with a technical premium"),
     list(label = "Renewals", value = ratio(renewed), icon = "rotate", note = paste(netsimr_count(sum(renewed)), "policies")),
     list(label = "New business", value = ratio(new), icon = "file-circle-plus", note = paste(netsimr_count(sum(new)), "policies"))
   )
+  if (t$unpriced > 0) {
+    figures <- c(figures, list(list(label = "No technical premium", value = netsimr_count(t$unpriced), icon = "circle-question",
+                                    note = paste("Policies left out here, with a premium of", netsimr_amount(t$unpriced_premium)))))
+  }
+  figures
 }
 
 rch_plan_figures <- function(result) {

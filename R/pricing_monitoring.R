@@ -224,14 +224,16 @@ buhlmann_straub <- function(value, weight, group) {
   group <- as.character(group[keep])
   groups <- unique(group)
   if (length(groups) < 2) stop("Credibility needs at least two groups.", call. = FALSE)
-  wi <- tapply(weight, group, sum)[groups]
-  ni <- as.numeric(table(group)[groups])
+  # (by place, not by name: a group without a name, "", has none to look up)
+  at <- match(group, groups)
+  wi <- tapply(weight, at, sum)
+  ni <- as.numeric(table(at))
   if (any(wi <= 0)) stop("Each group needs a weight above 0.", call. = FALSE)
   if (sum(ni - 1) < 1) stop("Credibility needs at least one group with two or more periods.", call. = FALSE)
-  xi <- tapply(weight * value, group, sum)[groups] / wi
+  xi <- tapply(weight * value, at, sum) / wi
   w <- sum(wi)
   x <- sum(wi * xi) / w
-  s2 <- sum(weight * (value - xi[group])^2) / sum(ni - 1)
+  s2 <- sum(weight * (value - xi[at])^2) / sum(ni - 1)
   a <- (sum(wi * (xi - x)^2) - (length(groups) - 1) * s2) / (w - sum(wi^2) / w)
   z <- if (a > 0) wi / (wi + s2 / a) else rep(0, length(groups))
   mu <- if (sum(z) > 0) sum(z * xi) / sum(z) else x
