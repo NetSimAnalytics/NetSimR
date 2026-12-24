@@ -101,7 +101,7 @@ xlp_server_layer <- function(input, output, session, tool) {
     year <- number(input$rating_year)
     premium <- number(input$rating_premium)
     loading <- number(input$loading)
-    validate(need(is.finite(year) && year == round(year), "Enter the rating year."),
+    validate(need(is.finite(year) && year == round(year) && year >= 1900 && year <= 2200, "Enter the rating year, from 1900 to 2200."),
              need(is.finite(premium) && premium > 0, "Enter the subject premium of the rating year, above 0."),
              need(is.finite(loading) && loading >= 0 && loading < 100, "The loading must be from 0% to below 100%."))
     list(year = year, premium = premium, loading = loading / 100)
@@ -671,16 +671,28 @@ xlp_server_pricing <- function(input, output, session, tool) {
       result <- tryCatch(expr, error = function(e) e)
       if (inherits(result, "error")) list(rate = NA_real_, note = conditionMessage(result)) else result
     }
+    # a rate whose expected loss is more than the layer pays in a year is not a price for it: the
+    # exposure and Pareto rates do not allow for the limit of the reinstatements
+    payable <- function(rate) {
+      terms <- if (is.null(lay)) layer() else lay
+      premium <- rating()$premium
+      most <- (1 + terms$reinstatements) * terms$limit
+      if (is.finite(rate) && rate * premium > most) {
+        stop("Its expected loss of ", netsimr_amount(rate * premium), " is more than the layer can pay in a year with its reinstatements (",
+             netsimr_amount(most), "): the losses would use up the cover. Raise the deductible or the reinstatements.", call. = FALSE)
+      }
+      rate
+    }
     burning <- rate_of({
       b <- bc()
-      list(rate = b$rate, n = b$n_layer_losses, note = NULL)
+      list(rate = payable(b$rate), n = b$n_layer_losses, note = NULL)
     })
     par <- rate_of({
       p <- pareto()
       if (inherits(p, "error")) stop(conditionMessage(p))
-      list(rate = p$rate, n = p$n, note = NULL)
+      list(rate = payable(p$rate), n = p$n, note = NULL)
     })
-    expo <- rate_of(list(rate = exposure()$rate, note = NULL))
+    expo <- rate_of(list(rate = payable(exposure()$rate), note = NULL))
     method <- or_default(input$experience_method, "burning_cost")
     experience_rate <- if (identical(method, "pareto")) par else burning
     weight <- or_default(input$experience_weight, 50) / 100

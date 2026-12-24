@@ -236,7 +236,8 @@ rsv_server_development <- function(input, output, session, tool) {
     ratios <- reserving_link_ratios(tri)
     diagonals <- reserving_ratio_diagonals(ratios, rowSums(!is.na(tri)))
     recent <- seq_len(max(diagonals - 1, 0))
-    period_choices <- c("All" = "all", stats::setNames(recent, paste("Latest", recent)))
+    # (none when the link ratios are of one diagonal, as in a triangle of two origins)
+    period_choices <- c("All" = "all", if (length(recent)) stats::setNames(recent, paste("Latest", recent)))
     tail_choices <- stats::setNames(seq_len(ncol(ratios)), colnames(ratios))
     wanted <- loaded$pending
     loaded$pending <- NULL
@@ -1363,13 +1364,16 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
   })
 
   # the confidence level of the risk adjustment over one year and until ultimate
-  horizons <- reactive(checked(risk_adjustment_horizons(ra(), tool$one_year(), boot = tryCatch(current_boot(), error = function(e) NULL),
-                                                        discounted = discounted())))
+  horizons <- reactive({
+    one_year <- tool$one_year()
+    validate(need(isTRUE(one_year$total[["ibnr"]] > 0), "The confidence level by horizon needs a chain ladder reserve above 0."))
+    checked(risk_adjustment_horizons(ra(), one_year, boot = tryCatch(current_boot(), error = function(e) NULL), discounted = discounted()))
+  })
   output$ra_horizons_table <- renderUI({
     ra()
-    cells <- rsv_horizon_cells(horizons())
+    h <- horizons()
     tagList(div(class = "sim-section-label mt-3", "Its confidence level by horizon"),
-            netsimr_cells_table(cells, rsv_horizon_note))
+            netsimr_cells_table(rsv_horizon_cells(h), paste(rsv_horizon_note(h), collapse = " ")))
   })
 
   # the claims development table: the methods of the Ultimates tab applied to the triangle as it

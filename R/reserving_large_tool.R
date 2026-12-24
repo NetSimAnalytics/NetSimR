@@ -280,9 +280,15 @@ rsv_horizon_cells <- function(h) {
              `Standard error` = netsimr_amount(x$se), CV = netsimr_percent(x$cv), `Confidence level` = netsimr_percent(x$confidence_level),
              check.names = FALSE, stringsAsFactors = FALSE, row.names = NULL)
 }
-rsv_horizon_note <- paste("The same risk adjustment covers more of what can happen in one year than of what can happen until the claims are paid, so a confidence",
-                          "level needs its horizon beside it. Compare the rows of the same distribution: the one-year standard error is Merz and W\u00fcthrich's and the",
-                          "other Mack's, both of the volume-weighted chain ladder without a tail.")
+rsv_horizon_note <- function(h) {
+  c("The same risk adjustment covers more of what can happen in one year than of what can happen until the claims are paid, so a confidence",
+    "level needs its horizon beside it. Compare the rows of the same distribution: the one-year standard error is Merz and W\u00fcthrich's and the",
+    "other Mack's, both of the volume-weighted chain ladder without a tail.",
+    if (h$horizons$horizon[1] != "One year") {
+      paste("This triangle's development periods are shorter than a year, so the first row is over the next one only: its confidence level is",
+            "higher than over a year.")
+    })
+}
 
 # The UI of the parts above
 rsv_average_cost_settings <- function() {

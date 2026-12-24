@@ -219,3 +219,14 @@ test_that("NetReserve works through the quarterly example", {
     expect_false(is.null(data_input()$counts))
   })
 })
+
+test_that("the smallest triangles give figures, or an error that says what they lack", {
+  one <- matrix(c(500, 760, 880, 945, 970, 985), 1, dimnames = list(2021, 1:6))
+  fit <- clark_growth(one)
+  expect_true(all(is.finite(fit$total)))
+  expect_gt(fit$total[["ultimate"]], 985)
+  # a second origin of the same pattern has the same expected ultimate
+  two <- rbind(`2021` = one[1, ], `2022` = c(one[1, 1:5], NA))
+  expect_equal(clark_growth(two)$by_origin$ultimate[1], fit$total[["ultimate"]], tolerance = 0.05)
+  for (diagonals in 2:4) expect_error(backtest_development(rbind(c(1, 2), c(1, NA)), diagonals), "too few values")
+})

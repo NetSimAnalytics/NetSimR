@@ -470,7 +470,7 @@ glm_server_model <- function(input, output, session, tool) {
         netsimr_fmt(estimates[[name]], 5),
         netsimr_fmt(value(2), 4),
         netsimr_fmt(value(3), 4),
-        tagList(if (present) format.pval(value(4), digits = 3, eps = 1e-4) else netsimr_dash, stars(value(4)))
+        tagList(if (is.finite(value(4))) format.pval(value(4), digits = 3, eps = 1e-4) else netsimr_dash, stars(value(4)))
       )
       if (!is.null(relativity_label)) cells <- c(cells, list(if (name == "(Intercept)") netsimr_dash else netsimr_fmt(exp(estimates[[name]]), 4)))
       cells

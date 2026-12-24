@@ -9,6 +9,8 @@ reserving_cut_triangle <- function(C, h) {
   X <- C
   X[calendar$cell > calendar$newest - h] <- NA
   rows <- rowSums(!is.na(X)) > 0
+  # (nothing is left when the triangle has no more than h diagonals)
+  if (!any(rows)) return(X[rows, , drop = FALSE])
   reserving_trim_triangle(X[rows, , drop = FALSE])
 }
 

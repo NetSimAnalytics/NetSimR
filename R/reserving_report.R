@@ -302,7 +302,7 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
                                x_title = "Future calendar period", y_title = "Amount", dark = dark)
           }, "Future payments and their present value", title = "Cash flows", height = 4.2)),
       if (ok(r$horizons)) netsimr_report_table(rsv_horizon_cells(r$horizons), text_cols = 1:2, title = "Confidence level of the risk adjustment by horizon",
-                                               note = rsv_horizon_note),
+                                               note = paste(rsv_horizon_note(r$horizons), collapse = " ")),
       if (ok(r$claims_development)) {
         cells <- as.data.frame(rsv_claims_development_cells(r$claims_development), stringsAsFactors = FALSE)
         names(cells)[1] <- "Estimate of the ultimate"

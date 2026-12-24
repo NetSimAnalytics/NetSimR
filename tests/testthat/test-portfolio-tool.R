@@ -81,6 +81,7 @@ test_that("the correlations above the diagonal make a symmetric matrix, by row",
   expect_error(pfo_upload_lines(data.frame(a = 1:200), "a"), "at least two columns")
   # the Lines tab asks for the 1,000 rows the capital needs
   expect_error(pfo_upload_lines(data.frame(a = 1:500, b = 1:500), c("a", "b")), "has 500 rows")
+  expect_error(pfo_upload_lines(data.frame(a = 1, b = 1), c("a", "b")), "has 1 row:")
   expect_length(pfo_upload_lines(data.frame(a = 1:1000, b = 1:1000), c("a", "b")), 2)
 })
 

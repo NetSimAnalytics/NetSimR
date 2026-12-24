@@ -506,6 +506,11 @@ Changes in Version 0.4.1
     chain_ladder() with periods stopped. inflation_adjusted_chain_ladder()
     restated payments from the wrong calendar periods. Triangles whose origins
     and development periods are of the same length are as before.
+  o NetReserve opens a triangle whose link ratios are all of one diagonal, such
+    as one of two origins: the app closed.
+  o clark_growth() fits the triangle of a single origin.
+  o NetTreaty leaves out a rate whose expected loss is more than the layer can
+    pay in a year with its reinstatements, and says why.
   o clark_growth() allows for the claims of an origin that are still to happen
     in its first development periods, when an origin is longer than a period,
     as in Clark's paper. Its reserves of years developed by quarter now agree

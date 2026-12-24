@@ -62,3 +62,37 @@ test_that("layers are read as they are typed", {
   expect_equal(l$share, c(0.9, 1, 1))
   expect_equal(nrow(rsv_read_layers("")), 0)
 })
+
+test_that("the smallest triangles open, with one diagonal of link ratios", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".csv")
+  on.exit(unlink(file))
+  two <- rbind(c(1000, 1500), c(1100, NA))
+  for (origins in 1:2) {
+    utils::write.csv(data.frame(origin = 2022 + seq_len(origins), two[seq_len(origins), , drop = FALSE]), file, row.names = FALSE, na = "")
+    shiny::testServer(reserving_tool_Server, {
+      session$setInputs(data_source = "upload", data_includes_header = TRUE, sep = ",", dec = ".", quote = "\"", layout = "wide", cumulative = "cumulative",
+                        file1 = list(datapath = file, name = "small.csv"), origin_col = "origin", average = "volume", sigma = "log-linear", tail = "none",
+                        method_all = "cl")
+      expect_false(session$isClosed())
+      expect_equal(dim(triangle()), c(origins, 2))
+      expect_equal(utils::tail(results()$ultimate, 1), if (origins == 2) 1650 else 1500)
+    })
+  }
+})
+
+test_that("the horizons say in the tool's words that they need a reserve", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".csv")
+  on.exit(unlink(file))
+  # claims that go down a little each year: the chain ladder's reserve is below 0
+  amounts <- rbind(c(1000, 990, 985, 980), c(1100, 1080, 1078, NA), c(1200, 1190, NA, NA), c(1300, NA, NA, NA))
+  utils::write.csv(data.frame(origin = 2021:2024, amounts), file, row.names = FALSE, na = "")
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "upload", data_includes_header = TRUE, sep = ",", dec = ".", quote = "\"", layout = "wide", cumulative = "cumulative",
+                      file1 = list(datapath = file, name = "down.csv"), origin_col = "origin", ra_method = "cost of capital", coc_rate = 6,
+                      ra_capital = "sii", sii_segment = "1", yield_curve = "0", payment_timing = "0.5")
+    expect_lt(one_year()$total[["ibnr"]], 0)
+    expect_error(horizons(), "needs a chain ladder reserve above 0")
+  })
+})
