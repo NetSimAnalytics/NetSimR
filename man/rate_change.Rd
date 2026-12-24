@@ -53,7 +53,8 @@ An object of class \code{netsimr_rate_change}, a list with
     change.}
   \item{total}{one row with the counts, the premiums, the amounts of each step, the
     premium change, the rate change, the retention, and the price adequacy with the share of
-    the premium written below the technical premium.}
+    the premium written below the technical premium and the policies without one
+    (\code{unpriced}).}
   \item{by}{the same for each value of the columns of \code{by}.}
   \item{problems}{the reasons policies have no rate change, with their number and premium.}
   \item{terms}{how each class was valued.}
