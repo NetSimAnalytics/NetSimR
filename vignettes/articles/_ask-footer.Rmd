@@ -1,0 +1,22 @@
+```{r ask count, include = FALSE}
+# the promise of the title: the code shown, without blank lines and comments, is 20 lines at most
+shown <- setdiff(knitr::all_labels(), knitr::all_labels(echo == FALSE))
+shown <- unlist(lapply(setdiff(shown, c("setup", "ask count")), function(label) knitr::knit_code$get(label)))
+shown <- shown[!grepl("^\\s*(#|$)", shown)]
+if (length(shown) > 20) stop("The article shows ", length(shown), " lines of code, more than 20.")
+```
+
+## The series
+
+Each article answers one question that a regulator or a standard asks, in at most 20 lines of R:
+
+- [What changed in the reserves since last year?](reserve-walk.html)
+- [The IFRS 17 claims development table](ifrs17-claims-development.html)
+- [Which confidence level is your risk adjustment?](ifrs17-confidence-level.html)
+- [What the 2027 Solvency II rules do to the risk margin](solvency2-risk-margin-2027.html)
+- [Three tests for claims inflation in your reserves](claims-inflation-tests.html)
+- [Lloyd's six loss ratio tests](lloyds-loss-ratio-tests.html)
+
+The code needs NetSimR 0.4.1 or later: until that is on CRAN, install the [version on GitHub](https://github.com/NetSimAnalytics/NetSimR#installation). The [validation article](validation.html) compares the methods with other packages. If your team needs this on its own data every quarter, see [custom tools](custom-tools.html).
+
+*General information from the texts linked above, as they stood in December 2026. It is not regulatory or actuarial advice: check the current text, and what your own regulator and auditor ask for.*

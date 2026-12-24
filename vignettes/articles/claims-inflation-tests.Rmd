@@ -1,0 +1,101 @@
+---
+title: "Three tests for claims inflation in your reserves, in 20 lines of R"
+description: >
+  Is there claims inflation in the triangle, how clearly does it show, and what is it worth in the reserve? Three
+  tests, tried on a triangle where the answer is known, in 20 lines of R.
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, fig.width = 7, fig.height = 3.4)
+options(width = 95)
+```
+
+**The ask.** In [October 2022](https://www.bankofengland.co.uk/prudential-regulation/letter/2022/october/insights-from-thematic-review) the UK's Prudential Regulation Authority wrote to the chief actuaries of general insurers about claims inflation. It noted that reserving techniques that adjust for inflation were no longer widely used, and suggested that firms consider bringing them back. In its [June 2023 follow-up](https://www.bankofengland.co.uk/-/media/boe/files/prudential-regulation/letter/2023/june/insights-from-thematic-review.pdf) it reported that the firms it reviewed could not yet compare actual with expected claims inflation explicitly.
+
+Three questions follow: is it in the data, how clearly does it show, and what is it worth?
+
+## A triangle with a known answer
+
+To see whether the tests work, we put the inflation in ourselves. Payments of the simulated motor portfolio are raised by 8% in 2022, a further 10% in 2023 and a further 6% in 2024. Every test is run before and after.
+
+```{r data}
+library(NetSimR)
+claims <- simulated_motor_claims
+year <- claims$accident_year + claims$development_year - 1
+extra <- c(rep(0, 7), 0.08, 0.10, 0.06, 0)           # 2015 to 2025
+inflated <- transform(claims, paid = paid * cumprod(1 + c(0, extra))[year - 2013])
+triangles <- lapply(list(before = claims, after = inflated), as_triangle,
+                    "accident_year", "development_year", "paid", cumulative = FALSE)
+```
+
+## Test 1: is there a calendar year effect?
+
+Inflation hits all accident years in the same calendar year, along a diagonal of the triangle. Mack's test counts how often a diagonal has mostly high or mostly low link ratios. `z` below the range means that it does:
+
+```{r test 1}
+sapply(triangles, function(paid)
+  round(unlist(mack_tests(paid)$calendar[c("z", "range", "passed")]), 1))
+```
+
+## Test 2: what does the business pay, for its size?
+
+Link ratios compare payments with earlier payments, which hides part of the inflation. Payments against premium don't. For each calendar year, this is how far the payments per unit of premium are from the average of the same development years, in percent:
+
+```{r test 2}
+per_premium <- function(data) {
+  share <- data$paid / data$earned_premium
+  usual <- ave(share, data$development_year)
+  100 * (tapply(share, year, sum) / tapply(usual, year, sum) - 1)
+}
+(by_year <- round(rbind(before = per_premium(claims), after = per_premium(inflated))))
+```
+
+```{r chart, echo = FALSE, fig.alt = "Payments per unit of premium by calendar year, before and after the inflation is added: after, they step up in 2022 and stay up"}
+matplot(2014:2025, t(by_year), type = "b", pch = 16, lty = 1, lwd = 2, col = c("#305595", "#c2410c"), las = 1,
+        xlab = "Calendar year of payment", ylab = "Against the average, %")
+abline(h = 0, col = "grey70")
+legend("topleft", c("Before", "With the added inflation"), col = c("#305595", "#c2410c"), lwd = 2, pch = 16, bty = "n")
+```
+
+## Test 3: what is it worth?
+
+The payments are restated in today's money, developed, and inflated again at the extra rate you expect from now on:
+
+```{r test 3}
+future <- c("0%" = 0, "3%" = 0.03, "6%" = 0.06)
+adjusted <- sapply(future, function(rate)
+  inflation_adjusted_chain_ladder(triangles$after, past = extra, future = rate)$total[["ibnr"]])
+plain <- chain_ladder(triangles$after)$total[["ibnr"]]
+round(c(chain_ladder = plain, adjusted))
+```
+
+## How to read it
+
+```{r numbers, echo = FALSE}
+z <- lapply(triangles, function(paid) mack_tests(paid)$calendar)
+step <- by_year[, "2022"] - by_year[, "2021"]
+swing <- max(abs(diff(by_year["before", ])))
+stopifnot(z$before$passed, !z$after$passed, z$before$z - z$after$z == 1,
+          min(by_year["after", as.character(2022:2025)]) > max(by_year["after", as.character(2014:2021)]))
+m <- function(x) formatC(x / 1e6, format = "f", digits = 1)
+```
+
+- **Test 1 hardly notices.** The added inflation, 26% over three years, moves Z from `r z$before$z` to `r z$after$z`. That happens to cross the line here, and on another triangle it might not. Passing this test is no evidence that inflation is absent.
+- **Test 2 shows it, and when it began.** With the inflation, every year from 2022 is above every year before it. But a single year proves little: even before we added any, payments per premium moved by up to `r round(swing)` points from one year to the next.
+- **Test 3 is the one to discuss.** The plain chain ladder holds `r m(plain)` million. If the extra inflation has stopped, `r m(adjusted[[1]])` million is enough. If payments go on rising by an extra 6% a year, it takes `r m(adjusted[[3]])` million. The chain ladder has quietly assumed something in between.
+
+This may be why several firms told the PRA in 2022 that their reserving figures showed no effect yet, while their claims teams were seeing it in settlements.
+
+## What it doesn't settle
+
+- **The past rates were known here.** In practice they come from the claims team, an index, or the average cost per claim.
+- **Premium moves for its own reasons.** After a rate increase, payments per premium fall. Use premium at current rates (`on_level_premium()`), or a count of policies.
+- **A calendar effect isn't always inflation.** Faster settlement or a cleared backlog leaves the same mark. `berquist_sherman()` allows for changes in settlement speed and in case reserves, given claim counts.
+- **Excess layers gain more than the index**, so they need their own calculation.
+
+## Without code
+
+[NetReserve](../apps/reserving/) runs the first test on the **Tests** tab of its Development page, plots the residuals by calendar period under **Uncertainty**, and has the inflation-adjusted chain ladder under **More methods**, with one past and one future rate.
+
+```{r child = "_ask-footer.Rmd"}
+```

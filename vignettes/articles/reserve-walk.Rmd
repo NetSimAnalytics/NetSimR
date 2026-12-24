@@ -1,0 +1,66 @@
+---
+title: "What changed in the reserves since last year? In 20 lines of R"
+description: >
+  Actual against expected development and a walk from last year's reserves to this year's, as Solvency II's
+  comparison against experience asks, in 20 lines of R.
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, fig.width = 7, fig.height = 3.6)
+options(width = 95)
+```
+
+**The ask.** [Article 83 of the Solvency II Directive](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:02009L0138-20240109) requires insurers to compare their best estimates, and the assumptions behind them, regularly with experience. Where experience deviates systematically, the methods or the assumptions have to change. A reserving committee asks the same thing in fewer words: what moved, and was it the claims or us?
+
+## The code
+
+The example is a simulated motor portfolio, `simulated_motor_claims`. Last year's valuation is rebuilt by taking the latest calendar year off the triangle. This year the actuary also moves from the average of all years to that of the latest five.
+
+```{r walk}
+library(NetSimR)
+paid <- as_triangle(simulated_motor_claims, "accident_year", "development_year", "paid",
+                    cumulative = FALSE)
+before <- paid[-12, -12]
+before[row(before) + col(before) > 12] <- NA
+
+last_year <- reserving_valuation(before)
+this_year <- reserving_valuation(paid, periods = 5)
+walk <- roll_forward(this_year, last_year)
+walk
+```
+
+```{r by origin}
+shown <- walk$by_origin[2:11, c("origin", "expected", "actual", "difference", "z")]
+shown[2:4] <- round(shown[2:4])
+shown$z <- round(shown$z, 1)
+shown
+```
+
+## How to read it
+
+```{r numbers, echo = FALSE}
+steps <- setNames(walk$walk$ultimate, walk$walk[[1]])
+k <- function(x) formatC(round(x / 1000), big.mark = ",", format = "d")
+total <- walk$total
+one <- shown[shown$origin == "2019", ]
+```
+
+- **The claims were close to expected overall**: `r k(total[["actual"]])` thousand against `r k(total[["expected"]])` thousand. That moved the ultimates of the old years by `r k(steps[["Actual less expected development"]])` thousand.
+- **The choice of five years moved them almost as much**: `r k(steps[["Changed factors and tail"]])` thousand. This is the line to explain to a committee, because it is a decision and not experience.
+- **A good total can hide an odd year.** 2019 paid `r k(one$actual)` thousand against `r k(one$expected)` thousand expected, `r one$z` standard errors away. Anything beyond about 2 deserves a look at the claims themselves. The first question would be whether one large payment explains it.
+- **The new accident year has a line of its own**, so it doesn't blur the comparison.
+
+The lines add up exactly, but the split depends on their order: the claims come first, then the choices.
+
+## What it doesn't settle
+
+One year's difference is not a *systematic* deviation. Keep each year's result, by class, and look for the same sign several years running. The standard errors are Mack's, for the chain ladder.
+
+If you kept last year's own selections, give those to `reserving_valuation()` rather than rebuilding them: what matters is what was expected at the time.
+
+## Without code
+
+[NetReserve](../apps/reserving/) does this in the browser on its **Roll-forward** tab. Save the settings file at one valuation and load it at the next: it holds the factors and ultimates to compare with. The walk also goes into the report and the Excel workbook.
+
+```{r child = "_ask-footer.Rmd"}
+```

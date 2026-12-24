@@ -1,0 +1,228 @@
+---
+title: "Validation evidence pack"
+description: >
+  For the model inventory and the validation file: what NetSimR was checked against, how changes are controlled,
+  which fixes changed results, its known limitations, and a check of your own installation.
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+options(digits = 7, scipen = 12, width = 100)
+library("NetSimR")
+version <- as.character(packageVersion("NetSimR"))
+development <- grepl("\\.9[0-9]{3}$", version)
+released <- sub("\\.9[0-9]{3}$", "", version)
+
+# the comparisons of the validation article, run again here: a difference beyond its tolerance stops this page too
+evidence <- new.env(parent = globalenv())
+code <- tempfile(fileext = ".R")
+# (in a session of its own: knitr cannot take the code out of one article while it knits another)
+invisible(xfun::Rscript_call(function(article, code) knitr::purl(article, code, quiet = TRUE, documentation = 0),
+                             list(normalizePath("validation.Rmd"), code)))
+grDevices::pdf(NULL)
+invisible(utils::capture.output(source(code, local = evidence, echo = FALSE)))
+invisible(grDevices::dev.off())
+# (the article shows its code, this page does not)
+knitr::opts_chunk$set(echo = FALSE, comment = "")
+checks <- evidence$checks
+stopifnot(nrow(checks) > 30, all(checks$largest <= checks$tolerance))
+whole <- function(x) formatC(x, format = "d", big.mark = ",")
+
+# the tests, counted in their files
+files <- list.files("../../tests/testthat", "^test-.*\\.R$", full.names = TRUE)
+count <- function(pattern) vapply(files, function(file) {
+  sum(lengths(regmatches(lines <- readLines(file, warn = FALSE), gregexpr(pattern, lines))))
+}, numeric(1))
+tests <- data.frame(file = sub("^test-(.*)\\.R$", "\\1", basename(files)), tests = count("test_that\\("), checks = count("\\bexpect_[a-z_]+\\("))
+stopifnot(nrow(tests) > 60)
+```
+
+::: {.web-only}
+For actuaries who want to use NetSimR in work that is governed, reviewed or audited. To attach it to a model inventory or a validation file, [download it as a PDF](../netsimr-validation-pack-`r version`.pdf). A PDF is kept for each release.
+:::
+
+This pack is for **NetSimR `r version`**`r if (development) paste0(", the development version that the website's tools run. The last release is ", released, "; [section 6](#fixes) says what has been corrected since")`.
+
+## 1. In short
+
+| | |
+|:---|:---|
+| **Compared with other software and published tables** | `r nrow(checks)` comparisons of `r whole(sum(checks$figures))` figures, all within tolerance; `r sum(checks$largest < 1e-8)` agree to better than one part in 100 million |
+| **Automated tests** | `r whole(sum(tests$tests))` tests with `r whole(sum(tests$checks))` checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
+| **Known limitations** | Listed in [section 7](#limitations) |
+| **Independent validation** | **None yet.** The comparisons are the author's own. Their code is public, so your validator can run them again |
+
+## 2. What the standards ask, and what this gives
+
+In the United Kingdom, Principle 5 of the Technical Actuarial Standard TAS 100 covers the models used in technical actuarial work. The Financial Reporting Council's [guidance on models](https://www.frc.org.uk/documents/2161/TAS_Guidance_Models_effective_1_July_2023.pdf) says that open-source code falls within it, and that **the responsibility for compliance rests with the actuary who uses it** (paragraph 2.13). No pack from a software author can change that. It can give you the evidence for the part that is about the software.
+
+The guidance lists what is commonly done to verify a model (paragraph 4.26). The same list serves for other frameworks:
+
+| Commonly done | In this pack | Left to you |
+|:---|:---|:---|
+| Test the model's controls | How changes are made and tested ([section 5](#tests)) | Which version is approved, who may change it, who signs off |
+| Assess the input data | The tools and functions refuse data they can't read, and say why | Whether the data is complete, accurate and appropriate |
+| Review the documentation | [Help pages](https://netsimr.netsimanalytics.com/reference/index.html) with formulas and sources, and articles | Your model's purpose, use and assumptions |
+| Check compliance with regulations | The article of each regulation implemented is in the function's help | Your interpretation of it |
+| Compare with other methods | Several methods for most problems, side by side | Which one you rely on, and why |
+| Back-test and benchmark | `backtest_development()`, `actual_vs_expected()`, `plan_against_actual()` | Running them on your data |
+| Sensitivities and scenarios | The assumptions are arguments that can be varied | Which ones matter for your decision |
+| Convergence | Simulations take a seed and a number of simulations | Whether your number is enough |
+| Reproduce the output with another model | [Section 4](#comparisons) | Repeating it on a sample of your own figures |
+
+## 3. An entry for the model inventory {#inventory}
+
+To copy and complete:
+
+| Field | Entry |
+|:---|:---|
+| Name and version | NetSimR `r version` |
+| Kind | Open-source R package of actuarial methods, with seven tools that open in a browser |
+| Supplier | Yiannis Parizas, NetSim Analytics, Cyprus; no service agreement for the free package |
+| Licence | GPL-3, free |
+| Source and change log | [github.com/NetSimAnalytics/NetSimR](https://github.com/NetSimAnalytics/NetSimR), [change log](https://netsimr.netsimanalytics.com/news/index.html) |
+| Runs on | R `r as.character(gsub("[^0-9.]", "", packageDescription("NetSimR")$Depends))` or later, on the user's own computer or in the browser; see the [IT and security fact sheet](it-security.html) |
+| Use of AI | None in the calculations. Much of the code since September 2026 was written with an AI assistant |
+| Purpose here | *What you use it for, and the decisions it supports* |
+| Methods used | *The functions or tools, and their settings* |
+| Materiality | *Yours* |
+| Owner, user, reviewer | *Yours* |
+| Installation checked | *Date, and the record of [section 8](#installation)* |
+| Next review | *Yours* |
+
+## 4. The evidence
+
+### Compared with other software and published results {#comparisons}
+
+These comparisons ran again when this document was made. The [validation article](validation.html) has their code, and explains the five cases where the packages differ.
+
+```{r comparisons}
+shown <- checks[order(match(checks$area, unique(checks$area))), ]
+percent <- function(x) ifelse(x == 0, "0", ifelse(x < 1e-4, formatC(x, format = "e", digits = 0),
+                                                  paste0(formatC(100 * x, format = "f", digits = 2), "%")))
+knitr::kable(data.frame(shown$area, shown$compared, shown$against, whole(shown$figures), percent(shown$largest), percent(shown$tolerance)),
+             align = "lllrrr", row.names = FALSE,
+             col.names = c("Area", "Compared", "Against", "Figures", "Largest difference", "Allowed"))
+```
+
+Differences are relative. Those above a millionth come from simulation, from fits found by an optimiser, or from the rounding of printed tables.
+
+### Checked by the package's tests only {#own-tests}
+
+No other package or published table is compared for these. The tests check them against calculations made separately in the test, or against properties that must hold.
+
+| Method | Function | What the tests check |
+|:---|:---|:---|
+| Bornhuetter-Ferguson, Benktander, Cape Cod | `bornhuetter_ferguson()`, `cape_cod()` | Their formulas |
+| Berquist-Sherman, case outstanding, Bondy's tail | `berquist_sherman()`, `case_outstanding()`, `chain_ladder(tail = "bondy")` | Their formulas on small triangles |
+| Inflation-adjusted chain ladder | `inflation_adjusted_chain_ladder()` | A small triangle by hand; no inflation gives the chain ladder |
+| Back-test and roll-forward | `backtest_development()`, `roll_forward()` | Figures worked by hand; the steps add up |
+| IFRS 17 claims development | `claims_development()` | Each past estimate refitted; the reconciliation adds up |
+| Discounting and risk adjustment | `discount_reserves()`, `risk_adjustment()` | Discount factors, percentiles and cost of capital by hand |
+| Solvency II premium and reserve risk | `sii_premium_reserve_risk()` | The formulas of Articles 115 to 117 and the regulation's parameters |
+| On-level premium, indicated rate change | `on_level_premium()`, `indicated_rate_change()` | The areas of the parallelogram method |
+| Burning cost, property exposure rating | `burning_cost()`, `property_exposure_rating()` | Their formulas |
+| Reinsurance programmes | `compare_reinsurance()` | What each treaty cedes of each claim |
+| Portfolio capital | `simulate_portfolio()` | Each line keeps its distribution; the ranks follow the copula; allocations add up |
+| Rate change, plan against actual, rate impact | `rate_change()`, `plan_against_actual()`, `rate_impact()` | An independent calculation; the parts add up |
+| Pure IBNR | `pure_ibnr_lnorm()`, `pure_ibnr_gamma()` | The capped mean of the reporting delay |
+
+## 5. Tests, and how changes are controlled {#tests}
+
+```{r areas}
+area <- c("Reserving, IFRS 17 and Solvency II" = "^reserving|^roll-forward|^claims-triangle|^solvency|^pkg-pure-ibnr",
+          "Claim sizes and distribution fitting" = "^fit-|^capped|^pkg-(capped|fitting|sliced)|^heavy|^distribution|^mbbefd|^amounts",
+          "Simulation and capital" = "^sim|^summarise|^portfolio|^largest|^zero|^apply-deductible|^validation|^core|^wrong",
+          "Pricing and rate monitoring" = "^glm|^tweedie|^pricing|^rate-",
+          "Reinsurance" = "^reinsurance|^reinstatement|^programmes",
+          "The tools in a browser" = "^app-|browser")
+found <- vapply(tests$file, function(file) c(names(area)[vapply(area, grepl, NA, x = file)], "Reports, charts, settings and other")[1], "")
+found[grepl("^app-|browser", tests$file)] <- "The tools in a browser"
+by_area <- aggregate(tests[c("tests", "checks")], list(area = factor(found, c(names(area), "Reports, charts, settings and other"))), sum)
+knitr::kable(rbind(data.frame(area = by_area$area, tests = whole(by_area$tests), checks = whole(by_area$checks)),
+                   data.frame(area = "**In all**", tests = whole(sum(tests$tests)), checks = whole(sum(tests$checks)))),
+             align = "lrr", row.names = FALSE, col.names = c("Area", "Tests", "Checks written in them"))
+```
+
+- **Where they run**: on Windows, macOS and three versions of R on Linux, for each proposed change and again once it is accepted. The runs are [public](https://github.com/NetSimAnalytics/NetSimR/actions). The tests in a browser run on Linux only.
+- **CRAN's own checks**: the [results on CRAN's computers](https://CRAN.R-project.org/web/checks/check_results_NetSimR.html) are for the released version.
+- **How much of the code they run**: see the [coverage report](https://app.codecov.io/gh/NetSimAnalytics/NetSimR). Code that has run isn't proof of a right result.
+- **Versions**: a released version doesn't change, and CRAN keeps the [old ones](https://CRAN.R-project.org/src/contrib/Archive/NetSimR/). You decide when to move to a new one.
+- **Who reviews**: one author maintains the package. There is no second reviewer of each change, so the tests and comparisons carry that weight.
+
+## 6. Fixes that changed results {#fixes}
+
+If you used one of these versions for the case described, work the figure out again. The [change log](https://netsimr.netsimanalytics.com/news/index.html) has every change, including those that only affect the tools' pages, and covers versions before 0.3.1.
+
+**Corrected after 0.4.0** (`r if (packageVersion("NetSimR") < "0.4.1") "in the development version, and in 0.4.1 when it is released" else "in 0.4.1"`):
+
+| Where | Results were wrong when |
+|:---|:---|
+| `as_triangle()`, NetReserve | Origins were labels or dates as text, such as "Q1 2024" or "30/06/2021": they were sorted as text, which scrambled the triangle. Also when a period had no rows, or amounts had thousands separators |
+| `as_triangle()` | A wide table of incremental amounts had an empty cell on its latest diagonal |
+| `chain_ladder()` | A fitted tail was asked for and the last two factors showed that development had stopped: the tail was above 1 |
+| `actual_vs_expected()` | The triangle had more origins than development periods |
+| `discount_reserves()` | A `tail` was given: it was left out |
+| `inflation_adjusted_chain_ladder()` | There was a tail, and origins fully developed before the latest diagonal |
+| `munich_chain_ladder()` | Paid equalled incurred for every origin in a development period: ultimates were missing |
+| `clark_growth()` | The truncation was before the last development period: the oldest origin had a negative reserve |
+| `simulate_portfolio()`, NetCapital | A line had no losses in most years: its TVaR was its mean. Also when a named correlation matrix was in another order than the lines |
+| `sii_premium_reserve_risk()` | Geographical diversification was given for segments that can't have it, or undertaking-specific parameters had no names |
+| `burning_cost()`, `pareto_rating()` | Values by year had no names, and the premium's years were not in order |
+| `compare_reinsurance()` | Reinstatements were unlimited: they were not charged |
+| NetReserve | The IFRS 17 tab discounted the chain ladder's reserves even when other methods were selected |
+| NetGLM | The rate table had variables in an interaction, which were shown at another base than the one stated |
+
+**Corrected in 0.3.1:**
+
+| Where | Results were wrong when |
+|:---|:---|
+| `simulate_function()`, `simulate_claims()` | Limited reinstatements were combined with an aggregate deductible. Totals were also rounded to two decimals |
+| `PureIBNRGamma()`, `PureIBNRLNorm()` | The periods were short, such as a week |
+| Sliced distributions | A quantile was asked for a probability above 1, or a capped mean at an infinite cap |
+
+## 7. Known limitations {#limitations}
+
+| Area | What it doesn't do |
+|:---|:---|
+| Reserving | Mack's and the one-year standard errors are the chain ladder's, not those of the other methods. The bootstrap is of the over-dispersed Poisson model. No dependence between classes is modelled |
+| IFRS 17 | One class at a time, and only the liability for incurred claims. Past estimates are rebuilt unless you supply those on record. There is no measurement of the liability for remaining coverage |
+| Solvency II | Premium and reserve risk of the standard formula only: no catastrophe, lapse, market or counterparty risk. The risk margin runs the capital off in proportion to the reserves |
+| Simulation | Claim numbers and sizes are independent. Results carry simulation error: compare several seeds before relying on a high percentile |
+| Portfolio capital | Gaussian and t copulas only, with one number of degrees of freedom for all lines |
+| Claim sizes | A good fit within the data says little beyond it. The tail is a judgement |
+| Reinsurance | Excess of loss layers priced from claims, Pareto or exposure curves. It doesn't read catastrophe model output |
+| Pricing models | GLMs without automatic checks for fairness or proxy discrimination |
+| Rate change | The rate change depends on how each class's limits and deductibles are valued. The split of the rest between exposure, limit and deductible depends on the order of the steps |
+| The tools | No sign-in, and the names in a sign-off are as typed: nothing verifies them. Results aren't kept unless saved |
+
+## 8. Check your own installation {#installation}
+
+This script compares NetSimR, as installed on your computer, with figures from the papers and with formulas worked out in base R. It takes a few seconds and writes a dated record, with the versions of R and its packages, for your file. [Read it first](../check-installation.R), then run:
+
+```{r shown, eval = FALSE, echo = TRUE}
+source("https://netsimr.netsimanalytics.com/check-installation.R")
+```
+
+It works with NetSimR 0.4.0 or later. For this version it gives:
+
+```{r installation}
+script <- normalizePath("../../pkgdown/assets/check-installation.R")
+here <- setwd(tempdir())
+printed <- utils::capture.output(checked <- source(script, local = new.env())$value)
+setwd(here)
+if (!checked$passed) stop("the installation check fails")
+cat(utils::head(printed, -1), sep = "\n")
+```
+
+## 9. Versions
+
+```{r versions}
+used <- c("NetSimR", "ChainLadder", "actuar", "mbbefd", "fitdistrplus", "statmod")
+knitr::kable(t(c(R = as.character(getRversion()), vapply(used, function(p) as.character(packageVersion(p)), ""))), align = "l")
+```
+
+::: {.checked}
+Made on `r trimws(format(Sys.Date(), "%e %B %Y"))` from the package's source. General information, not legal or regulatory advice. The current pack is at [netsimr.netsimanalytics.com/articles/validation-pack.html](https://netsimr.netsimanalytics.com/articles/validation-pack.html). Found something wrong or missing? [Tell us](https://github.com/NetSimAnalytics/NetSimR/issues).
+:::
