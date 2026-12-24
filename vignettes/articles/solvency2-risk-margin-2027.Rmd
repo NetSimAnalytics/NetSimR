@@ -1,0 +1,73 @@
+---
+title: "What the 2027 Solvency II rules do to the risk margin, in 20 lines of R"
+description: >
+  From 30 January 2027 the cost of capital rate falls to 4.75% and later years' capital is tapered. The effect
+  on the risk margin of short and long-tailed business, in 20 lines of R.
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, fig.width = 7, fig.height = 3.8)
+options(width = 95)
+```
+
+**The ask.** [Delegated Regulation (EU) 2026/269](https://eur-lex.europa.eu/eli/reg_del/2026/269/oj/eng) changes the Solvency II risk margin from 30 January 2027. The cost of capital rate in Article 39 falls from 6% to 4.75%. In the formula of Article 37, the capital of each later year *t* is multiplied by max(0.96^*t*^, 50%). The United Kingdom has had its own rules since the end of 2023: a rate of 4%, with a taper for long-term business only.
+
+How much lower will *your* risk margin be? It depends on how long your reserves take to run off.
+
+## The code
+
+First a class with a triangle, the simulated motor portfolio with a capital of 2.4 million, under each set of rules. `solvency_uk` is the UK's rules for general business:
+
+```{r regimes}
+library(NetSimR)
+paid <- as_triangle(simulated_motor_claims, "accident_year", "development_year", "paid",
+                    cumulative = FALSE)
+best_estimate <- discount_reserves(paid, yield_curve = 0.03)
+regimes <- c("solvency_ii", "solvency_ii_2027", "solvency_uk")
+margin <- sapply(regimes, function(regime)
+  risk_adjustment("cost of capital", discounted = best_estimate, capital = 2.4e6,
+                  regime = regime)$risk_adjustment)
+round(rbind(margin, change = 100 * (margin / margin[1] - 1)), 1)
+```
+
+Then any class, from the average time its reserves take to run off. Here the capital falls by the same share each year, and the discount rate is 3%:
+
+```{r run off}
+run_off <- c(1, 2, 5, 10, 15, 20)
+margin_of <- function(years, rate, taper, floor, t = 0:300)
+  sum(rate * pmax(taper^t, floor) * exp(-t / years) / 1.03^(t + 1))
+change <- sapply(run_off, function(years)
+  margin_of(years, 0.0475, 0.96, 0.5) / margin_of(years, 0.06, 1, 0) - 1)
+round(setNames(100 * change, paste0(run_off, "y")), 1)
+```
+
+```{r chart, echo = FALSE, fig.alt = "The fall of the risk margin by the run-off of the reserves: the part from the lower rate is the same for all, the part from the taper grows with the length"}
+rate_part <- 100 * (0.0475 / 0.06 - 1)
+bars <- rbind(rep(-rate_part, length(run_off)), -100 * change + rate_part)
+barplot(bars, names.arg = run_off, col = c("#305595", "#e08a3c"), border = NA, las = 1, ylim = c(0, 55),
+        xlab = "Average run-off of the capital, years", ylab = "Fall of the risk margin, %")
+legend("topleft", c("From the taper", "From the lower rate"), fill = c("#e08a3c", "#305595"), border = NA, bty = "n")
+```
+
+## How to read it
+
+```{r numbers, echo = FALSE}
+p <- function(x) paste0(formatC(abs(x), format = "f", digits = 0), "%")
+```
+
+- **The lower rate takes `r p(rate_part)` off everyone's risk margin.** That part is a simple ratio, 4.75 / 6.
+- **The taper adds little to short-tailed business and a lot to long-tailed.** The motor portfolio's margin falls by `r p(100 * (margin[2] / margin[1] - 1))` in all. With an average run-off of 10 years the fall is `r p(100 * change[4])`, and with 20 years `r p(100 * change[6])`.
+- **For general business the UK's 4% gives a lower margin still**, `r p(100 * (margin[3] / margin[1] - 1))` below the 6% rules for this portfolio. A group reporting under both regimes will show two margins for the same reserves.
+
+## What it doesn't settle
+
+- **The capital itself is held the same.** The same regulation changes other parts of the calculation, including the standard formula, which can move the capital that the margin is worked out from.
+- **The capital runs off in proportion to the reserves here**, a simplification. A projection of the capital by risk is more exact.
+- **IFRS 17's risk adjustment doesn't follow by itself.** If yours uses the Solvency II rate, changing it changes an accounting estimate, which is a decision to document.
+
+## Without code
+
+[NetReserve](../apps/reserving/) has the rules as a **Regime** choice under **IFRS 17 & SII**, with the taper of each year shown, and a custom rate and taper for anything else.
+
+```{r child = "_ask-footer.Rmd"}
+```

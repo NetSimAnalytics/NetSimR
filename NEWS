@@ -1,5 +1,10 @@
 Changes in Version 0.4.1
 
+  o The website has a validation evidence pack, as a page and a PDF for each
+    version: what NetSimR was compared with, its tests, the fixes that
+    changed results, its known limitations, and a script that checks an
+    installation against published figures. Six short articles answer
+    regulators' questions in at most 20 lines of R each.
   o New Shiny tool NetRateChange, run_shiny_rate_change_tool(), for
     monitoring rates. From a file of renewals it splits the change of the
     premium into exposure, limit, deductible and other terms, and the rate:
@@ -80,7 +85,7 @@ Changes in Version 0.4.1
   o The cost of capital risk adjustment has regimes: risk_adjustment(regime =)
     takes Solvency II's rules until 29 January 2027 (6%, the default, as
     before), from 30 January 2027 (4.75%, with each later year's capital
-    reduced by max(0.96^t, 50%), as Delegated Regulation C(2025) 7206 amends
+    reduced by max(0.96^t, 50%), as Delegated Regulation (EU) 2026/269 amends
     Articles 37 and 39), or Solvency UK's (4%; tapered by 0.9 to 25% for
     long-term business). taper and taper_floor give other tapers, and
     cost_of_capital_regimes lists the regimes. NetReserve offers them as a

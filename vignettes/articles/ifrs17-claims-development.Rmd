@@ -1,0 +1,57 @@
+---
+title: "The IFRS 17 claims development table in 20 lines of R"
+description: >
+  The claims development disclosure of IFRS 17 paragraph 130, from a triangle of payments, reconciled to the
+  liability for incurred claims, in 20 lines of R.
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE)
+options(width = 105)
+```
+
+**The ask.** [IFRS 17](https://www.ifrs.org/issued-standards/list-of-standards/ifrs-17-insurance-contracts/), paragraph 130, asks insurers to show their actual claims beside the earlier estimates of the undiscounted amount of those claims. The table goes back to the oldest claims that are still uncertain, but no more than ten years. Claims normally settled within a year can be left out. It has to be reconciled to the carrying amount of the insurance contracts in the balance sheet.
+
+## The code
+
+```{r table}
+library(NetSimR)
+thousands <- transform(simulated_motor_claims, paid = paid / 1000)
+paid <- as_triangle(thousands, "accident_year", "development_year", "paid",
+                    cumulative = FALSE)
+best_estimate <- discount_reserves(paid, yield_curve = 0.03)
+boot <- bootstrap_chain_ladder(paid, n = 5000, seed = 1)
+adjustment <- risk_adjustment("percentile", boot = boot, level = 0.75,
+                              discounted = best_estimate)
+table <- claims_development(paid, years = 5, discounted = best_estimate,
+                            risk_adjustment = adjustment)
+table
+```
+
+The example is a simulated motor portfolio, in thousands. It shows five accident years to fit the page; `years = 10` gives the full table.
+
+## How to read it
+
+```{r numbers, echo = FALSE}
+one <- table$by_origin[table$by_origin$origin == "2021", ]
+k <- function(x) formatC(round(x), big.mark = ",", format = "d")
+estimates <- table$ultimates["2021", ]
+estimates <- estimates[!is.na(estimates)]
+```
+
+- **Each column is an accident year, read downwards.** For 2021 the estimate was `r k(estimates[[1]])` thousand at the end of the year and is `r k(estimates[[length(estimates)]])` thousand now. A reader of the accounts will ask why it rose.
+- **Under the estimates come the claims paid**, which leave the undiscounted liability.
+- **The last lines are the reconciliation**: the earlier accident years, the effect of discounting and the risk adjustment lead to the liability for incurred claims. That is the figure to agree with the ledger.
+
+## What it doesn't settle
+
+- **The past estimates are rebuilt here**, by applying today's method to the triangle as it stood each year. The standard is about the estimates actually made. If you have them, give them in `ultimates =`, and the table uses those.
+- **The amounts are of one class, gross.** For the figures net of reinsurance, run it again on the net triangle.
+- **The liability has other parts**, such as claims handling costs, amounts payable and other classes. They belong in your reconciliation too.
+
+## Without code
+
+[NetReserve](../apps/reserving/) has the table under **IFRS 17 & SII**, on the **Claims development** tab, and puts it in the report and the Excel workbook.
+
+```{r child = "_ask-footer.Rmd"}
+```

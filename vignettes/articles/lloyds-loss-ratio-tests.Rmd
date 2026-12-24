@@ -1,0 +1,92 @@
+---
+title: "Lloyd's six loss ratio tests, and the ones 20 lines of R can do"
+description: >
+  Lloyd's asks every syndicate's validation report for six tests of the modelled loss ratios. Three of them, plan
+  against actual, on-level history and rate changes, in 20 lines of R.
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, fig.width = 7, fig.height = 3.8)
+options(width = 95)
+```
+
+**The ask.** Lloyd's [Internal Model Validation Guidance](https://assets.lloyds.com/media-651c0e64-c1d0-4f97-90f7-883c69fe2ef2/81508fa3-aede-4faa-b696-c4af20d6e9ea/Internal%20Model%20Validation%20Guidance%20-%20April%202026%20FINAL.pdf) (April 2026, section 4.10) sets a minimum of six tests of the loss ratios in a syndicate's capital model. The [pack for the 2027 process](https://assets.lloyds.com/media-651c0e64-c1d0-4f97-90f7-883c69fe2ef2/8b0fbf54-1e9a-4f0f-8cea-def9955cdf03/Reserving%20Tests%20of%20Uncertainty%20-%202027%20Process.pdf) (June 2026) puts more weight on planned against achieved rate changes, and singles out cyber, energy, property D&F and property treaty, where rates are weakening.
+
+| Test | In the code below? |
+|:---|:---|
+| 1. Back-testing of plan or modelled loss ratios by year of account | Yes |
+| 2. Whether the uplift of the model over the plan is appropriate | The history to compare it with |
+| 3. The average on-level historical loss ratio against the prospective one | Yes |
+| 4. Analysis of change of the modelled loss ratio since last year | No: it needs your own model's steps |
+| 5. Sensitivity of the underwriting profit | The rate change only |
+| 6. Planned against actual risk-adjusted rate change | Yes |
+
+## The code
+
+The data is a row per class and year, with the premium, the plan and actual loss ratios, and the plan and actual rate changes. `plan_history` is a made-up example of three classes. The claims trend of 4% a year and the planned rate change of −3% are assumptions.
+
+```{r back-test}
+library(NetSimR)
+result <- plan_against_actual(plan_history, trend = 0.04, next_rate_change = -0.03)
+result
+```
+
+Tests 1, 3 and 6 by year, all classes together, in percent:
+
+```{r by year}
+rates <- sapply(split(plan_history, plan_history$year), function(year)
+  sapply(year[c("plan_rate_change", "actual_rate_change")], weighted.mean, year$premium))
+years <- result$all_years
+round(100 * data.frame(plan = years$plan_loss_ratio, actual = years$actual_loss_ratio,
+                       on_level = years$on_level_loss_ratio, t(rates), row.names = years$year), 1)
+```
+
+Test 5, for the rate change: the loss ratio indicated for next year if rates fall further than planned.
+
+```{r sensitivity}
+change <- c(0, -0.03, -0.06, -0.10)
+indicated <- sapply(change, function(rate)
+  plan_against_actual(plan_history, trend = 0.04,
+                      next_rate_change = rate)$by_class$next_loss_ratio)
+dimnames(indicated) <- list(result$by_class$class, paste0(100 * change, "%"))
+round(100 * indicated, 1)
+```
+
+```{r chart, echo = FALSE, fig.alt = "The planned and the actual rate change of each year: the actual was above the plan in the hard market and below it before and after"}
+matplot(years$year, 100 * t(rates), type = "b", pch = 16, lty = 1, lwd = 2, col = c("#305595", "#c2410c"), las = 1,
+        xlab = "Underwriting year", ylab = "Rate change, %")
+abline(h = 0, col = "grey70")
+legend("topright", c("Plan", "Actual"), col = c("#305595", "#c2410c"), lwd = 2, pch = 16, bty = "n")
+```
+
+## How to read it
+
+```{r numbers, echo = FALSE}
+total <- result$by_class[result$by_class$class == "Total", ]
+liability <- result$by_class[result$by_class$class == "Liability", ]
+pct <- function(x) paste0(formatC(100 * x, format = "f", digits = 1), "%")
+below <- years$year[rates["actual_rate_change", ] < rates["plan_rate_change", ]]
+stopifnot(setequal(below, c(2017, 2018, 2022:2025)), rates["actual_rate_change", "2021"] > rates["plan_rate_change", "2021"])
+```
+
+- **Test 1: the plans were too low.** The actual loss ratio was above plan in `r total$over` of `r total$years` years, by `r formatC(100 * total$difference, format = "f", digits = 1)` points on average. Liability was over in `r liability$over` of `r liability$years`, which would happen by chance about `r pct(liability$chance)` of the time if each year were a fair toss.
+- **Test 2: that average is the yardstick for the uplift.** Lloyd's expects the uplift of the model over the plan to be consistent with this history, or an explanation of why not.
+- **Test 3: at today's rates and claims level the history averages `r pct(total$on_level_loss_ratio)`**, and `r pct(total$next_loss_ratio)` for next year with the trend and the planned rate change. A plan well below that needs its reasons written down.
+- **Test 6: rate changes beat the plan in the hard market, and have missed it since 2022.** It is the pattern the 2027 pack asks validators to look for: a history with only hard years would have shown the opposite.
+- **Test 5: another 3 points off the rates costs about `r formatC(100 * (indicated["Total", 3] - indicated["Total", 2]), format = "f", digits = 1)` points of loss ratio.**
+
+## What it doesn't settle
+
+- **Nine years is short.** Lloyd's asks for years that span the whole underwriting cycle.
+- **Weighting by premium hides the mix.** If the classes' shares have changed, compare at class level too.
+- **Test 4 and the rest of test 5** need your capital model: the walk from last year's modelled loss ratio, and the profit at the 1 in 200.
+- **The write-up is the point.** The guidance asks validators why they are comfortable, not only for the figures.
+
+## Without code
+
+[NetRateChange](../apps/rate-change/) does this on its **Plan against actual** tab: paste the years from Excel, and the table, charts and report come out by class. Its other tabs work out the achieved rate change from a list of renewals.
+
+NetSimR and this article have no connection with Lloyd's, which has not reviewed them.
+
+```{r child = "_ask-footer.Rmd"}
+```

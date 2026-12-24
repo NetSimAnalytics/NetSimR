@@ -339,8 +339,8 @@ sii_nonlife_correlation <- matrix(c(
 #'     \item Solvency II until 29 January 2027: 6\%, no taper (Delegated Regulation (EU)
 #'       2015/35, Articles 37 and 39).
 #'     \item Solvency II from 30 January 2027: 4.75\%, \eqn{\max(0.96^t, 50\%)} (Directive
-#'       (EU) 2025/2 and the Commission Delegated Regulation of 29 October 2025, C(2025)
-#'       7206, amending Articles 37 and 39).
+#'       (EU) 2025/2, and Commission Delegated Regulation (EU) 2026/269 amending
+#'       Articles 37 and 39).
 #'     \item Solvency UK from 31 December 2023: 4\%; a taper of 0.9 with a floor of 25\% for
 #'       long-term insurance obligations, none (1) for general insurance (the Insurance
 #'       and Reinsurance Undertakings (Prudential Requirements) (Risk Margin) Regulations

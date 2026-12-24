@@ -93,6 +93,11 @@ jobs:
       - name: Write the worked example's reports
         run: Rscript pkgdown/example-reports.R docs/reports
 
+      # the validation evidence pack as a PDF, with the version in its name; the deployment below
+      # keeps the files of earlier builds, so the pack of each release stays on the website
+      - name: Write the validation evidence pack
+        run: Rscript pkgdown/validation-pack-pdf.R docs
+
       # the tools for the browser; they install NetSimR from the WebAssembly repository below
       - name: Export the tools for the browser
         if: github.event_name != 'pull_request'

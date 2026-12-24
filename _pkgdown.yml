@@ -47,6 +47,8 @@ home:
     href: https://netsimr.netsimanalytics.com/articles/try-online.html
   - text: IT and security fact sheet
     href: https://netsimr.netsimanalytics.com/articles/it-security.html
+  - text: Validation evidence pack
+    href: https://netsimr.netsimanalytics.com/articles/validation-pack.html
   - text: Custom tools for insurers and reinsurers
     href: https://netsimr.netsimanalytics.com/articles/custom-tools.html
   - text: NetSim Analytics, the company behind NetSimR
@@ -216,6 +218,17 @@ articles:
   - SlicedDistributions
   - PureIBNR
   - articles/validation
+  - articles/validation-pack
+- title: Regulatory asks in 20 lines of R
+  navbar: Regulatory asks in 20 lines
+  desc: Six questions from regulators, standards and auditors, each answered with at most 20 lines of code.
+  contents:
+  - articles/reserve-walk
+  - articles/ifrs17-claims-development
+  - articles/ifrs17-confidence-level
+  - articles/solvency2-risk-margin-2027
+  - articles/claims-inflation-tests
+  - articles/lloyds-loss-ratio-tests
 - title: Shiny tools
   navbar: Shiny tools
   contents:
