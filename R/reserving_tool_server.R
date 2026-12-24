@@ -1234,6 +1234,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     d <- checked(discount_reserves(cl(), yield_curve = yield_curve(), period = period, timing = timing,
                                    reserves = if (use_selected) selected))
     d$basis <- if (use_selected) "selected" else "chain ladder"
+    d$notes <- rsv_period_note(triangle(), period)
     d
   })
 
@@ -1311,8 +1312,8 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     netsimr_table(c("Origin", "Reserve", "Discounted", "Discount", "Mean term (years)"), rows,
               list("Total", netsimr_amount(t[["reserve"]]), netsimr_amount(t[["discounted"]]), netsimr_amount(t[["discount"]]),
                    netsimr_fmt(t[["mean_term"]], 3)),
-              note = paste("The chain ladder's future payments of each origin, with the tail of the Development tab, discounted",
-                           "with the spot rate of the term of each payment."))
+              note = paste(c(d$notes, "The chain ladder's future payments of each origin, with the tail of the Development tab, discounted",
+                             "with the spot rate of the term of each payment."), collapse = " "))
   })
 
   output$cash_flow_plot <- netsimr_chart(function(dark) {

@@ -506,6 +506,15 @@ Changes in Version 0.4.1
     chain_ladder() with periods stopped. inflation_adjusted_chain_ladder()
     restated payments from the wrong calendar periods. Triangles whose origins
     and development periods are of the same length are as before.
+  o clark_growth() allows for the claims of an origin that are still to happen
+    in its first development periods, when an origin is longer than a period,
+    as in Clark's paper. Its reserves of years developed by quarter now agree
+    with those of the same claims by year.
+  o New data set simulated_quarterly_claims: accident years developed by
+    quarter, with paid and incurred claims, claim counts and premiums, whose
+    true reserve is known. It is an example of NetReserve, which now says when
+    the length of a development period chosen for discounting does not suit the
+    triangle.
   o A simulation's seed is checked the same way in every function, and what is
     not a seed is named.
 
