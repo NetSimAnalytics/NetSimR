@@ -523,6 +523,55 @@ Changes in Version 0.4.1
     true reserve is known. It is an example of NetReserve, which now says when
     the length of a development period chosen for discounting does not suit the
     triangle.
+  o The tools read a column of an Excel file that is blank for its first 1,000
+    rows, whose amounts were lost. With a decimal point, 0,653 is refused as a
+    number instead of read as 653. Amounts in brackets are negative, and
+    spaces and apostrophes can separate the thousands. In the tables they
+    download, a negative number held as text no longer gets an apostrophe.
+  o risk_adjustment() by the cost of capital holds no capital below 0 where
+    the payments still to come are recoveries.
+  o NetReserve uses the premiums, loss ratios and methods of a settings file
+    for the first triangle after it is loaded, not for every later one with
+    the same origins, and says when a new file's own premiums differ and are
+    used instead. The length of a development period follows origins named as
+    months, quarters or half-years, and what was called one-year is named
+    after the period when that is shorter. The One-year tab says which origins
+    have no standard error, where it stopped with R's own message.
+  o NetGLM's Gini coefficient and lift chart no longer depend on the order of
+    the file when policies have the same prediction: a model of the base rate
+    alone has a Gini of 0. Its rate table has a row for each band of a number
+    that the model uses in bands, by cut(), where it read between points
+    across the limits of the bands, and enough digits for a number of a narrow
+    range, such as a latitude. The test deviance of the penalised selection
+    uses the splines and polynomials of the training rows. A column named
+    base, effect, relativity or rows is refused in the rate table, whose own
+    columns it overwrote.
+  o NetGLM says which outcome a binomial model of text or TRUE/FALSE predicts,
+    keeps an offset() written in the formula when it suggests terms, writes
+    the breaks of cut(age, 5) into the model so that new policies fall in the
+    same bands, scores codes that a file has as numbers, and starts the
+    example without the held out rows of the work before.
+  o NetDisFit's Pareto tails on the Sliced and Piecewise tabs allow for the
+    policy limits of the Severity tab: a claim at its limit is one of at least
+    that size. They were taken as losses of that size, so the tails were too
+    light. Its policy limits are no longer read from the first column of
+    numbers when no column is named like a limit, the BIC of a table of counts
+    is that of the counts one by one, and results from before the data changed
+    are no longer shown.
+  o NetTreaty keeps the premiums and factors by year with their losses: after
+    settings saved on the example, uploaded losses were priced on the
+    example's premiums. A settings file loads whole when the page's own years
+    are not valid, percentages show as typed (22.5%, not 22%), a negative
+    figure in a programme is refused, and the report has the terms of each
+    programme, the seed and the years left out. burning_cost() warns of a high
+    reporting threshold only for the years included.
+  o NetCapital takes every line of a settings file. A line whose boxes were on
+    the page before, and had been taken off, kept its old values.
+  o The Claims Simulator and its report show the layers as entered (1.125 xs
+    0.125, not 1.12 xs 0.12) and the chance of a remote layer with two
+    significant digits, not as 0.00%. A blank field in a settings file empties
+    the field on the page.
+  o buhlmann_straub() takes a group without a name.
   o A simulation's seed is checked the same way in every function, and what is
     not a seed is named.
 
