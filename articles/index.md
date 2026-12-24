@@ -70,14 +70,14 @@
 - [Try the Shiny tools in your
   browser](https://netsimr.netsimanalytics.com/articles/try-online.md):
 
-  The package’s six Shiny tools, running in your browser with webR: no R
-  to install, and your data never leaves your computer.
+  The package’s seven Shiny tools, running in your browser with webR: no
+  R to install, and your data never leaves your computer.
 
-- [A worked example: the six tools and their
+- [A worked example: the seven tools and their
   reports](https://netsimr.netsimanalytics.com/articles/worked-example.md):
 
-  The six Shiny tools of NetSimR run on the package’s example data, from
-  pricing to reserves, with the report each one writes.
+  The seven Shiny tools of NetSimR run on the package’s example data,
+  from pricing to rate monitoring, with the report each one writes.
 
 - [IT and security fact
   sheet](https://netsimr.netsimanalytics.com/articles/it-security.md):

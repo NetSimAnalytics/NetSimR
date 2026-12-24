@@ -104,3 +104,75 @@ ratio of 63.1%: 24%, one minus its credibility. How far each estimate
 moves also depends on how far its own mean is from the collective. The
 results match those of the actuar package’s
 [`cm()`](https://rdrr.io/r/grDevices/cm.html).
+
+## The rate change achieved
+
+After the renewals, the question is what the new rates did. The premium
+of a renewed policy also moves with its exposure, limit and deductible,
+so
+[`rate_change()`](https://netsimr.netsimanalytics.com/reference/rate_change.md)
+takes those out: what is left is the risk-adjusted rate change. A change
+of cover is valued by class, here with the Swiss Re Y3 exposure curve
+for property, 20% more for each doubling of the limit for liability, and
+a LogNormal claim size for cyber:
+
+``` r
+
+book <- rate_change(renewal_book, by = "class",
+                    terms = list(Property = list(curve = "Y3"), Liability = list(doubling = 0.2),
+                                 Cyber = list(severity = "LogNormal", severity_params = c(11, 2))))
+book
+```
+
+    ## Rate monitoring: 489 renewed, 63 new, 48 lapsed
+    ## 
+    ## Expiring premium  39,934,580
+    ## Exposure           1,318,374
+    ## Limit                306,437
+    ## Deductible          -252,679
+    ## Other terms          -22,450
+    ## Rate                -247,661
+    ## Renewing premium  41,036,600
+    ## 
+    ## Premium change:            2.8%
+    ## Risk-adjusted rate change: -0.6%
+    ## Retention (of premium):    88.9%
+    ## Price adequacy:            91.9% (71.8% of the premium is below technical)
+
+``` r
+
+book$by[, c("level", "premium_change", "rate_change", "adequacy")]
+```
+
+    ##       level premium_change rate_change  adequacy
+    ## 1     Cyber   -0.028192002 -0.08778317 0.8481317
+    ## 2 Liability    0.077704470  0.05478495 0.9605908
+    ## 3  Property    0.007375184 -0.01756872 0.9201529
+
+The premium of the renewals changed by 2.8%, but their rate by -0.6%:
+the risks grew faster than the premium. The price adequacy is the
+premium over the technical premium, for renewals and new business.
+
+[`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md)
+sets the loss ratios planned for each underwriting year against the
+current ones, and brings the actual ones to the latest rates, the
+starting point of the next plan:
+
+``` r
+
+plan_against_actual(plan_history, trend = 0.04, next_rate_change = 0.03)
+```
+
+    ## Plan against actual, 2017 to 2025
+    ## 
+    ##      class  plan actual difference years over on level next year
+    ##   Property 54.0%  56.8%       2.8%     7 of 9    58.4%     59.0%
+    ##  Liability 61.4%  64.5%       3.1%     8 of 9    64.2%     64.8%
+    ##      Cyber 48.8%  50.8%       2.0%     4 of 9    52.8%     53.3%
+    ##      Total 55.6%  58.4%       2.8%     7 of 9    59.5%     60.1%
+    ## 
+    ## Next year: 2026, with a claims trend of 4.0% and a rate change of 3.0%
+
+The tool NetRateChange
+([`run_shiny_rate_change_tool()`](https://netsimr.netsimanalytics.com/reference/run_shiny_rate_change_tool.md))
+does the same without code.

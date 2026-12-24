@@ -5,7 +5,7 @@ downloads](https://cranlogs.r-pkg.org/badges/NetSimR)](https://cran.r-project.or
 [![Total
 downloads](https://cranlogs.r-pkg.org/badges/grand-total/NetSimR)](https://cran.r-project.org/package=NetSimR)
 
-The six Shiny tools of NetSimR run right here, in your browser, with
+The seven Shiny tools of NetSimR run right here, in your browser, with
 [webR](https://docs.r-wasm.org/webr/latest/), R compiled to WebAssembly,
 and [shinylive](https://posit-dev.github.io/r-shinylive/). Nothing to
 install.
@@ -19,7 +19,7 @@ a set of static pages: there is no server behind it that could receive
 your data. [How this works, and how it was
 checked](#your-data-stays-on-your-computer).
 
-## The six Shiny tools
+## The seven Shiny tools
 
 ### NetSimulator Claims & reinsurance simulator
 
@@ -76,6 +76,16 @@ formula.
 
 [Open NetCapital](https://netsimr.netsimanalytics.com/apps/portfolio/)
 
+### NetRateChange Rate monitoring
+
+Split the premium change of a book of renewals into exposure, limits,
+deductibles and the rate itself (RARC), by class or underwriter; compare
+the premium with the technical premium and the plan with what happened,
+with a report.
+
+[Open
+NetRateChange](https://netsimr.netsimanalytics.com/apps/rate-change/)
+
 New to the tools? [A worked
 example](https://netsimr.netsimanalytics.com/articles/worked-example.md)
 runs each of them on the package’s example data, with the report it
@@ -127,6 +137,17 @@ NetCapital: VaR, TVaR and each line's capital.
 segment](../screenshots/portfolio-standard-formula.png)](https://netsimr.netsimanalytics.com/screenshots/portfolio-standard-formula.png)
 
 NetCapital: the Solvency II standard formula by segment.
+
+[![The change of a book's premium split into exposure, limit,
+deductible, other terms and
+rate](../screenshots/rate-change.png)](https://netsimr.netsimanalytics.com/screenshots/rate-change.png)
+
+NetRateChange: what changed the premium of a book of renewals.
+
+[![Planned and actual loss ratios by underwriting
+year](../screenshots/rate-change-plan.png)](https://netsimr.netsimanalytics.com/screenshots/rate-change-plan.png)
+
+NetRateChange: the planned loss ratios against the actual ones.
 
 [![The report of the distribution fitting
 tool](../screenshots/report-netdisfit.png)](https://netsimr.netsimanalytics.com/reports/netdisfit-report.md)
@@ -221,4 +242,5 @@ run_shiny_glm_fitting_tool()
 run_shiny_reserving_tool()
 run_shiny_reinsurance_pricing_tool()
 run_shiny_portfolio_tool()
+run_shiny_rate_change_tool()
 ```

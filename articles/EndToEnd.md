@@ -510,3 +510,6 @@ on the package’s website:
   the chain ladder, actual vs expected, Clark’s curves and the claims
   inflation of section 6, and the discounting and risk adjustment of
   section 7, with a report.
+- [`run_shiny_rate_change_tool()`](https://netsimr.netsimanalytics.com/reference/run_shiny_rate_change_tool.md):
+  the year after, the risk-adjusted rate change of the renewals and the
+  plan against actual (see the vignette on rate reviews), with a report.

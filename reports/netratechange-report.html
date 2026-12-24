@@ -1,0 +1,2812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate Monitoring Report</title>
+<style>/* The reports of the tools: an HTML page each, with a light and a dark theme. The colour
+   variables of both themes are in netsimr_report_theme_css (R/report_page.R). */
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: var(--r-text);
+  background: var(--r-page-bg);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Layout ---------- */
+/* the report fills the window, so wide screens are not left with empty margins */
+.report-layout {
+  margin: 0 auto;
+  padding: 24px;
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.report-nav {
+  position: sticky;
+  top: 24px;
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-radius: 14px;
+  box-shadow: var(--r-shadow);
+  padding: 12px;
+}
+
+.report-nav-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--r-muted);
+  padding: 4px 10px 8px 10px;
+}
+
+.report-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.report-nav a {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--r-label);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.report-nav a:hover,
+.report-nav a:focus-visible {
+  background: var(--r-blue-soft);
+  color: var(--r-blue);
+}
+
+section {
+  scroll-margin-top: 16px;
+}
+
+/* ---------- Header banner ---------- */
+.report-header {
+  background:
+    radial-gradient(circle at 88% 15%, rgba(96, 165, 250, 0.35), transparent 45%),
+    linear-gradient(135deg, #0b1f3d 0%, #13315c 60%, #1d4ed8 140%);
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 28px 32px;
+  margin-bottom: 8px;
+  box-shadow: var(--r-shadow);
+}
+
+.report-eyebrow {
+  color: #93c5fd;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin: 0 0 8px 0;
+}
+
+.report-header h1 {
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 2.1rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.report-date {
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.92rem;
+  font-weight: 500;
+  margin: 8px 0 0 0;
+}
+
+/* ---------- Headings ---------- */
+h2 {
+  font-weight: 800;
+  font-size: 1.35rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin: 36px 0 14px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--r-border);
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--r-label);
+  margin: 0 0 10px 0;
+}
+
+.section-intro {
+  color: var(--r-muted);
+  margin: -4px 0 14px 0;
+}
+
+/* ---------- Headline figures ---------- */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpi {
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-top: 3px solid var(--r-blue);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: var(--r-shadow);
+}
+
+.kpi.kpi-tail {
+  border-top-color: var(--r-red);
+}
+
+.kpi-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--r-muted);
+}
+
+.kpi-value {
+  font-size: 1.4rem;
+  font-weight: 800;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi-note {
+  font-size: 0.8rem;
+  color: var(--r-muted);
+  margin-top: 2px;
+}
+
+/* ---------- Settings ---------- */
+/* the tracks of the auto-fit grids never exceed the width available, so a narrow phone
+   (or the frame of the Report tab at one) gets a single column instead of a cut-off edge */
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 12px;
+}
+
+.setting-card {
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: var(--r-shadow);
+}
+
+.setting-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+
+.setting-title::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--r-blue);
+}
+
+.setting-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+}
+
+.setting-card dt {
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--r-muted);
+}
+
+.setting-card dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.setting-off {
+  color: var(--r-muted);
+  font-weight: 500;
+}
+
+/* ---------- Tables ---------- */
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.table-card {
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-radius: 14px;
+  padding: 14px 16px 8px 16px;
+  box-shadow: var(--r-shadow);
+  overflow-x: auto;
+}
+
+.kpi-grid + .chart-card,
+.table-card + .chart-card,
+.table-card + .table-card,
+.two-col + .table-card,
+.table-card + .two-col,
+.two-col + .two-col {
+  margin-top: 16px;
+}
+
+/* side by side, the cards start level: the space between stacked cards is the grid's gap */
+.two-col > .table-card,
+.two-col > .chart-card {
+  margin-top: 0;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92rem;
+}
+
+.report-table th,
+.report-table td {
+  padding: 7px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.report-table th {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--r-muted);
+  border-bottom: 1px solid var(--r-border);
+}
+
+.report-table td {
+  border-top: 1px solid var(--r-row-border);
+}
+
+.report-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.report-table .explain {
+  color: var(--r-muted);
+  font-size: 0.85rem;
+}
+
+.report-table tbody tr:hover td {
+  background: var(--r-row-hover);
+}
+
+.table-note {
+  color: var(--r-muted);
+  font-size: 0.82rem;
+  margin: 6px 0 4px 0;
+}
+
+/* ---------- Charts ---------- */
+.chart-card {
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-radius: 14px;
+  padding: 16px 18px 10px 18px;
+  margin-bottom: 16px;
+  box-shadow: var(--r-shadow);
+}
+
+.two-col .chart-card {
+  margin-bottom: 0;
+}
+
+.chart-note {
+  color: var(--r-muted);
+  font-size: 0.85rem;
+  margin: 0 0 8px 0;
+}
+
+/* ---------- Notes and footer ---------- */
+.callout {
+  background: var(--r-blue-soft);
+  border: 1px solid var(--r-callout-border);
+  border-left: 4px solid var(--r-blue);
+  border-radius: 12px;
+  padding: 14px 18px;
+}
+
+.callout ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.callout li + li {
+  margin-top: 4px;
+}
+
+.callout.callout-warning {
+  background: var(--r-amber-soft);
+  border-color: var(--r-amber-border);
+  border-left-color: var(--r-amber);
+  margin-top: 16px;
+}
+
+/* ---------- Sign-off and settings file ---------- */
+.fingerprint {
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.callout.sign-changed {
+  background: var(--r-amber-soft);
+  border-color: var(--r-amber-border);
+  border-left-color: var(--r-amber);
+  margin-bottom: 14px;
+}
+
+.sign-comments { margin-top: 12px; }
+
+.sign-comments p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.settings-link { color: var(--r-blue); font-weight: 600; }
+
+.settings-text {
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 0;
+  max-height: 420px;
+  overflow: auto;
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.report-footer {
+  color: var(--r-muted);
+  font-size: 0.85rem;
+  text-align: center;
+  margin: 32px 0 8px 0;
+}
+
+.report-footer a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- Responsive and print ---------- */
+@media (max-width: 900px) {
+  .report-layout {
+    /* minmax(0, ...), not 1fr: the floor of 1fr is the widest thing inside, and the tables
+       that scroll on their own (overflow-x: auto) count their whole width towards it, so
+       every section was pushed wider than the window and its right edge cut off */
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .report-nav {
+    position: static;
+  }
+
+  .report-nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 767px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-header { padding: 22px 20px; }
+  .report-header h1 { font-size: 1.6rem; }
+}
+
+@media (max-width: 420px) {
+  .kpi-grid { grid-template-columns: 1fr; }
+}
+
+@media print {
+  .report-nav, .settings-link { display: none; }
+  .settings-text { max-height: none; font-size: 7pt; }
+  .report-layout { display: block; padding: 0; }
+  body { background: #ffffff; }
+  .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
+  /* a wide table cannot be scrolled on paper: smaller, so that its last columns are not cut off */
+  .report-table:has(th:nth-child(10)) { font-size: 6.8pt; }
+  .report-table:has(th:nth-child(10)) th { font-size: 5.8pt; letter-spacing: 0; }
+  .report-table:has(th:nth-child(10)) th,
+  .report-table:has(th:nth-child(10)) td { padding: 3px; }
+  .report-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}/* The interactive charts of the reports and the tools (inst/js/charts.js), with the values
+   under the pointer. Their colours are the --r-* variables: a report sets them for its theme
+   (netsimr_report_theme_css, R/report_page.R), and in a tool they follow its Bootstrap theme. */
+
+.netsimr-chart {
+  --r-text: var(--bs-body-color);
+  --r-label: var(--bs-emphasis-color);
+  --r-muted: var(--bs-secondary-color);
+  --r-border: var(--bs-border-color);
+  --r-card-bg: var(--bs-card-bg, var(--bs-body-bg));
+  --r-shadow: var(--bs-box-shadow);
+}
+
+.ichart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 2px 0 6px 0;
+  color: var(--r-label);
+  font-size: 0.82rem;
+}
+
+.ichart-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* an entry that hides or shows its layers when clicked, and highlights them under the pointer */
+.ichart-key-toggle {
+  cursor: pointer;
+  user-select: none;
+  border-radius: 6px;
+  padding: 1px 4px;
+  margin: -1px -4px;
+}
+
+.ichart-key-toggle:hover {
+  background: var(--r-border);
+}
+
+.ichart-key-toggle:focus-visible {
+  outline: 2px solid var(--r-muted);
+  outline-offset: 1px;
+}
+
+.ichart-key-off {
+  opacity: 0.45;
+}
+
+.ichart-key-off span:last-child {
+  text-decoration: line-through;
+}
+
+/* how to zoom, where a mouse can, or the button that zooms out: at the end of the legend's row */
+.ichart-hint {
+  margin-left: auto;
+  color: var(--r-muted);
+  font-size: 0.75rem;
+}
+
+@media (hover: none) {
+  .ichart-hint { display: none; }
+}
+
+.ichart-reset {
+  margin-left: auto;
+  padding: 1px 10px;
+  border: 1px solid var(--r-border);
+  border-radius: 8px;
+  background: var(--r-card-bg);
+  color: var(--r-label);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ichart-reset:hover {
+  border-color: var(--r-muted);
+}
+
+/* the key of a legend entry or tooltip row: a small SVG of a line, a bar or a marker */
+.ichart-swatch {
+  display: inline-flex;
+  flex: none;
+  width: 20px;
+  height: 12px;
+}
+
+.ichart-swatch svg {
+  display: block;
+  overflow: visible;
+}
+
+/* the tooltip stays inside the plot: beyond it, it would make a card that scrolls show a
+   scrollbar, which narrows the plot and redraws it without the tooltip, over and over */
+.ichart-plot {
+  position: relative;
+  min-height: 40px;
+  overflow: hidden;
+}
+
+.ichart-plot svg text {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.ichart-tip {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  min-width: 150px;
+  padding: 8px 11px;
+  background: var(--r-card-bg);
+  border: 1px solid var(--r-border);
+  border-radius: 10px;
+  box-shadow: var(--r-shadow);
+  color: var(--r-text);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ichart-tip-head {
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.ichart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ichart-tip-name {
+  color: var(--r-muted);
+  flex: 1;
+}
+
+.ichart-tip-value {
+  font-weight: 600;
+  margin-left: 12px;
+}
+
+@media print {
+  .ichart-tip, .ichart-hint, .ichart-reset { display: none !important; }
+}
+:root {
+  color-scheme: light;
+  --r-page-bg: #f1f5f9;
+  --r-card-bg: #ffffff;
+  --r-text: #0f172a;
+  --r-label: #334155;
+  --r-muted: #64748b;
+  --r-border: #e2e8f0;
+  --r-row-border: #f1f5f9;
+  --r-row-hover: #f8fafc;
+  --r-blue: #2563eb;
+  --r-blue-soft: #eff6ff;
+  --r-callout-border: #bfdbfe;
+  --r-red: #dc2626;
+  --r-amber: #d97706;
+  --r-amber-soft: #fffbeb;
+  --r-amber-border: #fde68a;
+  --r-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(15, 23, 42, 0.05);
+}
+
+/* an explicit choice from the theme switch (the script always sets data-theme) */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --r-page-bg: #0b1220;
+  --r-card-bg: #111a2b;
+  --r-text: #e2e8f0;
+  --r-label: #cbd5e1;
+  --r-muted: #94a3b8;
+  --r-border: #26324a;
+  --r-row-border: #1b2538;
+  --r-row-hover: #16213a;
+  --r-blue: #60a5fa;
+  --r-blue-soft: rgba(59, 130, 246, 0.14);
+  --r-callout-border: rgba(96, 165, 250, 0.35);
+  --r-red: #f87171;
+  --r-amber: #fbbf24;
+  --r-amber-soft: rgba(251, 191, 36, 0.10);
+  --r-amber-border: rgba(251, 191, 36, 0.35);
+  --r-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+/* if the script cannot run, follow the system setting */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+  color-scheme: dark;
+  --r-page-bg: #0b1220;
+  --r-card-bg: #111a2b;
+  --r-text: #e2e8f0;
+  --r-label: #cbd5e1;
+  --r-muted: #94a3b8;
+  --r-border: #26324a;
+  --r-row-border: #1b2538;
+  --r-row-hover: #16213a;
+  --r-blue: #60a5fa;
+  --r-blue-soft: rgba(59, 130, 246, 0.14);
+  --r-callout-border: rgba(96, 165, 250, 0.35);
+  --r-red: #f87171;
+  --r-amber: #fbbf24;
+  --r-amber-soft: rgba(251, 191, 36, 0.10);
+  --r-amber-border: rgba(251, 191, 36, 0.35);
+  --r-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+}
+
+body {
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* theme switch in the header banner, which is dark in both themes */
+.report-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+/* the switch needs the script, so hide it when the script did not run */
+:root:not([data-theme]) .theme-switch {
+  display: none;
+}
+
+.theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.theme-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.theme-btn:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 1px;
+}
+
+.theme-btn.active {
+  background: #ffffff;
+  color: #0b1f3d;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+@media (max-width: 420px) {
+  .theme-btn span { display: none; }
+}
+
+/* printing always uses the light theme */
+@media print {
+  :root, :root[data-theme='dark'] {
+  color-scheme: light;
+  --r-page-bg: #f1f5f9;
+  --r-card-bg: #ffffff;
+  --r-text: #0f172a;
+  --r-label: #334155;
+  --r-muted: #64748b;
+  --r-border: #e2e8f0;
+  --r-row-border: #f1f5f9;
+  --r-row-hover: #f8fafc;
+  --r-blue: #2563eb;
+  --r-blue-soft: #eff6ff;
+  --r-callout-border: #bfdbfe;
+  --r-red: #dc2626;
+  --r-amber: #d97706;
+  --r-amber-soft: #fffbeb;
+  --r-amber-border: #fde68a;
+  --r-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(15, 23, 42, 0.05);
+}
+  .theme-switch { display: none !important; }
+}
+.report-header { background: radial-gradient(circle at 88% 15%, rgba(232, 121, 249, 0.30), transparent 45%), linear-gradient(135deg, #4a044e 0%, #701a75 60%, #a21caf 140%); }
+.report-eyebrow { color: #f0abfc; }
+</style>
+<script>
+(function () {
+  var KEY = 'netsimr-report-theme';
+  var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  function storedMode() {
+    try { return localStorage.getItem(KEY) || 'system'; } catch (e) { return 'system'; }
+  }
+
+  function applyTheme(mode) {
+    var dark = mode === 'dark' || (mode === 'system' && media && media.matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var buttons = document.querySelectorAll('.theme-switch .theme-btn');
+    for (var i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute('data-theme-value') === mode;
+      buttons[i].classList.toggle('active', on);
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  applyTheme(storedMode());
+
+  if (media) {
+    var onSystemChange = function () { if (storedMode() === 'system') applyTheme('system'); };
+    if (media.addEventListener) media.addEventListener('change', onSystemChange);
+    else if (media.addListener) media.addListener(onSystemChange);
+  }
+
+  document.addEventListener('DOMContentLoaded', function () { applyTheme(storedMode()); });
+
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('.theme-switch .theme-btn');
+    if (!button) return;
+    var mode = button.getAttribute('data-theme-value');
+    try { localStorage.setItem(KEY, mode); } catch (e) {}
+    applyTheme(mode);
+  });
+})();
+</script>
+<script>/* The interactive charts of NetSimR's reports and tools. Each chart is JSON (its spec, described
+   in R/report_charts.R), which this script draws as SVG in the colours of the page's theme, with
+   the values under the pointer. A legend entry highlights the layers it names under the pointer,
+   and a click hides or shows them; dragging across the plot zooms in, and a double click (or the
+   Reset zoom button) zooms out. In a report each .ichart element holds its spec, and the report
+   stays one file that loads nothing from elsewhere; in a tool, a Shiny output
+   (netsimr_chart_output(), R/chart_output.R) receives it from the server. */
+(function () {
+  'use strict';
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var EM_DASH = '\u2014';
+  var MIDDLE_DOT = '\u00b7';
+  var NEAR = 10;
+
+  /* ---------- small helpers ---------- */
+
+  function svgEl(name, attrs, parent, style) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) e.setAttribute(k, attrs[k]);
+    if (style) e.setAttribute('style', style);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function htmlEl(name, cls, parent, text) {
+    var e = document.createElement(name);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+
+  /* the theme the charts draw in: light when printing, otherwise the page's (data-theme in a
+     report, data-bs-theme in a tool) */
+  var printing = false;
+  var THEME_ATTRIBUTES = ['data-theme', 'data-bs-theme'];
+  function darkTheme() {
+    if (printing) return false;
+    for (var i = 0; i < THEME_ATTRIBUTES.length; i++) {
+      var theme = document.documentElement.getAttribute(THEME_ATTRIBUTES[i]);
+      if (theme) return theme === 'dark';
+    }
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+
+  /* a colour of the spec: "#rrggbb", or {l, d}, its light and dark theme colours */
+  function colour(c, dark) {
+    if (!c) return 'none';
+    if (typeof c === 'string') return c;
+    return dark ? c.d : c.l;
+  }
+
+  /* ---------- formatting ---------- */
+
+  function fmtNumber(x, digits) {
+    if (x === null || x === undefined || (typeof x === 'number' && isNaN(x))) return EM_DASH;
+    if (!isFinite(x)) return x > 0 ? 'Inf' : '-Inf';
+    if (Math.abs(x) >= 1e15) return x.toExponential(3);
+    var out = (x + 0).toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    return out === '-0' ? '0' : out;
+  }
+
+  /* as many digits as a value needs: whole numbers from 1,000, otherwise five significant ones */
+  function fmtAuto(x) {
+    if (!isNum(x)) return fmtNumber(x, 0);
+    if (Math.abs(x) >= 1000) return fmtNumber(x, 0);
+    if (x === 0) return '0';
+    return (x + 0).toLocaleString('en-GB', { maximumSignificantDigits: 5 });
+  }
+
+  function fmtPct(p, digits) { return fmtNumber(100 * p, digits) + '%'; }
+
+  /* ---------- the ticks of a zoomed axis (the spec's are R's, for the whole range) ---------- */
+
+  /* the decimals a tick needs: those of the step between ticks (0.25 needs two) */
+  function decimalsOf(x) {
+    var s = String(+Math.abs(x).toPrecision(6));
+    if (s.indexOf('e') >= 0) return Math.min(10, Math.max(0, Math.ceil(-Math.log(Math.abs(x)) / Math.LN10)));
+    var dot = s.indexOf('.');
+    return dot < 0 ? 0 : s.length - dot - 1;
+  }
+
+  /* a tick's label in the axis's format: a share, a return period or a number */
+  function tickLabel(v, f, step) {
+    f = f || {};
+    if (f.type === 'pct') return fmtNumber(100 * v, decimalsOf(100 * step)) + '%';
+    if (f.type === 'rp') return '1 in ' + fmtNumber(v, decimalsOf(step));
+    return fmtNumber(v, decimalsOf(step));
+  }
+
+  /* about n ticks from lo to hi, at steps of 1, 2, 2.5 or 5 times a power of ten, or on a
+     log axis at the powers of ten (with 2 and 5 times each when there are fewer than three) */
+  function autoTicks(lo, hi, log, f, n) {
+    var at = [], labels = [], i, v;
+    if (log && lo > 0) {
+      var p0 = Math.floor(Math.log(lo) / Math.LN10), p1 = Math.ceil(Math.log(hi) / Math.LN10);
+      var mult = p1 - p0 < 3 ? [1, 2, 5] : [1];
+      for (i = p0; i <= p1; i++) {
+        for (var m = 0; m < mult.length; m++) {
+          v = mult[m] * Math.pow(10, i);
+          if (v >= lo * (1 - 1e-9) && v <= hi * (1 + 1e-9)) { at.push(v); labels.push(tickLabel(v, f, v)); }
+        }
+      }
+      if (at.length >= 2) return { at: at, labels: labels };
+      at = [];
+      labels = [];
+    }
+    var raw = (hi - lo) / n, power = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), r = raw / power;
+    var step = (r <= 1 ? 1 : r <= 2 ? 2 : r <= 2.5 ? 2.5 : r <= 5 ? 5 : 10) * power;
+    for (v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) {
+      var t = Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12);
+      at.push(t);
+      labels.push(tickLabel(t, f, step));
+    }
+    return { at: at, labels: labels };
+  }
+
+  /* a value in a format of the spec: an amount, a share, a count, a return period or a number */
+  function fmtValue(v, f, digits) {
+    f = f || {};
+    if (v === null || v === undefined) return EM_DASH;
+    if (f.type === 'pct') return fmtPct(v, f.digits === undefined ? 1 : f.digits);
+    if (f.type === 'count') return fmtNumber(v, 0);
+    if (f.type === 'rp') {
+      var d = Math.max(1, Math.ceil(Math.log(v) / Math.LN10) - 2);
+      return '1 in ' + (v < 10 ? fmtNumber(v, 1) : fmtNumber(Math.round(v), 0)) + ' (' + fmtPct(1 - 1 / v, d) + ')';
+    }
+    if (f.type === 'amount') return fmtNumber(v, digits === undefined || digits === null ? (f.digits || 0) : digits);
+    if (digits !== undefined && digits !== null) return fmtNumber(v, digits);
+    return fmtAuto(v);
+  }
+
+  /* ---------- searching ---------- */
+
+  /* the index of the value in increasing `xs` nearest `v` (NaN values are skipped) */
+  function nearest(xs, v) {
+    var best = -1, gap = Infinity;
+    var lo = 0, hi = xs.length - 1;
+    while (hi - lo > 1) {
+      var mid = (lo + hi) >> 1;
+      if (xs[mid] < v) lo = mid; else hi = mid;
+    }
+    for (var i = Math.max(0, lo - 2); i <= Math.min(xs.length - 1, hi + 2); i++) {
+      if (isNum(xs[i]) && Math.abs(xs[i] - v) < gap) { gap = Math.abs(xs[i] - v); best = i; }
+    }
+    if (best < 0) {
+      for (var j = 0; j < xs.length; j++) if (isNum(xs[j]) && Math.abs(xs[j] - v) < gap) { gap = Math.abs(xs[j] - v); best = j; }
+    }
+    return best;
+  }
+
+  /* the index of the last value in increasing `xs` at or below `v` (a step's level at v) */
+  function stepIndex(xs, v) {
+    var lo = 0, hi = xs.length - 1, found = 0;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (xs[mid] <= v) { found = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return found;
+  }
+
+  /* ---------- marks ---------- */
+
+  function dashOf(d) { return d ? ';stroke-dasharray:' + d : ''; }
+
+  /* a marker of a shape ("dot", "ring", "up", "down") at (x, y) */
+  function marker(parent, shape, x, y, r, fill, strokeWidth) {
+    if (shape === 'up' || shape === 'down') {
+      var h = r * 1.15, s = shape === 'up' ? -1 : 1;
+      return svgEl('path', { d: 'M' + (x - h) + ' ' + (y - s * h * 0.6) + 'L' + (x + h) + ' ' + (y - s * h * 0.6) +
+                                'L' + x + ' ' + (y + s * h * 1.1) + 'Z' }, parent,
+                   'fill:none;stroke:' + fill + ';stroke-width:' + (strokeWidth || 1.5));
+    }
+    if (shape === 'ring') {
+      return svgEl('circle', { cx: x, cy: y, r: r }, parent, 'fill:none;stroke:' + fill + ';stroke-width:' + (strokeWidth || 1.5));
+    }
+    return svgEl('circle', { cx: x, cy: y, r: r }, parent, 'fill:' + fill);
+  }
+
+  /* the key of a legend entry or tooltip row: a line, a bar, a marker or a line with a dot */
+  function swatch(parent, type, c, dash, shape) {
+    var box = htmlEl('span', 'ichart-swatch', parent);
+    var svg = svgEl('svg', { width: 20, height: 12, viewBox: '0 0 20 12', 'aria-hidden': 'true' }, box);
+    if (type === 'bar' || type === 'rects') {
+      svgEl('rect', { x: 4, y: 0.5, width: 12, height: 11, rx: 2 }, svg, 'fill:' + c);
+    } else if (type === 'marker' || type === 'points') {
+      marker(svg, shape || 'dot', 10, 6, 4, c, 1.6);
+    } else {
+      svgEl('line', { x1: 0, x2: 20, y1: 6, y2: 6 }, svg, 'stroke:' + c + ';stroke-width:2.5' + dashOf(dash));
+      if (type === 'point') svgEl('circle', { cx: 10, cy: 6, r: 3.2 }, svg, 'fill:' + c);
+    }
+    return box;
+  }
+
+  /* ---------- drawing ---------- */
+
+  /* the legend entry a layer belongs to: its key, or its name */
+  function keyOf(layer) { return layer.key || layer.name || ''; }
+
+  var clipCount = 0;
+
+  function draw(box, force) {
+    var spec = box.ichartSpec, plot = box.ichartPlot;
+    var W = Math.round(plot.clientWidth);
+    if (!W) return;
+    var dark = darkTheme();
+    if (!force && W === box.ichartWidth && dark === box.ichartDark) return;
+    box.ichartWidth = W;
+    box.ichartDark = dark;
+    clear(plot);
+    clear(box.ichartLegend);
+
+    /* the legend, above the plot; an entry that names layers (keyOf()) is a button that hides
+       or shows them, and highlights them under the pointer */
+    var legend = spec.legend || [];
+    var layers = spec.layers || [];
+    var hidden = box.ichartHidden || (box.ichartHidden = {});
+    var named = {}, keys = [];
+    for (var ki = 0; ki < layers.length; ki++) named[keyOf(layers[ki])] = true;
+    for (var li = 0; li < legend.length; li++) {
+      var key = htmlEl('span', 'ichart-key', box.ichartLegend), entry = legend[li].name;
+      swatch(key, legend[li].type, colour(legend[li].color, dark), legend[li].dash, legend[li].shape);
+      htmlEl('span', null, key, entry);
+      if (!entry || !named[entry]) continue;
+      key.className = 'ichart-key ichart-key-toggle' + (hidden[entry] ? ' ichart-key-off' : '');
+      key.setAttribute('role', 'button');
+      key.setAttribute('tabindex', '0');
+      key.setAttribute('aria-pressed', hidden[entry] ? 'false' : 'true');
+      key.title = (hidden[entry] ? 'Show ' : 'Hide ') + entry;
+      keys.push({ el: key, name: entry });
+      if (box.ichartFocus === entry) key.focus();
+    }
+
+    /* taller on wide screens, so a chart across a wide page is not flat, up to 1.3 times its height */
+    var base = spec.height || 360;
+    var H = Math.round(Math.min(base * 1.3, Math.max(base, W * 0.3)));
+    /* exactly H pixels high: from its width, a plot a fraction of a pixel wider than W would
+       be a fraction of a pixel taller than H, and a card that scrolls would show a scrollbar
+       for it, narrowing the plot and redrawing it, again and again */
+    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', 'aria-hidden': 'true', focusable: 'false' },
+                    plot, 'display:block;height:' + H + 'px');
+    var hasAxes = isNum(spec.xmin) && isNum(spec.xmax) && isNum(spec.ymin) && isNum(spec.ymax);
+    if (!hasAxes) {
+      svgEl('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' }, svg, 'fill:var(--r-muted);font-size:13px')
+        .textContent = spec.message || 'Nothing to draw.';
+      return;
+    }
+    /* the range shown: the spec's, or the part of it zoomed into; at the end of the legend's row,
+       how to zoom, or the button that zooms out */
+    var zoom = box.ichartZoom || null;
+    if (zoom) {
+      var reset = htmlEl('button', 'ichart-reset', box.ichartLegend, 'Reset zoom');
+      reset.type = 'button';
+      reset.addEventListener('click', function () { box.ichartZoom = null; draw(box, true); });
+    } else {
+      htmlEl('span', 'ichart-hint', box.ichartLegend, 'Drag to zoom');
+    }
+    var vx0 = zoom ? zoom.x0 : spec.xmin, vx1 = zoom ? zoom.x1 : spec.xmax;
+    var vy0 = zoom ? zoom.y0 : spec.ymin, vy1 = zoom ? zoom.y1 : spec.ymax;
+
+    /* margins from the widest tick labels and the category labels */
+    var xt = spec.xticks || { at: [], labels: [] };
+    var yt = spec.yticks || { at: [], labels: [] };
+    var y2t = spec.y2ticks || null;
+    var cats = spec.xcats || null;
+    if (zoom) {
+      if (!cats) xt = autoTicks(vx0, vx1, spec.xlog, spec.xfmt, Math.max(3, Math.round(W / 130)));
+      yt = autoTicks(vy0, vy1, false, spec.yfmt, Math.max(3, Math.round(H / 70)));
+    }
+    var charW = 6.6;
+    function widest(labels) {
+      var w = 0;
+      for (var i = 0; i < labels.length; i++) w = Math.max(w, String(labels[i]).length);
+      return w;
+    }
+    var L = Math.round(34 + widest(yt.labels) * charW);
+    var R = y2t ? Math.round(34 + widest(y2t.labels) * charW) : 16;
+    var T = 10, B = 46;
+    var pw = Math.max(20, W - L - R);
+    var slanted = false, every = 1;
+    if (cats && cats.length) {
+      var slot = pw / cats.length, catW = widest(cats) * charW;
+      if (catW + 6 > slot) {
+        slanted = true;
+        every = Math.max(1, Math.ceil(16 / slot));
+        B = Math.min(Math.round(catW * 0.72 + 34), Math.round(H * 0.4));
+      }
+    }
+    var ph = Math.max(20, H - T - B);
+    var lx0 = spec.xlog ? Math.log(vx0) : vx0, lx1 = spec.xlog ? Math.log(vx1) : vx1;
+    if (lx1 === lx0) lx1 = lx0 + 1;
+    var y0 = vy0, y1 = vy1 === vy0 ? vy0 + 1 : vy1;
+    function sx(v) { return L + ((spec.xlog ? Math.log(v) : v) - lx0) / (lx1 - lx0) * pw; }
+    function sy(v) { return T + ph - (v - y0) / (y1 - y0) * ph; }
+    function ix(px) { var t = lx0 + (px - L) / pw * (lx1 - lx0); return spec.xlog ? Math.exp(t) : t; }
+    function iy(py) { return y0 + (T + ph - py) / ph * (y1 - y0); }
+    var tol = 1e-9 * Math.abs(vx1 - vx0);
+    function inX(v) { return isNum(v) && v >= vx0 - tol && v <= vx1 + tol; }
+    function inY(v) { return isNum(v) && v >= y0 - 1e-9 * (y1 - y0) && v <= y1 + 1e-9 * (y1 - y0); }
+
+    var clipId = 'ichart-clip-' + (++clipCount);
+    var clip = svgEl('clipPath', { id: clipId }, svgEl('defs', {}, svg));
+    svgEl('rect', { x: L, y: T - 1, width: pw, height: ph + 2 }, clip);
+
+    /* grid and axes */
+    var grid = 'stroke:var(--r-border);stroke-width:1';
+    var tick = 'fill:var(--r-muted);font-size:11.5px';
+    var i;
+    for (i = 0; i < yt.at.length; i++) {
+      if (!inY(yt.at[i])) continue;
+      var gy = sy(yt.at[i]);
+      svgEl('line', { x1: L, x2: L + pw, y1: gy, y2: gy }, svg, grid);
+      svgEl('text', { x: L - 8, y: gy + 4, 'text-anchor': 'end' }, svg, tick).textContent = yt.labels[i];
+    }
+    if (y2t) {
+      for (i = 0; i < y2t.at.length; i++) {
+        if (!inY(y2t.at[i])) continue;
+        svgEl('text', { x: L + pw + 8, y: sy(y2t.at[i]) + 4, 'text-anchor': 'start' }, svg, tick).textContent = y2t.labels[i];
+      }
+    }
+    if (cats) {
+      for (i = 0; i < cats.length; i += every) {
+        if (!inX(i + 1)) continue;
+        var cx = sx(i + 1), label = String(cats[i]);
+        if (slanted) {
+          svgEl('text', { x: cx, y: T + ph + 14, 'text-anchor': 'end', transform: 'rotate(-40 ' + cx + ' ' + (T + ph + 14) + ')' },
+                svg, tick).textContent = label;
+        } else {
+          svgEl('text', { x: cx, y: T + ph + 18, 'text-anchor': 'middle' }, svg, tick).textContent = label;
+        }
+      }
+    } else {
+      var lastRight = -Infinity;
+      for (i = 0; i < xt.at.length; i++) {
+        if (!inX(xt.at[i])) continue;
+        var gx = sx(xt.at[i]), text = String(xt.labels[i]);
+        if (spec.xgrid) svgEl('line', { x1: gx, x2: gx, y1: T, y2: T + ph }, svg, grid);
+        var half = text.length * 3.3;
+        /* kept inside the chart at both ends, and left out where it would overlap the one before */
+        var tx = Math.max(half + 2, Math.min(W - half - 2, gx));
+        if (tx - half < lastRight + 8) continue;
+        lastRight = tx + half;
+        svgEl('text', { x: tx, y: T + ph + 18, 'text-anchor': 'middle' }, svg, tick).textContent = text;
+      }
+    }
+    svgEl('line', { x1: L, x2: L + pw, y1: T + ph, y2: T + ph }, svg, 'stroke:var(--r-muted);stroke-width:1;opacity:0.5');
+    var title = 'fill:var(--r-label);font-size:12.5px;font-weight:600';
+    if (spec.xlabel) svgEl('text', { x: L + pw / 2, y: H - 6, 'text-anchor': 'middle' }, svg, title).textContent = spec.xlabel;
+    if (spec.ylabel) {
+      svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', transform: 'translate(14,' + (T + ph / 2) + ') rotate(-90)' }, svg, title)
+        .textContent = spec.ylabel;
+    }
+    if (y2t && spec.y2label) {
+      svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', transform: 'translate(' + (W - 8) + ',' + (T + ph / 2) + ') rotate(90)' },
+            svg, 'fill:var(--r-muted);font-size:12.5px;font-weight:600').textContent = spec.y2label;
+    }
+
+    /* the layers, in order; markers are not clipped, so those at the edge show whole */
+    var clippedAll = svgEl('g', { 'clip-path': 'url(#' + clipId + ')' }, svg);
+    var freeAll = svgEl('g', {}, svg);
+    var drawn = [];
+    for (var n = 0; n < layers.length; n++) {
+      var layer = layers[n], c = colour(layer.color, dark), d = { layer: layer, key: keyOf(layer) };
+      if (d.key && hidden[d.key]) continue;
+      /* each layer in groups of its own, which the legend highlights */
+      var clipped = svgEl('g', {}, clippedAll), free = svgEl('g', {}, freeAll);
+      d.groups = [clipped, free];
+      if (layer.type === 'line') {
+        var path = '', pen = false, xs = [];
+        for (i = 0; i < layer.y.length; i++) {
+          var px = isNum(layer.x[i]) && (!spec.xlog || layer.x[i] > 0) ? sx(layer.x[i]) : NaN;
+          xs.push(px);
+          if (!isNum(layer.y[i]) || !isNum(px)) { pen = false; continue; }
+          var py = sy(layer.y[i]);
+          if (!pen) path += 'M' + px.toFixed(1) + ' ' + py.toFixed(1);
+          else if (layer.step) path += 'H' + px.toFixed(1) + 'V' + py.toFixed(1);
+          else path += 'L' + px.toFixed(1) + ' ' + py.toFixed(1);
+          pen = true;
+        }
+        if (path) {
+          svgEl('path', { d: path }, clipped, 'fill:none;stroke:' + c + ';stroke-width:' + (layer.width || 2) +
+                ';stroke-linejoin:round' + dashOf(layer.dash));
+        }
+        if (layer.markers) {
+          for (i = 0; i < layer.y.length; i++) {
+            if (isNum(xs[i]) && inX(layer.x[i]) && inY(layer.y[i])) {
+              marker(free, 'dot', xs[i], sy(layer.y[i]), 3.6 * (layer.msize || 0.95), c);
+            }
+          }
+        }
+        d.px = xs;
+      } else if (layer.type === 'points') {
+        d.pts = [];
+        for (i = 0; i < layer.x.length; i++) {
+          if (!inX(layer.x[i]) || !inY(layer.y[i])) continue;
+          var mx = sx(layer.x[i]), my = sy(layer.y[i]);
+          marker(free, layer.shape, mx, my, 3.6 * (layer.size || 0.85), c);
+          d.pts.push({ i: i, x: mx, y: my });
+        }
+      } else if (layer.type === 'rects') {
+        d.rects = [];
+        var stroke = colour(layer.border, dark);
+        for (i = 0; i < layer.x0.length; i++) {
+          if (!isNum(layer.y0[i]) || !isNum(layer.y1[i])) { d.rects.push(null); continue; }
+          var xa = sx(Math.max(layer.x0[i], vx0)), xb = sx(Math.min(layer.x1[i], vx1));
+          var ya = sy(Math.min(Math.max(layer.y0[i], y0), y1)), yb = sy(Math.min(Math.max(layer.y1[i], y0), y1));
+          /* a border separates bars while they are wide enough */
+          var bordered = layer.border && (!layer.border_auto || xb - xa > 6);
+          d.rects.push(svgEl('rect', { x: xa, y: Math.min(ya, yb), width: Math.max(0.5, xb - xa), height: Math.abs(ya - yb) }, clipped,
+                             'fill:' + c + (bordered ? ';stroke:' + stroke + ';stroke-width:1' : '')));
+        }
+      } else if (layer.type === 'hline' || layer.type === 'vline') {
+        var style = 'stroke:' + c + ';stroke-width:' + (layer.width || 1.2) + dashOf(layer.dash);
+        for (i = 0; i < layer.at.length; i++) {
+          var at = layer.at[i];
+          if (layer.type === 'hline' && inY(at)) svgEl('line', { x1: L, x2: L + pw, y1: sy(at), y2: sy(at) }, clipped, style);
+          if (layer.type === 'vline' && inX(at)) svgEl('line', { x1: sx(at), x2: sx(at), y1: T, y2: T + ph }, clipped, style);
+        }
+      }
+      drawn.push(d);
+    }
+
+    if (spec.message) {
+      svgEl('text', { x: L + pw / 2, y: T + ph / 2, 'text-anchor': 'middle' }, svg, 'fill:var(--r-muted);font-size:13px')
+        .textContent = spec.message;
+    }
+
+    /* ---------- the values under the pointer ---------- */
+
+    var cross = svgEl('line', { x1: 0, x2: 0, y1: T, y2: T + ph }, svg,
+                      'stroke:var(--r-muted);stroke-width:1;stroke-dasharray:3 3;visibility:hidden;pointer-events:none');
+    var marks = svgEl('g', {}, svg, 'pointer-events:none');
+    var tip = htmlEl('div', 'ichart-tip', plot);
+    var hit = svgEl('rect', { x: L, y: T, width: pw, height: ph }, svg, 'fill:transparent;cursor:crosshair');
+    var lit = [];
+    var tipping = drawn.filter(function (dd) { return dd.layer.tip !== false; });
+
+    function unlight() {
+      for (var k = 0; k < lit.length; k++) lit[k].style.opacity = '';
+      lit = [];
+    }
+
+    function hide() {
+      tip.style.display = 'none';
+      cross.style.visibility = 'hidden';
+      clear(marks);
+      unlight();
+    }
+
+    function row(type, layer, name, value) {
+      var r = htmlEl('div', 'ichart-tip-row', tip);
+      if (layer) swatch(r, type, colour(layer.color, dark), layer.dash, layer.shape);
+      htmlEl('span', 'ichart-tip-name', r, name);
+      htmlEl('span', 'ichart-tip-value', r, value);
+    }
+
+    function xText(v) {
+      if (cats) return cats[Math.min(cats.length, Math.max(1, Math.round(v))) - 1];
+      return fmtValue(v, spec.xfmt);
+    }
+
+    /* the nearest marker within reach of the pointer, if any */
+    function nearPoint(px, py) {
+      var best = null, gap = NEAR;
+      for (var k = 0; k < tipping.length; k++) {
+        var pts = tipping[k].pts;
+        if (!pts) continue;
+        for (var m = 0; m < pts.length; m++) {
+          var g = Math.sqrt((pts[m].x - px) * (pts[m].x - px) + (pts[m].y - py) * (pts[m].y - py));
+          if (g < gap) { gap = g; best = { d: tipping[k], p: pts[m] }; }
+        }
+      }
+      return best;
+    }
+
+    function showPoint(found) {
+      var layer = found.d.layer, i0 = found.p.i;
+      var label = layer.labels ? layer.labels[i0] : null;
+      htmlEl('div', 'ichart-tip-head', tip, (label ? label + ' ' + MIDDLE_DOT + ' ' : '') + (layer.name || ''));
+      row(null, null, spec.xname || spec.xlabel || 'x', xText(layer.x[i0]));
+      row(null, null, spec.yname || spec.ylabel || 'y', fmtValue(layer.values ? layer.values[i0] : layer.y[i0], spec.yfmt));
+      svgEl('circle', { cx: found.p.x, cy: found.p.y, r: 7 }, marks, 'fill:none;stroke:var(--r-text);stroke-width:1.5');
+      cross.style.visibility = 'hidden';
+      return found.p.x;
+    }
+
+    /* the anchor of the tooltip along the x axis: a category, a point of the first line, or the
+       pointer itself (with the bin of a histogram under it as the heading) */
+    function anchorAt(px) {
+      var k, j;
+      if (cats) {
+        var idx = Math.min(cats.length, Math.max(1, Math.round(ix(px))));
+        return { x: idx, px: sx(idx), head: cats[idx - 1] };
+      }
+      for (k = 0; k < tipping.length; k++) {
+        if (!tipping[k].px || tipping[k].layer.step) continue;
+        j = nearest(tipping[k].px, px);
+        if (j >= 0) {
+          var xv = tipping[k].layer.x[j];
+          return { x: xv, px: tipping[k].px[j], head: (spec.xname ? spec.xname + ' ' : '') + fmtValue(xv, spec.xfmt) };
+        }
+      }
+      var x = ix(px);
+      for (k = 0; k < tipping.length; k++) {
+        var lay = tipping[k].layer;
+        if (lay.type !== 'rects') continue;
+        for (j = 0; j < lay.x0.length; j++) {
+          if (x >= lay.x0[j] && x <= lay.x1[j]) {
+            return { x: x, px: px, bars: true,
+                     head: lay.labels ? lay.labels[j] : fmtValue(lay.x0[j], spec.xfmt) + ' to ' + fmtValue(lay.x1[j], spec.xfmt) };
+          }
+        }
+      }
+      return { x: x, px: px, head: (spec.xname ? spec.xname + ' ' : '') + fmtValue(x, spec.xfmt) };
+    }
+
+    function showAlong(px) {
+      var a = anchorAt(px), k, j;
+      htmlEl('div', 'ichart-tip-head', tip, a.head);
+      var seen = {}, rows = 0, lines = 0;
+      var single = tipping.length === 1 && spec.yname;
+      for (k = 0; k < tipping.length; k++) {
+        var dd = tipping[k], layer = dd.layer, name = single ? spec.yname : (layer.name || '');
+        if (layer.type === 'line') {
+          j = -1;
+          if (cats) {
+            for (var m = 0; m < layer.x.length; m++) if (Math.abs(layer.x[m] - a.x) < 1e-9) { j = m; break; }
+          } else {
+            j = layer.step ? stepIndex(dd.px, a.px) : nearest(dd.px, a.px);
+          }
+          if (j < 0 || !isNum(layer.y[j]) || seen[name]) continue;
+          seen[name] = true;
+          row('line', layer, name, fmtValue(layer.y[j], spec.yfmt, layer.digits));
+          rows++;
+          lines++;
+          if (inY(layer.y[j])) {
+            svgEl('circle', { cx: layer.step ? a.px : dd.px[j], cy: sy(layer.y[j]), r: 4 }, marks,
+                  'fill:' + colour(layer.color, dark) + ';stroke:var(--r-card-bg);stroke-width:2');
+          }
+        } else if (layer.type === 'rects') {
+          for (j = 0; j < layer.x0.length; j++) {
+            if (!dd.rects[j] || a.x < layer.x0[j] || a.x > layer.x1[j]) continue;
+            var value = layer.values ? layer.values[j] : layer.y1[j] - layer.y0[j];
+            var share = layer.total ? ' (' + fmtPct(value / layer.total, value / layer.total < 0.01 && value > 0 ? 2 : 1) + ')' : '';
+            row('rects', layer, name, fmtValue(value, layer.fmt || spec.yfmt) + share);
+            rows++;
+            dd.rects[j].style.opacity = '0.7';
+            lit.push(dd.rects[j]);
+            break;
+          }
+        } else if (layer.type === 'points' && cats) {
+          /* a category's single marker; of a cloud, the marker under the pointer shows instead */
+          var at = [];
+          for (j = 0; j < layer.x.length; j++) if (Math.round(layer.x[j]) === a.x) at.push(j);
+          if (at.length === 1) {
+            row('points', layer, name, fmtValue(layer.values ? layer.values[at[0]] : layer.y[at[0]], spec.yfmt));
+            rows++;
+          }
+        }
+      }
+      if (lines || (cats && rows)) {
+        cross.setAttribute('x1', a.px);
+        cross.setAttribute('x2', a.px);
+        cross.style.visibility = 'visible';
+      } else {
+        cross.style.visibility = 'hidden';
+      }
+      return rows ? a.px : null;
+    }
+
+    function show(ev) {
+      var rect = svg.getBoundingClientRect();
+      if (!rect.width) return;
+      var k = W / rect.width;
+      var px = Math.min(L + pw, Math.max(L, (ev.clientX - rect.left) * k));
+      var py = (ev.clientY - rect.top) * k;
+      clear(marks);
+      clear(tip);
+      unlight();
+      var found = nearPoint(px, py);
+      var at = found ? showPoint(found) : showAlong(px);
+      if (at === null) { hide(); return; }
+      tip.style.display = 'block';
+      var cx = at / k, width = tip.offsetWidth, room = plot.clientWidth;
+      var left = cx + 14;
+      if (left + width > room) left = cx - 14 - width;
+      tip.style.left = Math.max(0, left) + 'px';
+      tip.style.top = Math.max(0, (T + 8) / k) + 'px';
+    }
+
+    /* the legend: the layers of an entry stand out under the pointer, and a click (or Enter or
+       Space) hides or shows them */
+    function highlight(name) {
+      for (var k = 0; k < drawn.length; k++) {
+        var dim = name !== null && drawn[k].key !== name;
+        drawn[k].groups[0].style.opacity = dim ? '0.15' : '';
+        drawn[k].groups[1].style.opacity = dim ? '0.15' : '';
+      }
+    }
+    keys.forEach(function (k) {
+      function toggle() {
+        if (hidden[k.name]) delete hidden[k.name]; else hidden[k.name] = true;
+        box.ichartFocus = document.activeElement === k.el ? k.name : null;
+        draw(box, true);
+      }
+      k.el.addEventListener('mouseenter', function () { if (!hidden[k.name]) highlight(k.name); });
+      k.el.addEventListener('mouseleave', function () { highlight(null); });
+      k.el.addEventListener('click', toggle);
+      k.el.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); }
+      });
+    });
+
+    /* zooming: dragging with a mouse marks the part to show (across: the x axis, up or down:
+       the y axis, or both); a double click or the button shows it all again */
+    function zoomTo(z) {
+      box.ichartZoom = z;
+      draw(box, true);
+    }
+    var drag = null, band = null;
+    function plotPoint(ev) {
+      var rect = svg.getBoundingClientRect(), k = W / rect.width;
+      return { x: Math.min(L + pw, Math.max(L, (ev.clientX - rect.left) * k)),
+               y: Math.min(T + ph, Math.max(T, (ev.clientY - rect.top) * k)) };
+    }
+    hit.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType === 'touch' || ev.button !== 0) { show(ev); return; }
+      drag = plotPoint(ev);
+      if (hit.setPointerCapture) hit.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+    });
+    hit.addEventListener('pointermove', function (ev) {
+      if (!drag) { show(ev); return; }
+      var p = plotPoint(ev), wide = Math.abs(p.x - drag.x) >= 6, tall = Math.abs(p.y - drag.y) >= 6;
+      if (!wide && !tall) return;
+      hide();
+      if (!band) band = svgEl('rect', {}, svg, 'fill:var(--r-muted);fill-opacity:0.15;stroke:var(--r-muted);stroke-width:1;pointer-events:none');
+      band.setAttribute('x', wide ? Math.min(p.x, drag.x) : L);
+      band.setAttribute('width', wide ? Math.abs(p.x - drag.x) : pw);
+      band.setAttribute('y', tall ? Math.min(p.y, drag.y) : T);
+      band.setAttribute('height', tall ? Math.abs(p.y - drag.y) : ph);
+    });
+    hit.addEventListener('pointerup', function (ev) {
+      if (!drag) return;
+      var p = plotPoint(ev), start = drag;
+      drag = null;
+      if (band) { band.parentNode.removeChild(band); band = null; }
+      var wide = Math.abs(p.x - start.x) >= 6, tall = Math.abs(p.y - start.y) >= 6;
+      if (!wide && !tall) { show(ev); return; }
+      zoomTo({
+        x0: wide ? ix(Math.min(p.x, start.x)) : vx0, x1: wide ? ix(Math.max(p.x, start.x)) : vx1,
+        y0: tall ? iy(Math.max(p.y, start.y)) : vy0, y1: tall ? iy(Math.min(p.y, start.y)) : vy1
+      });
+    });
+    hit.addEventListener('dblclick', function () { if (zoom) zoomTo(null); });
+    hit.addEventListener('pointerleave', function () { if (!drag) hide(); });
+  }
+
+  /* ---------- setting up ---------- */
+
+  function each(fn) {
+    var boxes = document.querySelectorAll('.ichart');
+    for (var i = 0; i < boxes.length; i++) if (boxes[i].ichartSpec) fn(boxes[i]);
+  }
+
+  function parse(json) {
+    try { return JSON.parse(json || '{}'); } catch (e) { return { message: 'The chart could not be read.' }; }
+  }
+
+  /* draws the chart of `spec` in the .ichart element `box`, and again whenever its width changes */
+  function mount(box, spec) {
+    box.ichartSpec = spec;
+    box.ichartLegend = htmlEl('div', 'ichart-legend', box);
+    box.ichartPlot = htmlEl('div', 'ichart-plot', box);
+    /* the plot is the image, with the chart's description; the legend beside it keeps its
+       toggle buttons, which inside an element of role img a screen reader would not announce */
+    var label = box.getAttribute('aria-label');
+    box.setAttribute('role', 'group');
+    if (label) {
+      box.removeAttribute('aria-label');
+      box.ichartPlot.setAttribute('role', 'img');
+      box.ichartPlot.setAttribute('aria-label', label);
+    }
+    draw(box, true);
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () { draw(box); }).observe(box.ichartPlot);
+    }
+  }
+
+  /* the charts of a report, whose specs are in the page */
+  function setup() {
+    var boxes = document.querySelectorAll('.ichart');
+    for (var i = 0; i < boxes.length; i++) {
+      var box = boxes[i];
+      if (box.ichartSpec) continue;
+      var data = box.querySelector('script[type="application/json"]');
+      mount(box, parse(data ? data.textContent : null));
+    }
+  }
+
+  /* the charts of a tool: a Shiny output, whose value is the spec as JSON (or null for none) */
+  if (window.Shiny && window.Shiny.OutputBinding && window.Shiny.outputBindings) {
+    var binding = new window.Shiny.OutputBinding();
+    binding.find = function (scope) {
+      return window.jQuery(scope).find('.netsimr-chart');
+    };
+    /* the page sets the height of its charts (data-height), and the spec or the page says
+       what the chart shows (alt) */
+    binding.renderValue = function (el, json) {
+      clear(el);
+      if (json === null || json === undefined) return;
+      var spec = parse(json);
+      var height = Number(el.getAttribute('data-height'));
+      if (height > 0) spec.height = height;
+      var box = htmlEl('div', 'ichart', el);
+      var alt = spec.alt || el.getAttribute('data-alt');
+      if (alt) box.setAttribute('aria-label', alt);
+      mount(box, spec);
+    };
+    window.Shiny.outputBindings.register(binding, 'netsimr.chart');
+  }
+
+  window.addEventListener('resize', function () { each(function (b) { draw(b); }); });
+
+  /* the theme switch, or the app the report sits in, sets data-theme, and a tool's theme switch
+     sets data-bs-theme: redraw in its colours */
+  if (window.MutationObserver) {
+    new MutationObserver(function () { each(function (b) { draw(b, true); }); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: THEME_ATTRIBUTES });
+  }
+
+  /* printing uses the light theme */
+  function setPrinting(on) {
+    if (printing === on) return;
+    printing = on;
+    each(function (b) { draw(b, true); });
+  }
+  window.addEventListener('beforeprint', function () { setPrinting(true); });
+  window.addEventListener('afterprint', function () { setPrinting(false); });
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup);
+  else setup();
+})();</script>
+<script>window.goatcounter = {path: function(p) { return "/NetSimR" + p }};</script><script data-goatcounter="https://netsimanalytics.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script></head>
+<body>
+  <div class="report-layout">
+    <nav class="report-nav" aria-label="Contents">
+      <div class="report-nav-title">Contents</div>
+      <ul>
+        <li>
+          <a href="#key-results">Key results</a>
+        </li>
+        <li>
+          <a href="#what-changed">What changed</a>
+        </li>
+        <li>
+          <a href="#rate-change">Rate change by segment</a>
+        </li>
+        <li>
+          <a href="#price-adequacy">Price adequacy</a>
+        </li>
+        <li>
+          <a href="#plan-against-actual">Plan against actual</a>
+        </li>
+        <li>
+          <a href="#basis">Basis</a>
+        </li>
+        <li>
+          <a href="#how-to-read">How to read this report</a>
+        </li>
+        <li>
+          <a href="#sign-off">Sign-off</a>
+        </li>
+        <li>
+          <a href="#settings-file">Settings file</a>
+        </li>
+      </ul>
+    </nav>
+    <main>
+      <header class="report-header">
+        <div class="report-header-top">
+          <p class="report-eyebrow">NetRateChange by NetSimR</p>
+          <div class="theme-switch" role="group" aria-label="Colour theme">
+            <button type="button" class="theme-btn" data-theme-value="light" aria-pressed="false" title="Light theme">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+              <span>Light</span>
+            </button>
+            <button type="button" class="theme-btn" data-theme-value="dark" aria-pressed="false" title="Dark theme">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+              <span>Dark</span>
+            </button>
+            <button type="button" class="theme-btn" data-theme-value="system" aria-pressed="false" title="System theme">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
+              <span>System</span>
+            </button>
+          </div>
+        </div>
+        <h1>Rate Monitoring Report</h1>
+        <p class="report-date">Generated 24 December 2026, 09:20</p>
+      </header>
+      <section id="key-results">
+        <h2>Key results</h2>
+        <p class="section-intro">600 policies of the example, a simulated book.</p>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Risk-adjusted rate change</div>
+            <div class="kpi-value">-0.6%</div>
+            <div class="kpi-note">The premium against last year's rate for this year's risk</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Premium change</div>
+            <div class="kpi-value">+2.8%</div>
+            <div class="kpi-note">From 39,934,580 to 41,036,600</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Retention</div>
+            <div class="kpi-value">88.9%</div>
+            <div class="kpi-note">Of the expiring premium; 48 lapsed, 63 new</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Policies compared</div>
+            <div class="kpi-value">489</div>
+            <div class="kpi-note">All those renewed</div>
+          </div>
+        </div>
+      </section>
+      <section id="what-changed">
+        <h2>What changed</h2>
+        <div class="chart-card">
+          <h3>From the expiring to the renewing premium</h3>
+          <p class="chart-note">Each step as a share of the expiring premium, of the policies renewed with a rate change.</p>
+          <div class="ichart" role="group" aria-label="The steps from the expiring to the renewing premium">
+            <script type="application/json">{"height":378,"xmin":0.4,"xmax":6.6,"ymin":0,"ymax":0.0439417484599,"xlog":false,"xcats":["Exposure","Limit","Deductible","Other terms","Rate","Premium change"],"xgrid":false,"yticks":{"at":[0,0.01,0.02,0.03,0.04],"labels":["0%","1%","2%","3%","4%"]},"xlabel":"What changed","ylabel":"Share of the expiring premium","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Adds","color":"#10b981","type":"bar","shape":"dot"},{"name":"Takes away","color":"#ef4444","type":"bar","shape":"dot"},{"name":"In all","color":"#c026d3","type":"bar","shape":"dot"}],"layers":[{"type":"rects","name":"Adds","color":"#10b981","tip":true,"x0":[0.62,1.62],"x1":[1.38,2.38],"y0":[0,0.0330133344344],"y1":[0.0330133344344,0.0406868041295],"border_auto":true,"values":[0.0330133344344,0.00767346969508]},{"type":"rects","name":"Takes away","color":"#ef4444","tip":true,"x0":[2.62,3.62,4.62],"x1":[3.38,4.38,5.38],"y0":[0.0343594755173,0.033797312964,0.0275956326572],"y1":[0.0406868041295,0.0343594755173,0.033797312964],"border_auto":true,"values":[-0.00632732861222,-0.000562162553232,-0.00620168030683]},{"type":"rects","name":"In all","color":"#c026d3","tip":true,"x0":[5.62],"x1":[6.38],"y0":[0],"y1":[0.0275956326572],"border_auto":true,"values":[0.0275956326572]},{"type":"hline","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"at":[0],"width":1}]}</script>
+          </div>
+        </div>
+        <div class="table-card">
+          <h3>The steps in amounts</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Step</th>
+                <th class="num">Amount</th>
+                <th class="num">Share of the expiring premium</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Expiring premium</td>
+                <td class="num">39,934,580</td>
+                <td class="num"></td>
+              </tr>
+              <tr>
+                <td>Exposure</td>
+                <td class="num">+1,318,374</td>
+                <td class="num">+3.3%</td>
+              </tr>
+              <tr>
+                <td>Limit</td>
+                <td class="num">+306,437</td>
+                <td class="num">+0.8%</td>
+              </tr>
+              <tr>
+                <td>Deductible</td>
+                <td class="num">-252,679</td>
+                <td class="num">-0.6%</td>
+              </tr>
+              <tr>
+                <td>Other terms</td>
+                <td class="num">-22,450</td>
+                <td class="num">-0.1%</td>
+              </tr>
+              <tr>
+                <td>Rate</td>
+                <td class="num">-247,661</td>
+                <td class="num">-0.6%</td>
+              </tr>
+              <tr>
+                <td>Renewing premium</td>
+                <td class="num">41,036,600</td>
+                <td class="num"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="chart-card">
+          <h3>The spread of the rate changes</h3>
+          <p class="chart-note">The number of policies in each band; those beyond 40% are in the end bands.</p>
+          <div class="ichart" role="group" aria-label="The policies by their rate change">
+            <script type="application/json">{"height":324,"xmin":-0.321,"xmax":0.246,"ymin":0,"ymax":70.2,"xlog":false,"xticks":{"at":[-0.3,-0.2,-0.1,0,0.1,0.2],"labels":["-30%","-20%","-10%","0%","10%","20%"]},"xgrid":true,"yticks":{"at":[0,10,20,30,40,50,60,70],"labels":["0","10","20","30","40","50","60","70"]},"xlabel":"Risk-adjusted rate change","ylabel":"Policies","xname":"Risk-adjusted rate change","xfmt":{"type":"pct","digits":1},"yfmt":{"type":"num"},"legend":[],"layers":[{"type":"rects","name":"Policies","color":"#c026d3","tip":true,"x0":[-0.3,-0.275,-0.25,-0.225,-0.2,-0.175,-0.15,-0.125,-0.1,-0.075,-0.05,-0.025,0,0.025,0.05,0.075,0.1,0.125,0.15,0.175,0.2],"x1":[-0.275,-0.25,-0.225,-0.2,-0.175,-0.15,-0.125,-0.1,-0.075,-0.05,-0.025,0,0.025,0.05,0.075,0.1,0.125,0.15,0.175,0.2,0.225],"y0":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"y1":[1,1,0,4,0,17,15,23,30,50,56,65,61,47,52,42,13,7,2,2,1],"border":{"l":"#ffffff","d":"#111a2b"},"border_auto":true},{"type":"vline","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"at":[0],"width":1.2,"dash":"6 4"}]}</script>
+          </div>
+        </div>
+      </section>
+      <section id="rate-change">
+        <h2>Rate change by segment</h2>
+        <div class="table-card">
+          <h3>By class</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>class</th>
+                <th class="num">Policies</th>
+                <th class="num">Expiring</th>
+                <th class="num">Renewing</th>
+                <th class="num">Change</th>
+                <th class="num">Exposure</th>
+                <th class="num">Terms</th>
+                <th class="num">Rate change</th>
+                <th class="num">Retention</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Cyber</td>
+                <td class="num">111</td>
+                <td class="num">9,919,480</td>
+                <td class="num">9,639,830</td>
+                <td class="num">-2.8%</td>
+                <td class="num">+5.6%</td>
+                <td class="num">+1.0%</td>
+                <td class="num">-8.8%</td>
+                <td class="num">83.7%</td>
+              </tr>
+              <tr>
+                <td>Liability</td>
+                <td class="num">159</td>
+                <td class="num">16,498,150</td>
+                <td class="num">17,780,130</td>
+                <td class="num">+7.8%</td>
+                <td class="num">+2.4%</td>
+                <td class="num">-0.2%</td>
+                <td class="num">+5.5%</td>
+                <td class="num">89.0%</td>
+              </tr>
+              <tr>
+                <td>Property</td>
+                <td class="num">219</td>
+                <td class="num">13,516,950</td>
+                <td class="num">13,616,640</td>
+                <td class="num">+0.7%</td>
+                <td class="num">+2.7%</td>
+                <td class="num">-0.2%</td>
+                <td class="num">-1.8%</td>
+                <td class="num">93.0%</td>
+              </tr>
+              <tr style="font-weight: 700;">
+                <td>Total</td>
+                <td class="num">489</td>
+                <td class="num">39,934,580</td>
+                <td class="num">41,036,600</td>
+                <td class="num">+2.8%</td>
+                <td class="num">+3.3%</td>
+                <td class="num">+0.1%</td>
+                <td class="num">-0.6%</td>
+                <td class="num">88.9%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Policies renewed with a rate change, and their premiums. Exposure and terms (limit, deductible and other changes) as shares of the expiring premium. The retention is of the expiring premium of all policies due.</p>
+        </div>
+        <div class="chart-card">
+          <div class="ichart" role="group" aria-label="The rate change by class">
+            <script type="application/json">{"height":324,"xmin":0.4,"xmax":3.6,"ymin":-0.0977124243559,"ymax":0.090943480782,"xlog":false,"xcats":["Cyber","Liability","Property"],"xgrid":false,"yticks":{"at":[-0.05,0,0.05],"labels":["-5%","0%","5%"]},"xlabel":"class","ylabel":"Change","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Risk-adjusted rate change","color":"#c026d3","type":"bar","shape":"dot"},{"name":"Premium change","color":"#f97316","type":"point","shape":"dot"}],"layers":[{"type":"rects","name":"Risk-adjusted rate change","color":"#c026d3","tip":true,"x0":[0.58,1.58,2.58],"x1":[1.42,2.42,3.42],"y0":[0,0,0],"y1":[-0.0877831661907,0.0547849472655,-0.0175687248115],"border_auto":true,"values":[-0.0877831661907,0.0547849472655,-0.0175687248115]},{"type":"points","name":"Premium change","color":"#f97316","tip":true,"x":[1,2,3],"y":[-0.0281920020001,0.0777044698951,0.00737518449058],"shape":"dot","size":1.3},{"type":"hline","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"at":[0],"width":1}]}</script>
+          </div>
+        </div>
+        <div class="table-card">
+          <h3>By renewal month</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Renewal month</th>
+                <th class="num">Policies</th>
+                <th class="num">Expiring</th>
+                <th class="num">Renewing</th>
+                <th class="num">Change</th>
+                <th class="num">Exposure</th>
+                <th class="num">Terms</th>
+                <th class="num">Rate change</th>
+                <th class="num">Retention</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Jan 2026</td>
+                <td class="num">49</td>
+                <td class="num">3,655,970</td>
+                <td class="num">3,883,140</td>
+                <td class="num">+6.2%</td>
+                <td class="num">+4.3%</td>
+                <td class="num">-0.4%</td>
+                <td class="num">+2.3%</td>
+                <td class="num">94.5%</td>
+              </tr>
+              <tr>
+                <td>Feb 2026</td>
+                <td class="num">37</td>
+                <td class="num">3,015,640</td>
+                <td class="num">2,972,450</td>
+                <td class="num">-1.4%</td>
+                <td class="num">+2.7%</td>
+                <td class="num">-4.1%</td>
+                <td class="num">-0.1%</td>
+                <td class="num">94.9%</td>
+              </tr>
+              <tr>
+                <td>Mar 2026</td>
+                <td class="num">36</td>
+                <td class="num">2,830,100</td>
+                <td class="num">2,817,880</td>
+                <td class="num">-0.4%</td>
+                <td class="num">+3.7%</td>
+                <td class="num">-2.4%</td>
+                <td class="num">-1.7%</td>
+                <td class="num">89.5%</td>
+              </tr>
+              <tr>
+                <td>Apr 2026</td>
+                <td class="num">45</td>
+                <td class="num">3,619,590</td>
+                <td class="num">3,756,030</td>
+                <td class="num">+3.8%</td>
+                <td class="num">+2.4%</td>
+                <td class="num">+0.4%</td>
+                <td class="num">+1.0%</td>
+                <td class="num">85.3%</td>
+              </tr>
+              <tr>
+                <td>May 2026</td>
+                <td class="num">36</td>
+                <td class="num">3,802,780</td>
+                <td class="num">3,861,600</td>
+                <td class="num">+1.5%</td>
+                <td class="num">+2.0%</td>
+                <td class="num">-2.2%</td>
+                <td class="num">+1.8%</td>
+                <td class="num">89.7%</td>
+              </tr>
+              <tr>
+                <td>Jun 2026</td>
+                <td class="num">40</td>
+                <td class="num">3,217,230</td>
+                <td class="num">3,299,860</td>
+                <td class="num">+2.6%</td>
+                <td class="num">+3.8%</td>
+                <td class="num">-0.1%</td>
+                <td class="num">-1.1%</td>
+                <td class="num">98.3%</td>
+              </tr>
+              <tr>
+                <td>Jul 2026</td>
+                <td class="num">41</td>
+                <td class="num">3,393,590</td>
+                <td class="num">3,503,620</td>
+                <td class="num">+3.2%</td>
+                <td class="num">+3.2%</td>
+                <td class="num">-0.5%</td>
+                <td class="num">+0.5%</td>
+                <td class="num">81.7%</td>
+              </tr>
+              <tr>
+                <td>Aug 2026</td>
+                <td class="num">44</td>
+                <td class="num">3,191,970</td>
+                <td class="num">3,393,180</td>
+                <td class="num">+6.3%</td>
+                <td class="num">+2.9%</td>
+                <td class="num">+3.4%</td>
+                <td class="num">0.0%</td>
+                <td class="num">90.1%</td>
+              </tr>
+              <tr>
+                <td>Sep 2026</td>
+                <td class="num">33</td>
+                <td class="num">2,205,540</td>
+                <td class="num">2,254,490</td>
+                <td class="num">+2.2%</td>
+                <td class="num">+4.6%</td>
+                <td class="num">+0.4%</td>
+                <td class="num">-2.6%</td>
+                <td class="num">79.9%</td>
+              </tr>
+              <tr>
+                <td>Oct 2026</td>
+                <td class="num">50</td>
+                <td class="num">4,449,980</td>
+                <td class="num">4,560,890</td>
+                <td class="num">+2.5%</td>
+                <td class="num">+4.0%</td>
+                <td class="num">+0.7%</td>
+                <td class="num">-2.1%</td>
+                <td class="num">89.0%</td>
+              </tr>
+              <tr>
+                <td>Nov 2026</td>
+                <td class="num">45</td>
+                <td class="num">3,765,160</td>
+                <td class="num">3,786,600</td>
+                <td class="num">+0.6%</td>
+                <td class="num">+3.4%</td>
+                <td class="num">+0.8%</td>
+                <td class="num">-3.5%</td>
+                <td class="num">88.5%</td>
+              </tr>
+              <tr>
+                <td>Dec 2026</td>
+                <td class="num">33</td>
+                <td class="num">2,787,030</td>
+                <td class="num">2,946,860</td>
+                <td class="num">+5.7%</td>
+                <td class="num">+2.8%</td>
+                <td class="num">+5.6%</td>
+                <td class="num">-2.5%</td>
+                <td class="num">85.5%</td>
+              </tr>
+              <tr style="font-weight: 700;">
+                <td>Total</td>
+                <td class="num">489</td>
+                <td class="num">39,934,580</td>
+                <td class="num">41,036,600</td>
+                <td class="num">+2.8%</td>
+                <td class="num">+3.3%</td>
+                <td class="num">+0.1%</td>
+                <td class="num">-0.6%</td>
+                <td class="num">88.9%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Policies renewed with a rate change, and their premiums. Exposure and terms (limit, deductible and other changes) as shares of the expiring premium. The retention is of the expiring premium of all policies due.</p>
+        </div>
+        <div class="chart-card">
+          <div class="ichart" role="group" aria-label="The rate change by Renewal month">
+            <script type="application/json">{"height":324,"xmin":0.4,"xmax":12.6,"ymin":-0.040717302174,"ymax":0.0708667677817,"xlog":false,"xcats":["Jan 2026","Feb 2026","Mar 2026","Apr 2026","May 2026","Jun 2026","Jul 2026","Aug 2026","Sep 2026","Oct 2026","Nov 2026","Dec 2026"],"xgrid":false,"yticks":{"at":[-0.04,-0.02,0,0.02,0.04,0.06],"labels":["-4%","-2%","0%","2%","4%","6%"]},"xlabel":"Renewal month","ylabel":"Change","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Risk-adjusted rate change","color":"#c026d3","type":"bar","shape":"dot"},{"name":"Premium change","color":"#f97316","type":"point","shape":"dot"}],"layers":[{"type":"rects","name":"Risk-adjusted rate change","color":"#c026d3","tip":true,"x0":[0.58,1.58,2.58,3.58,4.58,5.58,6.58,7.58,8.58,9.58,10.58,11.58],"x1":[1.42,2.42,3.42,4.42,5.42,6.42,7.42,8.42,9.42,10.42,11.42,12.42],"y0":[0,0,0,0,0,0,0,0,0,0,0,0],"y1":[0.0231387262389,-0.000939039960166,-0.016805172703,0.0101731868108,0.017871866296,-0.0105909012567,0.00516817766245,4.96749018082e-05,-0.0262376711223,-0.0213062996511,-0.0348444563869,-0.0252280112881],"border_auto":true,"values":[0.0231387262389,-0.000939039960166,-0.016805172703,0.0101731868108,0.017871866296,-0.0105909012567,0.00516817766245,4.96749018082e-05,-0.0262376711223,-0.0213062996511,-0.0348444563869,-0.0252280112881]},{"type":"points","name":"Premium change","color":"#f97316","tip":true,"x":[1,2,3,4,5,6,7,8,9,10,11,12],"y":[0.0621367243167,-0.0143220012999,-0.00431786862655,0.0376948770441,0.0154676315748,0.0256835849473,0.0324228913923,0.0630363067322,0.0221941111927,0.0249237075223,0.00569431312348,0.0573477859944],"shape":"dot","size":1.3},{"type":"hline","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"at":[0],"width":1}]}</script>
+          </div>
+        </div>
+        <div class="table-card">
+          <h3>By underwriter</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>underwriter</th>
+                <th class="num">Policies</th>
+                <th class="num">Expiring</th>
+                <th class="num">Renewing</th>
+                <th class="num">Change</th>
+                <th class="num">Exposure</th>
+                <th class="num">Terms</th>
+                <th class="num">Rate change</th>
+                <th class="num">Retention</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Underwriter A</td>
+                <td class="num">160</td>
+                <td class="num">13,625,160</td>
+                <td class="num">13,720,740</td>
+                <td class="num">+0.7%</td>
+                <td class="num">+3.2%</td>
+                <td class="num">-1.6%</td>
+                <td class="num">-1.0%</td>
+                <td class="num">87.7%</td>
+              </tr>
+              <tr>
+                <td>Underwriter B</td>
+                <td class="num">151</td>
+                <td class="num">12,744,750</td>
+                <td class="num">13,444,460</td>
+                <td class="num">+5.5%</td>
+                <td class="num">+2.7%</td>
+                <td class="num">+1.2%</td>
+                <td class="num">+1.6%</td>
+                <td class="num">90.4%</td>
+              </tr>
+              <tr>
+                <td>Underwriter C</td>
+                <td class="num">104</td>
+                <td class="num">7,861,660</td>
+                <td class="num">8,004,790</td>
+                <td class="num">+1.8%</td>
+                <td class="num">+3.4%</td>
+                <td class="num">+1.0%</td>
+                <td class="num">-2.5%</td>
+                <td class="num">90.0%</td>
+              </tr>
+              <tr>
+                <td>Underwriter D</td>
+                <td class="num">74</td>
+                <td class="num">5,703,010</td>
+                <td class="num">5,866,610</td>
+                <td class="num">+2.9%</td>
+                <td class="num">+4.7%</td>
+                <td class="num">+0.1%</td>
+                <td class="num">-1.9%</td>
+                <td class="num">86.9%</td>
+              </tr>
+              <tr style="font-weight: 700;">
+                <td>Total</td>
+                <td class="num">489</td>
+                <td class="num">39,934,580</td>
+                <td class="num">41,036,600</td>
+                <td class="num">+2.8%</td>
+                <td class="num">+3.3%</td>
+                <td class="num">+0.1%</td>
+                <td class="num">-0.6%</td>
+                <td class="num">88.9%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Policies renewed with a rate change, and their premiums. Exposure and terms (limit, deductible and other changes) as shares of the expiring premium. The retention is of the expiring premium of all policies due.</p>
+        </div>
+        <div class="chart-card">
+          <div class="ichart" role="group" aria-label="The rate change by underwriter">
+            <script type="application/json">{"height":324,"xmin":0.4,"xmax":4.6,"ymin":-0.0295864688018,"ymax":0.0612782971206,"xlog":false,"xcats":["Underwriter A","Underwriter B","Underwriter C","Underwriter D"],"xgrid":false,"yticks":{"at":[-0.02,0,0.02,0.04,0.06],"labels":["-2%","0%","2%","4%","6%"]},"xlabel":"underwriter","ylabel":"Change","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Risk-adjusted rate change","color":"#c026d3","type":"bar","shape":"dot"},{"name":"Premium change","color":"#f97316","type":"point","shape":"dot"}],"layers":[{"type":"rects","name":"Risk-adjusted rate change","color":"#c026d3","tip":true,"x0":[0.58,1.58,2.58,3.58],"x1":[1.42,2.42,3.42,4.42],"y0":[0,0,0,0],"y1":[-0.00973433504795,0.0155550778107,-0.0248041127006,-0.0192437667161],"border_auto":true,"values":[-0.00973433504795,0.0155550778107,-0.0248041127006,-0.0192437667161]},{"type":"points","name":"Premium change","color":"#f97316","tip":true,"x":[1,2,3,4],"y":[0.00701496349401,0.054901822319,0.0182060786144,0.028686605845],"shape":"dot","size":1.3},{"type":"hline","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"at":[0],"width":1}]}</script>
+          </div>
+        </div>
+        <div class="table-card">
+          <h3>By region</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>region</th>
+                <th class="num">Policies</th>
+                <th class="num">Expiring</th>
+                <th class="num">Renewing</th>
+                <th class="num">Change</th>
+                <th class="num">Exposure</th>
+                <th class="num">Terms</th>
+                <th class="num">Rate change</th>
+                <th class="num">Retention</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Europe</td>
+                <td class="num">118</td>
+                <td class="num">9,962,120</td>
+                <td class="num">10,032,090</td>
+                <td class="num">+0.7%</td>
+                <td class="num">+3.0%</td>
+                <td class="num">-0.6%</td>
+                <td class="num">-1.6%</td>
+                <td class="num">90.7%</td>
+              </tr>
+              <tr>
+                <td>North America</td>
+                <td class="num">133</td>
+                <td class="num">11,158,980</td>
+                <td class="num">11,482,690</td>
+                <td class="num">+2.9%</td>
+                <td class="num">+2.6%</td>
+                <td class="num">+0.4%</td>
+                <td class="num">-0.1%</td>
+                <td class="num">89.4%</td>
+              </tr>
+              <tr>
+                <td>Rest of world</td>
+                <td class="num">47</td>
+                <td class="num">3,698,090</td>
+                <td class="num">3,794,350</td>
+                <td class="num">+2.6%</td>
+                <td class="num">+5.8%</td>
+                <td class="num">-0.8%</td>
+                <td class="num">-2.2%</td>
+                <td class="num">96.1%</td>
+              </tr>
+              <tr>
+                <td>UK</td>
+                <td class="num">191</td>
+                <td class="num">15,115,390</td>
+                <td class="num">15,727,470</td>
+                <td class="num">+4.0%</td>
+                <td class="num">+3.4%</td>
+                <td class="num">+0.5%</td>
+                <td class="num">+0.1%</td>
+                <td class="num">85.8%</td>
+              </tr>
+              <tr style="font-weight: 700;">
+                <td>Total</td>
+                <td class="num">489</td>
+                <td class="num">39,934,580</td>
+                <td class="num">41,036,600</td>
+                <td class="num">+2.8%</td>
+                <td class="num">+3.3%</td>
+                <td class="num">+0.1%</td>
+                <td class="num">-0.6%</td>
+                <td class="num">88.9%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Policies renewed with a rate change, and their premiums. Exposure and terms (limit, deductible and other changes) as shares of the expiring premium. The retention is of the expiring premium of all policies due.</p>
+        </div>
+        <div class="chart-card">
+          <div class="ichart" role="group" aria-label="The rate change by region">
+            <script type="application/json">{"height":324,"xmin":0.4,"xmax":4.6,"ymin":-0.0258232550443,"ymax":0.0454988906711,"xlog":false,"xcats":["Europe","North America","Rest of world","UK"],"xgrid":false,"yticks":{"at":[-0.02,-0.01,0,0.01,0.02,0.03,0.04],"labels":["-2%","-1%","0%","1%","2%","3%","4%"]},"xlabel":"region","ylabel":"Change","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Risk-adjusted rate change","color":"#c026d3","type":"bar","shape":"dot"},{"name":"Premium change","color":"#f97316","type":"point","shape":"dot"}],"layers":[{"type":"rects","name":"Risk-adjusted rate change","color":"#c026d3","tip":true,"x0":[0.58,1.58,2.58,3.58],"x1":[1.42,2.42,3.42,4.42],"y0":[0,0,0,0],"y1":[-0.0161527309081,-0.00112163114182,-0.0220694579014,0.000990805786889],"border_auto":true,"values":[-0.0161527309081,-0.00112163114182,-0.0220694579014,0.000990805786889]},{"type":"points","name":"Premium change","color":"#f97316","tip":true,"x":[1,2,3,4],"y":[0.00702360541732,0.0290089237547,0.0260296531453,0.0404938278139],"shape":"dot","size":1.3},{"type":"hline","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"at":[0],"width":1}]}</script>
+          </div>
+        </div>
+      </section>
+      <section id="price-adequacy">
+        <h2>Price adequacy</h2>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Price adequacy</div>
+            <div class="kpi-value">91.9%</div>
+            <div class="kpi-note">Premium of 46,144,390 against 50,197,150</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Written below technical</div>
+            <div class="kpi-value">71.8%</div>
+            <div class="kpi-note">Of the premium with a technical premium</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Renewals</div>
+            <div class="kpi-value">91.8%</div>
+            <div class="kpi-note">489 policies</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">New business</div>
+            <div class="kpi-value">92.7%</div>
+            <div class="kpi-note">63 policies</div>
+          </div>
+        </div>
+        <div class="table-card">
+          <h3>By class</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>class</th>
+                <th class="num">Premium</th>
+                <th class="num">Technical premium</th>
+                <th class="num">Price adequacy</th>
+                <th class="num">Written below technical</th>
+                <th class="num">Of it new business</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Cyber</td>
+                <td class="num">10,509,870</td>
+                <td class="num">12,391,790</td>
+                <td class="num">84.8%</td>
+                <td class="num">85.5%</td>
+                <td class="num">870,040</td>
+              </tr>
+              <tr>
+                <td>Liability</td>
+                <td class="num">20,139,440</td>
+                <td class="num">20,965,680</td>
+                <td class="num">96.1%</td>
+                <td class="num">62.5%</td>
+                <td class="num">2,359,310</td>
+              </tr>
+              <tr>
+                <td>Property</td>
+                <td class="num">15,495,080</td>
+                <td class="num">16,839,680</td>
+                <td class="num">92.0%</td>
+                <td class="num">74.7%</td>
+                <td class="num">1,878,440</td>
+              </tr>
+              <tr style="font-weight: 700;">
+                <td>Total</td>
+                <td class="num">46,144,390</td>
+                <td class="num">50,197,150</td>
+                <td class="num">91.9%</td>
+                <td class="num">71.8%</td>
+                <td class="num">5,107,790</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Policies renewed and new, with a technical premium. Written below technical: the share of the premium that is on policies charged less than their technical premium.</p>
+        </div>
+        <div class="chart-card">
+          <div class="ichart" role="group" aria-label="The price adequacy by class">
+            <script type="application/json">{"height":324,"xmin":0.4,"xmax":3.6,"ymin":0,"ymax":1.08,"xlog":false,"xcats":["Cyber","Liability","Property"],"xgrid":false,"yticks":{"at":[0,0.2,0.4,0.6,0.8,1],"labels":["0%","20%","40%","60%","80%","100%"]},"xlabel":"class","ylabel":"Premium over technical premium","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Price adequacy","color":"#c026d3","type":"bar","shape":"dot"},{"name":"Technical premium","color":"#ef4444","type":"line","dash":"6 4","shape":"dot"}],"layers":[{"type":"rects","name":"Price adequacy","color":"#c026d3","tip":true,"x0":[0.58,1.58,2.58],"x1":[1.42,2.42,3.42],"y0":[0,0,0],"y1":[0.848131706557,0.960590832255,0.920152877014],"border_auto":true,"values":[0.848131706557,0.960590832255,0.920152877014]},{"type":"hline","key":"Technical premium","color":"#ef4444","tip":false,"at":[1],"width":1.6,"dash":"6 4"}]}</script>
+          </div>
+        </div>
+        <div class="table-card">
+          <h3>By renewal month</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Renewal month</th>
+                <th class="num">Premium</th>
+                <th class="num">Technical premium</th>
+                <th class="num">Price adequacy</th>
+                <th class="num">Written below technical</th>
+                <th class="num">Of it new business</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Jan 2026</td>
+                <td class="num">4,116,640</td>
+                <td class="num">4,462,370</td>
+                <td class="num">92.3%</td>
+                <td class="num">79.6%</td>
+                <td class="num">233,500</td>
+              </tr>
+              <tr>
+                <td>Feb 2026</td>
+                <td class="num">3,283,430</td>
+                <td class="num">3,478,820</td>
+                <td class="num">94.4%</td>
+                <td class="num">61.9%</td>
+                <td class="num">310,980</td>
+              </tr>
+              <tr>
+                <td>Mar 2026</td>
+                <td class="num">3,058,330</td>
+                <td class="num">3,177,270</td>
+                <td class="num">96.3%</td>
+                <td class="num">50.7%</td>
+                <td class="num">240,450</td>
+              </tr>
+              <tr>
+                <td>Apr 2026</td>
+                <td class="num">4,137,180</td>
+                <td class="num">4,501,680</td>
+                <td class="num">91.9%</td>
+                <td class="num">68.4%</td>
+                <td class="num">381,150</td>
+              </tr>
+              <tr>
+                <td>May 2026</td>
+                <td class="num">4,436,560</td>
+                <td class="num">4,710,940</td>
+                <td class="num">94.2%</td>
+                <td class="num">65.7%</td>
+                <td class="num">574,960</td>
+              </tr>
+              <tr>
+                <td>Jun 2026</td>
+                <td class="num">3,955,710</td>
+                <td class="num">4,222,710</td>
+                <td class="num">93.7%</td>
+                <td class="num">59.4%</td>
+                <td class="num">655,850</td>
+              </tr>
+              <tr>
+                <td>Jul 2026</td>
+                <td class="num">4,036,710</td>
+                <td class="num">4,374,270</td>
+                <td class="num">92.3%</td>
+                <td class="num">75.9%</td>
+                <td class="num">533,090</td>
+              </tr>
+              <tr>
+                <td>Aug 2026</td>
+                <td class="num">4,158,050</td>
+                <td class="num">4,551,300</td>
+                <td class="num">91.4%</td>
+                <td class="num">73.5%</td>
+                <td class="num">764,870</td>
+              </tr>
+              <tr>
+                <td>Sep 2026</td>
+                <td class="num">2,579,650</td>
+                <td class="num">2,867,990</td>
+                <td class="num">89.9%</td>
+                <td class="num">85.4%</td>
+                <td class="num">325,160</td>
+              </tr>
+              <tr>
+                <td>Oct 2026</td>
+                <td class="num">5,274,900</td>
+                <td class="num">5,870,280</td>
+                <td class="num">89.9%</td>
+                <td class="num">79.1%</td>
+                <td class="num">714,010</td>
+              </tr>
+              <tr>
+                <td>Nov 2026</td>
+                <td class="num">3,965,990</td>
+                <td class="num">4,362,280</td>
+                <td class="num">90.9%</td>
+                <td class="num">78.1%</td>
+                <td class="num">179,390</td>
+              </tr>
+              <tr>
+                <td>Dec 2026</td>
+                <td class="num">3,141,240</td>
+                <td class="num">3,617,240</td>
+                <td class="num">86.8%</td>
+                <td class="num">82.7%</td>
+                <td class="num">194,380</td>
+              </tr>
+              <tr style="font-weight: 700;">
+                <td>Total</td>
+                <td class="num">46,144,390</td>
+                <td class="num">50,197,150</td>
+                <td class="num">91.9%</td>
+                <td class="num">71.8%</td>
+                <td class="num">5,107,790</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Policies renewed and new, with a technical premium. Written below technical: the share of the premium that is on policies charged less than their technical premium.</p>
+        </div>
+        <div class="chart-card">
+          <div class="ichart" role="group" aria-label="The price adequacy by Renewal month">
+            <script type="application/json">{"height":324,"xmin":0.4,"xmax":12.6,"ymin":0,"ymax":1.08,"xlog":false,"xcats":["Jan 2026","Feb 2026","Mar 2026","Apr 2026","May 2026","Jun 2026","Jul 2026","Aug 2026","Sep 2026","Oct 2026","Nov 2026","Dec 2026"],"xgrid":false,"yticks":{"at":[0,0.2,0.4,0.6,0.8,1],"labels":["0%","20%","40%","60%","80%","100%"]},"xlabel":"Renewal month","ylabel":"Premium over technical premium","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Price adequacy","color":"#c026d3","type":"bar","shape":"dot"},{"name":"Technical premium","color":"#ef4444","type":"line","dash":"6 4","shape":"dot"}],"layers":[{"type":"rects","name":"Price adequacy","color":"#c026d3","tip":true,"x0":[0.58,1.58,2.58,3.58,4.58,5.58,6.58,7.58,8.58,9.58,10.58,11.58],"x1":[1.42,2.42,3.42,4.42,5.42,6.42,7.42,8.42,9.42,10.42,11.42,12.42],"y0":[0,0,0,0,0,0,0,0,0,0,0,0],"y1":[0.92252323317,0.94383440362,0.96256534698,0.919030228715,0.941756846829,0.93677046257,0.922830552298,0.913596115396,0.899462689898,0.898577239927,0.909155304107,0.868407957448],"border_auto":true,"values":[0.92252323317,0.94383440362,0.96256534698,0.919030228715,0.941756846829,0.93677046257,0.922830552298,0.913596115396,0.899462689898,0.898577239927,0.909155304107,0.868407957448]},{"type":"hline","key":"Technical premium","color":"#ef4444","tip":false,"at":[1],"width":1.6,"dash":"6 4"}]}</script>
+          </div>
+        </div>
+        <div class="table-card">
+          <h3>By underwriter</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>underwriter</th>
+                <th class="num">Premium</th>
+                <th class="num">Technical premium</th>
+                <th class="num">Price adequacy</th>
+                <th class="num">Written below technical</th>
+                <th class="num">Of it new business</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Underwriter A</td>
+                <td class="num">15,686,330</td>
+                <td class="num">17,039,640</td>
+                <td class="num">92.1%</td>
+                <td class="num">70.8%</td>
+                <td class="num">1,965,590</td>
+              </tr>
+              <tr>
+                <td>Underwriter B</td>
+                <td class="num">14,618,900</td>
+                <td class="num">15,663,110</td>
+                <td class="num">93.3%</td>
+                <td class="num">67.8%</td>
+                <td class="num">1,174,440</td>
+              </tr>
+              <tr>
+                <td>Underwriter C</td>
+                <td class="num">9,320,200</td>
+                <td class="num">10,258,870</td>
+                <td class="num">90.9%</td>
+                <td class="num">72.2%</td>
+                <td class="num">1,315,410</td>
+              </tr>
+              <tr>
+                <td>Underwriter D</td>
+                <td class="num">6,518,960</td>
+                <td class="num">7,235,530</td>
+                <td class="num">90.1%</td>
+                <td class="num">82.9%</td>
+                <td class="num">652,350</td>
+              </tr>
+              <tr style="font-weight: 700;">
+                <td>Total</td>
+                <td class="num">46,144,390</td>
+                <td class="num">50,197,150</td>
+                <td class="num">91.9%</td>
+                <td class="num">71.8%</td>
+                <td class="num">5,107,790</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Policies renewed and new, with a technical premium. Written below technical: the share of the premium that is on policies charged less than their technical premium.</p>
+        </div>
+        <div class="chart-card">
+          <div class="ichart" role="group" aria-label="The price adequacy by underwriter">
+            <script type="application/json">{"height":324,"xmin":0.4,"xmax":4.6,"ymin":0,"ymax":1.08,"xlog":false,"xcats":["Underwriter A","Underwriter B","Underwriter C","Underwriter D"],"xgrid":false,"yticks":{"at":[0,0.2,0.4,0.6,0.8,1],"labels":["0%","20%","40%","60%","80%","100%"]},"xlabel":"underwriter","ylabel":"Premium over technical premium","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Price adequacy","color":"#c026d3","type":"bar","shape":"dot"},{"name":"Technical premium","color":"#ef4444","type":"line","dash":"6 4","shape":"dot"}],"layers":[{"type":"rects","name":"Price adequacy","color":"#c026d3","tip":true,"x0":[0.58,1.58,2.58,3.58],"x1":[1.42,2.42,3.42,4.42],"y0":[0,0,0,0],"y1":[0.920578721147,0.933333163082,0.908501618599,0.900965098618],"border_auto":true,"values":[0.920578721147,0.933333163082,0.908501618599,0.900965098618]},{"type":"hline","key":"Technical premium","color":"#ef4444","tip":false,"at":[1],"width":1.6,"dash":"6 4"}]}</script>
+          </div>
+        </div>
+        <div class="table-card">
+          <h3>By region</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>region</th>
+                <th class="num">Premium</th>
+                <th class="num">Technical premium</th>
+                <th class="num">Price adequacy</th>
+                <th class="num">Written below technical</th>
+                <th class="num">Of it new business</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Europe</td>
+                <td class="num">10,863,670</td>
+                <td class="num">12,050,060</td>
+                <td class="num">90.2%</td>
+                <td class="num">76.5%</td>
+                <td class="num">831,580</td>
+              </tr>
+              <tr>
+                <td>North America</td>
+                <td class="num">13,289,340</td>
+                <td class="num">14,198,660</td>
+                <td class="num">93.6%</td>
+                <td class="num">70.5%</td>
+                <td class="num">1,806,650</td>
+              </tr>
+              <tr>
+                <td>Rest of world</td>
+                <td class="num">4,855,500</td>
+                <td class="num">5,182,360</td>
+                <td class="num">93.7%</td>
+                <td class="num">54.9%</td>
+                <td class="num">1,061,150</td>
+              </tr>
+              <tr>
+                <td>UK</td>
+                <td class="num">17,135,880</td>
+                <td class="num">18,766,070</td>
+                <td class="num">91.3%</td>
+                <td class="num">74.7%</td>
+                <td class="num">1,408,410</td>
+              </tr>
+              <tr style="font-weight: 700;">
+                <td>Total</td>
+                <td class="num">46,144,390</td>
+                <td class="num">50,197,150</td>
+                <td class="num">91.9%</td>
+                <td class="num">71.8%</td>
+                <td class="num">5,107,790</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Policies renewed and new, with a technical premium. Written below technical: the share of the premium that is on policies charged less than their technical premium.</p>
+        </div>
+        <div class="chart-card">
+          <div class="ichart" role="group" aria-label="The price adequacy by region">
+            <script type="application/json">{"height":324,"xmin":0.4,"xmax":4.6,"ymin":0,"ymax":1.08,"xlog":false,"xcats":["Europe","North America","Rest of world","UK"],"xgrid":false,"yticks":{"at":[0,0.2,0.4,0.6,0.8,1],"labels":["0%","20%","40%","60%","80%","100%"]},"xlabel":"region","ylabel":"Premium over technical premium","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Price adequacy","color":"#c026d3","type":"bar","shape":"dot"},{"name":"Technical premium","color":"#ef4444","type":"line","dash":"6 4","shape":"dot"}],"layers":[{"type":"rects","name":"Price adequacy","color":"#c026d3","tip":true,"x0":[0.58,1.58,2.58,3.58],"x1":[1.42,2.42,3.42,4.42],"y0":[0,0,0,0],"y1":[0.901544888573,0.935957336819,0.936928349246,0.91313098587],"border_auto":true,"values":[0.901544888573,0.935957336819,0.936928349246,0.91313098587]},{"type":"hline","key":"Technical premium","color":"#ef4444","tip":false,"at":[1],"width":1.6,"dash":"6 4"}]}</script>
+          </div>
+        </div>
+      </section>
+      <section id="plan-against-actual">
+        <h2>Plan against actual</h2>
+        <p class="section-intro">The example, made-up years, with a claims trend of 4.0% a year and a rate change of 0.0% planned for 2026.</p>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Actual less plan</div>
+            <div class="kpi-value">+2.8 pts</div>
+            <div class="kpi-note">58.4% against a plan of 55.6%</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Years over plan</div>
+            <div class="kpi-value">7 of 9</div>
+            <div class="kpi-note">At least as many by chance: 9.0%</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">From the rates</div>
+            <div class="kpi-value">+0.4 pts</div>
+            <div class="kpi-note">Of the difference; the rest is claims</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Indicated for 2026</div>
+            <div class="kpi-value">61.9%</div>
+            <div class="kpi-note">At the latest rates: 59.5%</div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <h3>Loss ratios</h3>
+          <div class="ichart" role="group" aria-label="The planned and actual loss ratios by year">
+            <script type="application/json">{"height":378,"xmin":0.4,"xmax":9.6,"ymin":0,"ymax":0.742238709677,"xlog":false,"xcats":["2017","2018","2019","2020","2021","2022","2023","2024","2025"],"xgrid":false,"yticks":{"at":[0,0.1,0.2,0.3,0.4,0.5,0.6,0.7],"labels":["0%","10%","20%","30%","40%","50%","60%","70%"]},"xlabel":"Underwriting year","ylabel":"Loss ratio","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Plan","color":"#3b82f6","type":"point","shape":"dot"},{"name":"Actual","color":"#f97316","type":"point","shape":"dot"},{"name":"Actual, at the latest rates","color":"#c026d3","type":"point","shape":"dot"}],"layers":[{"type":"line","name":"Plan","color":"#3b82f6","tip":true,"x":[1,2,3,4,5,6,7,8,9],"y":[0.575,0.573538461538,0.580285714286,0.574230769231,0.561573033708,0.548585858586,0.539345794393,0.536216216216,0.546283185841],"width":2.2,"step":false,"markers":true,"msize":0.95},{"type":"line","name":"Actual","color":"#f97316","tip":true,"x":[1,2,3,4,5,6,7,8,9],"y":[0.687258064516,0.633384615385,0.614285714286,0.635641025641,0.58,0.571414141414,0.524579439252,0.533513513514,0.564867256637],"width":2.2,"step":false,"markers":true,"msize":0.95},{"type":"line","name":"Actual, at the latest rates","color":"#c026d3","tip":true,"x":[1,2,3,4,5,6,7,8,9],"y":[0.672154838961,0.596690594015,0.573703753448,0.618160170909,0.604211038952,0.615026448235,0.569949360957,0.56117357631,0.564867256637],"width":2.2,"step":false,"markers":true,"msize":0.95}]}</script>
+          </div>
+        </div>
+        <div class="table-card">
+          <h3>By year, all classes</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Underwriting year</th>
+                <th class="num">Premium</th>
+                <th class="num">Plan</th>
+                <th class="num">Actual</th>
+                <th class="num">Difference</th>
+                <th class="num">From rates</th>
+                <th class="num">From claims</th>
+                <th class="num">At latest rates</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>2017</td>
+                <td class="num">62,000,000</td>
+                <td class="num">57.5%</td>
+                <td class="num">68.7%</td>
+                <td class="num">+11.2 pts</td>
+                <td class="num">+1.6 pts</td>
+                <td class="num">+9.6 pts</td>
+                <td class="num">67.2%</td>
+              </tr>
+              <tr>
+                <td>2018</td>
+                <td class="num">65,000,000</td>
+                <td class="num">57.4%</td>
+                <td class="num">63.3%</td>
+                <td class="num">+6.0 pts</td>
+                <td class="num">+0.6 pts</td>
+                <td class="num">+5.4 pts</td>
+                <td class="num">59.7%</td>
+              </tr>
+              <tr>
+                <td>2019</td>
+                <td class="num">70,000,000</td>
+                <td class="num">58.0%</td>
+                <td class="num">61.4%</td>
+                <td class="num">+3.4 pts</td>
+                <td class="num">-0.1 pts</td>
+                <td class="num">+3.5 pts</td>
+                <td class="num">57.4%</td>
+              </tr>
+              <tr>
+                <td>2020</td>
+                <td class="num">78,000,000</td>
+                <td class="num">57.4%</td>
+                <td class="num">63.6%</td>
+                <td class="num">+6.1 pts</td>
+                <td class="num">-0.6 pts</td>
+                <td class="num">+6.7 pts</td>
+                <td class="num">61.8%</td>
+              </tr>
+              <tr>
+                <td>2021</td>
+                <td class="num">89,000,000</td>
+                <td class="num">56.2%</td>
+                <td class="num">58.0%</td>
+                <td class="num">+1.8 pts</td>
+                <td class="num">-1.0 pts</td>
+                <td class="num">+2.8 pts</td>
+                <td class="num">60.4%</td>
+              </tr>
+              <tr>
+                <td>2022</td>
+                <td class="num">99,000,000</td>
+                <td class="num">54.9%</td>
+                <td class="num">57.1%</td>
+                <td class="num">+2.3 pts</td>
+                <td class="num">+0.3 pts</td>
+                <td class="num">+2.0 pts</td>
+                <td class="num">61.5%</td>
+              </tr>
+              <tr>
+                <td>2023</td>
+                <td class="num">107,000,000</td>
+                <td class="num">53.9%</td>
+                <td class="num">52.5%</td>
+                <td class="num">-1.5 pts</td>
+                <td class="num">+0.4 pts</td>
+                <td class="num">-1.9 pts</td>
+                <td class="num">57.0%</td>
+              </tr>
+              <tr>
+                <td>2024</td>
+                <td class="num">111,000,000</td>
+                <td class="num">53.6%</td>
+                <td class="num">53.4%</td>
+                <td class="num">-0.3 pts</td>
+                <td class="num">+0.9 pts</td>
+                <td class="num">-1.1 pts</td>
+                <td class="num">56.1%</td>
+              </tr>
+              <tr>
+                <td>2025</td>
+                <td class="num">113,000,000</td>
+                <td class="num">54.6%</td>
+                <td class="num">56.5%</td>
+                <td class="num">+1.9 pts</td>
+                <td class="num">+0.9 pts</td>
+                <td class="num">+0.9 pts</td>
+                <td class="num">56.5%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">From rates: what the achieved rate change, other than the planned one, did to the planned loss ratio; from claims: the rest. At latest rates: the actual loss ratio with the later years' rate changes and claims trend.</p>
+        </div>
+        <div class="chart-card">
+          <h3>Actual less plan</h3>
+          <div class="ichart" role="group" aria-label="The difference between the actual and the planned loss ratios">
+            <script type="application/json">{"height":324,"xmin":0.4,"xmax":9.6,"ymin":-0.0223878203196,"ymax":0.122420018089,"xlog":false,"xcats":["2017","2018","2019","2020","2021","2022","2023","2024","2025"],"xgrid":false,"yticks":{"at":[-0.02,0,0.02,0.04,0.06,0.08,0.1,0.12],"labels":["-2%","0%","2%","4%","6%","8%","10%","12%"]},"xlabel":"Underwriting year","ylabel":"Points of loss ratio","xfmt":{"type":"num"},"yfmt":{"type":"pct","digits":1},"legend":[{"name":"Actual less plan","color":"#f97316","type":"bar","shape":"dot"},{"name":"From rates other than planned","color":"#3b82f6","type":"point","shape":"dot"}],"layers":[{"type":"rects","name":"Actual less plan","color":"#f97316","tip":true,"x0":[0.58,1.58,2.58,3.58,4.58,5.58,6.58,7.58,8.58],"x1":[1.42,2.42,3.42,4.42,5.42,6.42,7.42,8.42,9.42],"y0":[0,0,0,0,0,0,0,0,0],"y1":[0.112258064516,0.0598461538462,0.034,0.0614102564103,0.0184269662921,0.0228282828283,-0.0147663551402,-0.0027027027027,0.0185840707965],"border_auto":true,"values":[0.112258064516,0.0598461538462,0.034,0.0614102564103,0.0184269662921,0.0228282828283,-0.0147663551402,-0.0027027027027,0.0185840707965]},{"type":"line","name":"From rates other than planned","color":"#3b82f6","tip":true,"x":[1,2,3,4,5,6,7,8,9],"y":[0.0158082034776,0.00628165733623,-0.000759798176696,-0.00573026090775,-0.00971829937349,0.00313030381883,0.00399526658844,0.00878665457729,0.00926453710231],"width":2.2,"step":false,"markers":true,"msize":0.95}]}</script>
+          </div>
+        </div>
+        <div class="table-card">
+          <h3>By class</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Class</th>
+                <th class="num">Plan</th>
+                <th class="num">Actual</th>
+                <th class="num">Difference</th>
+                <th class="num">Years over plan</th>
+                <th class="num">By chance</th>
+                <th class="num">At latest rates</th>
+                <th class="num">Indicated for 2026</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Property</td>
+                <td class="num">54.0%</td>
+                <td class="num">56.8%</td>
+                <td class="num">+2.8 pts</td>
+                <td class="num">7 of 9</td>
+                <td class="num">9.0%</td>
+                <td class="num">58.4%</td>
+                <td class="num">60.7%</td>
+              </tr>
+              <tr>
+                <td>Liability</td>
+                <td class="num">61.4%</td>
+                <td class="num">64.5%</td>
+                <td class="num">+3.1 pts</td>
+                <td class="num">8 of 9</td>
+                <td class="num">2.0%</td>
+                <td class="num">64.2%</td>
+                <td class="num">66.8%</td>
+              </tr>
+              <tr>
+                <td>Cyber</td>
+                <td class="num">48.8%</td>
+                <td class="num">50.8%</td>
+                <td class="num">+2.0 pts</td>
+                <td class="num">4 of 9</td>
+                <td class="num">74.6%</td>
+                <td class="num">52.8%</td>
+                <td class="num">54.9%</td>
+              </tr>
+              <tr style="font-weight: 700;">
+                <td>Total</td>
+                <td class="num">55.6%</td>
+                <td class="num">58.4%</td>
+                <td class="num">+2.8 pts</td>
+                <td class="num">7 of 9</td>
+                <td class="num">9.0%</td>
+                <td class="num">59.5%</td>
+                <td class="num">61.9%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Weighted by premium. By chance: the probability of at least as many years over plan if each year were as likely to be over as under; a small one suggests that the plans are too low. The indicated loss ratio is the one at the latest rates, with a year of claims trend and the planned rate change.</p>
+        </div>
+      </section>
+      <section id="basis">
+        <h2>Basis</h2>
+        <div class="two-col">
+          <div class="table-card">
+            <h3>How the cover is valued</h3>
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>Class</th>
+                  <th>Changes of limit and deductible</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Liability</td>
+                  <td>20% more for each doubling of the limit (Riebesell)</td>
+                </tr>
+                <tr>
+                  <td>Property</td>
+                  <td>exposure curve Swiss Re Y3 (c = 3) on the sum insured</td>
+                </tr>
+                <tr>
+                  <td>Cyber</td>
+                  <td>Log-Normal claim sizes (meanlog = 11, sdlog = 2)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-card">
+            <h3>Columns of the file</h3>
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>Reads</th>
+                  <th>Column</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Policy number</td>
+                  <td>policy</td>
+                </tr>
+                <tr>
+                  <td>Renewal date</td>
+                  <td>renewal_date</td>
+                </tr>
+                <tr>
+                  <td>Class</td>
+                  <td>class</td>
+                </tr>
+                <tr>
+                  <td>Expiring premium</td>
+                  <td>expiring_premium</td>
+                </tr>
+                <tr>
+                  <td>Renewing premium</td>
+                  <td>renewing_premium</td>
+                </tr>
+                <tr>
+                  <td>Technical premium</td>
+                  <td>technical_premium</td>
+                </tr>
+                <tr>
+                  <td>Expiring exposure</td>
+                  <td>expiring_exposure</td>
+                </tr>
+                <tr>
+                  <td>Renewing exposure</td>
+                  <td>renewing_exposure</td>
+                </tr>
+                <tr>
+                  <td>Expiring limit</td>
+                  <td>expiring_limit</td>
+                </tr>
+                <tr>
+                  <td>Renewing limit</td>
+                  <td>renewing_limit</td>
+                </tr>
+                <tr>
+                  <td>Expiring deductible</td>
+                  <td>expiring_deductible</td>
+                </tr>
+                <tr>
+                  <td>Renewing deductible</td>
+                  <td>renewing_deductible</td>
+                </tr>
+                <tr>
+                  <td>Other changes of the cover</td>
+                  <td>other_change</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section id="how-to-read">
+        <h2>How to read this report</h2>
+        <div class="callout">
+          <ul>
+            <li>The risk-adjusted rate change is the renewing premium over the expiring premium brought to this year's risk (its exposure, limit, deductible and other terms), less 1.</li>
+            <li>It is only as good as the value put on the changes of cover, which the Basis section states where there are renewals.</li>
+            <li>It leaves claims inflation out: a rate change below inflation is a fall in real terms.</li>
+            <li>The price adequacy is the premium over the technical premium: 100% is the technical premium.</li>
+          </ul>
+        </div>
+      </section>
+      <section id="sign-off">
+        <h2>Sign-off</h2>
+        <div class="settings-grid">
+          <div class="setting-card">
+            <div class="setting-title">Sign-off</div>
+            <dl>
+              <dt>Status</dt>
+              <dd>Draft</dd>
+              <dt>Prepared by</dt>
+              <dd>Not given</dd>
+              <dt>Reviewed by</dt>
+              <dd>Not given</dd>
+            </dl>
+          </div>
+          <div class="setting-card">
+            <div class="setting-title">Fingerprints</div>
+            <dl>
+              <dt>Data file</dt>
+              <dd>None uploaded</dd>
+              <dt>Settings</dt>
+              <dd>
+                <code class="fingerprint">65a6ab1f9d4e3ff5541593ba5c5ae9325d55d6fc952c6ba35732f5b604671897</code>
+              </dd>
+            </dl>
+          </div>
+        </div>
+        <p class="table-note">The names are as typed in the tool, which does not check who signs. A fingerprint (SHA-256) changes when anything in the file, or in the settings, does: reports with the same fingerprints were made from the same data and settings.</p>
+      </section>
+      <section id="settings-file">
+        <h2>Settings file</h2>
+        <p class="section-intro">The settings this report was made with. Loaded in the tool they give this work again.</p>
+        <p>
+          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Rate%20change%20tool%0ASettingsVersion%3A%201%0Asource%3A%20%22example%22%0Aother_units%3A%20%22share%22%0Aplan_source%3A%20%22example%22%0Aplan_trend%3A%204%0Aplan_next%3A%200%0Acolumns%3A%20c%28policy%20%3D%20%22policy%22%2C%20renewal_date%20%3D%20%22renewal_date%22%2C%20class%20%3D%20%22class%22%2C%20expiring_premium%20%3D%20%22expiring_premium%22%2C%20renewing_premium%20%3D%20%22renewing_premium%22%2C%20technical_premium%20%3D%20%22technical_premium%22%2C%20expiring_exposure%20%3D%20%22expiring_exposure%22%2C%20renewing_exposure%20%3D%20%22renewing_exposure%22%2C%20expiring_limit%20%3D%20%22expiring_limit%22%2C%20renewing_limit%20%3D%20%22renewing_limit%22%2C%20expiring_deductible%20%3D%20%22expiring_deductible%22%2C%20renewing_deductible%20%3D%20%22renewing_deductible%22%2C%20other_change%20%3D%20%22other_change%22%29%0Asegment%3A%20%22class%22%0Aadequacy_segment%3A%20%22class%22%0Aterm_class%3A%20c%28%22Cyber%22%2C%20%22Liability%22%2C%20%22Property%22%29%0Aterm_method%3A%20c%28%22lognormal%22%2C%20%22doubling%22%2C%20%22curve%22%29%0Aterm_curve%3A%20c%28%22Y3%22%2C%20%22Y3%22%2C%20%22Y3%22%29%0Aterm_doubling%3A%20c%2820%2C%2020%2C%2020%29%0Aterm_meanlog%3A%20c%2811%2C%2010%2C%2010%29%0Aterm_sdlog%3A%20c%282%2C%202%2C%202%29%0Aterm_alpha%3A%20c%281.5%2C%201.5%2C%201.5%29%0Aterm_minimum%3A%20c%2810000%2C%2010000%2C%2010000%29" download="rate_change_settings.txt">Save as rate_change_settings.txt</a>
+        </p>
+        <pre class="settings-text">NetSimRSettings: Rate change tool
+SettingsVersion: 1
+source: "example"
+other_units: "share"
+plan_source: "example"
+plan_trend: 4
+plan_next: 0
+columns: c(policy = "policy", renewal_date = "renewal_date", class = "class", expiring_premium = "expiring_premium", renewing_premium = "renewing_premium", technical_premium = "technical_premium", expiring_exposure = "expiring_exposure", renewing_exposure = "renewing_exposure", expiring_limit = "expiring_limit", renewing_limit = "renewing_limit", expiring_deductible = "expiring_deductible", renewing_deductible = "renewing_deductible", other_change = "other_change")
+segment: "class"
+adequacy_segment: "class"
+term_class: c("Cyber", "Liability", "Property")
+term_method: c("lognormal", "doubling", "curve")
+term_curve: c("Y3", "Y3", "Y3")
+term_doubling: c(20, 20, 20)
+term_meanlog: c(11, 10, 10)
+term_sdlog: c(2, 2, 2)
+term_alpha: c(1.5, 1.5, 1.5)
+term_minimum: c(10000, 10000, 10000)</pre>
+      </section>
+      <footer class="report-footer">
+        Generated with NetSimR 0.4.0.9000 · 
+        <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
+         · 24 December 2026, 09:20
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
+

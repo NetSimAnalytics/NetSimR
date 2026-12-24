@@ -58,7 +58,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="../articles/try-online.html">Try the Shiny tools in your browser</a></li>
-    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the six tools and their reports</a></li>
+    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the seven tools and their reports</a></li>
     <li><a class="dropdown-item" href="../articles/it-security.html">IT and security fact sheet</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Custom tools</h6></li>
@@ -188,6 +188,61 @@ estimate closes the largest share of its gap to the collective loss
 ratio of 63.1%: 24%, one minus its credibility. How far each estimate
 moves also depends on how far its own mean is from the collective. The
 results match those of the actuar package’s <code><a href="https://rdrr.io/r/grDevices/cm.html" class="external-link">cm()</a></code>.</p>
+</div>
+<div class="section level2">
+<h2 id="the-rate-change-achieved">The rate change achieved<a class="anchor" aria-label="anchor" href="#the-rate-change-achieved"></a>
+</h2>
+<p>After the renewals, the question is what the new rates did. The
+premium of a renewed policy also moves with its exposure, limit and
+deductible, so <code><a href="../reference/rate_change.html">rate_change()</a></code> takes those out: what is left
+is the risk-adjusted rate change. A change of cover is valued by class,
+here with the Swiss Re Y3 exposure curve for property, 20% more for each
+doubling of the limit for liability, and a LogNormal claim size for
+cyber:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">book</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rate_change.html">rate_change</a></span><span class="op">(</span><span class="va">renewal_book</span>, by <span class="op">=</span> <span class="st">"class"</span>,</span>
+<span>                    terms <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>Property <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>curve <span class="op">=</span> <span class="st">"Y3"</span><span class="op">)</span>, Liability <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>doubling <span class="op">=</span> <span class="fl">0.2</span><span class="op">)</span>,</span>
+<span>                                 Cyber <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>severity <span class="op">=</span> <span class="st">"LogNormal"</span>, severity_params <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">11</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">book</span></span></code></pre></div>
+<pre><code><span><span class="co">## Rate monitoring: 489 renewed, 63 new, 48 lapsed</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Expiring premium  39,934,580</span></span>
+<span><span class="co">## Exposure           1,318,374</span></span>
+<span><span class="co">## Limit                306,437</span></span>
+<span><span class="co">## Deductible          -252,679</span></span>
+<span><span class="co">## Other terms          -22,450</span></span>
+<span><span class="co">## Rate                -247,661</span></span>
+<span><span class="co">## Renewing premium  41,036,600</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Premium change:            2.8%</span></span>
+<span><span class="co">## Risk-adjusted rate change: -0.6%</span></span>
+<span><span class="co">## Retention (of premium):    88.9%</span></span>
+<span><span class="co">## Price adequacy:            91.9% (71.8% of the premium is below technical)</span></span></code></pre>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">book</span><span class="op">$</span><span class="va">by</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"level"</span>, <span class="st">"premium_change"</span>, <span class="st">"rate_change"</span>, <span class="st">"adequacy"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">##       level premium_change rate_change  adequacy</span></span>
+<span><span class="co">## 1     Cyber   -0.028192002 -0.08778317 0.8481317</span></span>
+<span><span class="co">## 2 Liability    0.077704470  0.05478495 0.9605908</span></span>
+<span><span class="co">## 3  Property    0.007375184 -0.01756872 0.9201529</span></span></code></pre>
+<p>The premium of the renewals changed by 2.8%, but their rate by -0.6%:
+the risks grew faster than the premium. The price adequacy is the
+premium over the technical premium, for renewals and new business.</p>
+<p><code><a href="../reference/plan_against_actual.html">plan_against_actual()</a></code> sets the loss ratios planned for
+each underwriting year against the current ones, and brings the actual
+ones to the latest rates, the starting point of the next plan:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plan_against_actual.html">plan_against_actual</a></span><span class="op">(</span><span class="va">plan_history</span>, trend <span class="op">=</span> <span class="fl">0.04</span>, next_rate_change <span class="op">=</span> <span class="fl">0.03</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Plan against actual, 2017 to 2025</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">##      class  plan actual difference years over on level next year</span></span>
+<span><span class="co">##   Property 54.0%  56.8%       2.8%     7 of 9    58.4%     59.0%</span></span>
+<span><span class="co">##  Liability 61.4%  64.5%       3.1%     8 of 9    64.2%     64.8%</span></span>
+<span><span class="co">##      Cyber 48.8%  50.8%       2.0%     4 of 9    52.8%     53.3%</span></span>
+<span><span class="co">##      Total 55.6%  58.4%       2.8%     7 of 9    59.5%     60.1%</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">## Next year: 2026, with a claims trend of 4.0% and a rate change of 3.0%</span></span></code></pre>
+<p>The tool NetRateChange (<code><a href="../reference/run_shiny_rate_change_tool.html">run_shiny_rate_change_tool()</a></code>)
+does the same without code.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

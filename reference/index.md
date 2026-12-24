@@ -16,6 +16,8 @@ Applications that run the package’s models without writing code.
   : Run the reinsurance pricing application
 - [`run_shiny_portfolio_tool()`](https://netsimr.netsimanalytics.com/reference/run_shiny_portfolio_tool.md)
   : Run the portfolio capital application
+- [`run_shiny_rate_change_tool()`](https://netsimr.netsimanalytics.com/reference/run_shiny_rate_change_tool.md)
+  : Run the rate change monitoring application
 
 ## Claims simulation and reinsurance
 
@@ -136,8 +138,9 @@ distribution, and the technical premium.
 ## Pricing models and rate reviews
 
 A Tweedie family for generalised linear models of the loss cost,
-on-level premiums, the indicated rate change, its impact on each policy
-and Buhlmann-Straub credibility.
+on-level premiums, the indicated rate change, its impact on each policy,
+Buhlmann-Straub credibility, and the monitoring of the rate changes
+achieved, the price adequacy and the plan.
 
 - [`tweedie_family()`](https://netsimr.netsimanalytics.com/reference/tweedie_family.md)
   : Tweedie family for generalised linear models
@@ -150,6 +153,13 @@ and Buhlmann-Straub credibility.
   : The impact of new rates on a portfolio
 - [`buhlmann_straub()`](https://netsimr.netsimanalytics.com/reference/buhlmann_straub.md)
   : Buhlmann-Straub credibility
+- [`rate_change()`](https://netsimr.netsimanalytics.com/reference/rate_change.md)
+  [`print(`*`<netsimr_rate_change>`*`)`](https://netsimr.netsimanalytics.com/reference/rate_change.md)
+  : The risk-adjusted rate change and price adequacy of a book of
+  renewals
+- [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md)
+  [`print(`*`<netsimr_plan_actual>`*`)`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md)
+  : Planned loss ratios and rate changes against what happened
 
 ## Capped means
 
@@ -292,3 +302,7 @@ LogNormal or Gamma bodies with a Pareto tail.
   : Simulated motor policies
 - [`liability_claims`](https://netsimr.netsimanalytics.com/reference/liability_claims.md)
   : Simulated liability claims at their policy limits
+- [`renewal_book`](https://netsimr.netsimanalytics.com/reference/renewal_book.md)
+  : A simulated book of renewals
+- [`plan_history`](https://netsimr.netsimanalytics.com/reference/plan_history.md)
+  : Planned and actual loss ratios of three classes

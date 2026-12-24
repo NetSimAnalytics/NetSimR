@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>A worked example: the six tools and their reports • NetSimR</title>
+<title>A worked example: the seven tools and their reports • NetSimR</title>
 <!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
 <link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
@@ -15,9 +15,9 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="A worked example: the six tools and their reports">
-<meta name="description" content="The six Shiny tools of NetSimR run on the package's example data, from pricing to reserves, with the report each one writes.">
-<meta property="og:description" content="The six Shiny tools of NetSimR run on the package's example data, from pricing to reserves, with the report each one writes.">
+<meta property="og:title" content="A worked example: the seven tools and their reports">
+<meta name="description" content="The seven Shiny tools of NetSimR run on the package's example data, from pricing to rate monitoring, with the report each one writes.">
+<meta property="og:description" content="The seven Shiny tools of NetSimR run on the package's example data, from pricing to rate monitoring, with the report each one writes.">
 <meta property="og:image" content="https://netsimr.netsimanalytics.com/card.png">
 <meta property="og:image:alt" content="NetSimR: free actuarial tools for non-life insurance. Pricing, reserving, reinsurance and capital, in R or in your browser.">
 <meta name="google-site-verification" content="AKlPkBAn-vsvVKpt5cN47ZEQHXtdrM5_FtSX6NEI0Dc">
@@ -58,7 +58,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="../articles/try-online.html">Try the Shiny tools in your browser</a></li>
-    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the six tools and their reports</a></li>
+    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the seven tools and their reports</a></li>
     <li><a class="dropdown-item" href="../articles/it-security.html">IT and security fact sheet</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Custom tools</h6></li>
@@ -93,7 +93,7 @@
 
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.png" class="logo" alt=""><h1>A worked example: the six tools and their reports</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>A worked example: the seven tools and their reports</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/NetSimAnalytics/NetSimR/blob/main/vignettes/articles/worked-example.Rmd" class="external-link"><code>vignettes/articles/worked-example.Rmd</code></a></small>
@@ -102,7 +102,7 @@
 
     
     
-<p>The six tools of NetSimR, each run on the example data that comes
+<p>The seven tools of NetSimR, each run on the example data that comes
 with the package, with the report it writes. Every step can be repeated
 in a few clicks, in your browser on the <a href="try-online.html">Try
 online</a> page or in R, and every report below is the tool’s own: a
@@ -220,6 +220,23 @@ built, by the tools as they are now.</p>
   </div>
   <figure><a href="../reports/netreserve-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netreserve.png" alt="The top of the reserving report: the latest claims, the ultimate, the IBNR and its uncertainty" loading="lazy"></a>
     <figcaption>The reserving report.</figcaption></figure>
+</div>
+</div>
+<div class="section level2">
+<h2 id="monitoring-the-rates-netratechange">7. Monitoring the rates: NetRateChange<a class="anchor" aria-label="anchor" href="#monitoring-the-rates-netratechange"></a>
+</h2>
+<div class="netsimr-step">
+  <div>
+    <p>The example is a year of renewals: 600 simulated policies of property, liability and cyber business, with last year's and this year's premium, exposure, limit and deductible, and the technical premium. The premium of the policies renewed is up 2.8%, but their risks grew by more: once the changes of exposure and cover are taken out, the rate is down 0.6%. Liability is up 5.5%, cyber down 8.8%.</p>
+    <p>The report has the steps from the expiring to the renewing premium, the rate change and the price adequacy by class, month, underwriter and region, and nine years of planned loss ratios against the actual ones: in seven of them the actual one was higher.</p>
+    <p class="netsimr-step-how">To repeat it: open the tool, click <strong>Try the example</strong>, and save the report on the Rate change tab.</p>
+    <div class="netsimr-step-links">
+      <a class="btn btn-primary" href="../reports/netratechange-report.html" target="_blank" rel="noopener">Open the report</a>
+      <a class="btn btn-outline-primary" href="../apps/rate-change/" target="_blank" rel="noopener">Open NetRateChange</a>
+    </div>
+  </div>
+  <figure><a href="../reports/netratechange-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netratechange.png" alt="The top of the rate monitoring report: the risk-adjusted rate change, the premium change and the retention" loading="lazy"></a>
+    <figcaption>The rate monitoring report.</figcaption></figure>
 </div>
 </div>
 <div class="section level2">

@@ -31,7 +31,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="../articles/try-online.html">Try the Shiny tools in your browser</a></li>
-    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the six tools and their reports</a></li>
+    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the seven tools and their reports</a></li>
     <li><a class="dropdown-item" href="../articles/it-security.html">IT and security fact sheet</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Custom tools</h6></li>
@@ -109,6 +109,13 @@
 
         </dt>
         <dd>Run the portfolio capital application</dd>
+
+        <dt>
+
+          <code><a href="run_shiny_rate_change_tool.html">run_shiny_rate_change_tool()</a></code>
+
+        </dt>
+        <dd>Run the rate change monitoring application</dd>
       </dl></div><div class="section level2">
       <h2 id="claims-simulation-and-reinsurance">Claims simulation and reinsurance<a class="anchor" aria-label="anchor" href="#claims-simulation-and-reinsurance"></a></h2>
 
@@ -407,7 +414,7 @@
       </dl></div><div class="section level2">
       <h2 id="pricing-models-and-rate-reviews">Pricing models and rate reviews<a class="anchor" aria-label="anchor" href="#pricing-models-and-rate-reviews"></a></h2>
 
-      <div class="section-desc"><p>A Tweedie family for generalised linear models of the loss cost, on-level premiums, the indicated rate change, its impact on each policy and Buhlmann-Straub credibility.</p></div>
+      <div class="section-desc"><p>A Tweedie family for generalised linear models of the loss cost, on-level premiums, the indicated rate change, its impact on each policy, Buhlmann-Straub credibility, and the monitoring of the rate changes achieved, the price adequacy and the plan.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -448,6 +455,20 @@
 
         </dt>
         <dd>Buhlmann-Straub credibility</dd>
+
+        <dt>
+
+          <code><a href="rate_change.html">rate_change()</a></code> <code><a href="rate_change.html">print(<i>&lt;netsimr_rate_change&gt;</i>)</a></code>
+
+        </dt>
+        <dd>The risk-adjusted rate change and price adequacy of a book of renewals</dd>
+
+        <dt>
+
+          <code><a href="plan_against_actual.html">plan_against_actual()</a></code> <code><a href="plan_against_actual.html">print(<i>&lt;netsimr_plan_actual&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Planned loss ratios and rate changes against what happened</dd>
       </dl></div><div class="section level2">
       <h2 id="capped-means">Capped means<a class="anchor" aria-label="anchor" href="#capped-means"></a></h2>
 
@@ -789,6 +810,20 @@
 
         </dt>
         <dd>Simulated liability claims at their policy limits</dd>
+
+        <dt>
+
+          <code><a href="renewal_book.html">renewal_book</a></code>
+
+        </dt>
+        <dd>A simulated book of renewals</dd>
+
+        <dt>
+
+          <code><a href="plan_history.html">plan_history</a></code>
+
+        </dt>
+        <dd>Planned and actual loss ratios of three classes</dd>
       </dl></div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

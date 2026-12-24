@@ -1,6 +1,6 @@
 # Custom tools for insurers and reinsurers
 
-NetSimR and its six tools are free. The same approach — actuarial
+NetSimR and its seven tools are free. The same approach — actuarial
 methods validated against established packages, in tools that people who
 do not write R can use — can be built around your own data, assumptions
 and processes.
@@ -51,8 +51,8 @@ line, and the comparison with the standard formula.
 
 The [Try
 online](https://netsimr.netsimanalytics.com/articles/try-online.md) page
-runs NetSimR’s six tools in your browser, and its gallery shows them at
-work. [A worked
+runs NetSimR’s seven tools in your browser, and its gallery shows them
+at work. [A worked
 example](https://netsimr.netsimanalytics.com/articles/worked-example.md)
 runs each tool on example data and opens the report it writes, the kind
 of document a custom tool hands to a committee. The vignette [From

@@ -9,12 +9,12 @@ downloads](https://cranlogs.r-pkg.org/badges/NetSimR)](https://cranlogs.r-pkg.or
 coverage](https://codecov.io/gh/NetSimAnalytics/NetSimR/graph/badge.svg)](https://app.codecov.io/gh/NetSimAnalytics/NetSimR)
 
 NetSimR is an R package of actuarial functions for non-life insurance
-and reinsurance pricing, reserving and capital modelling, with six Shiny
-tools for simulating claims, fitting distributions and GLMs, reserving,
-pricing excess of loss reinsurance and the capital of a portfolio. Its
-website, with every help page and the vignettes, is
-<https://netsimr.netsimanalytics.com/>, where the tools can also be
-[tried in the
+and reinsurance pricing, reserving and capital modelling, with seven
+Shiny tools for simulating claims, fitting distributions and GLMs,
+reserving, pricing excess of loss reinsurance, the capital of a
+portfolio and monitoring rates. Its website, with every help page and
+the vignettes, is <https://netsimr.netsimanalytics.com/>, where the
+tools can also be [tried in the
 browser](https://netsimr.netsimanalytics.com/articles/try-online.html),
 with nothing to install.
 
@@ -73,6 +73,10 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   loss cost, on-level premiums by the parallelogram method, the
   indicated rate change, its impact on each policy with caps and floors,
   and Buhlmann-Straub credibility.
+- **Rate monitoring**: the risk-adjusted rate change (RARC) of a book of
+  renewals, with changes of exposure, limit and deductible taken out,
+  the price adequacy against the technical premium, and the plan against
+  actual.
 - **Reinsurance programmes** compared by their cost and the capital they
   save.
 - **Excess of loss pricing**: the burning cost with indexation,
@@ -80,8 +84,8 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   exposure rating with the Swiss Re and Lloyd’s (MBBEFD) curves or a
   claim size distribution, credibility blending and the technical
   premium with reinstatements.
-- **Six Shiny tools**: NetSimulator, a claims simulator with reports and
-  run comparison; NetDisFit, a distribution fitting tool for claim
+- **Seven Shiny tools**: NetSimulator, a claims simulator with reports
+  and run comparison; NetDisFit, a distribution fitting tool for claim
   counts and sizes, including claims reported only above a threshold or
   capped at policy limits, with Q-Q and P-P plots, Anderson-Darling
   tests and the conditional tail expectations of each fit, whose fits it
@@ -90,10 +94,11 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   elastic net, ridge), validation on held-out rows (Gini, lift and
   double lift), a rate table, scoring of new data and the impact of new
   rates on the policies in force; NetReserve, a reserving tool with a
-  report; NetTreaty, a reinsurance pricing tool; and NetCapital, a
-  portfolio capital tool with copulas and capital allocation. Each
-  records who prepared and reviewed the work, and its report holds the
-  settings and the data’s fingerprint, to give it again.
+  report; NetTreaty, a reinsurance pricing tool; NetCapital, a portfolio
+  capital tool with copulas and capital allocation; and NetRateChange, a
+  rate monitoring tool. Each records who prepared and reviewed the work,
+  and its report holds the settings and the data’s fingerprint, to give
+  it again.
 
 ## Examples
 
@@ -157,6 +162,7 @@ run_shiny_glm_fitting_tool()           # NetGLM: generalised linear models
 run_shiny_reserving_tool()             # NetReserve: claims reserving
 run_shiny_reinsurance_pricing_tool()   # NetTreaty: reinsurance pricing
 run_shiny_portfolio_tool()             # NetCapital: portfolio capital
+run_shiny_rate_change_tool()           # NetRateChange: rate monitoring
 ```
 
 Problems and ideas are welcome as [GitHub

@@ -101,7 +101,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="articles/try-online.html">Try the Shiny tools in your browser</a></li>
-    <li><a class="dropdown-item" href="articles/worked-example.html">A worked example: the six tools and their reports</a></li>
+    <li><a class="dropdown-item" href="articles/worked-example.html">A worked example: the seven tools and their reports</a></li>
     <li><a class="dropdown-item" href="articles/it-security.html">IT and security fact sheet</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Custom tools</h6></li>
@@ -137,7 +137,7 @@
 </h1>
 </div>
 <p><a href="https://github.com/NetSimAnalytics/NetSimR/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/NetSimAnalytics/NetSimR/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check"></a> <a href="https://CRAN.R-project.org/package=NetSimR" class="external-link"><img src="https://www.r-pkg.org/badges/version/NetSimR" alt="CRAN status"></a> <a href="https://cranlogs.r-pkg.org/badges/NetSimR" class="external-link"><img src="https://cranlogs.r-pkg.org/badges/NetSimR" alt="CRAN downloads"></a> <a href="https://app.codecov.io/gh/NetSimAnalytics/NetSimR" class="external-link"><img src="https://codecov.io/gh/NetSimAnalytics/NetSimR/graph/badge.svg" alt="Codecov test coverage"></a></p>
-<p>NetSimR is an R package of actuarial functions for non-life insurance and reinsurance pricing, reserving and capital modelling, with six Shiny tools for simulating claims, fitting distributions and GLMs, reserving, pricing excess of loss reinsurance and the capital of a portfolio. Its website, with every help page and the vignettes, is <a href="https://netsimr.netsimanalytics.com/" class="uri">https://netsimr.netsimanalytics.com/</a>, where the tools can also be <a href="https://netsimr.netsimanalytics.com/articles/try-online.html">tried in the browser</a>, with nothing to install.</p>
+<p>NetSimR is an R package of actuarial functions for non-life insurance and reinsurance pricing, reserving and capital modelling, with seven Shiny tools for simulating claims, fitting distributions and GLMs, reserving, pricing excess of loss reinsurance, the capital of a portfolio and monitoring rates. Its website, with every help page and the vignettes, is <a href="https://netsimr.netsimanalytics.com/" class="uri">https://netsimr.netsimanalytics.com/</a>, where the tools can also be <a href="https://netsimr.netsimanalytics.com/articles/try-online.html">tried in the browser</a>, with nothing to install.</p>
 <p><strong>Your data stays on your computer.</strong> The tools run on your own machine: in R or, on the website, in an R that runs inside your browser. A file you open in a tool is read there and is not sent anywhere. <a href="https://netsimr.netsimanalytics.com/articles/try-online.html#your-data-stays-on-your-computer">How this works</a>. For your IT, security and legal teams, there is a <a href="https://netsimr.netsimanalytics.com/articles/it-security.html">fact sheet</a>.</p>
 <p><strong>The results are checked</strong> against ChainLadder, actuar, mbbefd and other packages, and against the tables of the papers the methods come from. <a href="https://netsimr.netsimanalytics.com/articles/validation.html">See the comparisons</a>.</p>
 <p align="center">
@@ -173,11 +173,13 @@
 <li>
 <strong>Pricing models and rate reviews</strong>: a Tweedie family for GLMs of the loss cost, on-level premiums by the parallelogram method, the indicated rate change, its impact on each policy with caps and floors, and Buhlmann-Straub credibility.</li>
 <li>
+<strong>Rate monitoring</strong>: the risk-adjusted rate change (RARC) of a book of renewals, with changes of exposure, limit and deductible taken out, the price adequacy against the technical premium, and the plan against actual.</li>
+<li>
 <strong>Reinsurance programmes</strong> compared by their cost and the capital they save.</li>
 <li>
 <strong>Excess of loss pricing</strong>: the burning cost with indexation, development and aggregate terms, a Pareto model of the large losses, exposure rating with the Swiss Re and Lloyd’s (MBBEFD) curves or a claim size distribution, credibility blending and the technical premium with reinstatements.</li>
 <li>
-<strong>Six Shiny tools</strong>: NetSimulator, a claims simulator with reports and run comparison; NetDisFit, a distribution fitting tool for claim counts and sizes, including claims reported only above a threshold or capped at policy limits, with Q-Q and P-P plots, Anderson-Darling tests and the conditional tail expectations of each fit, whose fits it saves as simulator settings; NetGLM, a GLM fitting tool with a Tweedie family, splines and bands, variable selection (stepwise, lasso, elastic net, ridge), validation on held-out rows (Gini, lift and double lift), a rate table, scoring of new data and the impact of new rates on the policies in force; NetReserve, a reserving tool with a report; NetTreaty, a reinsurance pricing tool; and NetCapital, a portfolio capital tool with copulas and capital allocation. Each records who prepared and reviewed the work, and its report holds the settings and the data’s fingerprint, to give it again.</li>
+<strong>Seven Shiny tools</strong>: NetSimulator, a claims simulator with reports and run comparison; NetDisFit, a distribution fitting tool for claim counts and sizes, including claims reported only above a threshold or capped at policy limits, with Q-Q and P-P plots, Anderson-Darling tests and the conditional tail expectations of each fit, whose fits it saves as simulator settings; NetGLM, a GLM fitting tool with a Tweedie family, splines and bands, variable selection (stepwise, lasso, elastic net, ridge), validation on held-out rows (Gini, lift and double lift), a rate table, scoring of new data and the impact of new rates on the policies in force; NetReserve, a reserving tool with a report; NetTreaty, a reinsurance pricing tool; NetCapital, a portfolio capital tool with copulas and capital allocation; and NetRateChange, a rate monitoring tool. Each records who prepared and reviewed the work, and its report holds the settings and the data’s fingerprint, to give it again.</li>
 </ul>
 </div>
 <div class="section level2">
@@ -240,7 +242,8 @@
 <span><span class="fu"><a href="reference/run_shiny_glm_fitting_tool.html">run_shiny_glm_fitting_tool</a></span><span class="op">(</span><span class="op">)</span>           <span class="co"># NetGLM: generalised linear models</span></span>
 <span><span class="fu"><a href="reference/run_shiny_reserving_tool.html">run_shiny_reserving_tool</a></span><span class="op">(</span><span class="op">)</span>             <span class="co"># NetReserve: claims reserving</span></span>
 <span><span class="fu"><a href="reference/run_shiny_reinsurance_pricing_tool.html">run_shiny_reinsurance_pricing_tool</a></span><span class="op">(</span><span class="op">)</span>   <span class="co"># NetTreaty: reinsurance pricing</span></span>
-<span><span class="fu"><a href="reference/run_shiny_portfolio_tool.html">run_shiny_portfolio_tool</a></span><span class="op">(</span><span class="op">)</span>             <span class="co"># NetCapital: portfolio capital</span></span></code></pre></div>
+<span><span class="fu"><a href="reference/run_shiny_portfolio_tool.html">run_shiny_portfolio_tool</a></span><span class="op">(</span><span class="op">)</span>             <span class="co"># NetCapital: portfolio capital</span></span>
+<span><span class="fu"><a href="reference/run_shiny_rate_change_tool.html">run_shiny_rate_change_tool</a></span><span class="op">(</span><span class="op">)</span>           <span class="co"># NetRateChange: rate monitoring</span></span></code></pre></div>
 <p>Problems and ideas are welcome as <a href="https://github.com/NetSimAnalytics/NetSimR/issues/new/choose" class="external-link">GitHub issues</a>; each tool’s About card links to them.</p>
 </div>
 <div class="section level2">

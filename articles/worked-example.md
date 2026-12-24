@@ -1,6 +1,6 @@
-# A worked example: the six tools and their reports
+# A worked example: the seven tools and their reports
 
-The six tools of NetSimR, each run on the example data that comes with
+The seven tools of NetSimR, each run on the example data that comes with
 the package, with the report it writes. Every step can be repeated in a
 few clicks, in your browser on the [Try
 online](https://netsimr.netsimanalytics.com/articles/try-online.md) page
@@ -171,6 +171,34 @@ IBNR and its
 uncertainty](../screenshots/report-netreserve.png)](https://netsimr.netsimanalytics.com/reports/netreserve-report.md)
 
 The reserving report.
+
+## 7. Monitoring the rates: NetRateChange
+
+The example is a year of renewals: 600 simulated policies of property,
+liability and cyber business, with last year's and this year's premium,
+exposure, limit and deductible, and the technical premium. The premium
+of the policies renewed is up 2.8%, but their risks grew by more: once
+the changes of exposure and cover are taken out, the rate is down 0.6%.
+Liability is up 5.5%, cyber down 8.8%.
+
+The report has the steps from the expiring to the renewing premium, the
+rate change and the price adequacy by class, month, underwriter and
+region, and nine years of planned loss ratios against the actual ones:
+in seven of them the actual one was higher.
+
+To repeat it: open the tool, click **Try the example**, and save the
+report on the Rate change tab.
+
+[Open the
+report](https://netsimr.netsimanalytics.com/reports/netratechange-report.md)
+[Open
+NetRateChange](https://netsimr.netsimanalytics.com/apps/rate-change/)
+
+[![The top of the rate monitoring report: the risk-adjusted rate change,
+the premium change and the
+retention](../screenshots/report-netratechange.png)](https://netsimr.netsimanalytics.com/reports/netratechange-report.md)
+
+The rate monitoring report.
 
 ## The same in code
 

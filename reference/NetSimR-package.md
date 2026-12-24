@@ -108,6 +108,8 @@ The NetSimR package provides eight categories of functions:
 ## NetSimR pricing model functions
 
 [`tweedie_family`](https://netsimr.netsimanalytics.com/reference/tweedie_family.md)
+[`rate_change`](https://netsimr.netsimanalytics.com/reference/rate_change.md)
+[`plan_against_actual`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md)
 
 ## NetSimR reinsurance pricing functions
 
@@ -135,6 +137,7 @@ named (`pareto_capped_mean`). Both work.
 [`run_shiny_reserving_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_reserving_tool.md)
 [`run_shiny_reinsurance_pricing_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_reinsurance_pricing_tool.md)
 [`run_shiny_portfolio_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_portfolio_tool.md)
+[`run_shiny_rate_change_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_rate_change_tool.md)
 
 ## See also
 
