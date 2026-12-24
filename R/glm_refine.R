@@ -179,7 +179,8 @@ refine_relativities <- function(model, data, changes, refit = TRUE, max_values =
   rest$netsimr_response <- stats::model.response(model$model)
   # (glm() looks for the weights among the data's columns)
   rest_model <- eval(bquote(stats::glm(.(formula), family = model$family, data = rest, weights = netsimr_weights, na.action = stats::na.exclude)))
-  if (!isTRUE(rest_model$converged)) stop("The rest of the model did not converge around the changes: change less, or use refit = FALSE.", call. = FALSE)
+  if (!isTRUE(rest_model$converged)) stop("The rest of the model did not converge around the changes: change less, or fit only the base rate again (refit = FALSE).",
+                                         call. = FALSE)
   tariff$model <- rest_model
   if (refit) {
     again <- glm_rate_table(rest_model, rest, max_values)

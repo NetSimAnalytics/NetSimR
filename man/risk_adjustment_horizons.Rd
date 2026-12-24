@@ -51,6 +51,11 @@ The ultimate level comes from the simulated reserves of \code{boot}, as in
   ladder's reserve; compare the two levels that use the same distribution, as the
   bootstrap has another standard error. Discounting scales the reserve and its errors
   by the ratio of the discounted to the undiscounted reserve.
+
+  The one-year error is over the triangle's next development period. When that is shorter
+  than a year, as with years developed by quarter or a \code{discounted} with a
+  \code{period} below 1, the row is named after the period, and its confidence level is
+  higher than a one-year one: use a yearly triangle for that.
 }
 \examples{
 boot <- bootstrap_chain_ladder(taylor_ashe_triangle, n = 1000, seed = 1)

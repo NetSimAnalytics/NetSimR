@@ -409,3 +409,26 @@ test_that("NetTreaty rates the layer with a curve file from NetDisFit", {
     expect_equal(pricing_curve(curve())$label, pricing_curve(c(b = 3.5, g = 50))$label)
   })
 })
+
+test_that("a rate that is more than the layer can pay in a year is left out, with the reason", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    before <- pricing()
+    #from the ground up the exposure rate costs more than the cover of two limits
+    session$setInputs(deductible = 0)
+    p <- pricing()
+    expect_true(is.na(p$rate[p$method == "Exposure"]))
+    expect_match(p$note[p$method == "Exposure"], "more than the layer can pay in a year")
+    expect_match(xlp_ui_text(output$pricing_table), "more than the layer can pay in a year")
+    expect_no_error(output$pricing_stats)
+    expect_no_error(output$method_plot)
+    #unlimited reinstatements pay it
+    session$setInputs(reinstatements = NA)
+    expect_true(is.finite(pricing()$rate[p$method == "Exposure"]))
+    session$setInputs(deductible = 1e6, reinstatements = 1)
+    expect_equal(pricing(), before)
+    session$setInputs(rating_year = 1e9)
+    expect_error(rating(), "from 1900 to 2200")
+  })
+})

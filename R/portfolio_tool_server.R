@@ -86,12 +86,12 @@ pfo_server_lines <- function(input, output, session, tool) {
         selectInput(line_id("frequency", i), "Claim count", names(pfo_frequencies), selected = frequency, selectize = FALSE,
                     width = "100%"),
         numericInput(line_id("f1", i), f$params[1], value = line_value(i, "f1"), min = 0, step = 0.5, width = "100%"),
-        second(line_id("f2", i), or_default(f$params[2], "beta (scale)"), line_value(i, "f2"),
+        second(line_id("f2", i), if (length(f$params) > 1) f$params[2] else "beta (scale)", line_value(i, "f2"),
                paste0("input.", line_id("frequency", i), " == 'Negative Binomial'")),
         selectInput(line_id("severity", i), "Claim size", names(pfo_severities), selected = severity, selectize = FALSE,
                     width = "100%"),
         numericInput(line_id("s1", i), s$params[1], value = line_value(i, "s1"), step = 0.1, width = "100%"),
-        second(line_id("s2", i), or_default(s$params[2], "Second parameter"), line_value(i, "s2"),
+        second(line_id("s2", i), if (length(s$params) > 1) s$params[2] else "Second parameter", line_value(i, "s2"),
                paste0("input.", line_id("severity", i), " != 'Exponential'"))
       )
     }))

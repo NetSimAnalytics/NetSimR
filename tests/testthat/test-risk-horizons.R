@@ -25,3 +25,18 @@ test_that("the levels are those of the distributions, and a level gives back its
   expect_error(risk_adjustment_horizons("a", mw), "risk_adjustment must be")
   expect_error(risk_adjustment_horizons(1, mw, levels = 2), "levels")
 })
+
+test_that("the first horizon is named after the next development period when it is not a year", {
+  paid <- as_triangle(simulated_quarterly_claims, "accident_year", "development_quarter", "paid", cumulative = FALSE)
+  first <- function(h) h$horizons$horizon[1]
+  expect_identical(first(risk_adjustment_horizons(3e5, paid)), "Next development period")
+  by_quarter <- discount_reserves(paid, yield_curve = 0.03, period = 0.25)
+  expect_identical(first(risk_adjustment_horizons(3e5, paid, discounted = by_quarter)), "Next quarter")
+  expect_match(paste(rsv_horizon_note(risk_adjustment_horizons(3e5, paid)), collapse = " "), "over the next one only")
+  #quarters by quarter, which only the discounting's period can tell from years by year
+  by_month <- discount_reserves(taylor_ashe_triangle, yield_curve = 0.03, period = 1 / 12)
+  expect_identical(first(risk_adjustment_horizons(3e5, taylor_ashe_triangle, discounted = by_month)), "Next month")
+  yearly <- risk_adjustment_horizons(3e5, taylor_ashe_triangle)
+  expect_identical(first(yearly), "One year")
+  expect_no_match(paste(rsv_horizon_note(yearly), collapse = " "), "over the next one only")
+})

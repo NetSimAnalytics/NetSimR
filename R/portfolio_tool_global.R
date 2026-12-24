@@ -109,7 +109,10 @@ pfo_upload_lines <- function(df, columns, dec = ".") {
     stop("Every row needs a loss in each line's column: ", paste0("'", bad, "'", collapse = ", "),
          if (length(bad) == 1) " has" else " have", " missing or non-numeric values.", call. = FALSE)
   }
-  if (nrow(df) < 1000) stop("The file has ", format(nrow(df), big.mark = ","), " rows: the capital needs at least 1,000 simulations, one per row.", call. = FALSE)
+  if (nrow(df) < 1000) {
+    stop("The file has ", nrow(df), if (nrow(df) == 1) " row" else " rows", ": the capital needs at least 1,000 simulations, one per row.",
+         call. = FALSE)
+  }
   stats::setNames(values, columns)
 }
 
