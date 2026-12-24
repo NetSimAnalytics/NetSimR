@@ -49,5 +49,27 @@ test_that("plans and results copied from a spreadsheet are pasted by year", {
   expect_match(app_paste(app, "plan_inputs", 0, 0, copied), "^Pasted")
   expect_equal(app_paste_column(app, "plan_inputs", 1), c("60", "60", "58"))
   rch_stats_say(app, "plan_stats", "3 of 3")
+
+  #the values stay with their year when the first year moves, and come back with it
+  premiums <- function() app_paste_column(app, "plan_inputs", 0)
+  shows <- function(expected) app_wait_for(function() identical(premiums(), expected), paste("the premiums", paste(expected, collapse = ", ")))
+  before <- premiums()
+  app_set(app, plan_first = 2024)
+  shows(c(before[2:3], ""))
+  app_set(app, plan_first = 2023)
+  shows(before)
+  rch_stats_say(app, "plan_stats", "3 of 3")
+
+  #a settings file replaces a plan typed since, also in the boxes that show the same rows
+  app_goto(app, "renewals")
+  settings <- app_download(app, "save_settings")
+  app_goto(app, "plan")
+  app_set(app, plan_premium_1 = "5", plan_premium_3 = "7", plan_first = 2022)
+  shows(c("", "5", before[2]))
+  app_goto(app, "renewals")
+  app_upload(app, "load_settings", settings)
+  app_goto(app, "plan")
+  shows(before)
+  rch_stats_say(app, "plan_stats", "3 of 3")
   expect_app_logs_clean(app)
 })
