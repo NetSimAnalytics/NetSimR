@@ -47,7 +47,8 @@ test_that("the methods that follow the calendar take years developed by quarter"
   expect_false(anyNA(compared$by_origin$actual))
   #a cut takes the same time from every origin
   expect_equal(unname(rowSums(!is.na(reserving_cut_triangle(tri, 4)))), 32 - 4 * (1:7))
-  noise <- withr::with_seed(1, quarterly() * matrix(exp(stats::rnorm(256, sd = 0.02)), 8))
+  set.seed(1)
+  noise <- quarterly() * matrix(exp(stats::rnorm(256, sd = 0.02)), 8)
   expect_false(anyNA(backtest_development(noise)$cells$actual))
   #payments of 1,000 a quarter at the prices of the time, with no inflation left once restated
   latest <- rowSums(!is.na(tri))
