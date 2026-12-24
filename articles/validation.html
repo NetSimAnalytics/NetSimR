@@ -55,6 +55,15 @@
     <li><a class="dropdown-item" href="../articles/SlicedDistributions.html">Sliced LogNormal-Pareto and Gamma-Pareto distributions</a></li>
     <li><a class="dropdown-item" href="../articles/PureIBNR.html">Pure IBNR exposure from a reporting delay distribution</a></li>
     <li><a class="dropdown-item" href="../articles/validation.html">Validation: NetSimR against other packages and published results</a></li>
+    <li><a class="dropdown-item" href="../articles/validation-pack.html">Validation evidence pack</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Regulatory asks in 20 lines</h6></li>
+    <li><a class="dropdown-item" href="../articles/reserve-walk.html">What changed in the reserves since last year? In 20 lines of R</a></li>
+    <li><a class="dropdown-item" href="../articles/ifrs17-claims-development.html">The IFRS 17 claims development table in 20 lines of R</a></li>
+    <li><a class="dropdown-item" href="../articles/ifrs17-confidence-level.html">Which confidence level is your risk adjustment? In 20 lines of R</a></li>
+    <li><a class="dropdown-item" href="../articles/solvency2-risk-margin-2027.html">What the 2027 Solvency II rules do to the risk margin, in 20 lines of R</a></li>
+    <li><a class="dropdown-item" href="../articles/claims-inflation-tests.html">Three tests for claims inflation in your reserves, in 20 lines of R</a></li>
+    <li><a class="dropdown-item" href="../articles/lloyds-loss-ratio-tests.html">Lloyd's six loss ratio tests, and the ones 20 lines of R can do</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="../articles/try-online.html">Try the Shiny tools in your browser</a></li>
@@ -118,6 +127,10 @@ on GitHub</a>.</li>
 <li>
 <strong>Where the results differ, <a href="#differences">section
 7</a> says why.</strong> There are five cases.</li>
+<li>
+<strong>For a model inventory or a validation file</strong>, the <a href="validation-pack.html">validation evidence pack</a> puts these
+results with the tests, the change history and the known limitations,
+and comes as a PDF.</li>
 <li>
 <strong><a href="#not-covered">Section 8</a> lists what isn’t
 compared here</strong>, and <a href="#summary">section 9</a> has every
@@ -1042,7 +1055,7 @@ it</a>.</p>
 <td align="left">Chain ladder ultimates, 17 triangles</td>
 <td align="left">ChainLadder</td>
 <td align="right">358</td>
-<td align="right">2e-15</td>
+<td align="right">1e-15</td>
 </tr>
 <tr class="even">
 <td align="left">Reserving</td>
@@ -1084,7 +1097,7 @@ it</a>.</p>
 <td align="left">A tail factor of 1.05</td>
 <td align="left">ChainLadder</td>
 <td align="right">21</td>
-<td align="right">4e-15</td>
+<td align="right">1e-15</td>
 </tr>
 <tr class="even">
 <td align="left">Reserving</td>

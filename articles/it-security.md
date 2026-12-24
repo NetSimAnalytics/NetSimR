@@ -88,6 +88,9 @@ installed. In both, **the data stays on the user’s computer.**
 - **Results**: compared with other R packages and with published tables,
   in the [validation
   article](https://netsimr.netsimanalytics.com/articles/validation.html).
+  The [validation evidence
+  pack](https://netsimr.netsimanalytics.com/articles/validation-pack.html)
+  is a PDF for the model inventory.
 - **Open code**: every line and its history are on
   [GitHub](https://github.com/NetSimAnalytics/NetSimR), to read, scan or
   build internally.

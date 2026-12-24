@@ -3,19 +3,26 @@ pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
   CappedMean: CappedMean.html
+  articles/claims-inflation-tests: claims-inflation-tests.html
   articles/custom-tools: custom-tools.html
   EndToEnd: EndToEnd.html
+  articles/ifrs17-claims-development: ifrs17-claims-development.html
+  articles/ifrs17-confidence-level: ifrs17-confidence-level.html
   articles/it-security: it-security.html
+  articles/lloyds-loss-ratio-tests: lloyds-loss-ratio-tests.html
   PricingMonitoring: PricingMonitoring.html
   PureIBNR: PureIBNR.html
   ReinsurancePricing: ReinsurancePricing.html
+  articles/reserve-walk: reserve-walk.html
   Reserving: Reserving.html
   SimulateClaims: SimulateClaims.html
   SlicedDistributions: SlicedDistributions.html
+  articles/solvency2-risk-margin-2027: solvency2-risk-margin-2027.html
   articles/try-online: try-online.html
+  articles/validation-pack: validation-pack.html
   articles/validation: validation.html
   articles/worked-example: worked-example.html
-last_built: 2026-12-24T09:57Z
+last_built: 2026-12-24T11:14Z
 urls:
   reference: https://netsimr.netsimanalytics.com/reference
   article: https://netsimr.netsimanalytics.com/articles

@@ -1,0 +1,268 @@
+# Validation evidence pack
+
+For actuaries who want to use NetSimR in work that is governed, reviewed
+or audited. To attach it to a model inventory or a validation file,
+[download it as a
+PDF](https://netsimr.netsimanalytics.com/netsimr-validation-pack-0.4.0.9000.pdf).
+A PDF is kept for each release.
+
+This pack is for **NetSimR 0.4.0.9000**, the development version that
+the website’s tools run. The last release is 0.4.0; [section 6](#fixes)
+says what has been corrected since.
+
+## 1. In short
+
+|  |  |
+|:---|:---|
+| **Compared with other software and published tables** | 42 comparisons of 1,605 figures, all within tolerance; 27 agree to better than one part in 100 million |
+| **Automated tests** | 732 tests with 5,142 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
+| **Known limitations** | Listed in [section 7](#limitations) |
+| **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
+
+## 2. What the standards ask, and what this gives
+
+In the United Kingdom, Principle 5 of the Technical Actuarial Standard
+TAS 100 covers the models used in technical actuarial work. The
+Financial Reporting Council’s [guidance on
+models](https://www.frc.org.uk/documents/2161/TAS_Guidance_Models_effective_1_July_2023.pdf)
+says that open-source code falls within it, and that **the
+responsibility for compliance rests with the actuary who uses it**
+(paragraph 2.13). No pack from a software author can change that. It can
+give you the evidence for the part that is about the software.
+
+The guidance lists what is commonly done to verify a model (paragraph
+4.26). The same list serves for other frameworks:
+
+| Commonly done | In this pack | Left to you |
+|:---|:---|:---|
+| Test the model’s controls | How changes are made and tested ([section 5](#tests)) | Which version is approved, who may change it, who signs off |
+| Assess the input data | The tools and functions refuse data they can’t read, and say why | Whether the data is complete, accurate and appropriate |
+| Review the documentation | [Help pages](https://netsimr.netsimanalytics.com/reference/index.html) with formulas and sources, and articles | Your model’s purpose, use and assumptions |
+| Check compliance with regulations | The article of each regulation implemented is in the function’s help | Your interpretation of it |
+| Compare with other methods | Several methods for most problems, side by side | Which one you rely on, and why |
+| Back-test and benchmark | [`backtest_development()`](https://netsimr.netsimanalytics.com/reference/backtest_development.md), [`actual_vs_expected()`](https://netsimr.netsimanalytics.com/reference/actual_vs_expected.md), [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md) | Running them on your data |
+| Sensitivities and scenarios | The assumptions are arguments that can be varied | Which ones matter for your decision |
+| Convergence | Simulations take a seed and a number of simulations | Whether your number is enough |
+| Reproduce the output with another model | [Section 4](#comparisons) | Repeating it on a sample of your own figures |
+
+## 3. An entry for the model inventory
+
+To copy and complete:
+
+| Field | Entry |
+|:---|:---|
+| Name and version | NetSimR 0.4.0.9000 |
+| Kind | Open-source R package of actuarial methods, with seven tools that open in a browser |
+| Supplier | Yiannis Parizas, NetSim Analytics, Cyprus; no service agreement for the free package |
+| Licence | GPL-3, free |
+| Source and change log | [github.com/NetSimAnalytics/NetSimR](https://github.com/NetSimAnalytics/NetSimR), [change log](https://netsimr.netsimanalytics.com/news/index.html) |
+| Runs on | R 4.1.0 or later, on the user’s own computer or in the browser; see the [IT and security fact sheet](https://netsimr.netsimanalytics.com/articles/it-security.md) |
+| Use of AI | None in the calculations. Much of the code since September 2026 was written with an AI assistant |
+| Purpose here | *What you use it for, and the decisions it supports* |
+| Methods used | *The functions or tools, and their settings* |
+| Materiality | *Yours* |
+| Owner, user, reviewer | *Yours* |
+| Installation checked | *Date, and the record of [section 8](#installation)* |
+| Next review | *Yours* |
+
+## 4. The evidence
+
+### Compared with other software and published results
+
+These comparisons ran again when this document was made. The [validation
+article](https://netsimr.netsimanalytics.com/articles/validation.md) has
+their code, and explains the five cases where the packages differ.
+
+| Area | Compared | Against | Figures | Largest difference | Allowed |
+|:---|:---|:---|---:|---:|---:|
+| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 1e-15 | 1e-08 |
+| Reserving | Mack standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
+| Reserving | One-year standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
+| Reserving | Mack’s two tests, 17 triangles | ChainLadder | 68 | 0 | 1e-08 |
+| Reserving | Simple averages of the link ratios | ChainLadder | 21 | 1e-14 | 1e-08 |
+| Reserving | Regression through the origin | ChainLadder | 21 | 3e-15 | 1e-08 |
+| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 1e-15 | 1e-08 |
+| Reserving | A fitted exponential tail | ChainLadder | 21 | 2e-15 | 1e-08 |
+| Reserving | Two link ratios left out | ChainLadder | 21 | 2e-15 | 1e-08 |
+| Reserving | Munich chain ladder ultimates | ChainLadder | 14 | 8e-16 | 1e-08 |
+| Reserving | Clark’s reserve and standard error, three fits | ChainLadder | 6 | 0.30% | 0.50% |
+| Reserving | Bootstrap mean | ChainLadder | 1 | 0.12% | 1.00% |
+| Reserving | Bootstrap standard error, with the zero residuals | ChainLadder | 1 | 0.23% | 2.00% |
+| Reserving | Reserves and standard errors, as printed | Mack (1993) | 20 | 0 | 0 |
+| Reserving | Reserves and standard errors, as printed | Mack (1994) | 20 | 0 | 0 |
+| Reserving | One-year and ultimate standard errors | Merz and Wüthrich (2008) | 18 | 0.15% | 0.20% |
+| Reserving | Growth curve, reserve and standard error | Clark (2003) | 10 | 0.97% | 1.20% |
+| Severity | LogNormal capped means | actuar | 36 | 9e-16 | 1e-08 |
+| Severity | Gamma capped means | actuar | 36 | 2e-16 | 1e-08 |
+| Severity | Pareto capped means | actuar | 18 | 3e-16 | 1e-08 |
+| Severity | LogNormal increased limit factor | actuar | 1 | 4e-16 | 1e-08 |
+| Severity | LogNormal exposure curve | actuar | 1 | 4e-16 | 1e-08 |
+| Severity | Sliced LogNormal-Pareto capped means | Numerical integration | 3 | 2e-14 | 1e-08 |
+| Severity | Sliced Gamma-Pareto capped means | Numerical integration | 3 | 2e-16 | 1e-08 |
+| Severity | Negative Binomial fit to 10,000 counts | fitdistrplus | 2 | 6e-07 | 0.10% |
+| Severity | Its log-likelihood | fitdistrplus | 1 | 2e-15 | 1e-08 |
+| Severity | Gamma fit to the claim costs | fitdistrplus | 2 | 9e-08 | 0.10% |
+| Severity | Weibull fit to the claim costs | fitdistrplus | 2 | 4e-08 | 0.10% |
+| Severity | Log-likelihood of the Burr fit | fitdistrplus | 1 | 7e-09 | 1e-06 |
+| Reinsurance | Parameters of the Swiss Re curves | mbbefd | 10 | 0 | 1e-08 |
+| Reinsurance | MBBEFD exposure curves, five curves | mbbefd | 35 | 0 | 1e-08 |
+| Reinsurance | Log-likelihood of a fitted curve, 2,000 losses | mbbefd | 1 | 2e-06 | 1e-05 |
+| Reinsurance | The fitted exposure curve | mbbefd | 7 | 0.45% | 1.00% |
+| Reinsurance | Pareto rating of 4m xs 1m | actuar | 1 | 0 | 1e-08 |
+| Reinsurance | Casualty exposure rating of 4m xs 1m | actuar | 1 | 1e-16 | 1e-08 |
+| Reinsurance | Pareto alpha, as (n - 1) / n of the maximum likelihood | Closed formula | 1 | 0 | 1e-08 |
+| Simulation | Share of Poisson-LogNormal years below each percentile | actuar | 6 | 0.17% | 0.50% |
+| Simulation | Share of Negative Binomial-Gamma years below each percentile | actuar | 6 | 0.15% | 0.50% |
+| Simulation | Expected loss of a layer, 20,000 xs 10,000 | actuar | 1 | 0.04% | 1.00% |
+| Pricing | Bühlmann-Straub premiums and credibilities | actuar | 11 | 0 | 1e-08 |
+| Pricing | Tweedie coefficients | statmod | 7 | 1e-06 | 1e-05 |
+| Pricing | Their standard errors | statmod | 7 | 6e-08 | 1e-05 |
+
+Differences are relative. Those above a millionth come from simulation,
+from fits found by an optimiser, or from the rounding of printed tables.
+
+### Checked by the package’s tests only
+
+No other package or published table is compared for these. The tests
+check them against calculations made separately in the test, or against
+properties that must hold.
+
+| Method | Function | What the tests check |
+|:---|:---|:---|
+| Bornhuetter-Ferguson, Benktander, Cape Cod | [`bornhuetter_ferguson()`](https://netsimr.netsimanalytics.com/reference/bornhuetter_ferguson.md), [`cape_cod()`](https://netsimr.netsimanalytics.com/reference/cape_cod.md) | Their formulas |
+| Berquist-Sherman, case outstanding, Bondy’s tail | [`berquist_sherman()`](https://netsimr.netsimanalytics.com/reference/berquist_sherman.md), [`case_outstanding()`](https://netsimr.netsimanalytics.com/reference/case_outstanding.md), `chain_ladder(tail = "bondy")` | Their formulas on small triangles |
+| Inflation-adjusted chain ladder | [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md) | A small triangle by hand; no inflation gives the chain ladder |
+| Back-test and roll-forward | [`backtest_development()`](https://netsimr.netsimanalytics.com/reference/backtest_development.md), [`roll_forward()`](https://netsimr.netsimanalytics.com/reference/roll_forward.md) | Figures worked by hand; the steps add up |
+| IFRS 17 claims development | [`claims_development()`](https://netsimr.netsimanalytics.com/reference/claims_development.md) | Each past estimate refitted; the reconciliation adds up |
+| Discounting and risk adjustment | [`discount_reserves()`](https://netsimr.netsimanalytics.com/reference/discount_reserves.md), [`risk_adjustment()`](https://netsimr.netsimanalytics.com/reference/risk_adjustment.md) | Discount factors, percentiles and cost of capital by hand |
+| Solvency II premium and reserve risk | [`sii_premium_reserve_risk()`](https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.md) | The formulas of Articles 115 to 117 and the regulation’s parameters |
+| On-level premium, indicated rate change | [`on_level_premium()`](https://netsimr.netsimanalytics.com/reference/on_level_premium.md), [`indicated_rate_change()`](https://netsimr.netsimanalytics.com/reference/indicated_rate_change.md) | The areas of the parallelogram method |
+| Burning cost, property exposure rating | [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md), [`property_exposure_rating()`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md) | Their formulas |
+| Reinsurance programmes | [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) | What each treaty cedes of each claim |
+| Portfolio capital | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md) | Each line keeps its distribution; the ranks follow the copula; allocations add up |
+| Rate change, plan against actual, rate impact | [`rate_change()`](https://netsimr.netsimanalytics.com/reference/rate_change.md), [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md), [`rate_impact()`](https://netsimr.netsimanalytics.com/reference/rate_impact.md) | An independent calculation; the parts add up |
+| Pure IBNR | [`pure_ibnr_lnorm()`](https://netsimr.netsimanalytics.com/reference/PureIBNRLNorm.md), [`pure_ibnr_gamma()`](https://netsimr.netsimanalytics.com/reference/PureIBNRGamma.md) | The capped mean of the reporting delay |
+
+## 5. Tests, and how changes are controlled
+
+| Area                                 | Tests | Checks written in them |
+|:-------------------------------------|------:|-----------------------:|
+| Reserving, IFRS 17 and Solvency II   |   108 |                    914 |
+| Claim sizes and distribution fitting |   156 |                  1,142 |
+| Simulation and capital               |   187 |                  1,137 |
+| Pricing and rate monitoring          |    83 |                    672 |
+| Reinsurance                          |    36 |                    313 |
+| The tools in a browser               |    47 |                    279 |
+| Reports, charts, settings and other  |   115 |                    685 |
+| **In all**                           |   732 |                  5,142 |
+
+- **Where they run**: on Windows, macOS and three versions of R on
+  Linux, for each proposed change and again once it is accepted. The
+  runs are [public](https://github.com/NetSimAnalytics/NetSimR/actions).
+  The tests in a browser run on Linux only.
+- **CRAN’s own checks**: the [results on CRAN’s
+  computers](https://CRAN.R-project.org/web/checks/check_results_NetSimR.html)
+  are for the released version.
+- **How much of the code they run**: see the [coverage
+  report](https://app.codecov.io/gh/NetSimAnalytics/NetSimR). Code that
+  has run isn’t proof of a right result.
+- **Versions**: a released version doesn’t change, and CRAN keeps the
+  [old ones](https://CRAN.R-project.org/src/contrib/Archive/NetSimR/).
+  You decide when to move to a new one.
+- **Who reviews**: one author maintains the package. There is no second
+  reviewer of each change, so the tests and comparisons carry that
+  weight.
+
+## 6. Fixes that changed results
+
+If you used one of these versions for the case described, work the
+figure out again. The [change
+log](https://netsimr.netsimanalytics.com/news/index.html) has every
+change, including those that only affect the tools’ pages, and covers
+versions before 0.3.1.
+
+**Corrected after 0.4.0** (in the development version, and in 0.4.1 when
+it is released):
+
+| Where | Results were wrong when |
+|:---|:---|
+| [`as_triangle()`](https://netsimr.netsimanalytics.com/reference/as_triangle.md), NetReserve | Origins were labels or dates as text, such as “Q1 2024” or “30/06/2021”: they were sorted as text, which scrambled the triangle. Also when a period had no rows, or amounts had thousands separators |
+| [`as_triangle()`](https://netsimr.netsimanalytics.com/reference/as_triangle.md) | A wide table of incremental amounts had an empty cell on its latest diagonal |
+| [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md) | A fitted tail was asked for and the last two factors showed that development had stopped: the tail was above 1 |
+| [`actual_vs_expected()`](https://netsimr.netsimanalytics.com/reference/actual_vs_expected.md) | The triangle had more origins than development periods |
+| [`discount_reserves()`](https://netsimr.netsimanalytics.com/reference/discount_reserves.md) | A `tail` was given: it was left out |
+| [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md) | There was a tail, and origins fully developed before the latest diagonal |
+| [`munich_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/munich_chain_ladder.md) | Paid equalled incurred for every origin in a development period: ultimates were missing |
+| [`clark_growth()`](https://netsimr.netsimanalytics.com/reference/clark_growth.md) | The truncation was before the last development period: the oldest origin had a negative reserve |
+| [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md), NetCapital | A line had no losses in most years: its TVaR was its mean. Also when a named correlation matrix was in another order than the lines |
+| [`sii_premium_reserve_risk()`](https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.md) | Geographical diversification was given for segments that can’t have it, or undertaking-specific parameters had no names |
+| [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md), [`pareto_rating()`](https://netsimr.netsimanalytics.com/reference/pareto_rating.md) | Values by year had no names, and the premium’s years were not in order |
+| [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) | Reinstatements were unlimited: they were not charged |
+| NetReserve | The IFRS 17 tab discounted the chain ladder’s reserves even when other methods were selected |
+| NetGLM | The rate table had variables in an interaction, which were shown at another base than the one stated |
+
+**Corrected in 0.3.1:**
+
+| Where | Results were wrong when |
+|:---|:---|
+| [`simulate_function()`](https://netsimr.netsimanalytics.com/reference/simulate_function.md), [`simulate_claims()`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md) | Limited reinstatements were combined with an aggregate deductible. Totals were also rounded to two decimals |
+| [`PureIBNRGamma()`](https://netsimr.netsimanalytics.com/reference/PureIBNRGamma.md), [`PureIBNRLNorm()`](https://netsimr.netsimanalytics.com/reference/PureIBNRLNorm.md) | The periods were short, such as a week |
+| Sliced distributions | A quantile was asked for a probability above 1, or a capped mean at an infinite cap |
+
+## 7. Known limitations
+
+| Area | What it doesn’t do |
+|:---|:---|
+| Reserving | Mack’s and the one-year standard errors are the chain ladder’s, not those of the other methods. The bootstrap is of the over-dispersed Poisson model. No dependence between classes is modelled |
+| IFRS 17 | One class at a time, and only the liability for incurred claims. Past estimates are rebuilt unless you supply those on record. There is no measurement of the liability for remaining coverage |
+| Solvency II | Premium and reserve risk of the standard formula only: no catastrophe, lapse, market or counterparty risk. The risk margin runs the capital off in proportion to the reserves |
+| Simulation | Claim numbers and sizes are independent. Results carry simulation error: compare several seeds before relying on a high percentile |
+| Portfolio capital | Gaussian and t copulas only, with one number of degrees of freedom for all lines |
+| Claim sizes | A good fit within the data says little beyond it. The tail is a judgement |
+| Reinsurance | Excess of loss layers priced from claims, Pareto or exposure curves. It doesn’t read catastrophe model output |
+| Pricing models | GLMs without automatic checks for fairness or proxy discrimination |
+| Rate change | The rate change depends on how each class’s limits and deductibles are valued. The split of the rest between exposure, limit and deductible depends on the order of the steps |
+| The tools | No sign-in, and the names in a sign-off are as typed: nothing verifies them. Results aren’t kept unless saved |
+
+## 8. Check your own installation
+
+This script compares NetSimR, as installed on your computer, with
+figures from the papers and with formulas worked out in base R. It takes
+a few seconds and writes a dated record, with the versions of R and its
+packages, for your file. [Read it
+first](https://netsimr.netsimanalytics.com/check-installation.R), then
+run:
+
+``` r
+
+source("https://netsimr.netsimanalytics.com/check-installation.R")
+```
+
+It works with NetSimR 0.4.0 or later. For this version it gives:
+
+     check                                       against               difference allowed passed
+     RAA reserve and standard error              Mack (1994)             0         0      TRUE  
+     Taylor and Ashe reserves by year, thousands Mack (1993)             0         0      TRUE  
+     LogNormal capped mean                       Numerical integration 2.9e-14    1e-06   TRUE  
+     Gamma capped mean                           Numerical integration 2.3e-16    1e-06   TRUE  
+     Pareto capped mean                          Numerical integration   0        1e-06   TRUE  
+     Swiss Re exposure curve, c = 3              Bernegger (1997)        0        1e-10   TRUE  
+     Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
+     Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
+     Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
+     Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
+
+    All 10 checks passed.
+
+## 9. Versions
+
+| R     | NetSimR    | ChainLadder | actuar | mbbefd | fitdistrplus | statmod |
+|:------|:-----------|:------------|:-------|:-------|:-------------|:--------|
+| 4.6.2 | 0.4.0.9000 | 0.2.21      | 3.3.7  | 0.8.14 | 1.2.6        | 1.5.3   |
+
+Made on 24 December 2026 from the package’s source. General information,
+not legal or regulatory advice. The current pack is at
+[netsimr.netsimanalytics.com/articles/validation-pack.html](https://netsimr.netsimanalytics.com/articles/validation-pack.html).
+Found something wrong or missing? [Tell
+us](https://github.com/NetSimAnalytics/NetSimR/issues).
