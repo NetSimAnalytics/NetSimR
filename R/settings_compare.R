@@ -8,48 +8,30 @@
 page_input_labels <- function(page) {
   labels <- list()
   choices <- list()
-  plain <- function(x) {
-    x <- gsub("<[^>]*>", "", paste(vapply(list(x), function(v) as.character(tagList(v)), character(1)), collapse = " "))
-    for (code in list(c("&lt;", "<"), c("&gt;", ">"), c("&quot;", "\""), c("&#39;", "'"), c("&amp;", "&"))) x <- gsub(code[1], code[2], x, fixed = TRUE)
-    trimws(gsub("\\s+", " ", x))
+  plain <- function(children) {
+    text <- gsub("<[^>]*>", "", as.character(tagList(children)))
+    trimws(gsub("\\s+", " ", page_plain_text(text)))
   }
-  first_input <- function(x) {
-    if (inherits(x, "shiny.tag")) {
-      if (identical(x$name, "input")) return(x)
-      x <- x$children
-    }
-    if (is.list(x)) for (child in x) {
-      found <- first_input(child)
-      if (!is.null(found)) return(found)
-    }
-    NULL
+  first_input <- function(tags) {
+    found <- NULL
+    page_walk(tags, function(x) if (is.null(found) && identical(x$name, "input")) found <<- x)
+    found
   }
-  walk <- function(x) {
-    if (inherits(x, "shiny.tag")) {
-      if (identical(x$name, "label")) {
-        inside <- first_input(x$children)
-        text <- plain(x$children)
-        if (!is.null(inside) && identical(inside$attribs$type, "radio")) {
-          choices[[inside$attribs$name]][[inside$attribs$value]] <<- text
-        } else {
-          id <- if (!is.null(inside)) inside$attribs$id else x$attribs$`for`
-          if (!is.null(id) && nzchar(text) && is.null(labels[[id]])) labels[[id]] <<- text
-        }
-      } else if (identical(x$name, "select") && !is.null(x$attribs$id)) {
-        html <- paste(vapply(x$children, as.character, character(1)), collapse = "")
-        options <- regmatches(html, gregexpr("<option value=\"[^\"]*\"[^>]*>[^<]*", html))[[1]]
-        for (option in options) {
-          value <- plain(sub("^<option value=\"([^\"]*)\".*$", "\\1", option))
-          if (nzchar(value)) choices[[x$attribs$id]][[value]] <<- plain(sub("^[^>]*>", "", option))
-        }
+  page_walk(page, function(x) {
+    if (identical(x$name, "label")) {
+      inside <- first_input(x$children)
+      text <- plain(x$children)
+      if (!is.null(inside) && identical(inside$attribs$type, "radio")) {
+        choices[[inside$attribs$name]][[inside$attribs$value]] <<- text
+      } else {
+        id <- if (!is.null(inside)) inside$attribs$id else x$attribs$`for`
+        if (!is.null(id) && nzchar(text) && is.null(labels[[id]])) labels[[id]] <<- text
       }
-      lapply(x$children, walk)
-    } else if (is.list(x)) {
-      lapply(x, walk)
+    } else if (identical(x$name, "select") && !is.null(x$attribs$id)) {
+      options <- page_select_options(x)
+      for (k in which(nzchar(options))) choices[[x$attribs$id]][[options[[k]]]] <<- names(options)[k]
     }
-    invisible(NULL)
-  }
-  walk(page)
+  })
   list(labels = labels, choices = choices)
 }
 
@@ -155,7 +137,7 @@ settings_result_cells <- function(results) {
   value <- function(x) ifelse(share, ifelse(is.finite(x), netsimr_percent(x, 2), netsimr_dash), amount(x))
   data.frame(Result = sub(" %$", "", results$result), Before = value(results$before), After = value(results$after),
              Change = ifelse(share, ifelse(is.finite(results$difference), paste0(sprintf("%+.2f", 100 * results$difference), " points"), netsimr_dash),
-                             ifelse(is.finite(results$change), glm_signed_percent(results$change), netsimr_dash)), stringsAsFactors = FALSE)
+                             ifelse(is.finite(results$change), netsimr_signed_percent(results$change), netsimr_dash)), stringsAsFactors = FALSE)
 }
 
 # The data files of two settings files: those that differ, by input
@@ -234,7 +216,7 @@ netsimr_compare_server <- function(input, output, session, about, current) {
       return(netsimr_help("Choose the settings file of the earlier work. It is compared with the work in the tool now, or with a second file. ",
                           "Settings files saved from this version on keep the main results too, so the effect on them is shown."))
     }
-    table <- function(cells) netsimr_html_table(names(cells), lapply(seq_len(nrow(cells)), function(i) as.list(cells[i, ])),
+    table <- function(cells) netsimr_html_table(names(cells), netsimr_cell_rows(cells),
                                                 align = rep("left", length(cells)), class = "dft-table-scroll", stack = TRUE)
     moved <- c$files[!c$files$same, ]
     tagList(

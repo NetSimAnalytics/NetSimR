@@ -108,9 +108,7 @@ compare_reinsurance <- function(frequency, frequency_params, severity, severity_
     stop("premium must be the subject premium, at least 0.", call. = FALSE)
   }
   if (!is.numeric(n) || length(n) != 1 || !is.finite(n) || n < 100 || n != round(n)) stop("n must be a whole number of at least 100.", call. = FALSE)
-  if (!is.numeric(level) || length(level) != 1 || !is.finite(level) || level <= 0 || level >= 1) {
-    stop("level must be a probability between 0 and 1.", call. = FALSE)
-  }
+  check_probability(level, "level")
   if (!is.numeric(loading) || length(loading) != 1 || !is.finite(loading) || loading < 0 || loading >= 1) {
     stop("loading must be a share of the premium, from 0 to below 1.", call. = FALSE)
   }
@@ -134,6 +132,7 @@ compare_reinsurance <- function(frequency, frequency_params, severity, severity_
   }
 
   if (!is.null(seed)) {
+    check_seed(seed)
     netsimr_local_seed(seed)
   }
   # the claims of every year, once for all the programmes, drawn as the simulator draws them
@@ -315,11 +314,10 @@ programme_result <- function(p, claims, premium, loading) {
 #' @export
 print.netsimr_programmes <- function(x, ...) {
   s <- x$summary
-  amount <- function(v) formatC(v, format = "f", digits = 0, big.mark = ",")
   cat("Reinsurance programmes, ", format(x$n, big.mark = ",", scientific = FALSE), " simulated years, capital at ", format(100 * x$level), "%\n\n", sep = "")
-  shown <- data.frame(programme = s$programme, ceded = amount(s$expected_ceded), margin = amount(s$margin),
-                      mean_result = amount(s$mean_result), capital = amount(s$capital), relief = amount(s$capital_relief),
-                      value = amount(s$value), stringsAsFactors = FALSE)
+  shown <- data.frame(programme = s$programme, ceded = print_amount(s$expected_ceded), margin = print_amount(s$margin),
+                      mean_result = print_amount(s$mean_result), capital = print_amount(s$capital), relief = print_amount(s$capital_relief),
+                      value = print_amount(s$value), stringsAsFactors = FALSE)
   print(shown, row.names = FALSE, right = TRUE)
   invisible(x)
 }

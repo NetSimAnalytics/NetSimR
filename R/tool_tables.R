@@ -60,6 +60,15 @@ netsimr_percent <- function(x, digits = 1) {
   out
 }
 
+# A change with its sign: "+4.2%", "-1.0%", "0.0%".
+netsimr_signed_percent <- function(x, digits = 1) {
+  text <- netsimr_percent(x, digits)
+  ifelse(is.finite(x) & round(100 * x, digits) > 0, paste0("+", text), text)
+}
+
+# Whole numbers, such as counts of policies or claims, with thousands separators.
+netsimr_count <- function(x) format(round(x), big.mark = ",", scientific = FALSE, trim = TRUE)
+
 # Escapes text for HTML (htmltools::htmlEscape() is not re-exported by shiny).
 netsimr_escape <- function(x) {
   x <- gsub("&", "&amp;", x, fixed = TRUE)
@@ -124,11 +133,31 @@ netsimr_table <- function(header, rows, total = NULL, note = NULL, stack = FALSE
       tags$table(
         class = "dft-table",
         tags$thead(tags$tr(lapply(header, tags$th))),
-        tags$tbody(lapply(rows, row), if (!is.null(total)) row(total, "rsv-total"))
+        tags$tbody(lapply(rows, row), if (!is.null(total)) row(total, "dft-total"))
       )
     ),
     if (!is.null(note) && length(note) > 0 && any(nzchar(note))) p(class = "dft-table-note", paste(note[nzchar(note)], collapse = " "))
   )
+}
+
+# The rows of a data frame of text, as the tables above take them.
+netsimr_cell_rows <- function(cells) lapply(seq_len(nrow(cells)), function(i) unname(as.list(cells[i, , drop = FALSE])))
+
+# A results table from a data frame of text, whose names are the headings; with `total`, its last
+# row is the total.
+netsimr_cells_table <- function(cells, note = NULL, total = FALSE, header = names(cells)) {
+  rows <- netsimr_cell_rows(cells)
+  n <- length(rows)
+  if (total && n > 0) netsimr_table(header, rows[-n], rows[[n]], note) else netsimr_table(header, rows, note = note)
+}
+
+# Headline figures, lists of a label, a value, a note and an icon, as the page's tiles: the first
+# stands out. A report shows the same ones (netsimr_report_figures()).
+netsimr_figure_tiles <- function(figures) {
+  div(class = "dft-stats", lapply(seq_along(figures), function(i) {
+    f <- figures[[i]]
+    netsimr_stat_tile(f$label, f$value, note = f$note, icon_name = f$icon, accent = i == 1)
+  }))
 }
 
 # Summary tile for the results area.

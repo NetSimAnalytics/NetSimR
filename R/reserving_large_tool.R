@@ -48,8 +48,7 @@ rsv_listing_counts <- function(listing) {
 # The layers typed, one a line: "750,000 xs 250,000 at 90%" is 90% of 750,000 above 250,000. An amount
 # may end in k or m, and the limit may be "unlimited".
 rsv_read_layers <- function(text) {
-  lines <- trimws(strsplit(or_default(text, ""), "\n", fixed = TRUE)[[1]])
-  lines <- lines[nzchar(lines)]
+  lines <- netsimr_text_lines(text)
   if (!length(lines)) return(data.frame(retention = numeric(0), limit = numeric(0), share = numeric(0)))
   amount <- function(x) {
     x <- tolower(gsub("[, ]", "", x))
@@ -103,9 +102,7 @@ rsv_server_average_cost <- function(input, output, session, tool) {
 
   output$cost_table <- renderUI({
     cells <- rsv_average_cost_cells(average_cost(), cl())
-    rows <- lapply(seq_len(nrow(cells)), function(i) as.list(unname(cells[i, ])))
-    n <- length(rows)
-    netsimr_table(names(cells), rows[-n], rows[[n]], rsv_average_cost_note(average_cost()))
+    netsimr_cells_table(cells, rsv_average_cost_note(average_cost()), total = TRUE)
   })
   output$cost_per_claim_table <- renderUI(rsv_per_claim_table(average_cost()))
   output$cost_plot <- netsimr_chart(function(dark) rsv_average_cost_chart(average_cost(), dark),
@@ -216,17 +213,12 @@ rsv_server_large <- function(input, output, session, tool) {
                           note = if (!ceded) "No layers entered"),
         netsimr_stat_tile("Net IBNR", netsimr_amount(t[["net_ibnr"]]), icon_name = "shield-halved", accent = TRUE))
   })
-  table_of <- function(cells, note = NULL, total = TRUE) {
-    rows <- lapply(seq_len(nrow(cells)), function(i) as.list(unname(cells[i, ])))
-    n <- length(rows)
-    if (total) netsimr_table(names(cells), rows[-n], rows[[n]], note) else netsimr_table(names(cells), rows, note = note)
-  }
-  output$large_table <- renderUI(table_of(rsv_net_cells(net()), rsv_net_note(net())))
-  output$large_parts_table <- renderUI(table_of(rsv_large_parts_cells(net()), "The gross ultimate: the capped claims, the known large claims' part above the threshold, and what is expected of the large claims still to emerge."))
+  output$large_table <- renderUI(netsimr_cells_table(rsv_net_cells(net()), rsv_net_note(net()), total = TRUE))
+  output$large_parts_table <- renderUI(netsimr_cells_table(rsv_large_parts_cells(net()), "The gross ultimate: the capped claims, the known large claims' part above the threshold, and what is expected of the large claims still to emerge.", total = TRUE))
   output$large_claims_table <- renderUI({
     r <- net()
     if (!nrow(r$claims)) return(netsimr_help("No claim is above the threshold."))
-    table_of(rsv_large_claims_cells(r), if (nrow(r$claims) > 100) paste("The 100 largest of", nrow(r$claims), "claims."), total = FALSE)
+    netsimr_cells_table(rsv_large_claims_cells(r), if (nrow(r$claims) > 100) paste("The 100 largest of", nrow(r$claims), "claims."))
   })
   output$large_plot <- netsimr_chart(function(dark) rsv_net_chart(net(), dark), alt = "Gross and net IBNR of each origin")
   output$download_large <- downloadHandler(
@@ -318,7 +310,7 @@ rsv_large_panel <- function() {
       uiOutput("large_stats"),
       bslib::card(
         netsimr_card_header("table-cells", "Gross and net", "Each origin's claims before and after the layers."),
-        bslib::card_body(uiOutput("large_table"), div(class = "rsv-downloads", downloadButton("download_large", "Gross to net (CSV)", class = "btn-outline-rsv")))
+        bslib::card_body(uiOutput("large_table"), div(class = "rsv-downloads", downloadButton("download_large", "Gross to net (CSV)", class = "btn-outline-dft")))
       ),
       netsimr_result_tabs(
         id = "large_tabs",

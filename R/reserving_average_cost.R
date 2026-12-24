@@ -6,9 +6,8 @@
 # inflation (a rate, or one for each step between the calendar periods, oldest first):
 # list(triangle, rates).
 reserving_restate <- function(C, latest, past) {
-  m <- nrow(C)
-  calendar <- row(C) + col(C) - 1
-  newest <- max(seq_len(m) + latest - 1)
+  calendar <- reserving_calendar(latest, ncol(C))
+  newest <- calendar$newest
   steps <- newest - 1
   if (!is.numeric(past) || any(!is.finite(past)) || any(past <= -1) || !(length(past) %in% c(1, steps))) {
     stop("past must be one inflation rate, or one for each of the ", steps, " steps between the calendar periods.", call. = FALSE)
@@ -17,7 +16,7 @@ reserving_restate <- function(C, latest, past) {
   # the inflation from each calendar period to the latest
   to_latest <- rev(cumprod(rev(c(1 + rates, 1))))
   increments <- cbind(C[, 1], C[, -1, drop = FALSE] - C[, -ncol(C), drop = FALSE])
-  restated <- t(apply(increments * to_latest[pmin(calendar, newest)], 1, cumsum))
+  restated <- t(apply(increments * to_latest[pmin(calendar$cell, newest)], 1, cumsum))
   restated[is.na(C)] <- NA
   dimnames(restated) <- dimnames(C)
   list(triangle = restated, rates = rates)
@@ -27,17 +26,16 @@ reserving_restate <- function(C, latest, past) {
 # tail), inflated from the latest calendar period of the triangle `C` to the period of each:
 # list(ibnr, ibnr_today, rates).
 reserving_inflate <- function(full, C, latest, future) {
-  m <- nrow(C)
   n <- ncol(C)
-  calendar <- row(C) + col(C) - 1
-  newest <- max(seq_len(m) + latest - 1)
+  calendar <- reserving_calendar(latest, n)
+  newest <- calendar$newest
   within <- full[, seq_len(n), drop = FALSE]
   increments <- cbind(within[, 1], within[, -1, drop = FALSE] - within[, -n, drop = FALSE])
   increments[!is.na(C)] <- 0
   # the tail is paid in the period after the last development period, and no earlier than the next
   # calendar period (an origin of a rectangle can be fully developed before the latest diagonal)
   increments <- cbind(increments, full[, n + 1] - within[, n])
-  calendar <- cbind(calendar, pmax(seq_len(m) + n, newest + 1))
+  calendar <- cbind(calendar$cell, pmax(calendar$cell[, n] + 1, newest + 1))
   horizon <- max(calendar) - newest
   if (!is.numeric(future) || any(!is.finite(future)) || any(future <= -1) || length(future) < 1) {
     stop("future must be one inflation rate, or one for each future calendar period.", call. = FALSE)
@@ -120,9 +118,7 @@ average_cost_reserve <- function(counts, amounts, method = c("payments per claim
   for (value in list(tail, counts_tail)) if (!is.numeric(value) || length(value) != 1 || !is.finite(value) || value <= 0) {
     stop("tail and counts_tail must be factors above 0.", call. = FALSE)
   }
-  if (!is.null(periods) && (!is.numeric(periods) || length(periods) != 1 || !is.finite(periods) || periods < 1 || periods != round(periods))) {
-    stop("periods must be a whole number of at least 1, or NULL for all.", call. = FALSE)
-  }
+  check_periods(periods)
   known <- numbers$triangle
   N <- chain_ladder(known, average = average, periods = periods, tail = counts_tail)
   ultimate_number <- N$by_origin$ultimate
@@ -138,12 +134,11 @@ average_cost_reserve <- function(counts, amounts, method = c("payments per claim
     increments <- cbind(restated[, 1], restated[, -1, drop = FALSE] - restated[, -n, drop = FALSE])
     per_claim <- increments / ifelse(no_claims, NA, ultimate_number)
     dimnames(per_claim) <- dimnames(C)
-    diagonal <- row(C) + col(C) - 1
-    newest <- max(seq_len(m) + latest - 1)
+    calendar <- reserving_calendar(latest, n)
     averages <- vapply(seq_len(n), function(j) {
       use <- !is.na(per_claim[, j])
       # (the latest periods, or the latest the column has when it ends before them)
-      if (!is.null(periods)) use <- use & diagonal[, j] > min(newest, max(diagonal[use, j], -Inf)) - periods
+      if (!is.null(periods)) use <- use & calendar$cell[, j] > min(calendar$newest, max(calendar$cell[use, j], -Inf)) - periods
       if (!any(use)) return(NA_real_)
       if (average == "volume") sum(increments[use, j]) / sum(ultimate_number[use]) else mean(per_claim[use, j])
     }, numeric(1))

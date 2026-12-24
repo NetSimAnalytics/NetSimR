@@ -145,7 +145,7 @@ refine_relativities <- function(model, data, changes, refit = TRUE, max_values =
   if (anyNA(used)) stop("data must be the data the model was fitted to: some of the model's rows are not in it.", call. = FALSE)
   fitted_rows <- data[used, , drop = FALSE]
   before <- glm_rate_table(model, fitted_rows, max_values)
-  variables_of <- lapply(before$factors, function(f) setdiff(names(f), c("effect", "relativity", "base", "rows")))
+  variables_of <- lapply(before$factors, function(f) glm_factor_variables(f))
   for (variable in names(changes)) {
     if (!variable %in% names(before$factors)) {
       stop("The model has no rating factor '", variable, "'. It has ", paste0("'", names(before$factors), "'", collapse = ", "), ".", call. = FALSE)

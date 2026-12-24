@@ -50,8 +50,8 @@ actual_vs_expected <- function(triangle, ...) {
   m <- nrow(C)
   # the cells of the latest calendar diagonal, which in a triangle with more origins than
   # development periods are not every origin's latest value
-  diagonal <- seq_len(m) + latest - 1
-  moved <- diagonal == max(diagonal)
+  calendar <- reserving_calendar(latest, ncol(C))
+  moved <- calendar$reached == calendar$newest
   previous <- C
   previous[cbind(which(moved), latest[moved])] <- NA
   has_previous <- moved & latest >= 2

@@ -32,13 +32,12 @@ refinement_unquote <- function(x) {
 # The list as the changes of refine_relativities(); a line that cannot be read is an error that
 # names it
 refinement_read <- function(text) {
-  lines <- trimws(strsplit(or_default(text, ""), "\n", fixed = TRUE)[[1]])
-  lines <- lines[nzchar(lines)]
   out <- list()
-  for (line in lines) {
+  for (line in netsimr_text_lines(text)) {
     fail <- function(why) stop("the line '", line, "' ", why, call. = FALSE)
-    if (sum(strsplit(line, "")[[1]] == "\"") %% 2) fail("has a quote that is not closed.")
+    # (the reason after the bar is free text, whose quotes need not be in pairs)
     halves <- refinement_split(line, "|", first = TRUE)
+    if (sum(strsplit(halves[1], "")[[1]] == "\"") %% 2) fail("has a quote that is not closed.")
     parts <- refinement_split(halves[1], ":", first = TRUE)
     if (length(parts) != 2 || !nzchar(parts[1]) || !nzchar(parts[2])) fail("needs a rating factor, a colon and its change, such as 'age: smooth 3'.")
     name <- refinement_unquote(parts[1])
@@ -69,13 +68,12 @@ refinement_read <- function(text) {
 
 # The changes as the text of the list
 refinement_write <- function(changes) {
-  number <- function(x) vapply(x, function(v) format(v, digits = 15, scientific = FALSE, trim = TRUE), character(1))
   paste(vapply(names(changes), function(name) {
     change <- changes[[name]]
-    items <- c(if (!is.null(change$smooth)) paste("smooth", number(change$smooth)),
-               if (!is.null(change$min)) paste("min", number(change$min)),
-               if (!is.null(change$max)) paste("max", number(change$max)),
-               if (length(change$set)) paste(refinement_quote(names(change$set)), "=", number(change$set)))
+    items <- c(if (!is.null(change$smooth)) paste("smooth", glm_level_text(change$smooth)),
+               if (!is.null(change$min)) paste("min", glm_level_text(change$min)),
+               if (!is.null(change$max)) paste("max", glm_level_text(change$max)),
+               if (length(change$set)) paste(refinement_quote(names(change$set)), "=", glm_level_text(change$set)))
     reason <- trimws(gsub("\\s+", " ", or_default(change$reason, "")))
     paste0(refinement_quote(name), ": ", paste(items, collapse = ", "), if (nzchar(reason)) paste0(" | ", reason))
   }, character(1)), collapse = "\n")
@@ -133,12 +131,7 @@ glm_server_refine <- function(input, output, session, tool) {
              error = function(e) e)
   })
   # stops, with the reason, when the list cannot be applied: the rates shown would not be its
-  tariff <- reactive({
-    result <- tariff_result()
-    validate(need(!inherits(result, "error"),
-                  if (inherits(result, "error")) paste("The refinements cannot be applied:", conditionMessage(result))))
-    result
-  })
+  tariff <- reactive(netsimr_checked(tariff_result(), "The refinements cannot be applied: "))
   # what the policies are priced with: the tariff when there is one, else the model
   priced_model <- function() or_default(tariff(), shown_model())
 
@@ -235,7 +228,7 @@ glm_server_refine <- function(input, output, session, tool) {
       count <- suppressWarnings(as.numeric(or_default(input$bands_count, 6)))
       found <- suggest_bands(data[[name]][rows], (v$actual * v$weight)[rows], (expected * v$weight)[rows],
                              bands = if (length(count) == 1 && is.finite(count)) min(max(round(count), 2), 20) else 6)
-      number <- vapply(found$breaks, function(b) format(b, digits = 15, scientific = FALSE, trim = TRUE), character(1))
+      number <- glm_level_text(found$breaks)
       found$term <- paste0("cut(", glm_term(name), ", c(", paste(number, collapse = ", "), "))")
       found$column <- name
       found$values <- length(unique(data[[name]][rows]))
@@ -252,7 +245,7 @@ glm_server_refine <- function(input, output, session, tool) {
                                                                          netsimr_fmt(b$table$rate[i], 3))),
                          note = if (b$values <= 100) paste0("The bands keep ", netsimr_percent(b$explained), " of what the ", b$values, " values of ", b$column, " explain one by one.")),
       div(class = "glm-slot-formula", b$term),
-      actionButton("use_bands", "Use these bands", icon = icon("arrow-up"), class = "btn-outline-glm mt-1"),
+      actionButton("use_bands", "Use these bands", icon = icon("arrow-up"), class = "btn-outline-dft mt-1"),
       netsimr_help(if (b$beyond) paste0("The model does not use ", b$column, ", so the bands separate what it leaves unexplained. ") else
         paste0("The model already uses ", b$column, ", so the bands are of its response per unit of exposure, and take the place of its terms. "),
         "They are chosen on the training rows, so check them on rows held out."))
@@ -298,10 +291,9 @@ glm_refine_section <- function(tariff, measures) {
 # with its values and relativities, how a number between two values is read, and the SHA-256
 # fingerprint of the base rate and the tables, which names the version loaded
 glm_rate_json <- function(rates, spec, tariff = NULL, created = Sys.time()) {
-  variables <- function(f) setdiff(names(f), c("effect", "relativity", "base", "rows"))
   factors <- lapply(names(rates$factors), function(name) {
     f <- rates$factors[[name]]
-    vars <- variables(f)
+    vars <- glm_factor_variables(f)
     list(name = name, variables = I(vars),
          kind = if (length(vars) > 1) "interaction" else if (is.numeric(f[[vars]])) "number" else "level",
          base = lapply(stats::setNames(vars, vars), function(v) if (is.numeric(f[[v]])) rates$base[[v]] else as.character(rates$base[[v]])),
@@ -333,25 +325,23 @@ glm_rate_json <- function(rates, spec, tariff = NULL, created = Sys.time()) {
 glm_pricing_workbook <- function(rates, spec) {
   if (is.na(rates$relativity)) stop("only a model with relativities (the log or the logit link) has a pricing workbook", call. = FALSE)
   if (!length(rates$factors)) stop("the model has no rating factors", call. = FALSE)
-  variables <- function(f) setdiff(names(f), c("effect", "relativity", "base", "rows"))
-  many <- vapply(rates$factors, function(f) length(variables(f)) > 1 && any(vapply(f[variables(f)], is.numeric, logical(1))), logical(1))
+  many <- vapply(rates$factors, function(f) length(glm_factor_variables(f)) > 1 && any(vapply(f[glm_factor_variables(f)], is.numeric, logical(1))), logical(1))
   if (any(many)) {
     stop("the workbook cannot look up an interaction with a number (", paste(names(rates$factors)[many], collapse = ", "), "): put the number in bands", call. = FALSE)
   }
   letters_of <- function(k) if (k > 26) paste0(LETTERS[(k - 1) %/% 26], LETTERS[(k - 1) %% 26 + 1]) else LETTERS[k]
   text <- function(x) paste0("\"", gsub("\"", "\"\"", x, fixed = TRUE), "\"")
-  number <- function(x) vapply(x, function(v) format(v, digits = 15, scientific = FALSE, trim = TRUE), character(1))
   # three columns per factor on the sheet of tables: the value, the relativity and its logarithm
   longest <- max(vapply(rates$factors, nrow, integer(1)))
   pad <- function(x) c(x, rep(NA, longest - length(x)))
   tables <- list()
-  single <- names(rates$factors)[vapply(rates$factors, function(f) length(variables(f)) == 1, logical(1))]
-  row_of <- stats::setNames(seq_along(single) + 2, vapply(rates$factors[single], variables, character(1)))
+  single <- names(rates$factors)[vapply(rates$factors, function(f) length(glm_factor_variables(f)) == 1, logical(1))]
+  row_of <- stats::setNames(seq_along(single) + 2, vapply(rates$factors[single], glm_factor_variables, character(1)))
   formulas <- character(0)
   for (k in seq_along(rates$factors)) {
     name <- names(rates$factors)[k]
     f <- rates$factors[[k]]
-    vars <- variables(f)
+    vars <- glm_factor_variables(f)
     keys <- if (length(vars) == 1) f[[vars]] else do.call(paste, c(lapply(vars, function(v) as.character(f[[v]])), sep = " | "))
     # (TRUE and FALSE as text, which a cell can hold beside the other levels)
     if (!is.numeric(keys)) keys <- as.character(keys)
@@ -366,7 +356,7 @@ glm_pricing_workbook <- function(rates, spec) {
     formulas[k] <- if (length(vars) == 1 && is.numeric(keys) && nrow(f) > 1) {
       at <- paste0("MATCH(", cell, ",", range(1), ",1)")
       value <- function(offset, plus = "") paste0("INDEX(", range(offset), ",", at, plus, ")")
-      paste0("=IF(", cell, "<=", number(keys[1]), ",INDEX(", range(2), ",1),IF(", cell, ">=", number(keys[nrow(f)]), ",INDEX(", range(2), ",", nrow(f),
+      paste0("=IF(", cell, "<=", glm_level_text(keys[1]), ",INDEX(", range(2), ",1),IF(", cell, ">=", glm_level_text(keys[nrow(f)]), ",INDEX(", range(2), ",", nrow(f),
              "),EXP(", value(3), "+(", cell, "-", value(1), ")/(", value(1, "+1"), "-", value(1), ")*(", value(3, "+1"), "-", value(3), "))))")
     } else {
       key <- paste(paste0(cell, if (!is.numeric(keys)) "&\"\""), collapse = "&\" | \"&")
@@ -377,7 +367,7 @@ glm_pricing_workbook <- function(rates, spec) {
   crossed <- setdiff(names(rates$factors), single)
   base_value <- vapply(names(row_of), function(v) {
     b <- rates$base[[v]]
-    if (is.numeric(b)) paste0("=", number(b)) else paste0("=", text(as.character(b)))
+    if (is.numeric(b)) paste0("=", glm_level_text(b)) else paste0("=", text(as.character(b)))
   }, character(1))
   logit <- identical(rates$link, "logit")
   exposed <- !identical(spec$offset, "None") && !logit
@@ -385,12 +375,12 @@ glm_pricing_workbook <- function(rates, spec) {
   item <- c(if (logit) "Base odds" else "Base rate", names(row_of), crossed, if (exposed) paste("Exposure:", spec$offset), if (logit) "Odds", "Prediction")
   value <- c("=\"\"", unname(base_value), rep("=\"\"", length(crossed)), if (exposed) "=1", if (logit) "=\"\"", "=\"\"")
   product <- paste0("=PRODUCT(C2:C", last, ")")
-  relativity <- c(paste0("=", number(if (logit) rates$base_odds else rates$base_rate)), unname(formulas[c(single, crossed)]),
+  relativity <- c(paste0("=", glm_level_text(if (logit) rates$base_odds else rates$base_rate)), unname(formulas[c(single, crossed)]),
                   if (exposed) paste0("=B", last), product, if (logit) paste0("=C", last + 1, "/(1+C", last + 1, ")"))
   note <- c("From the model; change it only with the tables", vapply(single, function(name) {
     f <- rates$factors[[name]]
-    v <- f[[variables(f)]]
-    if (is.numeric(v)) paste("A number from", number(min(v)), "to", number(max(v))) else paste("One of:", paste(utils::head(as.character(v), 12), collapse = ", "),
+    v <- f[[glm_factor_variables(f)]]
+    if (is.numeric(v)) paste("A number from", glm_level_text(min(v)), "to", glm_level_text(max(v))) else paste("One of:", paste(utils::head(as.character(v), 12), collapse = ", "),
                                                                                              if (length(v) > 12) "... (see Tables)")
   }, character(1)), rep("From the values above", length(crossed)), if (exposed) "As the model's exposure", if (logit) "The product of the column", paste(if (logit) "Odds / (1 + odds)." else "The product of the column.", "All zeros in LibreOffice? Press Ctrl+Shift+F9"))
   price <- data.frame(Item = item, Value = writexl::xl_formula(value), Relativity = writexl::xl_formula(relativity), Note = unname(note), stringsAsFactors = FALSE)

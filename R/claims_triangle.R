@@ -114,7 +114,7 @@ claims_triangle <- function(data, origin_date, transaction_date, value, origin_p
   keep <- !is.na(origin) & !is.na(transaction) & !is.na(amount)
   if (!any(keep)) stop("No row has both dates and an amount.", call. = FALSE)
   if (any(!keep)) {
-    warning(claims_count_text(sum(!keep)), " row", if (sum(!keep) > 1) "s", " without a date or an amount ", if (sum(!keep) > 1) "are" else "is",
+    warning(netsimr_count(sum(!keep)), " row", if (sum(!keep) > 1) "s", " without a date or an amount ", if (sum(!keep) > 1) "are" else "is",
             " left out.", call. = FALSE)
   }
   ids <- if (!is.null(claim)) as.character(data[[claim]]) else NULL
@@ -126,21 +126,21 @@ claims_triangle <- function(data, origin_date, transaction_date, value, origin_p
   if (length(valuation) != 1 || is.na(valuation)) stop("valuation_date must be one date.", call. = FALSE)
   late <- keep & transaction > valuation
   if (any(late)) {
-    warning(claims_count_text(sum(late)), " transaction", if (sum(late) > 1) "s", " dated after the valuation date ", format(valuation),
+    warning(netsimr_count(sum(late)), " transaction", if (sum(late) > 1) "s", " dated after the valuation date ", format(valuation),
             if (sum(late) > 1) " are" else " is", " left out.", call. = FALSE)
     keep <- keep & !late
   }
   if (!any(keep)) stop("No transaction is dated on or before the valuation date ", format(valuation), ".", call. = FALSE)
   unborn <- keep & origin > valuation
   if (any(unborn)) {
-    warning(claims_count_text(sum(unborn)), " row", if (sum(unborn) > 1) "s", " with an origin date after the valuation date ",
+    warning(netsimr_count(sum(unborn)), " row", if (sum(unborn) > 1) "s", " with an origin date after the valuation date ",
             if (sum(unborn) > 1) "are" else "is", " left out.", call. = FALSE)
     keep <- keep & !unborn
     if (!any(keep)) stop("No origin date is on or before the valuation date ", format(valuation), ".", call. = FALSE)
   }
   early <- keep & transaction < origin
   if (any(early)) {
-    warning(claims_count_text(sum(early)), " transaction", if (sum(early) > 1) "s are" else " is", " dated before ",
+    warning(netsimr_count(sum(early)), " transaction", if (sum(early) > 1) "s are" else " is", " dated before ",
             if (sum(early) > 1) "their" else "its", " origin date (the first in row ", which(early)[1],
             "): counted in the first development period.", call. = FALSE)
   }
@@ -202,7 +202,7 @@ claims_triangle <- function(data, origin_date, transaction_date, value, origin_p
     warning("The valuation date ", format(valuation), " is not the last day of a development period (", format(period_end),
             "): the latest diagonal holds part of a period.", call. = FALSE)
   }
-  if (length(excluded)) message(claims_count_text(length(excluded)), " claim", if (length(excluded) > 1) "s", " above ",
+  if (length(excluded)) message(netsimr_count(length(excluded)), " claim", if (length(excluded) > 1) "s", " above ",
                                 format(large_loss, big.mark = ",", scientific = FALSE), " left out.")
 
   if (is.null(groups)) return(build(seq_along(rows)))
@@ -252,6 +252,3 @@ claims_period_labels <- function(index, period) {
          quarter = paste0(index %/% 4L, " Q", index %% 4L + 1L),
          month = paste(month.abb[index %% 12L + 1L], index %/% 12L))
 }
-
-# A count with thousands separators.
-claims_count_text <- function(n) format(n, big.mark = ",", scientific = FALSE, trim = TRUE)

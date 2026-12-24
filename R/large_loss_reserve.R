@@ -58,10 +58,9 @@ large_losses <- function(data, origin_date, transaction_date, value, claim, thre
 #' @export
 #' @keywords internal
 print.netsimr_large_losses <- function(x, ...) {
-  money <- function(v) format(round(v), big.mark = ",", scientific = FALSE, trim = TRUE)
-  cat(nrow(x$claims), if (nrow(x$claims) == 1) "claim" else "claims", "above", money(x$threshold), "\n\n")
+  cat(nrow(x$claims), if (nrow(x$claims) == 1) "claim" else "claims", "above", print_amount(x$threshold), "\n\n")
   shown <- utils::head(x$claims, 20)
-  shown$amount <- money(shown$amount)
+  shown$amount <- print_amount(shown$amount)
   if (nrow(shown)) print(shown, row.names = FALSE)
   if (nrow(x$claims) > nrow(shown)) cat("... and", nrow(x$claims) - nrow(shown), "more\n")
   invisible(x)

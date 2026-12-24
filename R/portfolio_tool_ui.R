@@ -31,7 +31,7 @@ portfolio_tool_UI <- function(request) {
     theme = netsimr_bs_theme("#15803d"),
 
     header = tagList(
-      netsimr_tool_head("netsimr-portfolio-theme", netsimr_css(c("tools", "analysis", "portfolio")), netsimr_paste_script()),
+      netsimr_tool_head("netsimr-portfolio-theme", netsimr_css(c("tools", "results", "analysis", "portfolio")), netsimr_paste_script()),
       #tells the server which theme is showing, so the charts are drawn in matching colours
       netsimr_busy_indicators("#86efac", "#15803d")
     ),
@@ -148,7 +148,7 @@ portfolio_tool_UI <- function(request) {
           ),
           netsimr_settings_card(
             "floppy-disk", "Settings file", "Keep this session's choices and restore them later.",
-            downloadButton("save_settings", "Save settings", class = "btn-outline-pfo"),
+            downloadButton("save_settings", "Save settings", class = "btn-outline-dft"),
             fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
             netsimr_help("The file keeps the lines, the dependence and the simulation settings. An uploaded file is not",
                      "kept: upload it again, and its columns are chosen as they were.")
@@ -252,10 +252,10 @@ portfolio_tool_UI <- function(request) {
           bslib::card_body(
             uiOutput("capital_table"),
             div(class = "pfo-downloads",
-                downloadButton("download_summary", "Summary (CSV)", class = "btn-outline-pfo"),
-                downloadButton("download_losses", "Simulated losses (CSV)", class = "btn-outline-pfo"),
-                downloadButton("download_report", "Report (HTML)", class = "btn-outline-pfo"),
-                netsimr_excel_button("download_excel", class = "btn-outline-pfo"))
+                downloadButton("download_summary", "Summary (CSV)", class = "btn-outline-dft"),
+                downloadButton("download_losses", "Simulated losses (CSV)", class = "btn-outline-dft"),
+                downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
+                netsimr_excel_button("download_excel", class = "btn-outline-dft"))
           )
         ),
         netsimr_result_tabs(
@@ -273,7 +273,7 @@ portfolio_tool_UI <- function(request) {
                            uiOutput("dependence_table")),
           bslib::nav_panel("Choice of copula",
                            p(class = "mt-2", "How much of the capital rests on the copula chosen: the lines of this run joined by each of them."),
-                           actionButton("compare_copulas", "Compare the copulas", icon = icon("code-compare"), class = "btn-outline-pfo"),
+                           actionButton("compare_copulas", "Compare the copulas", icon = icon("code-compare"), class = "btn-outline-dft"),
                            div(class = "mt-3", uiOutput("copula_table")))
         )
       )
@@ -310,7 +310,7 @@ portfolio_tool_UI <- function(request) {
         bslib::card(
           netsimr_card_header("table-cells", "Capital by segment", "Each segment on its own, and the total after diversification."),
           bslib::card_body(uiOutput("sf_table"),
-                           div(class = "pfo-downloads", downloadButton("download_sf", "Standard formula (CSV)", class = "btn-outline-pfo")))
+                           div(class = "pfo-downloads", downloadButton("download_sf", "Standard formula (CSV)", class = "btn-outline-dft")))
         ),
         netsimr_result_tabs(
           id = "sf_tabs",

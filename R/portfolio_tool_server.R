@@ -14,7 +14,7 @@
 portfolio_tool_Server <- function(input, output, session) {
 
   # a single number from an input, NA when it is empty or not a number
-  number <- function(x) if (length(x) == 1 && is.numeric(x)) as.numeric(x) else NA_real_
+  number <- netsimr_input_number
 
 
   # the columns of an uploaded file that a loaded settings file chose, set once the file is read
@@ -194,7 +194,7 @@ pfo_server_lines <- function(input, output, session, tool) {
   })
   cat_losses <- reactive({
     req(cat_table$used())
-    ylt <- netsimr_checked(tryCatch(cat_table$table(cat_years()), error = function(e) if (inherits(e, "shiny.silent.error")) stop(e) else e))
+    ylt <- netsimr_checked(cat_table$table(cat_years()))
     retention <- number(input$cat_retention)
     limit <- number(input$cat_limit)
     reinstatements <- number(input$cat_reinstatements)
@@ -307,7 +307,7 @@ pfo_server_dependence <- function(input, output, session, tool) {
         div(class = "pfo-grid-wrap",
             div(class = "pfo-corr-grid", style = paste0("grid-template-columns: minmax(6rem, auto) repeat(", k, ", minmax(5rem, 1fr));",
                                                         " min-width: ", 130 + 90 * k, "px;"),
-                div(), lapply(names, function(n) div(class = "pfo-head", n)), cells)),
+                div(), lapply(names, function(n) div(class = "dft-grid-head", n)), cells)),
         "line", "lines", "To paste from Excel, copy the whole matrix, click any box and press Ctrl+V.", matrix = TRUE),
       netsimr_help("The matrix must be positive definite: the correlations must be consistent with one another (A and B",
                "close, B and C close, but A and C far apart is not possible).")
@@ -384,7 +384,6 @@ pfo_server_capital <- function(input, output, session, tool) {
   run_spec <- reactive({
     names <- line_names()
     level <- suppressWarnings(as.numeric(or_default(input$level, "0.995")))
-    seed <- number(input$seed)
     lines <- if (uploading()) upload_lines() else lapply(model_lines(), function(l) l[c("frequency", "frequency_params", "severity",
                                                                                          "severity_params")])
     if (tool$cat_table$used()) lines <- c(lines, stats::setNames(list(tool$cat_losses()$losses), tool$cat_name()))
@@ -394,7 +393,7 @@ pfo_server_capital <- function(input, output, session, tool) {
              need(is.finite(n) && n >= 1000 && n <= 1e6 && n == round(n), "The number of simulations must be a whole number from 1,000 to 1,000,000."))
     cs <- copula_settings()
     list(lines = lines, correlation = correlation(), copula = cs$copula, df = cs$df, n = n, level = level,
-         seed = if (is.finite(seed)) round(seed) else NULL, source = if (uploading()) input$upload_file$name else "Frequency and severity",
+         seed = netsimr_input_seed(input$seed), source = if (uploading()) input$upload_file$name else "Frequency and severity",
          described = if (uploading()) NULL else model_lines(),
          catastrophe = if (tool$cat_table$used()) c(list(name = tool$cat_name()), tool$cat_losses()[c("source", "layer", "gross_mean")]))
   })
@@ -548,7 +547,7 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
   }
 
   output$sf_inputs <- renderUI({
-    head <- function(x) div(class = "pfo-head", x)
+    head <- function(x) div(class = "dft-grid-head", x)
     cells <- isolate(lapply(1:12, function(s) {
       name <- paste0(s, ". ", sii_nonlife_segments$name[s])
       tagList(

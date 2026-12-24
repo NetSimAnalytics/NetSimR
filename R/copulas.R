@@ -146,11 +146,10 @@ copula_comparison <- function(known, correlation, copulas = c("gaussian", "t", "
 #' @export
 #' @keywords internal
 print.netsimr_copula_comparison <- function(x, ...) {
-  money <- function(v) format(round(v), big.mark = ",", scientific = FALSE, trim = TRUE)
   s <- x$summary
   cat("The same lines joined by each copula, at", paste0(format(100 * x$level), "%:"), "\n\n")
-  print(data.frame(Copula = s$copula, `Tail dependence` = sprintf("%.3f", s$tail_dependence), VaR = money(s$var), TVaR = money(s$tvar),
-                   Diversification = paste0(sprintf("%.1f", 100 * s$diversification), "%"), check.names = FALSE), row.names = FALSE)
+  print(data.frame(Copula = s$copula, `Tail dependence` = sprintf("%.3f", s$tail_dependence), VaR = print_amount(s$var), TVaR = print_amount(s$tvar),
+                   Diversification = netsimr_percent(s$diversification), check.names = FALSE), row.names = FALSE)
   for (note in x$notes) cat("\n", note, "\n", sep = "")
   invisible(x)
 }

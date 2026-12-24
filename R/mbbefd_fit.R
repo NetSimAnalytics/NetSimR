@@ -190,10 +190,8 @@ fit_mbbefd <- function(x, truncation = 0, censored = FALSE, boot = 0, seed = NUL
   boot_fits <- NULL
   if (boot > 0) {
     if (!is.null(seed)) {
-      old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv())
-      on.exit(if (is.null(old)) rm(".Random.seed", envir = globalenv()) else assign(".Random.seed", old, envir = globalenv()),
-              add = TRUE)
-      set.seed(seed)
+      check_seed(seed)
+      netsimr_local_seed(seed, kind = NULL)
     }
     boot_fits <- t(vapply(seq_len(boot), function(k) {
       i <- sample.int(n, n, replace = TRUE)

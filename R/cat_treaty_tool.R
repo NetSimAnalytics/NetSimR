@@ -32,7 +32,7 @@ xlp_server_catastrophe <- function(input, output, session, tool) {
     years <- number(input$cat_years)
     validate(need(is.finite(years) && years >= 1000 && years <= 1e6 && years == round(years), "The years to simulate must be a whole number from 1,000 to 1,000,000."))
     withProgress(message = "Reading the catastrophe table", value = 0.4,
-                 netsimr_checked(tryCatch(cat_table$table(years), error = function(e) if (inherits(e, "shiny.silent.error")) stop(e) else e)))
+                 netsimr_checked(cat_table$table(years)))
   })
   cat_curve <- reactive(cat_exceedance(cat_ylt()))
   cat_load_text <- reactive(if (identical(input$cat_load, "coc")) paste0(format(number(input$cat_coc)), "% of the capital at ", format(100 * as.numeric(or_default(input$cat_level, "0.995"))), "%") else

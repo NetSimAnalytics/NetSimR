@@ -9,10 +9,8 @@ glm_side_files <- c("inforce", "previous_rates", "experience")
 # The reasons for the rating factors: a line each, "age: Claims fall with experience". A line without a
 # colon is an error; the names need not be the model's yet.
 glm_card_reasons <- function(text) {
-  lines <- trimws(strsplit(or_default(text, ""), "\n", fixed = TRUE)[[1]])
-  lines <- lines[nzchar(lines)]
   out <- character(0)
-  for (line in lines) {
+  for (line in netsimr_text_lines(text)) {
     parts <- refinement_split(line, ":", first = TRUE)
     if (length(parts) != 2 || !nzchar(parts[1]) || !nzchar(parts[2])) {
       stop("the line '", line, "' needs a rating factor, a colon and the reason for it.", call. = FALSE)
@@ -129,8 +127,7 @@ glm_experience_table <- function(x, actual, predicted, exposure = 1, weight = 1,
 }
 
 glm_experience_cells <- function(table) {
-  count <- function(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
-  data.frame(Value = table$level, Rows = count(table$rows), Exposure = netsimr_amount(table$exposure), Actual = netsimr_amount(table$actual),
+  data.frame(Value = table$level, Rows = netsimr_count(table$rows), Exposure = netsimr_amount(table$exposure), Actual = netsimr_amount(table$actual),
              Expected = netsimr_amount(table$expected), `Actual / expected` = netsimr_percent(table$actual_to_expected),
              `Actual rate` = netsimr_fmt(table$actual_rate, 3), `Expected rate` = netsimr_fmt(table$expected_rate, 3), check.names = FALSE, stringsAsFactors = FALSE)
 }
@@ -169,8 +166,7 @@ glm_server_card <- function(input, output, session, tool) {
   # each rating factor with its reason, and the reasons for factors the model does not have
   factor_reasons <- reactive({
     rates <- rate_table()
-    given <- reasons()
-    validate(need(!inherits(given, "error"), if (inherits(given, "error")) paste("The reasons cannot be read:", conditionMessage(given))))
+    given <- netsimr_checked(reasons(), "The reasons cannot be read: ")
     data.frame(factor = names(rates$factors), terms = vapply(rates$factors, function(f) paste(attr(f, "terms"), collapse = ", "), character(1)),
                reason = unname(given[names(rates$factors)]), stringsAsFactors = FALSE, row.names = NULL)
   })
@@ -179,9 +175,7 @@ glm_server_card <- function(input, output, session, tool) {
     validate(need(!is.null(previous()), "Upload the rate table of the previous model, saved by this tool, to see what changed."))
     rates <- rate_table()
     validate(need(!is.na(rates$relativity), "Only a model with the log or the logit link has relativities to compare."))
-    out <- tryCatch(glm_compare_previous(rates, previous()$data), error = function(e) e)
-    validate(need(!inherits(out, "error"), if (inherits(out, "error")) paste0("No comparison: ", conditionMessage(out), ".")))
-    out
+    netsimr_checked(glm_compare_previous(rates, previous()$data), "No comparison: ", ".")
   })
 
   # the rows of new experience with their response, prediction, exposure and weight
@@ -193,8 +187,7 @@ glm_server_card <- function(input, output, session, tool) {
     data <- experience()$data
     lacks <- setdiff(c(spec$response, setdiff(spec$weights, "None")), names(data))
     validate(need(length(lacks) == 0, paste0("The file has no column ", paste0("'", lacks, "'", collapse = ", "), ", which the check needs.")))
-    scored <- tryCatch(glm_score(priced_model(), data), error = function(e) e)
-    validate(need(!inherits(scored, "error"), if (inherits(scored, "error")) paste0("The file cannot be priced: ", conditionMessage(scored), ".")))
+    scored <- netsimr_checked(glm_score(priced_model(), data), "The file cannot be priced: ", ".")
     response <- data[[spec$response]]
     # (a response of two levels is coded as the model's was)
     was <- result$data[[spec$response]]
@@ -205,12 +198,10 @@ glm_server_card <- function(input, output, session, tool) {
   })
   experience_total <- reactive({
     r <- experience_rows()
-    out <- tryCatch(glm_experience_table(rep("All", length(r$actual)), r$actual, r$predicted, r$exposure, r$weight), error = function(e) e)
-    validate(need(!inherits(out, "error"), if (inherits(out, "error")) paste0("No check: ", conditionMessage(out), ".")))
-    out
+    netsimr_checked(glm_experience_table(rep("All", length(r$actual)), r$actual, r$predicted, r$exposure, r$weight), "No check: ", ".")
   })
   # the columns of the model's rating factors
-  model_columns <- function() unique(unlist(lapply(rate_table()$factors, function(f) setdiff(names(f), c("effect", "relativity", "base", "rows")))))
+  model_columns <- function() unique(unlist(lapply(rate_table()$factors, function(f) glm_factor_variables(f))))
   experience_table <- reactive({
     r <- experience_rows()
     experience_total()
@@ -232,8 +223,7 @@ glm_server_card <- function(input, output, session, tool) {
     name <- input$card_group
     validate(need(!is.null(name) && name %in% names(v$result$data), "Choose a column of the data that says which group each customer is in."))
     predicted <- as.numeric(glm_predict_all(priced_model(), v$result$data)$predicted)
-    out <- tryCatch(glm_experience_table(v$result$data[[name]], v$actual, predicted, v$exposure, v$weight), error = function(e) e)
-    validate(need(!inherits(out, "error"), if (inherits(out, "error")) paste0("No check: ", conditionMessage(out), ".")))
+    out <- netsimr_checked(glm_experience_table(v$result$data[[name]], v$actual, predicted, v$exposure, v$weight), "No check: ", ".")
     list(name = name, used = name %in% model_columns(), table = out)
   })
 
@@ -251,8 +241,8 @@ glm_server_card <- function(input, output, session, tool) {
     c <- comparison()
     cells <- glm_compare_cells(c)
     tagList(
-      netsimr_html_table(names(cells), lapply(seq_len(nrow(cells)), function(i) as.list(cells[i, ])), align = c("left", "left", "left"), note = glm_compare_note(c, previous()$name)),
-      downloadButton("download_comparison", "Every level (CSV)", class = "btn-outline-glm mt-1")
+      netsimr_html_table(names(cells), netsimr_cell_rows(cells), align = c("left", "left", "left"), note = glm_compare_note(c, previous()$name)),
+      downloadButton("download_comparison", "Every level (CSV)", class = "btn-outline-dft mt-1")
     )
   })
   output$download_comparison <- downloadHandler(
@@ -264,7 +254,7 @@ glm_server_card <- function(input, output, session, tool) {
                                                alt = "Actual and expected rates of the new experience by the chosen rating factor")
   show_table <- function(table) {
     cells <- glm_experience_cells(table)
-    netsimr_html_table(names(cells), lapply(seq_len(nrow(cells)), function(i) as.list(cells[i, ])), class = "dft-table-scroll")
+    netsimr_html_table(names(cells), netsimr_cell_rows(cells), class = "dft-table-scroll")
   }
   output$card_experience_table <- renderUI(show_table(experience_table()$table))
   output$card_group_plot <- netsimr_chart(function(dark) glm_experience_chart(group_table()$table, group_table()$name, dark),
@@ -299,13 +289,13 @@ glm_compare_cells <- function(comparison) {
   dash <- function(x, f) ifelse(is.na(x), netsimr_dash, f(x))
   data.frame(`Rating factor` = s$rating_factor, Status = ifelse(s$only_one > 0, paste0(s$status, ", ", s$only_one, " levels in one only"), s$status),
              `Largest change at` = dash(s$level, as.character), Previous = dash(s$previous, function(x) netsimr_fmt(x, 3)),
-             Now = dash(s$now, function(x) netsimr_fmt(x, 3)), Change = dash(s$change, glm_signed_percent), check.names = FALSE, stringsAsFactors = FALSE)
+             Now = dash(s$now, function(x) netsimr_fmt(x, 3)), Change = dash(s$change, netsimr_signed_percent), check.names = FALSE, stringsAsFactors = FALSE)
 }
 
 glm_compare_note <- function(comparison, name) {
   b <- comparison$base
   paste0("Against ", name, ". ", comparison$kind, ": ", netsimr_fmt(b[["previous"]], 5), " before and ", netsimr_fmt(b[["now"]], 5), " now (",
-         glm_signed_percent(b[["now"]] / b[["previous"]] - 1), "), both at the base values of the rates now.")
+         netsimr_signed_percent(b[["now"]] / b[["previous"]] - 1), "), both at the base values of the rates now.")
 }
 
 # How the rates do on new experience, and the base that would match it

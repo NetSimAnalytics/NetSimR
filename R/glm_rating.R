@@ -188,6 +188,9 @@ glm_rate_table <- function(model, data, max_values = 100) {
        exact = all(vapply(factors, function(f) isTRUE(attr(f, "exact")), logical(1))))
 }
 
+# The variables of a rating factor's table: its columns but the effects and what goes with them.
+glm_factor_variables <- function(f) setdiff(names(f), c("effect", "relativity", "base", "rows"))
+
 # The values of a rating factor as text, a number written out in full (100000, never 1e+05),
 # each on its own so that a rating engine can join on them
 glm_level_text <- function(x) {
@@ -208,7 +211,7 @@ glm_rate_table_long <- function(rates) {
                      stringsAsFactors = FALSE)
   rows <- lapply(names(rates$factors), function(name) {
     f <- rates$factors[[name]]
-    vars <- setdiff(names(f), c("effect", "relativity", "base", "rows"))
+    vars <- glm_factor_variables(f)
     level <- if (length(vars) == 1) glm_level_text(f[[vars]]) else {
       do.call(paste, c(lapply(vars, function(v) paste0(v, " = ", glm_level_text(f[[v]]))), sep = "; "))
     }

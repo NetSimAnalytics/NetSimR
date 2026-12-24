@@ -186,6 +186,8 @@ If you used one of these versions for the case described, work the figure out ag
 |:---|:---|
 | `as_triangle()`, NetReserve | Origins were labels or dates as text, such as "Q1 2024" or "30/06/2021": they were sorted as text, which scrambled the triangle. Also when a period had no rows, or amounts had thousands separators |
 | `as_triangle()` | A wide table of incremental amounts had an empty cell on its latest diagonal |
+| `as_triangle()`, NetReserve | A table of incremental amounts had origins longer than its development periods, such as years developed by quarter: periods still to come were read as periods without claims, so reserves were too low |
+| `inflation_adjusted_chain_ladder()` | The same triangles: payments were restated from the wrong calendar periods |
 | `chain_ladder()` | A fitted tail was asked for and the last two factors showed that development had stopped: the tail was above 1 |
 | `actual_vs_expected()` | The triangle had more origins than development periods |
 | `discount_reserves()` | A `tail` was given: it was left out |

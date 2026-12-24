@@ -40,6 +40,9 @@ The formulas of Merz and Wuthrich (2008) hold for the volume-weighted
   origins. The results match the ChainLadder package's \code{CDR()} (for the
   Taylor and Ashe triangle a total one-year standard error of 1,778,968), and the
   example of Merz and Wuthrich's paper, a 9-year triangle of its own.
+
+  The next year is the next development period: in a triangle of years developed by
+  quarter the result is that of the next quarter, not of the next year.
 }
 \examples{
 merz_wuthrich(taylor_ashe_triangle, sigma = "Mack")

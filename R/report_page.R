@@ -20,6 +20,11 @@ netsimr_report_tiles <- function(tiles, tail = character(0)) {
   }))
 }
 
+# The headline figures of a tool's page (netsimr_figure_tiles()) in its report.
+netsimr_report_figures <- function(figures) {
+  netsimr_report_tiles(stats::setNames(lapply(figures, function(f) f[c("value", "note")]), vapply(figures, function(f) f$label, character(1))))
+}
+
 # A table of the report from a data frame of text; the columns after the first are numbers
 # (aligned right) unless `text_cols` says otherwise. A last row named "Total" is set apart.
 netsimr_report_table <- function(df, text_cols = 1, title = NULL, note = NULL) {

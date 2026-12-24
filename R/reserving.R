@@ -56,12 +56,42 @@ reserving_link_ratios <- function(triangle) {
   ratios
 }
 
+# The number of development periods from one origin to the next, from the last development period
+# of each origin that has a value (`latest`) and the number of them (`n`): 1 for years developed by
+# year, 4 for years developed by quarter. It is the one that leaves the fewest cells of the past
+# without a value, and 1 unless another leaves fewer by one for each origin after the first, so that
+# an origin or two whose last periods have no claims do not change it.
+reserving_origin_step <- function(latest, n) {
+  m <- length(latest)
+  if (m < 2) return(1)
+  empty <- vapply(1:12, function(step) {
+    start <- step * (seq_len(m) - 1)
+    sum(pmin(n, max(start + latest) - start) - latest)
+  }, numeric(1))
+  best <- which.min(empty)
+  if (empty[1] - empty[best] >= m - 1) best else 1
+}
+
+# The calendar periods of a triangle, in development periods from the start of its first origin:
+# `cell`, that of each cell; `reached`, that of each origin's latest value; and `newest`, the latest.
+# Everything that follows a triangle's diagonals takes them from here.
+reserving_calendar <- function(latest, n, step = reserving_origin_step(latest, n)) {
+  start <- step * (seq_along(latest) - 1)
+  reached <- start + latest
+  list(step = step, cell = outer(start, seq_len(n), `+`), reached = reached, newest = max(reached))
+}
+
 # The development periods (columns of the link ratios) whose ratios end on one of the
 # latest `periods` calendar diagonals.
 reserving_recent_ratios <- function(ratios, latest, periods) {
-  diagonal <- row(ratios) + col(ratios)
-  newest <- max(seq_along(latest) + latest - 1)
-  diagonal > newest - periods
+  calendar <- reserving_calendar(latest, ncol(ratios) + 1)
+  calendar$cell[, -1, drop = FALSE] > calendar$newest - periods
+}
+
+# The number of calendar periods the link ratios of a triangle end on.
+reserving_ratio_diagonals <- function(ratios, latest, step = reserving_origin_step(latest, ncol(ratios) + 1)) {
+  cell <- reserving_calendar(latest, ncol(ratios) + 1, step)$cell[, -1, drop = FALSE]
+  length(unique(cell[!is.na(ratios)]))
 }
 
 # Development factors entered in place of the averages, as a vector with a value for each
@@ -292,9 +322,7 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
   available <- !is.na(ratios)
   used <- available
   if (!is.null(periods)) {
-    if (!is.numeric(periods) || length(periods) != 1 || !is.finite(periods) || periods < 1 || periods != round(periods)) {
-      stop("periods must be a whole number of at least 1, or NULL for all.", call. = FALSE)
-    }
+    check_periods(periods)
     # the calendar periods run along the diagonals, which needs the origins oldest first: each
     # origin has at most as many periods as the one before it
     if (any(diff(latest) > 0)) {
@@ -726,9 +754,7 @@ bootstrap_chain_ladder <- function(triangle, n = 1000, process = c("gamma", "odp
     stop("probs must be probabilities from 0 to 1.", call. = FALSE)
   }
   if (!is.null(seed)) {
-    if (!is.numeric(seed) || length(seed) != 1 || !is.finite(seed) || seed != round(seed)) {
-      stop("seed must be a whole number, or NULL.", call. = FALSE)
-    }
+    check_seed(seed)
     netsimr_local_seed(seed, kind = NULL)
   }
   checked <- reserving_check_triangle(triangle)
@@ -983,8 +1009,9 @@ reserving_long_triangle <- function(origin, development, value, cumulative, dec 
   if (d < 2) stop("The table needs at least two development periods.", call. = FALSE)
   no_origin <- origins[!(seq_len(m) %in% i)]
   no_age <- ages[!(seq_len(d) %in% j)]
-  newest <- max(i + j)
-  past <- outer(seq_len(m), seq_len(d), "+") <= newest
+  last <- vapply(seq_len(m), function(k) max(0, j[i == k]), numeric(1))
+  calendar <- reserving_calendar(last, d)
+  past <- calendar$cell <= calendar$newest
   cell <- (j - 1) * m + i
   triangle <- matrix(NA_real_, m, d, dimnames = list(origin = origins, development = format(ages, trim = TRUE)))
   if (cumulative) {
@@ -1050,8 +1077,8 @@ reserving_wide_triangle <- function(values, labels, ages, cumulative) {
   if (!cumulative) {
     # an empty incremental cell at the end of a row is a period without claims, not the
     # future: the past runs to the latest calendar diagonal, as in the long form
-    newest <- max(seq_along(latest) + latest)
-    latest <- pmin(d, pmax(latest, newest - seq_along(latest)))
+    calendar <- reserving_calendar(latest, d)
+    latest <- as.vector(rowSums(calendar$cell <= calendar$newest))
   }
   past <- col(values) <= latest
   if (cumulative) {

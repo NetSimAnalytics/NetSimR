@@ -25,11 +25,7 @@ glm_impact_guess <- function(df, proposed = FALSE) {
 # The columns of a file of policies that can be a segment: not one with a value of its own for
 # most policies (a policy number), nor text of very many values. The model's come first.
 glm_impact_segments <- function(df, model_columns = character(0), exclude = character(0)) {
-  usable <- vapply(df, function(x) {
-    (is.numeric(x) || is.character(x) || is.factor(x) || is.logical(x)) && !glm_id_like(x) && !glm_many_values(x) &&
-      length(unique(x[!is.na(x)])) > 1
-  }, logical(1))
-  columns <- setdiff(names(df)[usable], exclude)
+  columns <- setdiff(netsimr_grouping_columns(df), exclude)
   c(intersect(model_columns, columns), setdiff(columns, model_columns))
 }
 
@@ -42,12 +38,6 @@ glm_impact_example <- function() {
   d$current_premium <- round(d$exposure * (180 + 0.012 * d$vehicle_value) * ifelse(d$age < 25, 1.5, 1) *
                                (1 + 0.1 * (match(d$vehicle, vehicles) - 1)), 2)
   d
-}
-
-# A change with its sign: "+4.2%", "-1.0%", "0.0%".
-glm_signed_percent <- function(x, digits = 1) {
-  text <- netsimr_percent(x, digits)
-  ifelse(is.finite(x) & round(100 * x, digits) > 0, paste0("+", text), text)
 }
 
 # The size of change policies are counted above, as text: "10%", "7.5%".
@@ -72,7 +62,7 @@ glm_impact_segment_cells <- function(table, threshold) {
   size <- glm_impact_size(threshold)
   out <- data.frame(level = table$level, policies = format(table$policies, big.mark = ",", scientific = FALSE, trim = TRUE),
                     current = netsimr_amount(table$current), proposed = netsimr_amount(table$proposed),
-                    change = glm_signed_percent(table$change), median = glm_signed_percent(table$median),
+                    change = netsimr_signed_percent(table$change), median = netsimr_signed_percent(table$median),
                     above = netsimr_percent(table$share_above), below = netsimr_percent(table$share_below), stringsAsFactors = FALSE)
   names(out) <- c(table$segment[1], "Policies", "Current premium", "Proposed premium", "Change", "Median policy",
                   paste("Up over", size), paste("Down over", size))
@@ -85,29 +75,27 @@ glm_impact_export <- function(data, impact) {
   p <- impact$policies
   added <- data.frame(premium_now = p$current, premium_uncapped = p$uncapped, premium_proposed = p$proposed,
                       premium_change = p$change, held_by = p$held, stringsAsFactors = FALSE)
-  names(added) <- make.unique(c(names(data), names(added)))[ncol(data) + seq_along(added)]
-  cbind(data, added)
+  netsimr_add_columns(data, added)
 }
 
 # The headline figures, shared by the page and the report: a list of labels, values and notes.
 glm_impact_figures <- function(impact) {
   t <- impact$total
-  count <- function(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
   size <- glm_impact_size(impact$threshold)
   held <- !is.null(impact$cap) || !is.null(impact$floor)
   list(
-    list(label = "Total premium", value = glm_signed_percent(t$change), icon = "scale-balanced",
+    list(label = "Total premium", value = netsimr_signed_percent(t$change), icon = "scale-balanced",
          note = paste("From", netsimr_amount(t$current), "to", netsimr_amount(t$proposed))),
-    list(label = "Median change", value = glm_signed_percent(t$median), icon = "arrows-left-right",
-         note = paste("90% of policies from", glm_signed_percent(t$p5), "to", glm_signed_percent(t$p95))),
+    list(label = "Median change", value = netsimr_signed_percent(t$median), icon = "arrows-left-right",
+         note = paste("90% of policies from", netsimr_signed_percent(t$p5), "to", netsimr_signed_percent(t$p95))),
     list(label = paste("Up over", size), value = netsimr_percent(t$share_above), icon = "arrow-trend-up",
          note = paste0("Of policies; down by more than that: ", netsimr_percent(t$share_below))),
     list(label = "At the cap or floor", value = if (held) netsimr_percent(t$share_capped + t$share_floored) else netsimr_dash, icon = "hand",
          note = if (!held) "No cap or floor is set" else if (impact$rebalance) "The other policies make up for them" else {
-           paste("Without them the total premium changes by", glm_signed_percent(t$uncapped_change))
+           paste("Without them the total premium changes by", netsimr_signed_percent(t$uncapped_change))
          }),
-    list(label = "Policies", value = count(t$policies), icon = "users",
-         note = if (impact$left_out > 0) paste(count(impact$left_out), "left out, without a current or a proposed premium") else "All of the file's")
+    list(label = "Policies", value = netsimr_count(t$policies), icon = "users",
+         note = if (impact$left_out > 0) paste(netsimr_count(impact$left_out), "left out, without a current or a proposed premium") else "All of the file's")
   )
 }
 
@@ -214,9 +202,7 @@ glm_server_impact <- function(input, output, session, tool) {
     validate(need(!model_outdated(), "This model was fitted to data imported before: fit it again to see its impact."))
     # (the tariff made of the model on the Rates tab, when there is one)
     model <- tool$priced_model()
-    scored <- tryCatch(glm_score(model, policies$data, response = shown_spec()$response), error = function(e) e)
-    validate(need(!inherits(scored, "error"),
-                  if (inherits(scored, "error")) paste0("The model cannot price these policies: ", conditionMessage(scored), ".")))
+    scored <- netsimr_checked(glm_score(model, policies$data, response = shown_spec()$response), "The model cannot price these policies: ", ".")
     out <- scored$data[[scored$column]]
     exposure <- column("impact_exposure")
     if (!exposure %in% c("", "None")) out <- out * policies$data[[exposure]]
@@ -246,13 +232,11 @@ glm_server_impact <- function(input, output, session, tool) {
     validate(need(is.null(cap) || cap >= 0, "The largest increase is a size: enter 20 for +20%."),
              need(is.null(floor) || (floor >= 0 && floor <= 1), "The largest decrease is a size from 0 to 100: enter 10 for -10%."))
     premiums <- proposed()
-    result <- tryCatch(
+    netsimr_checked(
       rate_impact(policies$data[[name]], premiums, overall = if (!identical(input$impact_basis, "asis")) overall, cap = cap,
                   floor = if (!is.null(floor)) -floor, rebalance = isTRUE(input$impact_rebalance),
                   threshold = or_default(limit("impact_threshold"), 0.1)),
-      error = function(e) e)
-    validate(need(!inherits(result, "error"), if (inherits(result, "error")) paste("No comparison:", conditionMessage(result))))
-    result
+      "No comparison: ")
   })
 
   segment_table <- function(name) {
@@ -276,7 +260,7 @@ glm_server_impact <- function(input, output, session, tool) {
     result <- impact()
     limits <- c(if (!is.null(result$cap)) paste("no increase above", netsimr_percent(result$cap)),
                 if (!is.null(result$floor)) paste("no decrease below", netsimr_percent(result$floor)))
-    paste0(from, if (!is.null(result$overall)) paste0(", scaled so that the total premium changes by ", glm_signed_percent(result$overall),
+    paste0(from, if (!is.null(result$overall)) paste0(", scaled so that the total premium changes by ", netsimr_signed_percent(result$overall),
                                                     if (length(limits) && !result$rebalance) " before the limits"),
            if (length(limits)) paste0(", with ", paste(limits, collapse = " and ")),
            if (length(limits) && result$rebalance) ", which the other policies make up for", ".")
@@ -299,11 +283,7 @@ glm_server_impact <- function(input, output, session, tool) {
   })
 
   output$impact_stats <- renderUI({
-    result <- impact()
-    div(class = "dft-stats", lapply(seq_along(figures <- glm_impact_figures(result)), function(i) {
-      f <- figures[[i]]
-      netsimr_stat_tile(f$label, f$value, note = f$note, icon_name = f$icon, accent = i == 1)
-    }))
+    netsimr_figure_tiles(glm_impact_figures(impact()))
   })
 
   output$impact_plot <- netsimr_chart(function(dark) glm_impact_chart(impact(), dark),
@@ -317,7 +297,7 @@ glm_server_impact <- function(input, output, session, tool) {
                                               alt = "The change of the total premium by the chosen segment")
   output$impact_segment_table <- renderUI({
     cells <- glm_impact_segment_cells(chosen_segment(), impact()$threshold)
-    netsimr_html_table(names(cells), lapply(seq_len(nrow(cells)), function(i) as.list(cells[i, ])),
+    netsimr_html_table(names(cells), netsimr_cell_rows(cells),
                        note = "The change is of the total premium at each value; the median policy has as many changes above as below it.",
                        class = "dft-table-scroll")
   })
@@ -340,16 +320,16 @@ glm_server_impact <- function(input, output, session, tool) {
       c("Row", if (length(id)) id[[1]], "Current premium", "Proposed premium", "Change",
         if (limits) c("Before the limits", "Held by")),
       lapply(rows, function(i) c(list(format(i, big.mark = ",")), if (length(id)) list(as.character(df[[id[[1]]]][i])),
-                                 list(netsimr_amount(p$current[i]), netsimr_amount(p$proposed[i]), glm_signed_percent(p$change[i])),
-                                 if (limits) list(glm_signed_percent(before[i]), if (nzchar(p$held[i])) p$held[i] else netsimr_dash))),
+                                 list(netsimr_amount(p$current[i]), netsimr_amount(p$proposed[i]), netsimr_signed_percent(p$change[i])),
+                                 if (limits) list(netsimr_signed_percent(before[i]), if (nzchar(p$held[i])) p$held[i] else netsimr_dash))),
       note = "The ten largest increases, then the ten largest decreases. The download has every policy.", class = "dft-table-scroll")
   })
 
   output$impact_downloads <- renderUI({
     if (is.null(inforce())) return(NULL)
     div(class = "d-flex flex-wrap gap-2 mt-1",
-        downloadButton("download_impact", "Every policy (CSV)", class = "btn-outline-glm"),
-        netsimr_excel_button("download_impact_excel", "Impact (Excel)", class = "btn-outline-glm"))
+        downloadButton("download_impact", "Every policy (CSV)", class = "btn-outline-dft"),
+        netsimr_excel_button("download_impact_excel", "Impact (Excel)", class = "btn-outline-dft"))
   })
   output$download_impact <- downloadHandler(
     filename = function() "rate_impact_policies.csv",
@@ -387,11 +367,9 @@ glm_server_impact <- function(input, output, session, tool) {
 # The rate impact in the report of a model (write_glm_report()), NULL without one.
 glm_impact_section <- function(x) {
   if (is.null(x)) return(NULL)
-  figures <- glm_impact_figures(x$result)
-  tiles <- stats::setNames(lapply(figures, function(f) list(value = f$value, note = f$note)), vapply(figures, function(f) f$label, character(1)))
   list(id = "rate-impact", title = "Rate impact", content = tagList(
     tags$p(class = "section-intro", paste0("On the policies of ", x$source, ". ", x$basis, if (!is.null(x$counts)) paste0(" ", x$counts))),
-    netsimr_report_tiles(tiles),
+    netsimr_report_figures(glm_impact_figures(x$result)),
     netsimr_report_chart(function(dark) glm_impact_chart(x$result, dark), "The share of policies by the change of their premium",
                          title = "Changes of the premium"),
     lapply(x$segments, function(table) {

@@ -14,7 +14,7 @@
 rate_change_tool_Server <- function(input, output, session) {
 
   # a single number from an input, NA when it is empty or not a number
-  number <- function(x) if (length(x) == 1 && is.numeric(x)) as.numeric(x) else NA_real_
+  number <- netsimr_input_number
 
   # who prepared and reviewed the work (R/sign_off.R), of the settings and files the last tab gives it
   sign_off <- netsimr_sign_off_server(input, output, session)
@@ -164,8 +164,8 @@ rch_server_renewals <- function(input, output, session, tool) {
       )
     }))
     tagList(
-      div(class = "rch-grid-wrap", div(class = "rch-term-grid", div(class = "rch-head", "Class"), div(class = "rch-head", "Method"),
-                                       div(class = "rch-head", "Curve or parameters"), cells)),
+      div(class = "rch-grid-wrap", div(class = "rch-term-grid", div(class = "dft-grid-head", "Class"), div(class = "dft-grid-head", "Method"),
+                                       div(class = "dft-grid-head", "Curve or parameters"), cells)),
       div(class = "mt-3", netsimr_help("An exposure curve needs the sum insured as the exposure. The % per doubling is Riebesell's rule: with 20%, twice",
                                        "the limit costs 20% more. A policy whose limit or deductible changed in a class that is not valued has no",
                                        "rate change."))
@@ -225,12 +225,12 @@ rch_server_renewals <- function(input, output, session, tool) {
     tagList(
       if (inherits(months(), "error")) netsimr_help(paste("The figures cannot be shown by month:", conditionMessage(months()))),
       div(class = "dft-stats",
-          netsimr_stat_tile("Policies", rch_count(nrow(r$policies)), icon_name = "file-contract",
-                            note = if (left > 0) paste(rch_count(left), "left out, without a usable premium") else "All with a premium"),
-          netsimr_stat_tile("Renewed", rch_count(t$renewed), icon_name = "rotate", accent = TRUE,
-                            note = paste(rch_count(t$assessed), "with a rate change")),
-          netsimr_stat_tile("New", rch_count(t$new), icon_name = "file-circle-plus", note = netsimr_amount(t$new_premium)),
-          netsimr_stat_tile("Lapsed", rch_count(t$lapsed), icon_name = "arrow-right-from-bracket",
+          netsimr_stat_tile("Policies", netsimr_count(nrow(r$policies)), icon_name = "file-contract",
+                            note = if (left > 0) paste(netsimr_count(left), "left out, without a usable premium") else "All with a premium"),
+          netsimr_stat_tile("Renewed", netsimr_count(t$renewed), icon_name = "rotate", accent = TRUE,
+                            note = paste(netsimr_count(t$assessed), "with a rate change")),
+          netsimr_stat_tile("New", netsimr_count(t$new), icon_name = "file-circle-plus", note = netsimr_amount(t$new_premium)),
+          netsimr_stat_tile("Lapsed", netsimr_count(t$lapsed), icon_name = "arrow-right-from-bracket",
                             note = paste("Retention", netsimr_percent(t$retention))))
     )
   })
@@ -240,7 +240,7 @@ rch_server_renewals <- function(input, output, session, tool) {
     bslib::card(
       netsimr_card_header("triangle-exclamation", "Left out", "Policies without a rate change, and why."),
       bslib::card_body(netsimr_table(c("Reason", "Policies", "Expiring premium"), lapply(seq_len(nrow(problems)), function(i) {
-        list(problems$problem[i], rch_count(problems$policies[i]), netsimr_amount(problems$expiring_premium[i]))
+        list(problems$problem[i], netsimr_count(problems$policies[i]), netsimr_amount(problems$expiring_premium[i]))
       }), note = "They are in none of the rate change figures. The renewed ones count for the retention and the price adequacy."))
     )
   })
@@ -254,9 +254,7 @@ rch_server_renewals <- function(input, output, session, tool) {
 
 # A table of cells whose last row can be the total, for the page.
 rch_page_table <- function(cells, note = NULL) {
-  rows <- lapply(seq_len(nrow(cells)), function(i) unname(as.list(cells[i, ])))
-  total <- nrow(cells) > 0 && identical(cells[[1]][nrow(cells)], "Total")
-  netsimr_table(names(cells), if (total) rows[-length(rows)] else rows, if (total) rows[[length(rows)]], note = note)
+  netsimr_cells_table(cells, note, total = nrow(cells) > 0 && identical(cells[[1]][nrow(cells)], "Total"))
 }
 
 # The Rate change tab of the rate change tool: its outputs and observers. `tool` holds what the
@@ -277,11 +275,7 @@ rch_server_rates <- function(input, output, session, tool) {
   })
 
   output$rate_stats <- renderUI({
-    figures <- rch_figures(assessed())
-    div(class = "dft-stats", lapply(seq_along(figures), function(i) {
-      f <- figures[[i]]
-      netsimr_stat_tile(f$label, f$value, note = f$note, icon_name = f$icon, accent = i == 1)
-    }))
+    netsimr_figure_tiles(rch_figures(assessed()))
   })
   output$steps_plot <- netsimr_chart(function(dark) rch_steps_chart(assessed()$total, dark),
                                      alt = "The steps from the expiring to the renewing premium: exposure, limit, deductible, other terms and rate")
@@ -302,8 +296,8 @@ rch_server_rates <- function(input, output, session, tool) {
     x <- assessed()$policies$rate_change
     x <- x[!is.na(x)]
     q <- stats::quantile(x, c(0.05, 0.5, 0.95), names = FALSE)
-    p(class = "dft-table-note", paste0("The median policy's rate changes by ", glm_signed_percent(q[2]), "; 90% are from ", glm_signed_percent(q[1]), " to ",
-                                       glm_signed_percent(q[3]), ". The end bands hold the policies beyond 40%."))
+    p(class = "dft-table-note", paste0("The median policy's rate changes by ", netsimr_signed_percent(q[2]), "; 90% are from ", netsimr_signed_percent(q[1]), " to ",
+                                       netsimr_signed_percent(q[3]), ". The end bands hold the policies beyond 40%."))
   })
 
   # the ten largest increases and decreases of the rate, by the policy number or the row of the file
@@ -319,9 +313,9 @@ rch_server_rates <- function(input, output, session, tool) {
     netsimr_html_table(
       c(if (nzchar(id)) id else "Row", if (!is.null(p$class)) "Class", "Expiring", "At last year's rate", "Renewing", "Premium change", "Rate change"),
       lapply(c(up, rev(down)), function(i) {
-        c(list(if (nzchar(id)) as.character(df[[id]][i]) else rch_count(i)), class(i),
+        c(list(if (nzchar(id)) as.character(df[[id]][i]) else netsimr_count(i)), class(i),
           list(netsimr_amount(p$expiring_premium[i]), netsimr_amount(p$as_if_premium[i]), netsimr_amount(p$renewing_premium[i]),
-               glm_signed_percent(p$premium_change[i]), glm_signed_percent(p$rate_change[i])))
+               netsimr_signed_percent(p$premium_change[i]), netsimr_signed_percent(p$rate_change[i])))
       }),
       note = paste("The ten largest increases of the rate, then the ten largest decreases. A very large one is often an exposure or a",
                    "premium that is wrong in the file. The download has every policy."), class = "dft-table-scroll",
@@ -331,9 +325,9 @@ rch_server_rates <- function(input, output, session, tool) {
   output$downloads <- renderUI({
     if (is.null(tryCatch(result(), error = function(e) NULL)) && is.null(tryCatch(tool$renewals_data(), error = function(e) NULL))) return(NULL)
     div(class = "rch-downloads",
-        downloadButton("download_report", "Report (HTML)", class = "btn-outline-rch"),
-        netsimr_excel_button("download_excel", class = "btn-outline-rch"),
-        downloadButton("download_policies", "Every policy (CSV)", class = "btn-outline-rch"))
+        downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
+        netsimr_excel_button("download_excel", class = "btn-outline-dft"),
+        downloadButton("download_policies", "Every policy (CSV)", class = "btn-outline-dft"))
   })
   output$download_policies <- downloadHandler(
     filename = function() "rate_change_policies.csv",
@@ -368,11 +362,7 @@ rch_server_adequacy <- function(input, output, session, tool) {
     list(name = tool$segment_name(value), table = table[is.finite(table$adequacy), , drop = FALSE])
   })
   output$adequacy_stats <- renderUI({
-    figures <- rch_adequacy_figures(priced())
-    div(class = "dft-stats", lapply(seq_along(figures), function(i) {
-      f <- figures[[i]]
-      netsimr_stat_tile(f$label, f$value, note = f$note, icon_name = f$icon, accent = i == 1)
-    }))
+    netsimr_figure_tiles(rch_adequacy_figures(priced()))
   })
   output$adequacy_plot <- netsimr_chart(function(dark) {
     s <- adequacy_by()
@@ -392,7 +382,7 @@ rch_server_adequacy <- function(input, output, session, tool) {
     p <- p[!is.na(p$rate_change) & !is.na(p$adequacy), , drop = FALSE]
     if (nrow(p) == 0) return(NULL)
     worst <- p$rate_change < 0 & p$adequacy < 1
-    p(class = "dft-table-note", paste0(rch_count(sum(worst)), " of ", rch_count(nrow(p)), " renewed policies, with ",
+    p(class = "dft-table-note", paste0(netsimr_count(sum(worst)), " of ", netsimr_count(nrow(p)), " renewed policies, with ",
                                        netsimr_percent(sum(p$renewing_premium[worst]) / sum(p$renewing_premium)),
                                        " of their premium, are below the technical premium and were renewed at a lower rate. The axes leave out the most extreme policies."))
   })
@@ -438,7 +428,7 @@ rch_server_plan <- function(input, output, session, tool) {
         })
       )
     }))
-    head <- function(x) div(class = "rch-head", x)
+    head <- function(x) div(class = "dft-grid-head", x)
     tagList(
       netsimr_paste_grid(
         div(class = "rch-grid-wrap", div(class = "rch-year-grid", head("Year"), head("Premium"), lapply(paste0(unname(percents), ", %"), head), cells)),
@@ -522,11 +512,7 @@ rch_server_plan <- function(input, output, session, tool) {
   })
 
   output$plan_stats <- renderUI({
-    figures <- rch_plan_figures(plan())
-    div(class = "dft-stats", lapply(seq_along(figures), function(i) {
-      f <- figures[[i]]
-      netsimr_stat_tile(f$label, f$value, note = f$note, icon_name = f$icon, accent = i == 1)
-    }))
+    netsimr_figure_tiles(rch_plan_figures(plan()))
   })
   output$plan_plot <- netsimr_chart(function(dark) rch_plan_chart(shown_years(), dark), alt = "The planned and actual loss ratios by underwriting year")
   output$plan_year_table <- renderUI(rch_page_table(rch_plan_year_cells(shown_years()), note = rch_plan_note))
@@ -537,8 +523,8 @@ rch_server_plan <- function(input, output, session, tool) {
 
   output$plan_downloads <- renderUI({
     if (is.null(tryCatch(plan(), error = function(e) NULL))) return(NULL)
-    div(class = "rch-downloads", downloadButton("download_plan", "Every year (CSV)", class = "btn-outline-rch"),
-        downloadButton("download_plan_report", "Report (HTML)", class = "btn-outline-rch"))
+    div(class = "rch-downloads", downloadButton("download_plan", "Every year (CSV)", class = "btn-outline-dft"),
+        downloadButton("download_plan_report", "Report (HTML)", class = "btn-outline-dft"))
   })
   output$download_plan <- downloadHandler(
     filename = function() "plan_against_actual.csv",
@@ -560,7 +546,6 @@ rch_server_settings <- function(input, output, session, tool) {
   number <- tool$number
   sign_off <- tool$sign_off
   plan_value <- tool$plan_value
-  quiet <- function(expr) tryCatch(expr, error = function(e) NULL)
   all_figures <- function(x) data.frame(figure = names(x), value = as.numeric(x[1, ]), stringsAsFactors = FALSE)
 
   output$download_excel <- downloadHandler(

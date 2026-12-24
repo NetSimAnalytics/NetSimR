@@ -31,11 +31,21 @@ netsimr_chart_set <- function(output) {
 }
 
 # The value of an expression or, when it stops (or is an error), its message shown in place of
-# the outputs that use it.
-netsimr_checked <- function(expr) {
-  result <- tryCatch(expr, error = function(e) e)
-  validate(need(!inherits(result, "error"), if (inherits(result, "error")) conditionMessage(result)))
+# the outputs that use it, between `before` and `after`. An expression that waits for an input, or
+# has its own message (validate()), does as it would without this.
+netsimr_checked <- function(expr, before = "", after = "") {
+  result <- tryCatch(expr, error = function(e) if (inherits(e, "shiny.silent.error")) stop(e) else e)
+  if (inherits(result, "error")) validate(paste0(before, conditionMessage(result), after))
   result
+}
+
+# A single number from an input, NA when it is empty or not a number.
+netsimr_input_number <- function(x) if (length(x) == 1 && is.numeric(x)) as.numeric(x) else NA_real_
+
+# The seed of a simulation from its input: a whole number, or NULL when it is empty.
+netsimr_input_seed <- function(x) {
+  seed <- netsimr_input_number(x)
+  if (is.finite(seed)) round(seed)
 }
 
 # A data file uploaded to a tool (`file`, from fileInput()), read with the file options of its

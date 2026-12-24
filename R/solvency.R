@@ -227,9 +227,7 @@ risk_adjustment <- function(method = c("percentile", "cost of capital"), boot = 
   } else 1
   if (method == "percentile") {
     if (is.null(boot)) stop("The percentile method needs the bootstrap of the reserves (boot).", call. = FALSE)
-    if (!is.numeric(level) || length(level) != 1 || !is.finite(level) || level <= 0 || level >= 1) {
-      stop("level must be a probability between 0 and 1.", call. = FALSE)
-    }
+    check_probability(level, "level")
     totals <- boot$total_reserves
     ra <- (stats::quantile(totals, level, names = FALSE) - mean(totals)) * scale
     # a risk adjustment is not negative: below the confidence level of the mean the quantile
@@ -429,7 +427,7 @@ sii_premium_reserve_risk <- function(volumes, np_adjustment = NULL, premium_sd =
   if (!is.numeric(vp) || !is.numeric(vr) || any(!is.finite(c(vp, vr))) || any(c(vp, vr) < 0)) {
     stop("The premium and reserve volumes must be amounts of at least 0.", call. = FALSE)
   }
-  div <- if (!is.null(volumes$diversification)) volumes$diversification else rep(1, length(seg))
+  div <- or_default(volumes[["diversification"]], rep(1, length(seg)))
   # (a Herfindahl index over the 18 regions of Annex III, so at least 1/18)
   if (!is.numeric(div) || any(!is.finite(div)) || any(div < 1 / 18 - 1e-12 | div > 1)) {
     stop("The geographical diversification must be from 1/18 (0.0556) to 1.", call. = FALSE)

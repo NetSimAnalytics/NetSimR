@@ -38,7 +38,7 @@ reserving_tool_UI <- function(request) {
     theme = netsimr_bs_theme("#c2410c"),
 
     header = tagList(
-      netsimr_tool_head("netsimr-reserving-theme", netsimr_css(c("tools", "analysis", "reserving")), tags$script(HTML(rsv_ratio_js)),
+      netsimr_tool_head("netsimr-reserving-theme", netsimr_css(c("tools", "results", "analysis", "reserving")), tags$script(HTML(rsv_ratio_js)),
                         netsimr_paste_script()),
       #tells the server which theme is showing, so the charts are drawn in matching colours
       netsimr_busy_indicators("#fdba74", "#ea580c")
@@ -221,7 +221,7 @@ reserving_tool_UI <- function(request) {
         ),
         netsimr_settings_card(
           "floppy-disk", "Settings file", "Keep this session's choices and restore them later.",
-          downloadButton("save_settings", "Save settings", class = "btn-outline-rsv"),
+          downloadButton("save_settings", "Save settings", class = "btn-outline-dft"),
           fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
           netsimr_help("The file keeps the data options, the development factors, the link ratios left out, the factors you",
                    "entered with their reasons, each origin's premium, loss ratio and method, and the bootstrap settings, and this valuation's claims to date, factors and ultimates, for the next one's roll-forward. An uploaded data file is not kept:",
@@ -256,7 +256,7 @@ reserving_tool_UI <- function(request) {
           selectInput("periods", "Calendar periods used", choices = c("All" = "all"), selectize = FALSE),
           netsimr_help("Click a link ratio in the table to leave it out of its factor, and again to bring it back."),
           textInput("exclusion_reason", "Reason for those left out (optional)"),
-          actionButton("include_all", "Include all link ratios", icon = icon("rotate-left"), class = "btn-outline-rsv mt-2 mb-3"),
+          actionButton("include_all", "Include all link ratios", icon = icon("rotate-left"), class = "btn-outline-dft mt-2 mb-3"),
           tags$hr(class = "sim-divider"),
           div(class = "sim-section-label", "Tail"),
           selectInput("tail_method", "Tail factor", selectize = FALSE,
@@ -296,7 +296,7 @@ reserving_tool_UI <- function(request) {
           bslib::card_body(
             uiOutput("factor_inputs"),
             uiOutput("factor_note"),
-            div(actionButton("factors_clear", "Use every average", icon = icon("rotate-left"), class = "btn-outline-rsv"))
+            div(actionButton("factors_clear", "Use every average", icon = icon("rotate-left"), class = "btn-outline-dft"))
           )
         ),
         netsimr_result_tabs(
@@ -311,7 +311,7 @@ reserving_tool_UI <- function(request) {
             div(class = "d-flex flex-wrap align-items-end gap-3 mb-2",
                 selectInput("backtest_diagonals", "Diagonals predicted", choices = 1:5, selected = 3, width = "180px",
                             selectize = FALSE),
-                actionButton("backtest_apply", "Use the top choice", icon = icon("check"), class = "btn-outline-rsv mb-3")),
+                actionButton("backtest_apply", "Use the top choice", icon = icon("check"), class = "btn-outline-dft mb-3")),
             uiOutput("backtest_table")
           ),
           bslib::nav_panel("Projected triangle", uiOutput("projected_table"))
@@ -351,10 +351,10 @@ reserving_tool_UI <- function(request) {
           bslib::card_body(
             uiOutput("ultimate_table"),
             div(class = "rsv-downloads",
-                downloadButton("download_results", "Results (CSV)", class = "btn-outline-rsv"),
-                downloadButton("download_triangle", "Projected triangle (CSV)", class = "btn-outline-rsv"),
-                downloadButton("download_report", "Report (HTML)", class = "btn-outline-rsv"),
-                netsimr_excel_button("download_excel", class = "btn-outline-rsv"))
+                downloadButton("download_results", "Results (CSV)", class = "btn-outline-dft"),
+                downloadButton("download_triangle", "Projected triangle (CSV)", class = "btn-outline-dft"),
+                downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
+                netsimr_excel_button("download_excel", class = "btn-outline-dft"))
           )
         ),
         netsimr_result_tabs(
@@ -407,7 +407,7 @@ reserving_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "By origin", "Each origin's expected and actual development, and what moved its ultimate."),
           bslib::card_body(
             uiOutput("roll_origin_table"),
-            div(class = "rsv-downloads", downloadButton("download_roll", "Roll-forward (CSV)", class = "btn-outline-rsv"))
+            div(class = "rsv-downloads", downloadButton("download_roll", "Roll-forward (CSV)", class = "btn-outline-dft"))
           )
         )
       )

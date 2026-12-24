@@ -615,11 +615,11 @@ glm_server_downloads <- function(input, output, session, tool) {
     if (model_outdated()) return(outdated_note("Fit it again to enable the downloads."))
     div(
       class = "glm-downloads",
-      downloadButton("download_model", "Model (RDS)", class = "btn-outline-glm"),
-      downloadButton("download_summary", "Model summary (text)", class = "btn-outline-glm"),
-      downloadButton("download_data_with_predictions", "Data with predictions (CSV)", class = "btn-outline-glm"),
-      downloadButton("download_relativities", "Rating factors (CSV)", class = "btn-outline-glm"),
-      downloadButton("download_glm_report", "Report (HTML)", class = "btn-outline-glm"),
+      downloadButton("download_model", "Model (RDS)", class = "btn-outline-dft"),
+      downloadButton("download_summary", "Model summary (text)", class = "btn-outline-dft"),
+      downloadButton("download_data_with_predictions", "Data with predictions (CSV)", class = "btn-outline-dft"),
+      downloadButton("download_relativities", "Rating factors (CSV)", class = "btn-outline-dft"),
+      downloadButton("download_glm_report", "Report (HTML)", class = "btn-outline-dft"),
       netsimr_help("The model refers to its data as model_data: to update() it in R, assign the data to ",
                "model_data first, or pass it to update() as data =. The predictions are added to the data ",
                "as the column prediction (model_prediction when the data has a column of that name). ",
@@ -1038,9 +1038,7 @@ glm_server_rates <- function(input, output, session, tool) {
              need(!model_outdated(), "This model was fitted to data imported before: fit it again to see its rating table."))
     if (!is.null(tariff())) return(tariff()$rates)
     result <- fit_result()
-    rates <- tryCatch(glm_rate_table(model, result$data[!result$test, , drop = FALSE], tool$shown_values()), error = function(e) e)
-    validate(need(!inherits(rates, "error"), if (inherits(rates, "error")) paste("No rating table:", conditionMessage(rates))))
-    rates
+    netsimr_checked(glm_rate_table(model, result$data[!result$test, , drop = FALSE], tool$shown_values()), "No rating table: ")
   })
 
   observeEvent(rate_table(), {
@@ -1096,7 +1094,7 @@ glm_server_rates <- function(input, output, session, tool) {
     chosen <- chosen_rate_factor()
     f <- chosen$table
     rates <- chosen$rates
-    vars <- setdiff(names(f), c("effect", "relativity", "base", "rows"))
+    vars <- glm_factor_variables(f)
     has_relativity <- !is.na(rates$relativity)
     rows <- lapply(seq_len(nrow(f)), function(i) {
       c(lapply(vars, function(v) if (is.numeric(f[[v]])) netsimr_fmt(f[[v]][i], 6) else as.character(f[[v]][i])),
@@ -1158,9 +1156,7 @@ glm_server_rates <- function(input, output, session, tool) {
   output$download_pricing_workbook <- downloadHandler(
     filename = function() "glm_pricing_workbook.xlsx",
     content = function(file) {
-      sheets <- tryCatch(glm_pricing_workbook(rate_table(), fit_result()$spec), error = function(e) e)
-      validate(need(!inherits(sheets, "error"), if (inherits(sheets, "error")) paste0("No workbook: ", conditionMessage(sheets), ".")))
-      netsimr_write_excel(sheets, file)
+      netsimr_write_excel(netsimr_checked(glm_pricing_workbook(rate_table(), fit_result()$spec), "No workbook: ", "."), file)
     }
   )
 
@@ -1209,7 +1205,7 @@ glm_server_rates <- function(input, output, session, tool) {
     s <- scored()
     if (is.null(s)) return(netsimr_help("The file needs the columns of the model's terms (and its offset); its other columns are kept."))
     tagList(
-      downloadButton("download_scored", "Scored data (CSV)", class = "btn-outline-glm"),
+      downloadButton("download_scored", "Scored data (CSV)", class = "btn-outline-dft"),
       netsimr_help(paste0(format(s$predicted, big.mark = ",", scientific = FALSE), " of ", format(s$total, big.mark = ",", scientific = FALSE), " rows of ", s$name,
                       " scored", if (!is.null(tariff())) " with the tariff", ", in the column ", s$column, ".",
                       if (s$unseen > 0) paste0(" ", format(s$unseen, big.mark = ",", scientific = FALSE), " with a level the model has not seen.") else "",
@@ -1338,7 +1334,7 @@ glm_server_selection <- function(input, output, session, tool) {
                      best = best_test, best_label = "Lowest", align = c("left", "left", "right", "right")),
       div(class = "sim-section-label mt-2", "Suggested terms"),
       div(class = "glm-slot-formula", s$terms),
-      actionButton("use_selection", "Use these terms", icon = icon("arrow-up"), class = "btn-outline-glm mt-1"),
+      actionButton("use_selection", "Use these terms", icon = icon("arrow-up"), class = "btn-outline-dft mt-1"),
       netsimr_help(
         "Each step adds a column or drops a term, whichever lowers the ", s$criterion, " most, until none does. ",
         if (s$left_out > 0) paste0(format(s$left_out, big.mark = ",", scientific = FALSE), " rows with a candidate column missing were left out of the selection. "),
@@ -1365,7 +1361,7 @@ glm_server_selection <- function(input, output, session, tool) {
       div(class = "sim-section-label mt-2", "Suggested terms (within one standard error)"),
       div(class = "glm-slot-formula", s$terms),
       if (length(s$dropped) > 0) div(class = "sim-muted", paste("Dropped:", paste(s$dropped, collapse = ", "))),
-      actionButton("use_selection", "Use these terms", icon = icon("arrow-up"), class = "btn-outline-glm mt-1"),
+      actionButton("use_selection", "Use these terms", icon = icon("arrow-up"), class = "btn-outline-dft mt-1"),
       netsimr_help(paste0(
         "The ", name, " shrinks the coefficients towards zero by a penalty chosen by 5-fold cross-validation on the training rows",
         if (s$penalty != "ridge") ", and drops the terms whose coefficients reach zero" else "; ridge shrinks every term but drops none",

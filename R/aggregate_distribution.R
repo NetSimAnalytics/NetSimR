@@ -64,9 +64,7 @@ aggregate_distribution <- function(frequency, frequency_params, severity, severi
   amount(deductible, "deductible")
   amount(limit, "limit", TRUE, TRUE)
   amount(aggregate_deductible, "aggregate_deductible")
-  if (!is.numeric(reinstatements) || length(reinstatements) != 1 || is.na(reinstatements) || reinstatements < 0 || (is.finite(reinstatements) && reinstatements != round(reinstatements))) {
-    stop("reinstatements must be a whole number of at least 0, or Inf.", call. = FALSE)
-  }
+  check_reinstatements(reinstatements)
   if (is.finite(reinstatements) && is.infinite(limit)) stop("reinstatements need a limit.", call. = FALSE)
   if (!is.numeric(points) || length(points) != 1 || !is.finite(points) || points < 256 || points > 2^22) stop("points must be from 256 to 4,194,304.", call. = FALSE)
   if (!is.null(upper)) amount(upper, "upper", strict = TRUE)
@@ -270,12 +268,11 @@ aggregate_tvar <- function(x, level = 0.995) {
 #' @export
 #' @keywords internal
 print.netsimr_aggregate <- function(x, ...) {
-  money <- function(v) format(round(v), big.mark = ",", scientific = FALSE, trim = TRUE)
   cat("Total claims of a year:", x$frequency, "claims of", x$severity, "size")
-  if (x$deductible > 0 || is.finite(x$limit)) cat(", in the layer", if (is.finite(x$limit)) money(x$limit) else "unlimited", "xs", money(x$deductible))
+  if (x$deductible > 0 || is.finite(x$limit)) cat(", in the layer", if (is.finite(x$limit)) print_amount(x$limit) else "unlimited", "xs", print_amount(x$deductible))
   cat("\n\n")
   q <- stats::quantile(x)
   print(data.frame(Measure = c("Mean", "Standard deviation", "Years without a loss", names(q)),
-                   Value = c(money(x$mean), money(x$sd), paste0(format(round(100 * x$p_zero, 2)), "%"), money(q))), row.names = FALSE, right = FALSE)
+                   Value = c(print_amount(x$mean), print_amount(x$sd), paste0(format(round(100 * x$p_zero, 2)), "%"), print_amount(q))), row.names = FALSE, right = FALSE)
   invisible(x)
 }

@@ -46,20 +46,6 @@
   --tool-eyebrow: #86efac;
 }
 
-.btn-outline-pfo {
-  border: 1px solid var(--sim-border-strong);
-  background: var(--sim-input-bg);
-  color: var(--sim-label);
-  font-size: 0.85rem;
-  padding: 0.4rem 0.75rem;
-}
-
-.btn-outline-pfo:hover, .btn-outline-pfo:focus {
-  border-color: var(--dft-accent);
-  background: var(--sim-accent-soft);
-  color: var(--sim-accent-text);
-}
-
 .pfo-downloads {
   display: flex;
   flex-wrap: wrap;
@@ -114,14 +100,6 @@
   font-size: 0.88rem;
 }
 
-.pfo-head {
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--sim-muted);
-}
-
 .pfo-corr-name {
   font-weight: 700;
   color: var(--sim-heading);
@@ -133,8 +111,3 @@
   text-align: center;
 }
 
-.dft-table tr.pfo-total td {
-  font-weight: 800;
-  border-top: 1px solid var(--sim-border-strong);
-  background: var(--sim-accent-soft);
-}

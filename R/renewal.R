@@ -67,8 +67,8 @@ compare_quotes <- function(quotes, loading = 0, tolerance = 0.05) {
 #' @export
 #' @keywords internal
 print.netsimr_quotes <- function(x, ...) {
-  money <- function(v) ifelse(is.na(v), "", format(round(v), big.mark = ",", scientific = FALSE, trim = TRUE))
-  percent <- function(v) ifelse(is.na(v), "", paste0(sprintf("%.1f", 100 * v), "%"))
+  money <- function(v) print_amount(v, missing = "")
+  percent <- function(v) ifelse(is.na(v), "", netsimr_percent(v))
   print(data.frame(Layer = x$layer, Quoted = money(x$quoted), Technical = money(x$technical), Difference = percent(x$difference_share), `Rate on line` = percent(x$rol_quoted),
                    `Loss on line` = percent(x$loss_on_line), Margin = percent(x$margin), Change = percent(x$change), View = x$view, check.names = FALSE), row.names = FALSE)
   invisible(x)
@@ -160,7 +160,7 @@ xlp_server_renewal <- function(input, output, session, tool) {
       div(class = "xlp-year-wrap",
           div(class = "xlp-year-grid xlp-prog-grid",
               style = "grid-template-columns: minmax(9rem, 1.4fr) repeat(2, minmax(7rem, 1fr)) minmax(4.5rem, 0.6fr) repeat(2, minmax(7rem, 1fr)); min-width: 760px;",
-              lapply(columns, function(x) div(class = "xlp-year-head", x)), cells)),
+              lapply(columns, function(x) div(class = "dft-grid-head", x)), cells)),
       netsimr_help("Leave a layer's name empty to leave it out, and a premium empty when there is no quote. Empty reinstatements are unlimited;",
                    "they are paid at the Layer tab's rate.")
     )
@@ -206,7 +206,7 @@ xlp_server_renewal <- function(input, output, session, tool) {
                          used = vapply(priced, function(p) p$used, numeric(1)), quoted = field("quoted"), expiring = field("expiring"))
     history <- lapply(priced, function(p) if (!is.null(p$history)) stats::setNames(p$history, c("year", "loss", "included")))
     notes <- vapply(priced, function(p) or_default(p$note, ""), character(1))
-    list(quotes = netsimr_checked(tryCatch(compare_quotes(quotes, r$loading), error = function(e) e)),
+    list(quotes = netsimr_checked(compare_quotes(quotes, r$loading)),
          history = if (!any(vapply(history, is.null, logical(1)))) history, notes = unique(notes[nzchar(notes)]))
   })
   rnw_quoted <- reactive(any(!is.na(renewal()$quotes$quoted)))
@@ -243,14 +243,22 @@ xlp_server_renewal <- function(input, output, session, tool) {
   )
   # how the technical prices were made
   rnw_basis <- function() {
-    m <- tool$method_rates_for(layers()[[1]])
+    m <- lapply(layers(), tool$method_rates_for)
     r <- tool$rating()
     list(Pricing = list(`Rating year` = format(r$year), `Subject premium` = netsimr_amount(r$premium), Loading = netsimr_percent(r$loading, 0),
-                        `Experience rate` = m$experience, `Weight of the experience` = paste0(round(100 * m$weight), "%"),
+                        `Experience rate` = m[[1]]$experience,
+                        `Weight of the experience` = rnw_weights_text(vapply(m, function(x) x$weight, numeric(1))),
                         `Claims inflation` = paste0(format(number(input$inflation)), "% a year")))
   }
 
   list(rnw_id = rnw_id, rnw_value = rnw_value, loaded_renewal = loaded_renewal, layers = layers, renewal = renewal, rnw_quoted = rnw_quoted)
+}
+
+# The weight of the experience in each layer's price, named by the layers: one figure when they are
+# the same, as a layer that only one method can rate has all of the weight on it
+rnw_weights_text <- function(weights) {
+  text <- paste0(round(100 * weights), "%")
+  if (length(unique(text)) == 1) text[1] else paste(paste0(names(weights), " ", text), collapse = ", ")
 }
 
 # The renewal pack: the recommendation, the quotes against the technical prices and the layers' history

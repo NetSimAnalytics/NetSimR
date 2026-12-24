@@ -499,6 +499,15 @@ Changes in Version 0.4.1
     claim (OEP) is not on the basis of the totals beside it. The help of
     simulate_claims() and its vignette say that largest_claims = TRUE, as the
     Claims Simulator app uses, changes the seeded results of some severities.
+  o Triangles with origins longer than their development periods, such as
+    years developed by quarter, are read by their own calendar. as_triangle()
+    filled the future of an incremental table with periods without claims, so
+    that the reserve came out too low, and refused a cumulative one;
+    chain_ladder() with periods stopped. inflation_adjusted_chain_ladder()
+    restated payments from the wrong calendar periods. Triangles whose origins
+    and development periods are of the same length are as before.
+  o A simulation's seed is checked the same way in every function, and what is
+    not a seed is named.
 
 Changes in Version 0.4.0
 

@@ -343,8 +343,10 @@ shiny_tool_on_start <- function() {
 }
 
 # The style sheets of the tools and their reports (inst/css), one string for each name given:
-# "tools" (all the tools), "analysis" (those that analyse data), a tool's own ("glm",
-# "reserving", "reinsurance", "portfolio", "rate-change", "simulator-tabs", "simulator-settings", "report" and
+# "tools" (all the tools), "results" (the tiles and tables of their results), "analysis" (those that
+# analyse data), a tool's own ("glm",
+# "reserving", "reinsurance", "portfolio", "rate-change", "simulator-tabs", "simulator-settings",
+# "simulator-histories"), "report" and
 # "charts" (the interactive charts of the reports and the tools). They are read when a page or a
 # report is built, from where the package is installed.
 netsimr_css <- function(names) netsimr_asset_text("css", names, "style sheet")

@@ -177,36 +177,43 @@ collect_setting_values <- function(input, kinds) {
   values
 }
 
+# Calls `visit` on every tag of a page (a tag tree), each before those inside it.
+page_walk <- function(page, visit) {
+  if (inherits(page, "shiny.tag")) {
+    visit(page)
+    page <- page$children
+  }
+  if (is.list(page)) for (child in page) page_walk(child, visit)
+  invisible(NULL)
+}
+
+# Text of a page's HTML as it reads on the page: "&lt;" is "<".
+page_plain_text <- function(x) {
+  for (code in list(c("&quot;", "\""), c("&#39;", "'"), c("&lt;", "<"), c("&gt;", ">"), c("&amp;", "&"))) x <- gsub(code[1], code[2], x, fixed = TRUE)
+  x
+}
+
+# The options of a select of a page: their values, named by what the page shows.
+page_select_options <- function(tag) {
+  # (selectInput() writes its options as one piece of HTML)
+  html <- paste(vapply(tag$children, as.character, character(1)), collapse = "")
+  options <- regmatches(html, gregexpr("<option value=\"[^\"]*\"[^>]*>[^<]*", html))[[1]]
+  stats::setNames(page_plain_text(sub("^<option value=\"([^\"]*)\".*$", "\\1", options)), trimws(page_plain_text(sub("^[^>]*>", "", options))))
+}
+
 # The choices of the radio buttons and selects of a page (a tag tree), by input id: the values a
 # loaded setting is checked against, read from the page so that the two cannot differ. A select
 # whose choices the server sets has those of the page when it starts.
 page_input_choices <- function(page) {
   found <- list()
-  unescape <- function(x) {
-    x <- gsub("&quot;", "\"", x, fixed = TRUE)
-    x <- gsub("&#39;", "'", x, fixed = TRUE)
-    x <- gsub("&lt;", "<", x, fixed = TRUE)
-    x <- gsub("&gt;", ">", x, fixed = TRUE)
-    gsub("&amp;", "&", x, fixed = TRUE)
-  }
-  walk <- function(x) {
-    if (inherits(x, "shiny.tag")) {
-      attribs <- x$attribs
-      if (identical(x$name, "input") && identical(attribs$type, "radio")) {
-        found[[attribs$name]] <<- c(found[[attribs$name]], attribs$value)
-      } else if (identical(x$name, "select")) {
-        # (selectInput() writes its options as one piece of HTML)
-        html <- paste(vapply(x$children, as.character, character(1)), collapse = "")
-        options <- regmatches(html, gregexpr("<option value=\"[^\"]*\"", html))[[1]]
-        found[[attribs$id]] <<- unescape(sub("^<option value=\"(.*)\"$", "\\1", options))
-      }
-      lapply(x$children, walk)
-    } else if (is.list(x)) {
-      lapply(x, walk)
+  page_walk(page, function(x) {
+    attribs <- x$attribs
+    if (identical(x$name, "input") && identical(attribs$type, "radio")) {
+      found[[attribs$name]] <<- c(found[[attribs$name]], attribs$value)
+    } else if (identical(x$name, "select")) {
+      found[[attribs$id]] <<- unname(page_select_options(x))
     }
-    invisible(NULL)
-  }
-  walk(page)
+  })
   found
 }
 

@@ -64,7 +64,7 @@
   width: 100%;
 }
 
-/* the sign-off, opened by its title; its help lines as in the other tools */
+/* the sign-off, opened by its title */
 .sim-sign-off {
   margin-top: 0.8rem;
 }
@@ -75,17 +75,3 @@
   margin-bottom: 0.6rem;
 }
 
-.sim-sign-off .dft-help {
-  display: flex;
-  gap: 0.5rem;
-  align-items: flex-start;
-  font-size: 0.82rem;
-  color: var(--sim-muted);
-  margin: 0.6rem 0 0 0;
-}
-
-.sim-sign-off .dft-help .fa,
-.sim-sign-off .dft-help .fas {
-  margin-top: 0.15rem;
-  flex: 0 0 auto;
-}

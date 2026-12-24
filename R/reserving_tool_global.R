@@ -575,14 +575,17 @@ rsv_residual_chart <- function(residuals, by = c("origin", "development", "calen
   plot_colours <- netsimr_plot_colours(dark)
   observed <- which(!is.na(residuals), arr.ind = TRUE)
   values <- residuals[observed]
-  position <- switch(by, origin = observed[, 1], development = observed[, 2], calendar = observed[, 1] + observed[, 2] - 1)
+  calendar <- reserving_calendar(apply(!is.na(residuals), 1, function(x) max(0, which(x))), ncol(residuals))
+  position <- switch(by, origin = observed[, 1], development = observed[, 2], calendar = calendar$cell[observed])
   labels <- switch(by,
     origin = rownames(residuals),
     development = colnames(residuals),
     calendar = {
       first <- suppressWarnings(as.numeric(rownames(residuals)[1]))
       steps <- seq_len(max(position))
-      if (is.finite(first) && !anyNA(suppressWarnings(as.numeric(rownames(residuals))))) format(first + steps - 1) else format(steps)
+      # (named by the origins when a development period is as long as one)
+      years <- calendar$step == 1 && is.finite(first) && !anyNA(suppressWarnings(as.numeric(rownames(residuals))))
+      if (years) format(first + steps - 1) else format(steps)
     }
   )
   groups <- seq_along(labels)

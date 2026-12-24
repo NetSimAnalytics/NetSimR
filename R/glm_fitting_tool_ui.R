@@ -54,7 +54,7 @@ GLMFittingToolUI <- function(request) {
     theme = netsimr_bs_theme("#0d9488", code = TRUE),
 
     header = tagList(
-      netsimr_tool_head("netsimr-glm-fitting-theme", netsimr_css(c("tools", "analysis", "glm")), code = TRUE, amount_inputs = FALSE),
+      netsimr_tool_head("netsimr-glm-fitting-theme", netsimr_css(c("tools", "results", "analysis", "glm")), code = TRUE, amount_inputs = FALSE),
       #tells the server which theme is showing, so the chart is drawn in matching colours
       tags$script(HTML(glm_formula_chips_js)),
       netsimr_busy_indicators("#2dd4bf", "#0d9488")
@@ -285,8 +285,8 @@ GLMFittingToolUI <- function(request) {
                   div(class = "glm-slot-body", uiOutput(paste0("aic_output_", i))),
                   div(
                     class = "glm-slot-buttons",
-                    actionButton(paste0("save_formula_", i), "Store fitted", icon = icon("floppy-disk"), class = "btn-outline-glm"),
-                    actionButton(paste0("load_formula_", i), "Load", icon = icon("arrow-rotate-left"), class = "btn-outline-glm")
+                    actionButton(paste0("save_formula_", i), "Store fitted", icon = icon("floppy-disk"), class = "btn-outline-dft"),
+                    actionButton(paste0("load_formula_", i), "Load", icon = icon("arrow-rotate-left"), class = "btn-outline-dft")
                   )
                 )
               })
@@ -304,7 +304,7 @@ GLMFittingToolUI <- function(request) {
                                "Elastic net" = "elastic", "Ridge" = "ridge"), "AIC", inline = TRUE)),
             selectizeInput("select_candidates", "Columns it may add", choices = NULL, multiple = TRUE,
                            options = list(placeholder = "Every column that can be a predictor")),
-            actionButton("run_selection", "Suggest terms", icon = icon("wand-magic-sparkles"), class = "btn-outline-glm"),
+            actionButton("run_selection", "Suggest terms", icon = icon("wand-magic-sparkles"), class = "btn-outline-dft"),
             div(class = "mt-3", uiOutput("selection_result"))
           )
         ),
@@ -316,7 +316,7 @@ GLMFittingToolUI <- function(request) {
               selectInput("bands_column", "Column", choices = NULL),
               numericInput("bands_count", "Most bands", value = 6, min = 2, max = 20, step = 1)
             ),
-            actionButton("suggest_bands", "Suggest bands", icon = icon("wand-magic-sparkles"), class = "btn-outline-glm"),
+            actionButton("suggest_bands", "Suggest bands", icon = icon("wand-magic-sparkles"), class = "btn-outline-dft"),
             div(class = "mt-3", uiOutput("bands_result"))
           )
         )
@@ -401,10 +401,10 @@ GLMFittingToolUI <- function(request) {
           selectInput("rate_factor", "Rating factor", choices = NULL),
           numericInput("rate_values", "Values shown for a number", value = 100, min = 5, max = 500, step = 5),
           div(class = "d-flex flex-wrap gap-2 mt-1",
-              downloadButton("download_rate_table", "Rate table (CSV)", class = "btn-outline-glm"),
-              netsimr_excel_button("download_rates_excel", "Rate table (Excel)", class = "btn-outline-glm"),
-              downloadButton("download_rates_json", "Rate table (JSON)", class = "btn-outline-glm"),
-              netsimr_excel_button("download_pricing_workbook", "Pricing workbook (Excel)", class = "btn-outline-glm")),
+              downloadButton("download_rate_table", "Rate table (CSV)", class = "btn-outline-dft"),
+              netsimr_excel_button("download_rates_excel", "Rate table (Excel)", class = "btn-outline-dft"),
+              downloadButton("download_rates_json", "Rate table (JSON)", class = "btn-outline-dft"),
+              netsimr_excel_button("download_pricing_workbook", "Pricing workbook (Excel)", class = "btn-outline-dft")),
           netsimr_help("Each rating factor is a column of the data, or two for an interaction, with every term that uses it: ",
                    "age and ns(age, 4), say. Its base value, at relativity 1, is the most common level, or the value ",
                    "nearest the median. The CSV and the JSON have the base rate and every rating factor, ready for a rating engine; ",
@@ -440,8 +440,8 @@ GLMFittingToolUI <- function(request) {
             ),
             textInput("refine_set", "Relativities to set", width = "100%", placeholder = "North = 1.1, East = 0.9"),
             div(class = "d-flex flex-wrap gap-2",
-                actionButton("refine_add", "Apply to this factor", icon = icon("check"), class = "btn-outline-glm"),
-                actionButton("refine_clear", "Clear all", icon = icon("rotate-left"), class = "btn-outline-glm")),
+                actionButton("refine_add", "Apply to this factor", icon = icon("check"), class = "btn-outline-dft"),
+                actionButton("refine_clear", "Clear all", icon = icon("rotate-left"), class = "btn-outline-dft")),
             tags$hr(class = "sim-divider"),
             glm_refinement_list(),
             bslib::input_switch("refine_refit", "Fit the other factors again", value = TRUE),
@@ -468,7 +468,7 @@ GLMFittingToolUI <- function(request) {
           div(class = "sim-section-label", "In-force policies"),
           fileInput("impact_file", "File of policies", accept = netsimr_data_accept, placeholder = "No file selected"),
           netsimr_private_note(),
-          actionButton("impact_example", "Use the example policies", icon = icon("wand-magic-sparkles"), class = "btn-outline-glm"),
+          actionButton("impact_example", "Use the example policies", icon = icon("wand-magic-sparkles"), class = "btn-outline-dft"),
           uiOutput("impact_note"),
           selectInput("impact_current", "Current premium", choices = NULL),
           tags$hr(class = "sim-divider"),

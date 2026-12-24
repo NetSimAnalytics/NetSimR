@@ -88,7 +88,7 @@ rate_change_sums <- function(p, by) {
 rate_change_by <- function(p, x, name) {
   used <- p$status != "left out"
   level <- rate_impact_levels(x[used], 10)
-  data.frame(by = name, level = levels(level), rate_change_sums(p[used, , drop = FALSE], level), stringsAsFactors = FALSE)
+  data.frame(by = rep(name, nlevels(level)), level = levels(level), rate_change_sums(p[used, , drop = FALSE], level), stringsAsFactors = FALSE)
 }
 
 #' The risk-adjusted rate change and price adequacy of a book of renewals
@@ -194,7 +194,7 @@ rate_change <- function(renewals, terms = NULL, by = NULL) {
   if (!is.null(by) && (!is.character(by) || !all(by %in% names(renewals)))) stop("by must name columns of renewals.", call. = FALSE)
   if (any(v$other_change <= -1, na.rm = TRUE)) stop("other_change must be above -1 (-100%).", call. = FALSE)
 
-  class <- if (is.null(renewals$class)) rep("All policies", n) else as.character(renewals$class)
+  class <- if (is.null(renewals[["class"]])) rep("All policies", n) else as.character(renewals[["class"]])
   class[is.na(class) | !nzchar(class)] <- "(no class)"
   covers <- rate_change_covers(terms, unique(class))
 
@@ -301,11 +301,10 @@ rate_change_steps <- function(total) {
 #' @export
 print.netsimr_rate_change <- function(x, ...) {
   t <- x$total
-  amount <- function(v) formatC(v, format = "f", digits = 0, big.mark = ",")
-  cat("Rate monitoring: ", amount(t$renewed), " renewed, ", amount(t$new), " new, ", amount(t$lapsed), " lapsed\n", sep = "")
+  cat("Rate monitoring: ", print_amount(t$renewed), " renewed, ", print_amount(t$new), " new, ", print_amount(t$lapsed), " lapsed\n", sep = "")
   if (t$assessed > 0) {
     s <- rate_change_steps(t)
-    cat("\n", paste0(format(s$step), "  ", format(amount(s$amount), justify = "right"), "\n"), sep = "")
+    cat("\n", paste0(format(s$step), "  ", format(print_amount(s$amount), justify = "right"), "\n"), sep = "")
     cat("\nPremium change:            ", netsimr_percent(t$premium_change), "\n", sep = "")
     cat("Risk-adjusted rate change: ", netsimr_percent(t$rate_change), "\n", sep = "")
   }
@@ -315,7 +314,7 @@ print.netsimr_rate_change <- function(x, ...) {
   }
   if (nrow(x$problems)) {
     cat("\nWithout a rate change:\n")
-    cat(paste0("  ", amount(x$problems$policies), ": ", x$problems$problem, "\n"), sep = "")
+    cat(paste0("  ", print_amount(x$problems$policies), ": ", x$problems$problem, "\n"), sep = "")
   }
   invisible(x)
 }
@@ -381,7 +380,7 @@ plan_against_actual <- function(results, trend = 0, next_rate_change = 0) {
     r[[name]] <- as.numeric(r[[name]])
     if (any(r[[name]] <= -1 | is.infinite(r[[name]]), na.rm = TRUE)) stop("the rate changes must be above -1 (-100%).", call. = FALSE)
   }
-  r$class <- if (is.null(r$class)) "All business" else as.character(r$class)
+  r$class <- if (is.null(r[["class"]])) "All business" else as.character(r[["class"]])
   r$class[is.na(r$class) | !nzchar(r$class)] <- "(no class)"
   if (any(r$class == "Total")) stop("a class cannot be called Total: the total of the classes has that name.", call. = FALSE)
   if (anyDuplicated(r[c("class", "year")])) stop("each class can have one row a year.", call. = FALSE)

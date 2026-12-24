@@ -13,7 +13,7 @@ glm_rate_label <- function(rates) {
 # number, bars for a factor, and for an interaction a line per value of its second
 # variable, at most eight.
 glm_rate_chart <- function(f, rates, dark = FALSE, before = NULL) {
-  vars <- setdiff(names(f), c("effect", "relativity", "base", "rows"))
+  vars <- glm_factor_variables(f)
   y <- if (is.na(rates$relativity)) f$effect else f$relativity
   y_title <- glm_rate_label(rates)
   if (length(vars) == 1 && is.numeric(f[[vars]])) {
@@ -98,7 +98,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
     label <- glm_rate_label(rates)
     factor_cards <- lapply(names(rates$factors), function(name) {
       f <- rates$factors[[name]]
-      vars <- setdiff(names(f), c("effect", "relativity", "base", "rows"))
+      vars <- glm_factor_variables(f)
       shown <- if (nrow(f) > 30) f[unique(round(seq(1, nrow(f), length.out = 30))), ] else f
       table <- frame(Value = do.call(paste, c(lapply(vars, function(v) as.character(shown[[v]])), sep = ", ")),
                      Rows = ifelse(is.na(shown$rows), netsimr_dash, format(shown$rows, big.mark = ",", scientific = FALSE)))

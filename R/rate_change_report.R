@@ -7,10 +7,6 @@
 # `columns` read; `plan` NULL or a list with the result of plan_against_actual() and its `source`;
 # `parts` the results of netsimr_report_part(), of which those left out are listed.
 write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = list(), generated = Sys.time(), sign_off = NULL) {
-  tiles <- function(figures) {
-    netsimr_report_tiles(stats::setNames(lapply(figures, function(f) list(value = f$value, note = f$note)),
-                                         vapply(figures, function(f) f$label, character(1))))
-  }
   most <- 30
   shorten <- function(table, by) if (nrow(table) > most) table[sort(order(-by)[seq_len(most)]), , drop = FALSE] else table
   cut_note <- function(table) if (nrow(table) > most) paste0(" The ", most, " with the most premium, of ", nrow(table), "; the total is of all.")
@@ -21,8 +17,8 @@ write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = li
     total <- result$total
     policies <- result$policies
     sections$key <- list(id = "key-results", title = "Key results", content = tagList(
-      tags$p(class = "section-intro", paste0(rch_count(nrow(policies)), " policies of ", rates$source, ".")),
-      tiles(rch_figures(result))))
+      tags$p(class = "section-intro", paste0(netsimr_count(nrow(policies)), " policies of ", rates$source, ".")),
+      netsimr_report_figures(rch_figures(result))))
     sections$steps <- list(id = "what-changed", title = "What changed", content = tagList(
       netsimr_report_chart(function(dark) rch_steps_chart(total, dark), "The steps from the expiring to the renewing premium",
                            title = "From the expiring to the renewing premium",
@@ -38,7 +34,7 @@ write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = li
         netsimr_report_chart(function(dark) rch_segment_chart(shown, name, dark), paste("The rate change by", name), height = 3.6))
     }))
     sections$adequacy <- if (is.finite(total$adequacy)) list(id = "price-adequacy", title = "Price adequacy", content = tagList(
-      tiles(rch_adequacy_figures(result)),
+      netsimr_report_figures(rch_adequacy_figures(result)),
       lapply(names(rates$segments), function(name) {
         table <- rates$segments[[name]]
         table <- table[is.finite(table$adequacy), , drop = FALSE]
@@ -55,8 +51,8 @@ write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = li
     years <- result$all_years
     sections$plan <- list(id = "plan-against-actual", title = "Plan against actual", content = tagList(
       tags$p(class = "section-intro", paste0(plan$source, ", with a claims trend of ", netsimr_percent(result$trend), " a year and a rate change of ",
-                                             glm_signed_percent(result$next_rate_change), " planned for ", result$next_year, ".")),
-      tiles(rch_plan_figures(result)),
+                                             netsimr_signed_percent(result$next_rate_change), " planned for ", result$next_year, ".")),
+      netsimr_report_figures(rch_plan_figures(result)),
       netsimr_report_chart(function(dark) rch_plan_chart(years, dark), "The planned and actual loss ratios by year", title = "Loss ratios"),
       netsimr_report_table(rch_plan_year_cells(years), title = if (nrow(result$by_class) > 1) "By year, all classes" else "By year", note = rch_plan_note),
       netsimr_report_chart(function(dark) rch_difference_chart(years, dark), "The difference between the actual and the planned loss ratios",
@@ -72,7 +68,7 @@ write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = li
                                text_cols = 1:2, title = "How the cover is valued"),
           netsimr_report_table(data.frame(Reads = names(rates$columns), Column = unname(rates$columns)), text_cols = 1:2, title = "Columns of the file")),
       if (nrow(problems)) {
-        netsimr_report_table(data.frame(Reason = problems$problem, Policies = rch_count(problems$policies),
+        netsimr_report_table(data.frame(Reason = problems$problem, Policies = netsimr_count(problems$policies),
                                         `Expiring premium` = netsimr_amount(problems$expiring_premium), check.names = FALSE),
                              title = "Policies left out of the rate change")
       }))
