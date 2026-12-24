@@ -74,3 +74,98 @@ test_that("the Severity tab takes one limit or a column of limits", {
     expect_equal(unname(sev_models()[[2]]$params[[1]]), mean(log(round(x$paid, 2))))
   })
 })
+
+test_that("the Pareto alphas count the claims at their policy limits as censored", {
+  #two layers: three claims above 100, one of them at its limit, and one of 50 at its limit
+  x <- c(10, 20, 50, 200, 400, 300)
+  censored <- c(FALSE, FALSE, TRUE, FALSE, FALSE, TRUE)
+  expect_equal(dft_pareto_tail_alpha(x, 100, censored), 2 / sum(log(c(2, 4, 3))))
+  expect_equal(dft_pareto_tail_alpha(x, 100), 3 / sum(log(c(2, 4, 3))))
+  expect_equal(piecewise_pareto_alpha(x, c(10, 100), censored), c(2 / sum(log(c(1, 2, 5, 10, 10, 10))), 2 / sum(log(c(2, 4, 3)))))
+  #the one layer is the Severity tab's Pareto with the limits
+  pareto <- dft_truncated_severity_models(x, 0, censored)[[5]]
+  expect_equal(piecewise_pareto_alpha(x, 10, censored), pareto$params[["alpha"]])
+  #the maximum of the likelihood of a Pareto tail with limits
+  claims <- censored_claims()
+  above <- claims$paid > 15000
+  nll <- function(a) -sum(ifelse(claims$censored[above], 0, log(a / claims$paid[above])) + a * log(15000 / claims$paid[above]))
+  best <- stats::optimize(nll, c(0.01, 20), tol = 1e-10)$minimum
+  expect_equal(dft_pareto_tail_alpha(claims$paid, 15000, claims$censored), best, tolerance = 1e-6)
+  #the last layer needs a claim below its limit
+  expect_warning(expect_true(all(is.nan(piecewise_pareto_alpha(c(10, 20, 300), c(10, 100), c(FALSE, FALSE, TRUE))))), "must be positive")
+})
+
+test_that("the Sliced severity and Piecewise Pareto tabs allow for the Severity tab's policy limits", {
+  skip_server_on_cran()
+  x <- liability_claims$amount
+  censored <- x >= liability_claims$policy_limit
+  points <- unname(stats::quantile(x, c(0.75, 0.95)))
+  testServer(distribution_fitting_tool_Server, {
+    session$setInputs(data_source = "example", example = "liability", dec = ".", sev_limit_source = "column",
+                      sev_limit_col = "policy_limit", sliced_sev_var = "amount", execute_sliced_sev_analysis = 1)
+    session$setInputs(slicing_point_left = points[1], slicing_point_right = points[2])
+    #ignoring the limits gave 2.75, as if the claims at them had ended there
+    expect_equal(paretoX2Alpha(), 1.386408, tolerance = 1e-6)
+    expect_equal(paretoX1Alpha(), sum(x > points[1] & !censored) / sum(log(x[x > points[1]] / points[1])))
+    note <- output$slc_sev_fitted_param_summary$html
+    expect_match(note, "204 claims are at or above the policy limit")
+    expect_match(note, "the alpha of the layer between the points and the mean excess chart do not")
+    expect_false(grepl("reporting threshold", note))
+    expect_chart(output$sliced_sev_cdf_plot)
+    expect_equal(sliced_km(), dft_kaplan_meier(x, censored))
+    #the same alphas are sent to the simulator, and the report has them with the limits
+    session$setInputs(export_severity = "LogNormal - Pareto - Pareto")
+    expect_equal(export_values()$slice_pareto_param_3, paretoX2Alpha())
+    session$setInputs(piecewise_pareto_var = "amount", num_pareto_slices = 1, execute_piecewise_sev_analysis = 1)
+    session$setInputs(slider_1 = 50000)
+    alpha <- piecewise_pareto_alpha(x, c(min(x), 50000), censored)
+    expect_equal(piecwise_pareto_alpha(), alpha)
+    expect_equal(alpha[2], sum(x >= 50000 & !censored) / sum(log(x[x >= 50000] / 50000)))
+    expect_match(output$fitted_sliced_pareto$html, "Each alpha allows for that")
+    expect_chart(output$piecewise_pareto_cdf_plot)
+    session$setInputs(export_severity = "Piecewise Pareto")
+    expect_equal(export_values()$slice_pareto_param_1, alpha[2])
+    for (part in report_data()[c("sliced", "piecewise")]) {
+      expect_equal(part$settings$`Policy limits`, "The column policy_limit")
+      expect_equal(part$settings$`Claims at their limits`, "204")
+      expect_match(part$table$note, "at or above the policy limit")
+    }
+    #a reporting threshold, which neither tab can allow for, is said; without limits the fits are as they were
+    session$setInputs(sev_limit_source = "none", sev_threshold = 5000, execute_sliced_sev_analysis = 2, execute_piecewise_sev_analysis = 2)
+    expect_equal(paretoX2Alpha(), sum(x > points[2]) / sum(log(x[x > points[2]] / points[2])))
+    expect_match(output$slc_sev_fitted_param_summary$html, "do not allow for the reporting threshold of 5,000")
+    expect_match(output$fitted_sliced_pareto$html, "does not allow for the reporting threshold of 5,000")
+    expect_false(grepl("policy limit", output$slc_sev_fitted_param_summary$html))
+    expect_null(report_data()$sliced$settings$`Policy limits`)
+    #limits that cannot be read are explained with the tab they are on
+    session$setInputs(sev_limit_source = "value", sev_limit = NA, execute_sliced_sev_analysis = 3)
+    expect_error(sliced_input(), "Enter the policy limit on the Severity tab")
+  })
+})
+
+test_that("policy limits are switched off for data without a column of them", {
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  set.seed(5)
+  utils::write.csv(data.frame(claim_no = 1:200, amount = round(stats::rlnorm(200, 8, 1.2))), path, row.names = FALSE)
+  sent <- new.env()
+  testServer(distribution_fitting_tool_Server, {
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <- message
+    #the example switches the limits on, and clears a threshold typed before
+    session$setInputs(sev_threshold = 1000, sev_limit_source = "none", try_example = 1)
+    expect_equal(sent$sev_limit_source$value, "column")
+    expect_equal(sent$sev_threshold$value, "NA")
+    session$setInputs(data_source = "example", example = "liability", dec = ".", sev_limit_source = "column")
+    output$data_overview
+    expect_equal(sent$sev_limit_col$value, "policy_limit")
+    expect_equal(sent$sev_limit_source$value, "column")
+    #a file of the user's own: the claim number was taken for the limit, and nearly every claim was censored
+    session$setInputs(sev_limit_col = "policy_limit", data_source = "upload", data_includes_header = TRUE, sep = ",", quote = "\"",
+                      file1 = list(datapath = path, name = "claims.csv"))
+    expect_equal(sent$sev_limit_col$value, "")
+    expect_equal(sent$sev_limit_source$value, "none")
+    #chosen again without a column, the tab asks for one
+    session$setInputs(sev_limit_col = "", sev_limit_source = "column", severity_var = "amount", execute_sev_analysis = 1)
+    expect_error(sev_input(), "Choose the policy limit column")
+  })
+})

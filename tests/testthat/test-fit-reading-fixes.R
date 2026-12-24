@@ -170,3 +170,30 @@ test_that("the distribution tool refuses a threshold it cannot read, and leaves 
     expect_false(current_run("execute_sev_analysis"))
   })
 })
+
+test_that("an analysis of replaced data asks to be run again, and the sign-off keeps no result of it", {
+  skip_server_on_cran()
+  first <- read_fix_lines(c("n,amount", "0,120", "1,250", "2,900", "0,1500", "1,4000", "4,7000", "0,12000"))
+  second <- read_fix_lines(c("n,amount", "1,12", "1,25", "0,90", "0,150", "1,400"))
+  shiny::testServer(distribution_fitting_tool_Server, {
+    results <- function() read_settings_file(output$save_settings, dft_settings_tool)$values$sign_results
+    read_fix_upload(session, first)
+    session$setInputs(counts_var = "n", execute_freq_analysis = 1, severity_var = "amount", sev_limit_source = "none", execute_sev_analysis = 1)
+    expect_match(output$sev_param_summary$html, "LogNormal")
+    expect_match(output$sev_stats$html, "Claims")
+    expect_equal(results()[["Mean claim size"]], mean(c(120, 250, 900, 1500, 4000, 7000, 12000)))
+    expect_equal(results()[["Mean claim count"]], 8 / 7)
+    #the page kept showing the fits of the first file, and the settings file its mean with the second file's fingerprint
+    read_fix_upload(session, second)
+    expect_error(output$sev_param_summary, "The data has changed since the analysis was run: run it again.", fixed = TRUE)
+    expect_error(output$sev_fit_plot, "data has changed")
+    expect_error(output$selected_freq_params, "data has changed")
+    expect_error(output$sev_stats)
+    expect_error(output$freq_stats)
+    expect_null(results())
+    session$setInputs(execute_sev_analysis = 2)
+    expect_match(output$sev_param_summary$html, "LogNormal")
+    expect_equal(names(results()), "Mean claim size")
+    expect_equal(results()[["Mean claim size"]], mean(c(12, 25, 90, 150, 400)))
+  })
+})

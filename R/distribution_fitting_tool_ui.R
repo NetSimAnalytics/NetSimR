@@ -315,6 +315,7 @@ distribution_fitting_tool_UI <- function(request) {
           netsimr_column_select("sliced_sev_var", "Claim size column"),
           dft_run_button("execute_sliced_sev_analysis"),
           netsimr_help("Missing, negative, zero and non-numeric values are left out."),
+          netsimr_help("With policy limits on the Severity tab, the alphas of the Pareto tails allow for the claims at them."),
           tags$hr(class = "sim-divider"),
           div(class = "sim-section-label", "Slicing points"),
           dft_slicing_point("slicing_point_left", "First slicing point", max = 10, value = 5),
@@ -354,6 +355,7 @@ distribution_fitting_tool_UI <- function(request) {
           netsimr_column_select("piecewise_pareto_var", "Claim size column"),
           dft_run_button("execute_piecewise_sev_analysis"),
           netsimr_help("Missing, negative, zero and non-numeric values are left out."),
+          netsimr_help("With policy limits on the Severity tab, the alphas allow for the claims at them."),
           tags$hr(class = "sim-divider"),
           div(class = "sim-section-label", "Thresholds"),
           sliderInput("num_pareto_slices", "Number of thresholds", min = 1, max = 6, value = 3, step = 1),
@@ -413,7 +415,7 @@ distribution_fitting_tool_UI <- function(request) {
         netsimr_result_tabs(
           id = "exposure_tabs",
           bslib::nav_panel("Exposure curve", netsimr_plot_output("exposure_curve_plot")),
-          bslib::nav_panel("Destruction rates", netsimr_plot_output("destruction_cdf_plot"))
+          bslib::nav_panel("Destruction rates", netsimr_plot_output("destruction_cdf_plot"), uiOutput("destruction_note"))
         )
       )
     ),

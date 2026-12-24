@@ -2,7 +2,8 @@
 
 #the reference values were computed with fitdistrplus 1.2.6 (R 4.6.0), with the optimiser run to full
 #precision (optim.method = "BFGS", control = list(reltol = 1e-15)); its default Nelder-Mead stops about
-#1e-4 (relative) from the maximum. fitdistrplus::fitdist() counts the rows, not the weights, as n in the BIC
+#1e-4 (relative) from the maximum. fitdistrplus::fitdist() counts the rows, not the weights, as n in the BIC,
+#so its weighted BICs are not the references here: the BIC of the rows repeated is
 count_data <- function() {
   set.seed(10)
   d1 <- rpois(300, 3)
@@ -37,9 +38,9 @@ test_that("the Poisson fit matches fitdistrplus", {
   expect_fit(fit_poisson_mle(d$d3), 63.2415000000817, 0.17782224052285, -111818.907009002)
   #weighted: each row counts as many observations as its weight
   expect_fit(fit_poisson_mle(d$x7, d$w7), 3.25523021793035, 0.0825233540931092, -1305.66882596566,
-             2613.33765193131, 2616.34828722541)
+             2613.33765193131, fit_poisson_mle(rep(d$x7, d$w7))$bic)
   expect_fit(fit_poisson_mle(d$d1, d$w1), 3.00953689550008, 0.0640326928397148, -1397.22694578277,
-             bic = 2800.1576740402)
+             bic = 2 * 1397.22694578277 + log(sum(d$w1)))
   expect_equal(fit_poisson_mle(c(1, 4, 2), c(2, 1, 3))$estimate[["lambda"]], 2)
 })
 
@@ -62,13 +63,24 @@ test_that("the Negative Binomial fit matches fitdistrplus", {
              -15.1210584281315, 34.242116856263, 34.8472870422511)
   #weighted
   expect_fit(fit_nbinom_mle(d$x7, d$w7), c(1.57202507782423, 3.25523029697537), c(0.15981867630745, 0.144609640230492),
-             -1098.50203989825, 2201.0040797965, 2207.02535038469)
-  #integer weights give the fit of the rows repeated, except for the BIC's n
+             -1098.50203989825, 2201.0040797965)
+  #integer weights give the fit of the rows repeated
   repeated <- fit_nbinom_mle(rep(d$x7, d$w7))
   weighted <- fit_nbinom_mle(d$x7, d$w7)
   expect_equal(weighted$estimate, repeated$estimate, tolerance = 1e-10)
   expect_equal(weighted$loglik, repeated$loglik, tolerance = 1e-10)
   expect_equal(weighted$sd, repeated$sd, tolerance = 1e-8)
+  expect_equal(weighted$bic, repeated$bic, tolerance = 1e-10)
+})
+
+test_that("a table of counts with weights has the BICs of the counts one by one, and prefers the same model", {
+  #with the four rows of the table as the number of observations, the Negative Binomial had the lower BIC
+  counts <- 0:3
+  weights <- c(18147, 1741, 105, 7)
+  for (fit in list(fit_poisson_mle, fit_nbinom_mle, fit_zip_mle, fit_zinb_mle)) {
+    expect_equal(fit(counts, weights)$bic, fit(rep(counts, weights))$bic, tolerance = 1e-8)
+  }
+  expect_lt(fit_poisson_mle(counts, weights)$bic, fit_nbinom_mle(counts, weights)$bic)
 })
 
 test_that("the Negative Binomial fit tends to the Poisson when the counts are not overdispersed", {
