@@ -2,7 +2,7 @@
 #Reports of the tools
 ##############
 
-# The reports of the six tools share these parts, their styles (inst/css/report.css, and
+# The reports of the tools share these parts, their styles (inst/css/report.css, and
 # inst/css/charts.css for the charts), theme switch and scripts: each is one HTML file that needs
 # neither pandoc nor rmarkdown. The page draws its charts from their data, with the values under
 # the pointer (netsimr_report_chart() and netsimr_report_ichart(), R/report_charts.R).

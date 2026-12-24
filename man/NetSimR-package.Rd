@@ -107,6 +107,8 @@ The NetSimR package provides eight categories of functions:
 \section{NetSimR pricing model functions}{
 
 \code{\link{tweedie_family}}
+\code{\link{rate_change}}
+\code{\link{plan_against_actual}}
 }
 
 \section{NetSimR reinsurance pricing functions}{
@@ -137,6 +139,7 @@ snake_case name, the same function, as the newer functions are named
 \code{\link{run_shiny_reserving_tool}}
 \code{\link{run_shiny_reinsurance_pricing_tool}}
 \code{\link{run_shiny_portfolio_tool}}
+\code{\link{run_shiny_rate_change_tool}}
 }
 
 \seealso{

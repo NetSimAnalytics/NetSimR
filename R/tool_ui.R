@@ -2,7 +2,7 @@
 #The building blocks of the tools' pages
 ##############
 
-# Shared by the six Shiny tools: the start-up options, the theme switch and its script, card
+# Shared by the Shiny tools: the start-up options, the theme switch and its script, card
 # headers, labels for screen readers, amount inputs with thousands separators, and the layout
 # of an analysis tab (its settings beside its results). The tools' own pages are in
 # R/<tool>_ui.R; the styles these use are in the tools' style sheets.
@@ -343,8 +343,8 @@ shiny_tool_on_start <- function() {
 }
 
 # The style sheets of the tools and their reports (inst/css), one string for each name given:
-# "tools" (all six tools), "analysis" (the five that analyse data), a tool's own ("glm",
-# "reserving", "reinsurance", "portfolio", "simulator-tabs", "simulator-settings", "report" and
+# "tools" (all the tools), "analysis" (those that analyse data), a tool's own ("glm",
+# "reserving", "reinsurance", "portfolio", "rate-change", "simulator-tabs", "simulator-settings", "report" and
 # "charts" (the interactive charts of the reports and the tools). They are read when a page or a
 # report is built, from where the package is installed.
 netsimr_css <- function(names) netsimr_asset_text("css", names, "style sheet")

@@ -1,4 +1,4 @@
-#Browser tests of the five tools at a phone's width (helpers in helper-app.R): the header
+#browser tests of the tools at a phone's width (helpers in helper-app.R): the header
 #fits, and no page scrolls sideways
 
 expect_fits_narrow_window <- function(tool, tab, then = NULL) {
@@ -116,4 +116,15 @@ expect_reinsurance_tabs_fit <- function(app) {
 
 test_that("the reinsurance pricing tool fits a 360 px window", {
   expect_fits_narrow_window("reinsurance", "layer", then = expect_reinsurance_tabs_fit)
+})
+
+test_that("the rate change tool fits a phone", {
+  expect_fits_narrow_window("rate_change", "welcome", then = function(app) {
+    app_click(app, "try_example")
+    app_wait_for_inputs(app, list(source = "example", segment = "class"), "the example")
+    for (tab in c("renewals", "rate", "adequacy", "plan")) {
+      app_goto(app, tab)
+      expect_no_horizontal_scroll(app, paste("The", tab, "tab of the rate change tool"))
+    }
+  })
 })

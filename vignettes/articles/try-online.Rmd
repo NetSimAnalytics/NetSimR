@@ -1,14 +1,14 @@
 ---
 title: "Try the Shiny tools in your browser"
 description: >
-  The package's six Shiny tools, running in your browser with webR: no R to install, and
+  The package's seven Shiny tools, running in your browser with webR: no R to install, and
   your data never leaves your computer.
 ---
 
 [![CRAN downloads](https://cranlogs.r-pkg.org/badges/NetSimR)](https://cran.r-project.org/package=NetSimR)
 [![Total downloads](https://cranlogs.r-pkg.org/badges/grand-total/NetSimR)](https://cran.r-project.org/package=NetSimR)
 
-The six Shiny tools of NetSimR run right here, in your browser, with
+The seven Shiny tools of NetSimR run right here, in your browser, with
 [webR](https://docs.r-wasm.org/webr/latest/), R compiled to WebAssembly, and
 [shinylive](https://posit-dev.github.io/r-shinylive/). Nothing to install.
 
@@ -28,7 +28,7 @@ The six Shiny tools of NetSimR run right here, in your browser, with
 </div>
 ```
 
-## The six Shiny tools
+## The seven Shiny tools
 
 ```{=html}
 <style>
@@ -71,6 +71,11 @@ The six Shiny tools of NetSimR run right here, in your browser, with
     <p>Join lines of business with a Gaussian or t copula: VaR, TVaR, diversification and each line's capital, beside the Solvency II standard formula.</p>
     <a class="btn btn-primary" href="../apps/portfolio/" target="_blank" rel="noopener">Open NetCapital</a>
   </div>
+  <div class="netsimr-tool">
+    <h3>NetRateChange <span class="netsimr-tool-kind">Rate monitoring</span></h3>
+    <p>Split the premium change of a book of renewals into exposure, limits, deductibles and the rate itself (RARC), by class or underwriter; compare the premium with the technical premium and the plan with what happened, with a report.</p>
+    <a class="btn btn-primary" href="../apps/rate-change/" target="_blank" rel="noopener">Open NetRateChange</a>
+  </div>
 </div>
 ```
 
@@ -105,6 +110,10 @@ example data, with the report it writes.
     <figcaption>NetCapital: VaR, TVaR and each line's capital.</figcaption></figure>
   <figure><a href="../screenshots/portfolio-standard-formula.png"><img src="../screenshots/portfolio-standard-formula.png" alt="The Solvency II standard formula by segment" loading="lazy"></a>
     <figcaption>NetCapital: the Solvency II standard formula by segment.</figcaption></figure>
+  <figure><a href="../screenshots/rate-change.png"><img src="../screenshots/rate-change.png" alt="The change of a book's premium split into exposure, limit, deductible, other terms and rate" loading="lazy"></a>
+    <figcaption>NetRateChange: what changed the premium of a book of renewals.</figcaption></figure>
+  <figure><a href="../screenshots/rate-change-plan.png"><img src="../screenshots/rate-change-plan.png" alt="Planned and actual loss ratios by underwriting year" loading="lazy"></a>
+    <figcaption>NetRateChange: the planned loss ratios against the actual ones.</figcaption></figure>
   <figure><a href="../reports/netdisfit-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netdisfit.png" alt="The report of the distribution fitting tool" loading="lazy"></a>
     <figcaption>NetDisFit: the report of the fits, <a href="../reports/netdisfit-report.html" target="_blank" rel="noopener">to open</a>.</figcaption></figure>
   <figure><a href="../reports/nettreaty-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-nettreaty.png" alt="The report of the reinsurance pricing tool" loading="lazy"></a>
@@ -174,4 +183,5 @@ run_shiny_glm_fitting_tool()
 run_shiny_reserving_tool()
 run_shiny_reinsurance_pricing_tool()
 run_shiny_portfolio_tool()
+run_shiny_rate_change_tool()
 ```

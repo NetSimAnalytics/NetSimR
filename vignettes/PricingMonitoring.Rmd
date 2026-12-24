@@ -60,3 +60,25 @@ bs$by_group
 ```
 
 The scheme with the least premium gets the least credibility, so its estimate closes the largest share of its gap to the collective loss ratio of `r round(100 * bs$collective_mean, 1)`%: `r round(100 * (1 - min(bs$by_group$credibility)))`%, one minus its credibility. How far each estimate moves also depends on how far its own mean is from the collective. The results match those of the actuar package's `cm()`.
+
+## The rate change achieved
+
+After the renewals, the question is what the new rates did. The premium of a renewed policy also moves with its exposure, limit and deductible, so `rate_change()` takes those out: what is left is the risk-adjusted rate change. A change of cover is valued by class, here with the Swiss Re Y3 exposure curve for property, 20% more for each doubling of the limit for liability, and a LogNormal claim size for cyber:
+
+```{r ratechange}
+book <- rate_change(renewal_book, by = "class",
+                    terms = list(Property = list(curve = "Y3"), Liability = list(doubling = 0.2),
+                                 Cyber = list(severity = "LogNormal", severity_params = c(11, 2))))
+book
+book$by[, c("level", "premium_change", "rate_change", "adequacy")]
+```
+
+The premium of the renewals changed by `r round(100 * book$total$premium_change, 1)`%, but their rate by `r round(100 * book$total$rate_change, 1)`%: the risks grew faster than the premium. The price adequacy is the premium over the technical premium, for renewals and new business.
+
+`plan_against_actual()` sets the loss ratios planned for each underwriting year against the current ones, and brings the actual ones to the latest rates, the starting point of the next plan:
+
+```{r plan}
+plan_against_actual(plan_history, trend = 0.04, next_rate_change = 0.03)
+```
+
+The tool NetRateChange (`run_shiny_rate_change_tool()`) does the same without code.

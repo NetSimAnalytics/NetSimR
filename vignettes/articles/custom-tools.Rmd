@@ -4,7 +4,7 @@ description: >
   Pricing, reserving, reinsurance and capital tools built around your data, methods and governance.
 ---
 
-NetSimR and its six tools are free. The same approach — actuarial methods validated against
+NetSimR and its seven tools are free. The same approach — actuarial methods validated against
 established packages, in tools that people who do not write R can use — can be built around
 your own data, assumptions and processes.
 
@@ -53,7 +53,7 @@ your own data, assumptions and processes.
 
 ## See the tools
 
-The [Try online](try-online.html) page runs NetSimR's six tools in your browser, and its gallery
+The [Try online](try-online.html) page runs NetSimR's seven tools in your browser, and its gallery
 shows them at work. [A worked example](worked-example.html) runs each tool on example data and
 opens the report it writes, the kind of document a custom tool hands to a committee. The vignette
 [From pricing to capital and reserves](EndToEnd.html) follows one portfolio through the same

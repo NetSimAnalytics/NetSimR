@@ -151,3 +151,15 @@ test_that("the portfolio tool keeps a sign-off", {
   settings <- app_download(app, "save_settings")
   expect_sign_off_kept("portfolio", settings, "load_settings", tabs = "lines", change = function(app) app_set(app, copula = "t"))
 })
+
+test_that("the rate change tool keeps a sign-off", {
+  skip_if_no_app_browser()
+  app <- start_netsimr_app("rate_change", "rate-change-sign")
+  on.exit(app$stop(), add = TRUE)
+  app_goto(app, "renewals")
+  app_set(app, source = "example")
+  app_wait_for_inputs(app, list(col_expiring_premium = "expiring_premium", segment = "class"), "the columns of the example")
+  approve(app)
+  settings <- app_download(app, "save_settings")
+  expect_sign_off_kept("rate_change", settings, "load_settings", tabs = "renewals", change = function(app) app_set(app, plan_trend = 7))
+})

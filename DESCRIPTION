@@ -9,12 +9,13 @@ Authors@R: c(person("Yiannis", "Parizas", email = "yiannis.parizas@gmail.com", r
              person("The JetBrains Mono Project Authors", role = "cph",
                     comment = "The JetBrains Mono font, in inst/fonts"))
 Description: Actuarial methods for pricing, reserving, reinsurance and
-    capital in non-life insurance, with six 'shiny' tools that run them
+    capital in non-life insurance, with seven 'shiny' tools that run them
     without writing code, and that also run in a web browser, without
     installing R, on the package's website.
     Pricing: a Tweedie family for generalised linear models of the loss
     cost, rate reviews with on-level premiums, the indicated rate change
-    and Buhlmann-Straub credibility, and the simulation of claims from
+    and Buhlmann-Straub credibility, the monitoring of risk-adjusted rate
+    changes, price adequacy and plan loss ratios, and the simulation of claims from
     frequency and severity distributions with Pareto tails.
     Reserving: the chain ladder with Mack's standard errors and tail
     factors, the Bornhuetter-Ferguson, Benktander and Cape Cod methods, a
@@ -41,7 +42,8 @@ Description: Actuarial methods for pricing, reserving, reinsurance and
     The tools are a claims simulator with reinsurance structures, and
     tools for fitting claim frequency and severity distributions, fitting
     generalised linear models with rate tables, claims reserving,
-    reinsurance pricing and portfolio capital; each writes a report.
+    reinsurance pricing, portfolio capital and rate monitoring; each
+    writes a report.
     Methods used in the package refer to
     Free for All by Yiannis Parizas (2023) <https://www.theactuary.com/2023/03/02/free-all>;
     Escaping the triangle by Yiannis Parizas (2019) <https://www.theactuary.com/features/2019/06/2019/06/05/escaping-triangle>;

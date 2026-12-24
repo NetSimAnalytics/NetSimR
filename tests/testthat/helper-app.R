@@ -1,4 +1,4 @@
-#Helpers for the browser tests of the four Shiny tools (tests/testthat/test-app-*.R).
+#Helpers for the browser tests of the Shiny tools (tests/testthat/test-app-*.R).
 #
 #The tests drive each app in headless Chrome with shinytest2. They are skipped on CRAN,
 #when shinytest2 is not installed and when chromote finds no Chrome or Chromium.
@@ -54,7 +54,8 @@ app_test_dir <- function(tool) {
     glm = "run_shiny_glm_fitting_tool",
     reserving = "run_shiny_reserving_tool",
     reinsurance = "run_shiny_reinsurance_pricing_tool",
-    portfolio = "run_shiny_portfolio_tool"
+    portfolio = "run_shiny_portfolio_tool",
+    rate_change = "run_shiny_rate_change_tool"
   )[[tool]]
   root <- app_test_source_root()
   load <- if (is.null(root)) {
@@ -69,7 +70,7 @@ app_test_dir <- function(tool) {
   dir
 }
 
-#starts one of the tools ("simulator", "distribution", "glm", "reserving", "reinsurance" or "portfolio") in headless Chrome; the caller
+#starts one of the tools ("simulator", "distribution", "glm", "reserving", "reinsurance", "portfolio" or "rate_change") in headless Chrome; the caller
 #stops it with on.exit(app$stop(), add = TRUE)
 start_netsimr_app <- function(tool, name, width = 1300, height = 900) {
   #the navigation to the app uses the Chrome session's default timeout, chromote's 10 seconds

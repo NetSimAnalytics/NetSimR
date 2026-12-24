@@ -9,7 +9,7 @@ description: >
 For the people who approve software at an insurer, a reinsurer or a consultancy. To keep or forward it, [download it as a PDF](https://netsimr.netsimanalytics.com/netsimr-it-security-fact-sheet.pdf).
 :::
 
-NetSimR is a free, open-source R package of actuarial methods for non-life insurance, with six tools that open in a web browser. It can be used in two ways: installed in R, or on its website with nothing installed. In both, **the data stays on the user's computer.**
+NetSimR is a free, open-source R package of actuarial methods for non-life insurance, with seven tools that open in a web browser. It can be used in two ways: installed in R, or on its website with nothing installed. In both, **the data stays on the user's computer.**
 
 ## In short
 
@@ -33,7 +33,7 @@ NetSimR is a free, open-source R package of actuarial methods for non-life insur
 - **Installed in R**, a tool is a page served by R to the browser on the same computer, at an address other computers cannot reach (127.0.0.1), unless whoever starts it chooses otherwise. NetSimR's code sends nothing to the internet. The one connection it can open is to a database, when a user of the GLM tool enters its details. Links to websites open only when clicked, and the fonts and scripts are in the package.
 - **On the website**, the page downloads R and its packages from `netsimr.netsimanalytics.com` and `repo.r-wasm.org`, then works in the browser's memory. Visits are counted with GoatCounter (`gc.zgo.at` and `netsimanalytics.goatcounter.com`): the page, the referring site, and the browser type, screen size and country. The site is static pages on GitHub Pages, so there is no server of ours that could receive a file.
 - **The reports** the tools write are single HTML files that load nothing from the internet.
-- **How this was checked**: in December 2026 all six tools were run in R and every tab opened while the browser's requests were recorded; all went to the same computer. A report was opened in the same way and requested nothing else. On the website, a [test with a marked file](https://netsimr.netsimanalytics.com/articles/try-online.html#your-data-stays-on-your-computer) in November 2026 found none of it in the requests.
+- **How this was checked**: in December 2026 all seven tools were run in R and every tab opened while the browser's requests were recorded; all went to the same computer. A report was opened in the same way and requested nothing else. On the website, a [test with a marked file](https://netsimr.netsimanalytics.com/articles/try-online.html#your-data-stays-on-your-computer) in November 2026 found none of it in the requests.
 
 ## Files and data
 

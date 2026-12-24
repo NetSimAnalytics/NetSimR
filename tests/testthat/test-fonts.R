@@ -22,7 +22,7 @@ test_that("the fonts the tools declare are in the package, with their licences",
 test_that("no tool's page asks another server for anything", {
   skip_if_not_installed("htmltools")
   tools <- list(shiny_simulator_ui, distribution_fitting_tool_UI, GLMFittingToolUI, reserving_tool_UI,
-                reinsurance_pricing_tool_UI, portfolio_tool_UI)
+                reinsurance_pricing_tool_UI, portfolio_tool_UI, rate_change_tool_UI)
   for (ui in tools) {
     rendered <- htmltools::renderTags(ui(NULL))
     page <- paste(as.character(rendered$head), as.character(rendered$html))

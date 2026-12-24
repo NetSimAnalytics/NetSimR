@@ -1,5 +1,19 @@
 Changes in Version 0.4.1
 
+  o New Shiny tool NetRateChange, run_shiny_rate_change_tool(), for
+    monitoring rates. From a file of renewals it splits the change of the
+    premium into exposure, limit, deductible and other terms, and the rate:
+    the risk-adjusted rate change (RARC), by class, underwriter, month or any
+    other column. It compares the premium with the technical premium, and the
+    planned loss ratios and rate changes with the actual ones, uploaded, typed
+    in or pasted from Excel. It has a report, a workbook, a settings file and
+    the sign-off, as the other tools do.
+  o New functions rate_change() and plan_against_actual() do the same in R.
+    Changes of limit and deductible are valued by class with an exposure
+    curve, a percentage for each doubling of the limit (Riebesell), or a
+    LogNormal or Pareto claim size distribution. New simulated data sets
+    renewal_book and plan_history.
+  o The data previews of the tools show large numbers in full, not as 1e+05.
   o New function rate_impact(): the premium each policy pays now against the
     one proposed (a dislocation analysis). It gives the change of each policy
     and of the total premium, how the changes are spread and who gets what
@@ -7,7 +21,7 @@ Changes in Version 0.4.1
     policies can make up for. NetGLM does the same on its new Rate impact
     tab, for the fitted model or for a column of the in-force file, with the
     comparison of every policy as a download and a section in the report.
-  o The six tools have a sign-off: who prepared and who reviewed the work, its
+  o The tools have a sign-off: who prepared and who reviewed the work, its
     status (draft, reviewed or approved) and comments, kept in the settings
     file and shown in the report. A work marked as reviewed or approved keeps
     fingerprints (SHA-256) of its data files and settings, so that the tool

@@ -1,11 +1,11 @@
 ---
-title: "A worked example: the six tools and their reports"
+title: "A worked example: the seven tools and their reports"
 description: >
-  The six Shiny tools of NetSimR run on the package's example data, from pricing to reserves,
+  The seven Shiny tools of NetSimR run on the package's example data, from pricing to rate monitoring,
   with the report each one writes.
 ---
 
-The six tools of NetSimR, each run on the example data that comes with the package, with the
+The seven tools of NetSimR, each run on the example data that comes with the package, with the
 report it writes. Every step can be repeated in a few clicks, in your browser on the
 [Try online](try-online.html) page or in R, and every report below is the tool's own: a single
 HTML file that opens anywhere, with its charts in a light and a dark theme, to send to a
@@ -132,6 +132,24 @@ are now.
   </div>
   <figure><a href="../reports/netreserve-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netreserve.png" alt="The top of the reserving report: the latest claims, the ultimate, the IBNR and its uncertainty" loading="lazy"></a>
     <figcaption>The reserving report.</figcaption></figure>
+</div>
+```
+
+## 7. Monitoring the rates: NetRateChange
+
+```{=html}
+<div class="netsimr-step">
+  <div>
+    <p>The example is a year of renewals: 600 simulated policies of property, liability and cyber business, with last year's and this year's premium, exposure, limit and deductible, and the technical premium. The premium of the policies renewed is up 2.8%, but their risks grew by more: once the changes of exposure and cover are taken out, the rate is down 0.6%. Liability is up 5.5%, cyber down 8.8%.</p>
+    <p>The report has the steps from the expiring to the renewing premium, the rate change and the price adequacy by class, month, underwriter and region, and nine years of planned loss ratios against the actual ones: in seven of them the actual one was higher.</p>
+    <p class="netsimr-step-how">To repeat it: open the tool, click <strong>Try the example</strong>, and save the report on the Rate change tab.</p>
+    <div class="netsimr-step-links">
+      <a class="btn btn-primary" href="../reports/netratechange-report.html" target="_blank" rel="noopener">Open the report</a>
+      <a class="btn btn-outline-primary" href="../apps/rate-change/" target="_blank" rel="noopener">Open NetRateChange</a>
+    </div>
+  </div>
+  <figure><a href="../reports/netratechange-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netratechange.png" alt="The top of the rate monitoring report: the risk-adjusted rate change, the premium change and the retention" loading="lazy"></a>
+    <figcaption>The rate monitoring report.</figcaption></figure>
 </div>
 ```
 
