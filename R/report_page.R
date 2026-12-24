@@ -70,6 +70,14 @@ netsimr_report_omitted <- function(parts) {
        ))
 }
 
+# What a report's source says about the parts of NetSimR in it: the permission is in
+# inst/COPYRIGHTS. It is a comment and not text of the page, where "may be shared" could be
+# read as being about the report's figures, which may be confidential.
+netsimr_report_licence <- paste0(
+  "<!-- The parts of NetSimR in this report, such as its scripts and styles, may be shared with the report ",
+  "without the conditions of the GPL: see the file COPYRIGHTS of the NetSimR package. -->\n"
+)
+
 # Writes a report: `sections` is a list of lists with an id, a title and the content; the
 # header shows the eyebrow and the title, in the colours of `accent` (the dark, middle and
 # bright colours of the banner and the eyebrow's). `sign_off`, the report() of
@@ -107,6 +115,7 @@ netsimr_write_report <- function(file, title, eyebrow, sections, accent = NULL, 
     "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n",
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n",
     "<title>", netsimr_escape(title), "</title>\n",
+    netsimr_report_licence,
     "<style>", netsimr_css("report"), netsimr_css("charts"), netsimr_report_theme_css, accent_css, "</style>\n",
     "<script>", netsimr_report_theme_js, "</script>\n",
     "<script>", netsimr_charts_js(), "</script>\n",

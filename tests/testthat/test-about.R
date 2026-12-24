@@ -36,3 +36,14 @@ test_that("every tool's About card links the website, the tools online and GitHu
   expect_match(footer, "href=\"https://netsimr.netsimanalytics.com/\"", fixed = TRUE)
   expect_match(footer, "Generated with NetSimR", fixed = TRUE)
 })
+
+test_that("a report's source names the permission to share it, and its page does not", {
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(file))
+  netsimr_write_report(file, "Title", "Eyebrow", list(list(id = "a", title = "A", content = "Text")))
+  html <- paste(readLines(file, encoding = "UTF-8"), collapse = "\n")
+  expect_match(html, "may be shared with the report", fixed = TRUE)
+  expect_no_match(gsub("<!--.*?-->", "", html), "may be shared", fixed = TRUE)
+  copyrights <- paste(readLines(system.file("COPYRIGHTS", package = "NetSimR")), collapse = " ")
+  expect_match(copyrights, "additional permission under section 7", fixed = TRUE)
+})

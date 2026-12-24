@@ -61,7 +61,8 @@ General information, not legal advice. The [licence itself](https://www.gnu.org/
 
 - **May a company use it at work, commercially?** Yes. The licence limits neither the purpose nor the number of users, and there is no fee.
 - **Must we publish our own code or models?** Not for using them internally. Section 2 of the licence lets anyone run and change the software without conditions, as long as copies are not passed to others.
-- **Who owns the results?** The licence does not claim the figures, tables and conclusions a user produces. An HTML report also contains NetSimR's scripts and styles, which stay under GPL-3, and its fonts, which are under the SIL Open Font License.
+- **Who owns the results?** The licence does not claim the figures, tables and conclusions a user produces.
+- **May we send the HTML reports to clients, auditors or regulators?** Yes, freely. A report contains some of NetSimR's scripts and styles, and [the author's permission](https://github.com/NetSimAnalytics/NetSimR/blob/main/inst/COPYRIGHTS) lets you share them in it without the conditions of the GPL, whichever version wrote the report. Its fonts are under the SIL Open Font License, which allows this too.
 - **When do conditions apply?** When a copy of NetSimR, or software based on it, is given to someone outside the company. It then has to be under GPL-3, with its source code available. Ask your legal team first.
 
 ::: {.checked}
