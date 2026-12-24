@@ -1,8 +1,9 @@
 # Builds the example data sets of the reserving functions and application:
 #   raa_triangle and taylor_ashe_triangle, two published triangles,
 #   quarg_mack_paid and quarg_mack_incurred, the paid and incurred triangles of the
-#   Munich chain ladder paper, and simulated_motor_claims, a simulated portfolio
-#   with premiums and paid and incurred claims.
+#   Munich chain ladder paper, simulated_motor_claims, a simulated portfolio
+#   with premiums and paid and incurred claims, and simulated_quarterly_claims, accident
+#   years developed by quarter whose true reserve is known (this one needs NetSimR itself).
 # Run from the package root: Rscript data-raw/reserving_examples.R
 
 # Reinsurance Association of America, as in Mack (1994), "Measuring the variability
@@ -95,6 +96,30 @@ quarg_mack_incurred <- matrix(c(978, 2104, 2134, 2144, 2174, 2182, 2174,
                                 5022, NA, NA, NA, NA, NA, NA), 7, 7, byrow = TRUE,
                               dimnames = list(origin = 1:7, development = 1:7))
 
+# Eight accident years developed by quarter, from claims simulated one by one: about 400 a
+# year, paid over some years with 4% inflation, and case estimates 5% too high on average.
+# As each claim is simulated to its last payment, the reserve that was needed is known: the
+# help page of the data gives it (printed here).
+histories <- NetSimR::simulate_claim_histories(first_year = 2018, years = 8, claims = 400 * 1.03^(0:7), severity = "LogNormal",
+                                               severity_params = c(8, 1.1), report_delay = 0.3, settlement_delay = 2,
+                                               inflation = 0.04, case_adequacy = 1.05, seed = 2025)
+by_quarter <- function(rows, value) {
+  round(NetSimR::claims_triangle(rows, "loss_date", "transaction_date", value, origin_period = "year", development_period = "quarter",
+                                 valuation_date = histories$valuation_date))
+}
+reports <- transform(histories$transactions[histories$transactions$type == "Report", ], one = 1)
+triangles <- list(paid = by_quarter(histories$transactions, "paid"), incurred = by_quarter(histories$transactions, "incurred"),
+                  claims = by_quarter(reports, "one"))
+past <- which(t(!is.na(triangles$paid)), arr.ind = TRUE)
+movements <- lapply(triangles, function(x) t(cbind(x[, 1], x[, -1] - x[, -ncol(x)]))[past])
+simulated_quarterly_claims <- data.frame(accident_year = 2018:2025, premium = round(histories$by_origin$premium, -3))[past[, 2], ]
+simulated_quarterly_claims <- data.frame(accident_year = simulated_quarterly_claims$accident_year, development_quarter = unname(past[, 1]),
+                                         paid = movements$paid, incurred = movements$incurred, claims = as.integer(movements$claims),
+                                         earned_premium = simulated_quarterly_claims$premium, row.names = NULL)
+message("True ultimates: ", paste(round(histories$by_origin$ultimate), collapse = ", "), "; true reserve: ",
+        round(sum(histories$by_origin$ultimate - histories$by_origin$paid)))
+
+save(simulated_quarterly_claims, file = "data/simulated_quarterly_claims.rda", compress = "xz", version = 2)
 save(raa_triangle, file = "data/raa_triangle.rda", compress = "xz", version = 2)
 save(taylor_ashe_triangle, file = "data/taylor_ashe_triangle.rda", compress = "xz", version = 2)
 save(simulated_motor_claims, file = "data/simulated_motor_claims.rda", compress = "xz", version = 2)

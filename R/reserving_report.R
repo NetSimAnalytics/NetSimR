@@ -291,7 +291,8 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
                             "The chain ladder's IBNR (not every origin has a selected ultimate), "
                           } else "The selected IBNR, ", "paid as the chain ladder pays it. Spot rates ", paste(formatC(100 * d$yield_curve, format = "f", digits = 2), collapse = ", "),
                           "% for 1, 2, 3, ... years; payments ", c("0" = "at the start", "0.5" = "mid-period", "1" = "at the end")[[
-                            as.character(d$timing)]], " of each period", if (isTRUE(d$period == 1)) " of a year." else paste0(" of ", format(d$period), " years."))),
+                            as.character(d$timing)]], " of each period", if (isTRUE(d$period == 1)) " of a year." else paste0(" of ", format(d$period), " years."),
+                          if (length(d$notes)) paste0(" ", d$notes))),
           netsimr_report_chart(function(dark) {
             cf <- d$cash_flows
             netsimr_category_chart(as.character(cf$period),

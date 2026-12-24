@@ -125,6 +125,13 @@ actual_vs_expected <- function(triangle, ...) {
 #'   numerically. The scale \eqn{\sigma^2} is the sum of the squared Pearson
 #'   residuals over the degrees of freedom (the cells less the parameters).
 #'
+#'   When the origins are longer than the development periods, such as years developed by
+#'   quarter, only part of an origin's claims have happened in its first periods. As in
+#'   Clark's paper, \eqn{G} is then multiplied by the share of the origin that has passed,
+#'   and the age is measured from the average date of that part: for claims spread evenly
+#'   over a year of four quarters, \eqn{(t / 4) G(t / 2)} up to the fourth quarter and
+#'   \eqn{G(t - 2)} after it.
+#'
 #'   The reserve of an origin is \eqn{U_i (G(T - o) - G(a_i - o))}, from its latest
 #'   age \eqn{a_i} to the truncation age \eqn{T} (infinite by default; the growth
 #'   curves can have long tails, so a finite truncation is often used with the LDF
@@ -142,7 +149,7 @@ actual_vs_expected <- function(triangle, ...) {
 #'   off and the claims are taken to be fully developed: at least the triangle's
 #'   number of development periods, or \code{Inf} (the default) for none.
 #' @param offset The average date of the claims in an origin period, as a share of
-#'   a period from its start: 0.5 (the default) for claims spread evenly over it,
+#'   the origin period from its start: 0.5 (the default) for claims spread evenly over it,
 #'   0 to measure ages from the start.
 #' @return An object of class \code{netsimr_reserve}: a list with \code{by_origin},
 #'   a data frame with each origin's latest claims, share developed, ultimate, IBNR,
@@ -168,8 +175,12 @@ actual_vs_expected <- function(triangle, ...) {
 #' clark_growth(raa_triangle, curve = "weibull", premium = premium, method = "cape cod")$total
 clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium = NULL, method = c("ldf", "cape cod"),
                          truncation = Inf, offset = 0.5) {
-  curve <- match.arg(curve)
-  method <- match.arg(method)
+  clark_growth_fit(triangle, match.arg(curve), premium, match.arg(method), truncation, offset)
+}
+
+# The fit of clark_growth(). `step` is the number of development periods in an origin period, found
+# from the triangle when it is NULL.
+clark_growth_fit <- function(triangle, curve, premium, method, truncation, offset, step = NULL) {
   checked <- reserving_check_triangle(triangle)
   C <- checked$triangle
   latest <- checked$latest
@@ -185,13 +196,14 @@ clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium 
   if (!is.numeric(offset) || length(offset) != 1 || !is.finite(offset) || offset < 0 || offset >= 1) {
     stop("offset must be a share of a period, from 0 up to 1.", call. = FALSE)
   }
+  if (is.null(step)) step <- reserving_origin_step(latest, n)
   # an origin with no claims yet has an ultimate of 0 by the LDF method; its cells would have a
   # mean of 0, which the likelihood cannot take, so the curve is fitted to the other origins
   if (method == "ldf") {
     zero <- which(apply(C, 1, function(r) all(r[!is.na(r)] == 0)))
     if (length(zero) == m) stop("Every origin's claims are 0: there is nothing to fit the growth curve to.", call. = FALSE)
     if (length(zero)) return(clark_add_zero_origins(
-      clark_growth(C[-zero, , drop = FALSE], curve, if (!is.null(premium)) premium[-zero], method, truncation, offset),
+      clark_growth_fit(C[-zero, , drop = FALSE], curve, if (!is.null(premium)) premium[-zero], method, truncation, offset, step),
       C, zero, latest, premium))
   }
   increments <- cbind(C[, 1], C[, -1, drop = FALSE] - C[, -n, drop = FALSE])
@@ -200,21 +212,23 @@ clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium 
   origin_of <- cells[, 1]
   period_of <- cells[, 2]
   value <- increments[cells]
-  growth <- function(age, omega, theta) {
-    age <- pmax(age, 0)
-    switch(curve,
+  # the age of the claims at the end of a development period, from their average date, and the share
+  # of the origin's claims that have happened by then: all of them, but in the first periods of an
+  # origin longer than a development period, whose claims are spread evenly over `spread` periods
+  spread <- step * min(1, 2 * offset)
+  happened <- function(period) if (spread > 0) pmin(pmax(period, 0) / spread, 1) else as.numeric(period > 0)
+  end_age <- function(period) ifelse(period >= spread, period - offset * step, period * (1 - offset * step / max(spread, 1e-9)))
+  growth <- function(period, omega, theta) {
+    age <- pmax(end_age(period), 0)
+    happened(period) * switch(curve,
       loglogistic = ifelse(age > 0, 1 / (1 + (theta / age)^omega), 0),
       weibull = -expm1(-(age / theta)^omega))
   }
-  end_age <- function(period) period - offset
-  latest_age <- end_age(latest)
-  growth_to <- function(omega, theta) {
-    if (is.finite(truncation)) growth(end_age(truncation), omega, theta) else 1
-  }
+  growth_to <- function(omega, theta) if (is.finite(truncation)) growth(truncation, omega, theta) else 1
   # the scale of the origins (their ultimates, or the premiums times the loss ratio) given the curve
   paid <- C[cbind(seq_len(m), latest)]
   scale_given <- function(omega, theta) {
-    developed <- growth(latest_age, omega, theta)
+    developed <- growth(latest, omega, theta)
     if (method == "ldf") {
       list(scale = paid / developed, elr = NA_real_)
     } else {
@@ -223,7 +237,7 @@ clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium 
     }
   }
   expected <- function(omega, theta, scale) {
-    scale[origin_of] * (growth(end_age(period_of), omega, theta) - growth(end_age(period_of - 1), omega, theta))
+    scale[origin_of] * (growth(period_of, omega, theta) - growth(period_of - 1, omega, theta))
   }
   negative_loglik <- function(p) {
     omega <- exp(p[1])
@@ -265,7 +279,7 @@ clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium 
   }
   reserve_of <- function(b) {
     u <- unpack(b)
-    u$scale * (growth_to(u$omega, u$theta) - growth(latest_age, u$omega, u$theta))
+    u$scale * (growth_to(u$omega, u$theta) - growth(latest, u$omega, u$theta))
   }
   mean_of <- function(b) {
     u <- unpack(b)
@@ -283,8 +297,8 @@ clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium 
     }, numeric(length(base)))
   }
   # the derivatives of the curve with respect to omega and theta, a column each
-  growth_derivatives <- function(age, omega, theta) {
-    age <- pmax(age, 0)
+  growth_derivatives <- function(period, omega, theta) {
+    age <- pmax(end_age(period), 0)
     out <- matrix(0, length(age), 2)
     pos <- age > 0
     if (curve == "loglogistic") {
@@ -298,14 +312,14 @@ clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium 
       out[pos, 1] <- g * log(age[pos] / theta)
       out[pos, 2] <- -g * omega / theta
     }
-    out
+    out * happened(period)
   }
   # the derivatives of each cell's mean with respect to the parameters
   mean_derivatives <- function(b) {
     u <- unpack(b)
-    share <- growth(end_age(period_of), u$omega, u$theta) - growth(end_age(period_of - 1), u$omega, u$theta)
-    d_share <- growth_derivatives(end_age(period_of), u$omega, u$theta) -
-      growth_derivatives(end_age(period_of - 1), u$omega, u$theta)
+    share <- growth(period_of, u$omega, u$theta) - growth(period_of - 1, u$omega, u$theta)
+    d_share <- growth_derivatives(period_of, u$omega, u$theta) -
+      growth_derivatives(period_of - 1, u$omega, u$theta)
     by_scale <- if (method == "ldf") {
       outer(origin_of, seq_len(m), "==") * share
     } else {
@@ -335,7 +349,7 @@ clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium 
   total_parameter <- sum(colSums(d_reserve) %*% covariance * colSums(d_reserve))
   ultimate <- paid + reserve
   se <- sqrt(process + parameter)
-  developed <- growth(latest_age, omega, theta) / growth_to(omega, theta)
+  developed <- growth(latest, omega, theta) / growth_to(omega, theta)
   by_origin <- data.frame(
     origin = rownames(C), latest = paid, developed = developed, ultimate = ultimate, ibnr = reserve,
     se = se, cv = ifelse(reserve != 0, se / reserve, NA_real_), process_se = sqrt(process), parameter_se = sqrt(parameter),
@@ -373,7 +387,7 @@ clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium 
     by_origin = by_origin, total = total,
     parameters = c(omega = omega, theta = theta, if (method == "cape cod") c(loss_ratio = s$elr), sigma2 = sigma2, df = df),
     # the share developed is 1 from the truncation age on, where the claims count as fully developed
-    growth = function(age) pmin(growth(age - offset, omega, theta) / growth_to(omega, theta), 1),
+    growth = function(age) pmin(growth(age, omega, theta) / growth_to(omega, theta), 1),
     notes = notes,
     fitted = fitted, residuals = residuals, covariance = covariance, triangle = C,
     curve = curve, truncation = truncation, offset = offset

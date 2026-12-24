@@ -107,9 +107,9 @@ test_that("the examples load with their premiums", {
   expect_equal(motor$premium, unique(simulated_motor_claims[c("accident_year", "earned_premium")])$earned_premium)
   expect_null(rsv_example_input("raa")$premium)
   expect_identical(rsv_example_input("taylor_ashe")$triangle, taylor_ashe_triangle)
-  expect_identical(unname(rsv_examples), c("raa", "taylor_ashe", "motor", "quarg_mack", "claims"))
+  expect_identical(unname(rsv_examples), c("raa", "taylor_ashe", "motor", "quarg_mack", "quarterly", "claims"))
   #the paid and incurred examples have both triangles, in the same cells
-  for (id in c("motor", "quarg_mack")) {
+  for (id in c("motor", "quarg_mack", "quarterly")) {
     x <- rsv_example_input(id)
     expect_identical(is.na(x$incurred), is.na(x$triangle))
   }

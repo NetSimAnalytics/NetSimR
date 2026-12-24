@@ -34,6 +34,7 @@ rsv_examples <- c(
   "Taylor and Ashe: paid claims" = "taylor_ashe",
   "Simulated motor: paid and incurred claims, premiums" = "motor",
   "Quarg and Mack: paid and incurred claims" = "quarg_mack",
+  "Simulated, by quarter: paid, incurred, claim counts, premiums" = "quarterly",
   "Simulated claims listing: payments, case estimates, claims" = "claims"
 )
 
@@ -58,6 +59,16 @@ rsv_example_input <- function(id) {
                 description = paste("Simulated paid claims of a motor portfolio, by accident and development year,",
                                     "with each year's earned premium and incurred claims: incremental amounts, one row each.")))
   }
+  if (identical(id, "quarterly")) {
+    data <- NetSimR::simulated_quarterly_claims
+    triangles <- lapply(c("paid", "incurred", "claims"), function(value) {
+      as_triangle(data, "accident_year", "development_quarter", value, cumulative = FALSE)
+    })
+    return(list(triangle = triangles[[1]], incurred = triangles[[2]], counts = triangles[[3]],
+                premium = data$earned_premium[match(rownames(triangles[[1]]), as.character(data$accident_year))], data = data,
+                description = paste("Simulated accident years developed by quarter, with incurred claims, claim counts and premiums:",
+                                    "incremental amounts, one row each. The reserve that was needed is known: 6,043,904.")))
+  }
   if (identical(id, "quarg_mack")) {
     triangle <- NetSimR::quarg_mack_paid
     incurred <- NetSimR::quarg_mack_incurred
@@ -78,6 +89,15 @@ rsv_example_input <- function(id) {
   }
   data <- data.frame(origin = rownames(triangle), triangle, check.names = FALSE, stringsAsFactors = FALSE)
   list(triangle = triangle, incurred = NULL, premium = NULL, data = data, description = description)
+}
+
+# What to say when the length chosen for a development period, in years, makes the triangle's origins
+# longer than a year: years developed by quarter discounted as if by year. NULL when it does not.
+rsv_period_note <- function(triangle, period) {
+  step <- reserving_origin_step(rowSums(!is.na(triangle)), ncol(triangle))
+  if (step == 1 || step * period <= 1 + 1e-6) return(NULL)
+  paste0("Check the length of a development period: each origin of this triangle is ", step, " development periods long, which is ",
+         format(round(step * period, 1)), " years with the length chosen", if (step == 4) "; for accident years it is a quarter", ".")
 }
 
 # The triangle, premiums and incurred triangle of an uploaded table. Long: a row
