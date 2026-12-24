@@ -227,7 +227,7 @@ glm_rate_table_long <- function(rates) {
 # Returns the data with the prediction column added, the number of rows predicted and the
 # reasons for those that are not.
 glm_score <- function(model, data, response = NULL, column = "prediction") {
-  tt <- stats::delete.response(stats::terms(model))
+  tt <- stats::delete.response(stats::terms(if (inherits(model, "netsimr_tariff")) model$original else model))
   needed <- setdiff(all.vars(tt), response)
   missing <- setdiff(needed, names(data))
   if (length(missing) > 0) {

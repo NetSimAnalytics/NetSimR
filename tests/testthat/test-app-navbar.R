@@ -1,5 +1,5 @@
 #Browser test of the header on wide screens (helpers in helper-app.R): the reserving tool has
-#the most tabs, eight, and between 992 and 1600 px they squeezed its name out of sight (the
+#the most tabs, ten, and between 992 and 1600 px they squeezed its name out of sight (the
 #brand shrank to make room for links that never wrap). Its name now keeps its width, and the
 #links move to a second row where they do not fit beside it.
 

@@ -3,8 +3,9 @@
 #' @description Opens NetCapital, a shiny application for the capital of a
 #'   portfolio of several lines of business: each line's annual losses are
 #'   simulated from a frequency and a severity, or uploaded (simulated by the
-#'   claims simulator or another model), and joined by a Gaussian or t copula
-#'   with a correlation for every pair of lines or a matrix. It gives the value at
+#'   claims simulator or another model), a catastrophe model's losses can be a line
+#'   of their own, and they are joined by a Gaussian, t, Gumbel or survival Clayton
+#'   copula with a correlation for every pair of lines or a matrix. It gives the value at
 #'   risk and tail value at risk of each line and of the total, the
 #'   diversification benefit, each line's share of the capital (co-TVaR), charts
 #'   and a report.
@@ -172,8 +173,40 @@ pfo_settings_version <- 1L
 pfo_settings_inputs <- c(
   line_source = "radio", n_lines = "numeric", upload_header = "switch", upload_sep = "radio", upload_dec = "radio",
   copula = "radio", copula_df = "numeric", corr_mode = "radio", corr_all = "numeric", n_sims = "numeric",
-  level = "select", seed = "numeric"
+  level = "select", seed = "numeric", cat_name = "text", cat_settings_inputs
 )
+
+# The copulas the tool offers, and the name of one in a sentence or a tile
+pfo_copulas <- c("Gaussian" = "gaussian", "t" = "t", "Gumbel" = "gumbel", "Survival Clayton" = "survival clayton")
+pfo_copula_label <- function(copula, df = NULL) {
+  if (copula == "t") paste0("t, ", format(df), " degrees of freedom") else names(pfo_copulas)[match(copula, pfo_copulas)]
+}
+
+# How often the lines' worst years come together, a row for each pair
+pfo_dependence_table <- function(p) {
+  d <- p$dependence
+  list(header = c("Pair", "Correlation", "Kendall's tau", "Tail dependence", "Worst 5% shared", "Worst 1% shared"),
+       rows = lapply(seq_len(nrow(d)), function(i) {
+         list(paste(d$line[i], "and", d$with[i]), netsimr_fmt(d$correlation[i], 3), netsimr_fmt(d$tau[i], 3), netsimr_percent(d$tail_dependence[i]),
+              netsimr_percent(d$shared_95[i]), netsimr_percent(d$shared_99[i]))
+       }),
+       note = paste("Worst 5% shared: of the years in the worst 5% of one line, the share that are in the other's worst 5% too, in this run (5% if the",
+                    "lines were independent). The tail dependence is what that share tends to at ever rarer levels: 0 for the Gaussian copula."))
+}
+
+# The copulas compared: the capital under each, and each line's share of it
+pfo_copula_table <- function(x) {
+  s <- x$summary
+  label <- paste0(format(100 * x$level), "%")
+  list(header = c("Copula", "Tail dependence", paste("VaR", label), paste("TVaR", label), "Diversification", paste("Share of", x$allocation$line)),
+       rows = lapply(seq_len(nrow(s)), function(i) {
+         c(list(names(pfo_copulas)[match(s$copula[i], pfo_copulas)], netsimr_percent(s$tail_dependence[i]), netsimr_amount(s$var[i], scale = s$var),
+                netsimr_amount(s$tvar[i], scale = s$tvar), netsimr_percent(s$diversification[i])),
+           as.list(netsimr_percent(x$allocation[[s$copula[i]]])))
+       }),
+       note = paste(c("The same simulated lines joined by each copula at the same strength (Kendall's tau). The spread between the rows is the part of the capital that rests",
+                      "on the choice of copula. Tail dependence: the mean over the pairs of lines.", x$notes), collapse = " "))
+}
 
 # A note when the TVaR and its allocation rest on few simulated years (the 0.1% worst of
 # 1,000 years is one year), NULL otherwise.

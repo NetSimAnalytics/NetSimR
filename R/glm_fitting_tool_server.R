@@ -17,7 +17,7 @@ GLMFittingToolServer <- function(input, output, session) {
   sign_off <- netsimr_sign_off_server(input, output, session)
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
-  tool <- list(sign_off = sign_off)
+  tool <- list(sign_off = sign_off, card = new.env(parent = emptyenv()))
   tool <- c(tool, glm_server_data(input, output, session, tool))
   tool <- c(tool, glm_server_columns(input, output, session, tool))
   tool <- c(tool, glm_server_model(input, output, session, tool))
@@ -25,8 +25,10 @@ GLMFittingToolServer <- function(input, output, session) {
   tool <- c(tool, glm_server_downloads(input, output, session, tool))
   tool <- c(tool, glm_server_charts(input, output, session, tool))
   tool <- c(tool, glm_server_validation(input, output, session, tool))
+  tool <- c(tool, glm_server_refine(input, output, session, tool))
   tool <- c(tool, glm_server_impact(input, output, session, tool))
   tool <- c(tool, glm_server_rates(input, output, session, tool))
+  tool <- c(tool, glm_server_card(input, output, session, tool))
   tool <- c(tool, glm_server_selection(input, output, session, tool))
   tool <- c(tool, glm_server_settings(input, output, session, tool))
   # every reactive of the tabs under its own name here too, where tests of the server find it
@@ -208,6 +210,8 @@ glm_server_columns <- function(input, output, session, tool) {
     updateSelectInput(session, "offset", choices = c("None", columns), selected = choices$offset)
     updateSelectInput(session, "weights", choices = c("None", columns), selected = choices$weights)
     updateSelectInput(session, "visualize_variable", choices = c("None", columns), selected = choices$visualize_variable)
+    group <- or_default(pending$card_group, or_default(input$card_group, "None"))
+    updateSelectInput(session, "card_group", choices = c("None", columns), selected = if (group %in% columns) group else "None")
     pending_columns(list())
   })
 
@@ -1024,16 +1028,17 @@ glm_server_rates <- function(input, output, session, tool) {
   validation_rows <- tool$validation_rows
   validation_bands <- tool$validation_bands
   validation_y_title <- tool$validation_y_title
+  tariff <- tool$tariff
 
-  # the rating table of the shown model (see glm_rate_table()), from the rows it was fitted to
+  # the rating table of the shown model (see glm_rate_table()), from the rows it was fitted to; with
+  # refinements, the tariff's
   rate_table <- reactive({
     model <- fitted_model()
     validate(need(!is.null(model), "Fit a model on the Model tab to see its rating table."),
              need(!model_outdated(), "This model was fitted to data imported before: fit it again to see its rating table."))
+    if (!is.null(tariff())) return(tariff()$rates)
     result <- fit_result()
-    values <- suppressWarnings(as.numeric(or_default(input$rate_values, 100)))
-    values <- if (length(values) == 1 && is.finite(values)) min(max(round(values), 5), 500) else 100
-    rates <- tryCatch(glm_rate_table(model, result$data[!result$test, , drop = FALSE], values), error = function(e) e)
+    rates <- tryCatch(glm_rate_table(model, result$data[!result$test, , drop = FALSE], tool$shown_values()), error = function(e) e)
     validate(need(!inherits(rates, "error"), if (inherits(rates, "error")) paste("No rating table:", conditionMessage(rates))))
     rates
   })
@@ -1051,7 +1056,7 @@ glm_server_rates <- function(input, output, session, tool) {
     validate(need(length(rates$factors) > 0, "The model has no rating factors: its prediction is the base rate."))
     name <- input$rate_factor
     if (is.null(name) || !name %in% names(rates$factors)) name <- names(rates$factors)[1]
-    list(name = name, table = rates$factors[[name]], rates = rates)
+    list(name = name, table = rates$factors[[name]], rates = rates, before = tariff()$before$factors[[name]])
   })
 
   rate_label <- function(rates) {
@@ -1073,10 +1078,11 @@ glm_server_rates <- function(input, output, session, tool) {
         netsimr_stat_tile(if (is.na(rates$relativity)) "Base prediction" else "Base rate", netsimr_fmt(rates$base_rate, 5),
                           icon_name = "tag", accent = TRUE,
                           note = paste0(if (!is.null(exposure) && rates$link == "log") paste0("Per unit of ", exposure, "; ") else "",
-                                        "at the base value of every factor"))
+                                        "at the base value of every factor",
+                                        if (!is.null(tariff())) paste0("; ", netsimr_fmt(tariff()$base_rate[["fitted"]], 5), " as fitted")))
       },
       netsimr_stat_tile("Rating factors", length(rates$factors), icon_name = "table-list",
-                    note = if (!rates$exact) "Numbers with many values are shown at quantiles" else
+                    note = if (!is.null(tariff())) paste(length(tariff()$changes), "refined:", paste(names(tariff()$changes), collapse = ", ")) else if (!rates$exact) "Numbers with many values are shown at quantiles" else
                       switch(rates$link, log = "Every prediction is the base rate times the relativities",
                              logit = "Every policy's odds are the base odds times the odds ratios",
                              "The effects add up on the scale of the link")),
@@ -1095,6 +1101,7 @@ glm_server_rates <- function(input, output, session, tool) {
     rows <- lapply(seq_len(nrow(f)), function(i) {
       c(lapply(vars, function(v) if (is.numeric(f[[v]])) netsimr_fmt(f[[v]][i], 6) else as.character(f[[v]][i])),
         list(if (is.na(f$rows[i])) netsimr_dash else format(f$rows[i], big.mark = ",", scientific = FALSE), netsimr_fmt(f$effect[i], 4)),
+        if (!is.null(chosen$before)) list(netsimr_fmt(chosen$before$relativity[i], 4)),
         if (has_relativity) list(netsimr_fmt(f$relativity[i], 4)))
     })
     base <- which(f$base)
@@ -1111,14 +1118,14 @@ glm_server_rates <- function(input, output, session, tool) {
       },
       if (!isTRUE(attr(f, "exact"))) "The numbers are shown at quantiles: a value between two rows has a relativity between theirs."
     )
-    netsimr_html_table(c(vars, "Rows", "Effect", if (has_relativity) rate_label(rates)), rows,
+    netsimr_html_table(c(vars, "Rows", "Effect", if (!is.null(chosen$before)) "As fitted", if (has_relativity) rate_label(rates)), rows,
                    best = if (length(base)) base[1], best_label = "Base", note = paste(note, collapse = " "),
                    class = "dft-table-scroll")
   })
 
   output$rate_plot <- netsimr_chart(function(dark) {
     chosen <- chosen_rate_factor()
-    glm_rate_chart(chosen$table, chosen$rates, dark)
+    glm_rate_chart(chosen$table, chosen$rates, dark, chosen$before)
   }, alt = "The relativity of each value of the chosen rating factor")
 
   output$download_rate_table <- downloadHandler(
@@ -1138,23 +1145,55 @@ glm_server_rates <- function(input, output, session, tool) {
         out
       })
       netsimr_write_excel(c(list(`Rate table` = glm_rate_table_long(rates)), factors,
+                            if (!is.null(tariff())) list(`Against the model` = tariff()$relativities),
                             list(Coefficients = glm_relativity_table(fitted_model()))), file)
     }
   )
 
-  # a file of policies scored with the shown model, read with the Data tab's file options
+  # the rates for a rating engine, and a workbook that prices a policy with formulas
+  output$download_rates_json <- downloadHandler(
+    filename = function() "glm_rate_table.json",
+    content = function(file) writeLines(glm_rate_json(rate_table(), fit_result()$spec, tariff()), file, useBytes = TRUE)
+  )
+  output$download_pricing_workbook <- downloadHandler(
+    filename = function() "glm_pricing_workbook.xlsx",
+    content = function(file) {
+      sheets <- tryCatch(glm_pricing_workbook(rate_table(), fit_result()$spec), error = function(e) e)
+      validate(need(!inherits(sheets, "error"), if (inherits(sheets, "error")) paste0("No workbook: ", conditionMessage(sheets), ".")))
+      netsimr_write_excel(sheets, file)
+    }
+  )
+
+  # a file of policies scored with the shown model, or the tariff made of it, read with the
+  # Data tab's file options, and scored again when the tariff changes
   scored <- reactiveVal(NULL)
-  observeEvent(fit_result(), scored(NULL))
+  score_policies <- reactiveVal(NULL)
+  observeEvent(fit_result(), {
+    scored(NULL)
+    score_policies(NULL)
+  })
   observeEvent(input$score_file, {
     file <- input$score_file
-    model <- tryCatch(downloadable_model(), error = function(e) NULL)
+    if (is.null(tryCatch(downloadable_model(), error = function(e) NULL))) {
+      scored(NULL)
+      showNotification("The file could not be scored: fit a model on the Model tab first.", type = "error", duration = 10)
+      return(invisible(NULL))
+    }
+    read <- tryCatch(glm_read_policies(file$datapath, input), error = function(e) e)
+    score_policies(list(name = file$name, data = read))
+    score_now()
+  })
+  observeEvent(tool$tariff_result(), if (!is.null(score_policies())) score_now(), ignoreNULL = FALSE, ignoreInit = TRUE)
+  score_now <- function() {
+    file <- score_policies()
     fail <- function(message) {
       scored(NULL)
       showNotification(paste("The file could not be scored:", message), type = "error", duration = 10)
     }
-    if (is.null(model)) return(fail("fit a model on the Model tab first."))
+    if (inherits(tool$tariff_result(), "error")) return(fail("the refinements cannot be applied."))
     result <- tryCatch({
-      glm_score(model, glm_read_policies(file$datapath, input), response = fit_result()$spec$response)
+      if (inherits(file$data, "error")) stop(file$data)
+      glm_score(tool$priced_model(), file$data, response = fit_result()$spec$response)
     }, error = function(e) e)
     if (inherits(result, "error")) return(fail(conditionMessage(result)))
     result$name <- file$name
@@ -1164,7 +1203,7 @@ glm_server_rates <- function(input, output, session, tool) {
                             " rows", if (left > 0) paste0("; ", format(left, big.mark = ",", scientific = FALSE), " have a missing value or a level ",
                                                           "the model has not seen, and no prediction") else "", "."),
                      type = if (left > 0) "warning" else "message", duration = 8)
-  })
+  }
 
   output$score_result <- renderUI({
     s <- scored()
@@ -1172,7 +1211,7 @@ glm_server_rates <- function(input, output, session, tool) {
     tagList(
       downloadButton("download_scored", "Scored data (CSV)", class = "btn-outline-glm"),
       netsimr_help(paste0(format(s$predicted, big.mark = ",", scientific = FALSE), " of ", format(s$total, big.mark = ",", scientific = FALSE), " rows of ", s$name,
-                      " scored, in the column ", s$column, ".",
+                      " scored", if (!is.null(tariff())) " with the tariff", ", in the column ", s$column, ".",
                       if (s$unseen > 0) paste0(" ", format(s$unseen, big.mark = ",", scientific = FALSE), " with a level the model has not seen.") else "",
                       if (s$incomplete > 0) paste0(" ", format(s$incomplete, big.mark = ",", scientific = FALSE), " with a missing value.") else ""))
     )
@@ -1205,7 +1244,8 @@ glm_server_rates <- function(input, output, session, tool) {
         lorenz = glm_gini_curve(v$actual[rows], v$predicted[rows], v$exposure[rows], v$weight[rows]),
         used = if (any(v$test)) "test rows" else "training rows", y_title = validation_y_title(v),
         bar_name = validation_bar_name(v), words = validation_words(v), response = result$spec$response,
-        impact = tool$impact_for_report()
+        impact = tool$impact_for_report(), tariff = tariff(), tariff_measures = tool$tariff_measures(),
+        card = tool$card$report()
       ), sign_off = {
         # the settings the model was fitted with, and those of the tables and charts, and the
         # in-force policies, as they are now
@@ -1215,9 +1255,9 @@ glm_server_rates <- function(input, output, session, tool) {
         with$settings <- c(with$settings, now$settings[names(now$settings) %in% glm_settings_shown_ids])
         for (part in c("files", "fingerprints")) {
           fitted <- with$data[[part]]
-          with$data[[part]] <- c(fitted[names(fitted) != "inforce"], now$data[[part]][names(now$data[[part]]) == "inforce"])
+          with$data[[part]] <- c(fitted[!names(fitted) %in% glm_side_files], now$data[[part]][names(now$data[[part]]) %in% glm_side_files])
         }
-        with$data$waiting <- c(setdiff(with$data$waiting, "inforce"), intersect(now$data$waiting, "inforce"))
+        with$data$waiting <- c(setdiff(with$data$waiting, glm_side_files), intersect(now$data$waiting, glm_side_files))
         tool$sign_off$report(with)
       })
     }
@@ -1380,10 +1420,31 @@ glm_server_settings <- function(input, output, session, tool) {
     })
     Filter(Negate(is.null), values)
   }
+  # the main results of the model fitted, when it was with these settings: its fit, and its rates and
+  # their impact as they are shown
+  results <- function(settings) {
+    of_model <- function(x) x[!names(x) %in% glm_settings_shown_ids]
+    with <- quiet(tool$fit_result()$made_with$settings)
+    if (is.null(with) || !identical(netsimr_settings_fingerprint(of_model(with)), netsimr_settings_fingerprint(of_model(settings)))) return(list())
+    v <- quiet(tool$validation_rows())
+    test <- !is.null(v) && any(v$test)
+    measures <- if (!is.null(v)) quiet(tool$validation_measures(v, if (test) v$test else !v$test))
+    rates <- quiet(tool$rate_table())
+    c(list(AIC = quiet(stats::AIC(tool$fitted_model()))),
+      stats::setNames(list(measures$deviance, measures$gini), paste(c("Deviance per row,", "Gini,"), if (test) "test rows" else "training rows")),
+      list(`Base rate` = if (is.null(rates$base_odds)) rates$base_rate, `Base odds` = rates$base_odds, `Change of the total premium %` = quiet(tool$impact()$total$change)))
+  }
   sign_off$setup(
-    glm_settings_tool, glm_settings_version, "glm_fitting_tool_settings.txt", settings_values,
-    # (the rate impact's choices are of no work before there are policies to compare)
-    compared = function(settings) if (is.null(inforce())) settings[!startsWith(names(settings), "impact_")] else settings,
+    glm_settings_tool, glm_settings_version, "glm_fitting_tool_settings.txt", settings_values, results = results, page = GLMFittingToolUI,
+    # (the rate impact's choices are of no work before there are policies to compare,
+    # nor is an empty list of refinements)
+    compared = function(settings) {
+      if (is.null(inforce())) settings <- settings[!startsWith(names(settings), "impact_")]
+      if (!nzchar(trimws(or_default(settings$refinements, "")))) settings <- settings[!names(settings) %in% c("refinements", "refine_refit")]
+      # (nor is an empty field of the model card)
+      settings <- settings[!(startsWith(names(settings), "card_") & vapply(settings, function(x) x %in% c("", "None"), logical(1)))]
+      settings
+    },
     # the data imported, whose columns the choices wait for; a query's or the example's rows have a
     # fingerprint of their values
     files = function() {
@@ -1392,9 +1453,11 @@ glm_server_settings <- function(input, output, session, tool) {
       files <- list(import = if (!is.null(import)) {
         list(name = import$source, fingerprint = or_default(import$fingerprint, digest::digest(import$data, algo = "sha256")))
       })
-      # the in-force policies, when there are any or the work signed off had them
-      if (!is.null(policies) || "inforce" %in% names(sign_off$signed()$data)) {
-        files <- c(files, list(inforce = if (!is.null(policies)) policies[c("name", "fingerprint")]))
+      # the in-force policies and the files of the model card, when there are any or the work signed
+      # off had them
+      side <- list(inforce = policies, previous_rates = tool$previous_rates(), experience = tool$experience())
+      for (id in names(side)) if (!is.null(side[[id]]) || id %in% names(sign_off$signed()$data)) {
+        files <- c(files, stats::setNames(list(if (!is.null(side[[id]])) side[[id]][c("name", "fingerprint")]), id))
       }
       files
     }

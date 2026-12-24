@@ -50,7 +50,7 @@ portfolio_tool_UI <- function(request) {
           div(class = "sim-hero-title", "Portfolio Capital Tool"),
           p(
             class = "sim-hero-text",
-            "Simulate the annual losses of several lines of business, join them with a Gaussian or t copula, and ",
+            "Simulate the annual losses of several lines of business, join them with a copula, and ",
             "measure the portfolio's value at risk and tail value at risk, the diversification between the lines ",
             "and each line's share of the capital."
           ),
@@ -69,7 +69,7 @@ portfolio_tool_UI <- function(request) {
               tags$li(div(div(class = "sim-step-title", "Set the lines"),
                           div(class = "sim-step-text", "A frequency and severity for each, or upload simulated losses."))),
               tags$li(div(div(class = "sim-step-title", "Set the dependence"),
-                          div(class = "sim-step-text", "A Gaussian or t copula, with a correlation for each pair."))),
+                          div(class = "sim-step-text", "A copula, and how strongly it joins each pair of lines."))),
               tags$li(div(div(class = "sim-step-title", "Measure the capital"),
                           div(class = "sim-step-text", "VaR, TVaR, diversification and each line's capital."))),
               tags$li(div(div(class = "sim-step-title", "Share it"),
@@ -83,11 +83,11 @@ portfolio_tool_UI <- function(request) {
         col_widths = bslib::breakpoints(sm = 12, md = c(4, 4, 4)),
         div(class = "sim-stat",
             div(class = "sim-stat-label", icon("layer-group"), "Lines"),
-            div(class = "sim-stat-value", paste(c("Poisson", "Negative Binomial", "LogNormal", "Gamma", "Pareto", "Uploads"),
+            div(class = "sim-stat-value", paste(c("Poisson", "Negative Binomial", "LogNormal", "Gamma", "Pareto", "Uploads", "Catastrophe tables"),
                                                 collapse = dot))),
         div(class = "sim-stat",
             div(class = "sim-stat-label", icon("link"), "Dependence"),
-            div(class = "sim-stat-value", paste(c("Gaussian copula", "t copula", "Correlation matrix"), collapse = dot))),
+            div(class = "sim-stat-value", paste(c("Gaussian", "t", "Gumbel", "Survival Clayton", "Tail dependence"), collapse = dot))),
         div(class = "sim-stat",
             div(class = "sim-stat-label", icon("scale-balanced"), "Capital"),
             div(class = "sim-stat-value", paste(c("VaR", "TVaR", "Diversification", "Co-TVaR allocation"), collapse = dot)))
@@ -130,6 +130,23 @@ portfolio_tool_UI <- function(request) {
             )
           ),
           netsimr_settings_card(
+            "house-tsunami", "Catastrophe line", "A catastrophe model's losses, as a line of their own.",
+            cat_table_inputs(years = FALSE),
+            conditionalPanel(
+              condition = "input.cat_source == 'example' || input.cat_source == 'upload'",
+              textInput("cat_name", "Name of the line", value = "Catastrophe"),
+              netsimr_amount_input("cat_retention", "Retention of its reinsurance (empty for gross)", value = NA, min = 0),
+              conditionalPanel(
+                condition = "input.cat_retention != null",
+                netsimr_amount_input("cat_limit", "Limit of its reinsurance", value = NA, min = 0),
+                numericInput("cat_reinstatements", "Reinstatements (empty for unlimited)", value = 1, min = 0, step = 1)
+              ),
+              netsimr_help("A row per event: from an event loss table (ELT), events are drawn at their rates for every simulated",
+                           "year; a year loss table (YLT) gives the model's own years. With a retention and a limit, the line is",
+                           "net of that layer, before its premium.")
+            )
+          ),
+          netsimr_settings_card(
             "floppy-disk", "Settings file", "Keep this session's choices and restore them later.",
             downloadButton("save_settings", "Save settings", class = "btn-outline-pfo"),
             fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
@@ -165,11 +182,16 @@ portfolio_tool_UI <- function(request) {
         netsimr_settings_card(
           "link", "Copula", "The dependence between the lines' ranks.",
           div(class = "sim-section-label", "Copula"),
-          netsimr_pill_radio("copula", "Copula", c("Gaussian" = "gaussian", "t" = "t"), "gaussian"),
+          netsimr_pill_radio("copula", "Copula", pfo_copulas, "gaussian"),
           conditionalPanel(
             condition = "input.copula == 't'",
             numericInput("copula_df", "Degrees of freedom", value = 4, min = 1, step = 1),
             netsimr_help("The fewer the degrees of freedom, the more often the lines have their worst years together.")
+          ),
+          conditionalPanel(
+            condition = "input.copula == 'gumbel' || input.copula == 'survival clayton'",
+            netsimr_help("Dependent in the worst years more than in the good ones. It has one strength for every pair of lines,",
+                         "so it needs one correlation, of at least 0.")
           ),
           tags$hr(class = "sim-divider"),
           div(class = "sim-section-label", "Correlations"),
@@ -179,7 +201,7 @@ portfolio_tool_UI <- function(request) {
             numericInput("corr_all", "Correlation", value = 0.25, min = -0.99, max = 0.99, step = 0.05)
           ),
           netsimr_help("The correlations of the copula's normal draws: their ranks' correlation is a little lower. Kendall's tau",
-                   "is 2 / pi times asin(r) for both copulas; with the Gaussian copula Spearman's rho is 6 / pi times asin(r / 2)."),
+                   "is 2 / pi times asin(r) for every copula here; with the Gaussian copula Spearman's rho is 6 / pi times asin(r / 2)."),
           netsimr_help("A correlation of 0.25 between two lines is common for lines hit by the same economy or weather.")
         ),
         uiOutput("dependence_stats"),
@@ -199,7 +221,8 @@ portfolio_tool_UI <- function(request) {
               "ranks of the lines follow the copula (the reordering of Iman and Conover)."),
             p(class = "mb-0",
               "With a Gaussian copula, extreme years of two lines rarely coincide; a t copula, with the same correlation,",
-              "makes them more likely, and leaves less diversification at the 99.5% level.")
+              "makes them more likely, and leaves less diversification at the 99.5% level. The Gumbel and the survival",
+              "Clayton copulas go further, and only for the bad years: the good years are no more alike than before.")
           )
         )
       )
@@ -246,7 +269,12 @@ portfolio_tool_UI <- function(request) {
                            netsimr_plot_output("rank_plot", height = 480),
                            p(class = "dft-table-note",
                              "Each point is a simulated year, at the ranks of the two lines' losses. The square at the top",
-                             "right holds the years in the worst 5% of both."))
+                             "right holds the years in the worst 5% of both."),
+                           uiOutput("dependence_table")),
+          bslib::nav_panel("Choice of copula",
+                           p(class = "mt-2", "How much of the capital rests on the copula chosen: the lines of this run joined by each of them."),
+                           actionButton("compare_copulas", "Compare the copulas", icon = icon("code-compare"), class = "btn-outline-pfo"),
+                           div(class = "mt-3", uiOutput("copula_table")))
         )
       )
     ),

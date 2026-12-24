@@ -1,0 +1,59 @@
+elt <- data.frame(event = c("A", "B", "C"), rate = c(0.1, 0.04, 0.01), mean_loss = c(2e6, 1e7, 4e7), sd = c(1e6, 6e6, 2e7), exposure = c(5e7, 2e8, 5e8))
+
+test_that("a year loss table gives its exceedance curves", {
+  d <- data.frame(year = c(7, 1, 3, 1), day = c(5, 200, 9, 30), loss = c("60", "1,020", "8", "5"))
+  y <- cat_loss_table(d, "ylt", loss = "loss", year = "year", years = 10, order = "day")
+  expect_equal(y$annual, c(1025, 0, 8, 0, 0, 0, 60, 0, 0, 0))
+  expect_equal(y$events$loss, c(5, 1020, 8, 60))
+  x <- cat_exceedance(y, c(2, 5, 10, 20))
+  expect_equal(x$curve$oep, c(0, 60, 1020, NA))
+  expect_equal(x$curve$aep, c(0, 60, 1025, NA))
+  expect_equal(x$curve$aep_tvar[2], (1025 + 60) / 2)
+  expect_equal(x$aal[["mean"]], 109.3)
+  expect_output(print(x), "Average annual loss")
+})
+
+test_that("an event loss table is sampled at its rates", {
+  y <- cat_loss_table(elt, "elt", loss = "mean_loss", rate = "rate", sd = "sd", exposure = "exposure", event = "event", years = 1e5, seed = 1)
+  sd <- sqrt(sum(elt$rate * (elt$mean_loss^2 + elt$sd^2)))
+  expect_lt(abs(mean(y$annual) - sum(elt$rate * elt$mean_loss)), 4 * sd / sqrt(1e5))
+  expect_equal(stats::sd(y$annual), sd, tolerance = 0.05)
+  b <- y$events$loss[y$events$event == "B"]
+  expect_equal(c(mean(b), stats::sd(b)), c(1e7, 6e6), tolerance = 0.05)
+  expect_lte(max(b), 2e8)
+  expect_identical(y, cat_loss_table(elt, "elt", loss = "mean_loss", rate = "rate", sd = "sd", exposure = "exposure", event = "event", years = 1e5, seed = 1))
+})
+
+test_that("a layer is reinstated in the order of the events and its premium balances", {
+  d <- data.frame(year = c(1, 1, 1, 2, 4), loss = c(30, 25, 40, 12, 100))
+  y <- cat_loss_table(d, "ylt", loss = "loss", year = "year", years = 5)
+  l <- cat_layer(y, retention = 10, limit = 20, reinstatements = 1, sd_load = 0.2, expenses = 0.1)
+  expect_equal(l$annual$recovery, c(40, 2, 0, 20, 0))
+  expect_equal(l$annual$reinstated_share, c(1, 0.1, 0, 1, 0))
+  s <- l$summary
+  expect_equal((s[["upfront_premium"]] + s[["reinstatement_premium"]]) * 0.9, s[["expected_recovery"]] + 0.2 * s[["sd"]])
+  expect_equal(c(s[["attachment"]], s[["exhaustion"]], s[["loss_on_line"]]), c(0.6, 0.2, 62 / 5 / 20))
+  expect_equal(cat_layer(y, 10, 20, 1, aggregate_deductible = 5)$annual$recovery, c(40, 0, 0, 15, 0))
+  expect_equal(cat_layer(y, 10, 20, Inf)$annual$recovery, c(55, 2, 0, 20, 0))
+  capital <- cat_layer(y, 10, 20, 1, coc_rate = 0.1, level = 0.8)$summary
+  expect_equal(capital[["load"]], 0.1 * (40 - 62 / 5))
+  expect_output(print(l), "Rate on line")
+})
+
+test_that("a table that cannot be right is refused", {
+  expect_error(cat_loss_table(elt, "elt", loss = "nothing", rate = "rate"), "loss must be the name")
+  expect_error(cat_loss_table(elt, "elt", loss = "mean_loss", rate = "rate", sd = "sd"), "exposure")
+  expect_error(cat_loss_table(transform(elt, exposure = 1e7), "elt", loss = "mean_loss", rate = "rate", sd = "sd", exposure = "exposure"), "row 3")
+  expect_error(cat_loss_table(transform(elt, sd = 1e9), "elt", loss = "mean_loss", rate = "rate", sd = "sd", exposure = "exposure"), "row 1")
+  expect_error(cat_loss_table(data.frame(year = 12, loss = 1), "ylt", loss = "loss", year = "year", years = 10), "beyond")
+  expect_error(cat_loss_table(data.frame(year = 0.5, loss = 1), "ylt", loss = "loss", year = "year"), "whole numbers")
+  expect_error(cat_loss_table(data.frame(year = 1, loss = "x"), "ylt", loss = "loss", year = "year"), "row 1")
+  expect_error(cat_exceedance(elt), "cat_loss_table")
+})
+
+test_that("a catastrophe table's years are a line of a portfolio", {
+  y <- cat_loss_table(elt, "elt", loss = "mean_loss", rate = "rate", years = 5000, seed = 1)
+  p <- simulate_portfolio(list(cat = y$annual, motor = list(frequency = "Poisson", frequency_params = 50, severity = "Gamma", severity_params = c(2, 1e4))),
+                          0.2, n = 5000, seed = 1)
+  expect_equal(p$summary$mean[1], mean(y$annual))
+})

@@ -18,7 +18,8 @@ shiny_simulator_server <- function(input, output, session) {
   # the parts of the server, each a function of its own (below), in the order of what they use of
   # each other: `tool` holds what the earlier parts define
   # (sign_off: who prepared and reviewed the work, see R/sign_off.R)
-  tool <- list(sign_off = netsimr_sign_off_server(input, output, session))
+  # (runs: the latest run, for the settings file, which is an earlier part)
+  tool <- list(sign_off = netsimr_sign_off_server(input, output, session), runs = new.env(parent = emptyenv()))
   tool <- c(tool, sim_server_processing(input, output, session, tool))
   tool <- c(tool, sim_server_remembered(input, output, session, tool))
   tool <- c(tool, sim_server_distributions(input, output, session, tool))
@@ -380,6 +381,14 @@ sim_server_settings <- function(input, output, session, tool) {
       if (identical(id, "pareto_slice_times")) set_slice_count(value) else sim_settings_apply_update(session, id, kind, value)
     }
     ,sign_off = tool$sign_off
+    ,results = function(settings) {
+      # those of the latest run, when it was of these settings
+      run <- tool$runs$last()
+      same <- function(x) netsimr_settings_fingerprint(sim_settings_used(x))
+      if (is.null(run) || !identical(same(run$made_with$settings), same(settings))) return(list())
+      m <- sim_tab_compare_entry(run)$metrics
+      list(Mean = m$mean, `Standard deviation` = m$sd, `VaR 99%` = m$var99, `VaR 99.5%` = m$var995, `TVaR 99.5%` = m$tvar995)
+    }
   )
 
   list()
@@ -398,11 +407,13 @@ sim_server_run <- function(input, output, session, tool) {
 
   #the latest successful run (id, settings, data, finished), for the results tabs and the downloads
   last_run <- reactiveVal(NULL)
+  tool$runs$last <- last_run
   run_counter <- 0L
 
   #in-app Report and Compare tabs (R/simulator_tool_tabs.R); both follow last_run
   sim_report_tab_server("report", last_run, reactive(input$sim_navbar), tool$sign_off)
   sim_compare_tab_server("compare", last_run)
+  sim_histories_tab_server("histories")
 
   #the settings of a run, from the inputs
   collect_run_settings <- function() {

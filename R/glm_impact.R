@@ -212,6 +212,8 @@ glm_server_impact <- function(input, output, session, tool) {
     model <- shown_model()
     validate(need(!is.null(model), "Fit a model on the Model tab first, or compare with a column of the file."))
     validate(need(!model_outdated(), "This model was fitted to data imported before: fit it again to see its impact."))
+    # (the tariff made of the model on the Rates tab, when there is one)
+    model <- tool$priced_model()
     scored <- tryCatch(glm_score(model, policies$data, response = shown_spec()$response), error = function(e) e)
     validate(need(!inherits(scored, "error"),
                   if (inherits(scored, "error")) paste0("The model cannot price these policies: ", conditionMessage(scored), ".")))
@@ -268,7 +270,7 @@ glm_server_impact <- function(input, output, session, tool) {
   basis_text <- function() {
     from <- if (identical(input$impact_source, "file")) paste0("The proposed premiums are the column '", column("impact_proposed"), "' of the file") else {
       exposure <- column("impact_exposure")
-      paste0("The proposed premiums are the model's predictions", if (!exposure %in% c("", "None")) paste0(" times '", exposure, "'"),
+      paste0("The proposed premiums are the ", if (is.null(tool$tariff())) "model's" else "tariff's", " predictions", if (!is.null(tool$tariff())) " (the model with the refinements of the Rates tab)", if (!exposure %in% c("", "None")) paste0(" times '", exposure, "'"),
              if (identical(input$impact_basis, "asis")) paste0(" over a target loss ratio of ", netsimr_percent(limit("impact_loss_ratio"))))
     }
     result <- impact()

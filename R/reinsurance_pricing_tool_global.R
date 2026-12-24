@@ -5,7 +5,9 @@
 #'   Pareto model of the large losses, and on its exposure, with a risk profile and
 #'   an MBBEFD exposure curve (property) or a claim size distribution (casualty),
 #'   blends the two with a credibility weight, and gives the technical premium,
-#'   with reinstatements, rate on line and payback.
+#'   with reinstatements, rate on line and payback. It also compares reinsurance
+#'   programmes, prices an occurrence layer on a catastrophe model's losses, and
+#'   sets the premiums quoted at a renewal against the technical ones.
 #' @return A shiny app object. Printing it, as happens when the function is
 #'   called at the console, opens the application; it can also be passed to
 #'   \code{shiny::runApp()}.
@@ -279,7 +281,9 @@ xlp_settings_inputs <- c(
   experience_method = "radio", experience_weight = "slider", full_credibility = "numeric",
   prog_frequency = "select", prog_severity = "select", prog_f1 = "numeric", prog_f2 = "numeric", prog_f3 = "numeric",
   prog_s1 = "numeric", prog_s2 = "numeric", prog_s3 = "numeric", prog_n = "numeric", prog_level = "select",
-  prog_loading = "numeric", prog_coc = "numeric", prog_seed = "numeric"
+  prog_loading = "numeric", prog_coc = "numeric", prog_seed = "numeric",
+  cat_settings_inputs, cat_years = "numeric", cat_reinstatement_rate = "numeric", cat_aggregate_deductible = "numeric", cat_load = "radio",
+  cat_sd_load = "numeric", cat_coc = "numeric", cat_level = "select", cat_expenses = "numeric", rnw_text = "textarea"
 )
 
 # The claim size distribution of a casualty exposure rating with its parameters, as the

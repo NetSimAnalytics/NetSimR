@@ -36,6 +36,22 @@ glm_response_coded <- function(x) {
 # it was not fitted to. A row with a value of a factor that the model has not seen, which
 # has no coefficient, gets NA; unseen is how many rows that is.
 glm_predict_all <- function(model, data) {
+  # a tariff (refine_relativities()): the rest of its model, with the refined effects as the offset
+  if (inherits(model, "netsimr_tariff")) {
+    unseen <- glm_known_levels(model$original, data)$unseen
+    data$netsimr_refined <- tariff_offset(model, data)
+    rest <- glm_predict_all(model$model, data)
+    rest$unseen <- sum(unseen)
+    return(rest)
+  }
+  known <- glm_known_levels(model, data)
+  predicted <- unname(stats::predict(model, newdata = known$data, type = "response", na.action = stats::na.pass))
+  list(predicted = as.numeric(predicted), unseen = sum(known$unseen))
+}
+
+# The data with a missing value in place of each value of a factor that the model has not seen,
+# and which rows those are
+glm_known_levels <- function(model, data) {
   newdata <- data
   unseen <- rep(FALSE, nrow(data))
   for (variable in names(model$xlevels)) {
@@ -53,8 +69,7 @@ glm_predict_all <- function(model, data) {
     columns <- if (variable %in% names(data)) variable else intersect(all.vars(str2lang(variable)), names(data))
     for (column in columns) newdata[[column]][new_value] <- NA
   }
-  predicted <- unname(stats::predict(model, newdata = newdata, type = "response", na.action = stats::na.pass))
-  list(predicted = as.numeric(predicted), unseen = sum(unseen))
+  list(data = newdata, unseen = unseen)
 }
 
 # The words of the validation charts: what the rows are sorted by (the predicted rate, per unit

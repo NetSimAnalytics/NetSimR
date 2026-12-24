@@ -98,16 +98,21 @@ reference:
   - run_shiny_portfolio_tool
   - run_shiny_rate_change_tool
 - title: Claims simulation and reinsurance
-  desc: Frequency-severity simulation with Pareto tails, caps and layers, and portfolios of lines joined by a copula.
+  desc: Frequency-severity simulation with Pareto tails, caps and layers, and portfolios of lines joined by a copula, and the exact distribution of the annual loss to a layer.
   contents:
   - simulate_claims
   - simulate_function
   - simulate_portfolio
+  - copula_tail_dependence
+  - compare_copulas
   - apply_deductible_limit
   - reinstatement_premium
   - compare_reinsurance
+  - aggregate_distribution
+  - quantile.netsimr_aggregate
+  - aggregate_tvar
 - title: Claims reserving
-  desc: Chain ladder with Mack's standard errors and tests, back-tests of the factor choices, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, case outstanding development, Berquist-Sherman adjustments, Clark's growth curves, inflation, actual vs expected and the roll-forward from the previous valuation.
+  desc: Chain ladder with Mack's standard errors and tests, back-tests of the factor choices, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, case outstanding development, Berquist-Sherman adjustments, Clark's growth curves, inflation, actual vs expected, the roll-forward from the previous valuation, average costs, large losses net of reinsurance, and simulated claim histories whose true reserve is known.
   contents:
   - chain_ladder
   - bornhuetter_ferguson
@@ -126,11 +131,17 @@ reference:
   - case_outstanding
   - as_triangle
   - claims_triangle
+  - average_cost_reserve
+  - large_losses
+  - gross_to_net_reserve
+  - simulate_claim_histories
+  - compare_reserving_methods
 - title: IFRS 17 and Solvency II
   desc: Discounted reserves, the claims development table, the risk adjustment (with the Solvency II and Solvency UK cost of capital rules, including Solvency II's from 30 January 2027), and the standard formula's non-life premium and reserve risk.
   contents:
   - discount_reserves
   - risk_adjustment
+  - risk_adjustment_horizons
   - cost_of_capital_regimes
   - claims_development
   - sii_premium_reserve_risk
@@ -145,13 +156,22 @@ reference:
   - fit_mbbefd
   - simulate_destruction_rates
   - technical_premium
+  - compare_quotes
   - credibility_weight
+- title: Catastrophe model output
+  desc: A catastrophe model's event or year loss table (ELT or YLT), its exceedance curves, and an occurrence layer priced on it.
+  contents:
+  - cat_loss_table
+  - cat_exceedance
+  - cat_layer
 - title: Pricing models and rate reviews
-  desc: A Tweedie family for generalised linear models of the loss cost, on-level premiums, the indicated rate change, its impact on each policy, Buhlmann-Straub credibility, and the monitoring of the rate changes achieved, the price adequacy and the plan.
+  desc: A Tweedie family for generalised linear models of the loss cost, on-level premiums, the indicated rate change, relativities refined into a tariff, the impact of new rates on each policy, Buhlmann-Straub credibility, and the monitoring of the rate changes achieved, the price adequacy and the plan.
   contents:
   - tweedie_family
   - on_level_premium
   - indicated_rate_change
+  - refine_relativities
+  - suggest_bands
   - rate_impact
   - buhlmann_straub
   - rate_change

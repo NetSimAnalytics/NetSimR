@@ -460,42 +460,12 @@ inflation_adjusted_chain_ladder <- function(triangle, past = 0, future = if (len
   C <- checked$triangle
   latest <- checked$latest
   m <- nrow(C)
-  n <- ncol(C)
-  calendar <- row(C) + col(C) - 1
-  newest <- max(seq_len(m) + latest - 1)
-  oldest <- 1
-  steps <- newest - oldest
-  if (!is.numeric(past) || any(!is.finite(past)) || any(past <= -1) || !(length(past) %in% c(1, steps))) {
-    stop("past must be one inflation rate, or one for each of the ", steps, " steps between the calendar periods.", call. = FALSE)
-  }
-  rates <- rep_len(past, steps)
-  # the inflation from each calendar period to the latest
-  to_latest <- rev(cumprod(rev(c(1 + rates, 1))))
-  increments <- cbind(C[, 1], C[, -1, drop = FALSE] - C[, -n, drop = FALSE])
-  restated_increments <- increments * to_latest[pmin(calendar, newest)]
-  restated <- t(apply(restated_increments, 1, cumsum))
-  restated[is.na(C)] <- NA
-  dimnames(restated) <- dimnames(C)
+  now <- reserving_restate(C, latest, past)
+  restated <- now$triangle
   cl <- chain_ladder(restated, ...)
-  full <- cl$full_triangle[, seq_len(n), drop = FALSE]
-  tail_amount <- cl$full_triangle[, "Ultimate"] - full[, n]
-  future_increments <- cbind(full[, 1], full[, -1, drop = FALSE] - full[, -n, drop = FALSE])
-  future_increments[!is.na(C)] <- 0
-  # the tail is paid in the period after the last development period, and no earlier than
-  # the next calendar period (an origin of a rectangle can be fully developed before the
-  # latest diagonal)
-  future_calendar <- cbind(calendar, pmax(seq_len(m) + n, newest + 1))
-  future_increments <- cbind(future_increments, tail_amount)
-  horizon <- max(future_calendar) - newest
-  if (!is.numeric(future) || any(!is.finite(future)) || any(future <= -1) || length(future) < 1) {
-    stop("future must be one inflation rate, or one for each future calendar period.", call. = FALSE)
-  }
-  future_rates <- if (length(future) == 1) rep(future, horizon) else c(future, rep(future[length(future)], max(0, horizon - length(future))))
-  from_latest <- c(1, cumprod(1 + future_rates))
-  ahead <- pmax(future_calendar - newest, 0)
-  inflated <- future_increments * from_latest[ahead + 1]
-  ibnr_today <- rowSums(future_increments, na.rm = TRUE)
-  ibnr <- rowSums(inflated, na.rm = TRUE)
+  ahead <- reserving_inflate(cl$full_triangle, C, latest, future)
+  ibnr <- ahead$ibnr
+  ibnr_today <- ahead$ibnr_today
   paid <- C[cbind(seq_len(m), latest)]
   by_origin <- data.frame(
     origin = rownames(C), latest = paid, ultimate = paid + ibnr, ibnr = ibnr, ibnr_today = ibnr_today,
@@ -504,6 +474,6 @@ inflation_adjusted_chain_ladder <- function(triangle, past = 0, future = if (len
   total <- c(latest = sum(paid), ultimate = sum(paid) + sum(ibnr), ibnr = sum(ibnr), ibnr_today = sum(ibnr_today),
              future_inflation = sum(ibnr) - sum(ibnr_today))
   structure(list(method = "Chain ladder for claims inflation", by_origin = by_origin, total = total,
-                 chain_ladder = cl, restated = restated, past = rates, future = future_rates),
+                 chain_ladder = cl, restated = restated, past = now$rates, future = ahead$rates),
             class = "netsimr_reserve")
 }

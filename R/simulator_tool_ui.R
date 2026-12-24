@@ -423,6 +423,8 @@ shiny_simulator_ui <- function(request) {
     #defined in R/simulator_tool_tabs.R
     sim_report_tab_ui("report"),
     sim_compare_tab_ui("compare"),
+    # (defined in R/claim_histories_tool.R)
+    sim_histories_tab_ui("histories"),
 
     bslib::nav_spacer(),
     bslib::nav_item(netsimr_theme_switch())

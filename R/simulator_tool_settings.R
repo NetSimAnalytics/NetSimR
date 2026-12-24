@@ -449,7 +449,7 @@ sim_settings_io_ui <- function() {
 #' @param sign_off The sign-off of the session (\code{netsimr_sign_off_server}), or NULL.
 #' @return Called for its side effects.
 #' @noRd
-sim_settings_io_server <- function(input, output, session, remember = NULL, apply = NULL, sign_off = NULL) {
+sim_settings_io_server <- function(input, output, session, remember = NULL, apply = NULL, sign_off = NULL, results = function() list()) {
   #how long to wait for dynamic fields, and how to retry an update the browser lost
   timeout_seconds <- getOption("netsimr.settings_io_timeout", 6)
   retry_seconds <- 0.5
@@ -465,7 +465,8 @@ sim_settings_io_server <- function(input, output, session, remember = NULL, appl
     sim_settings_collect(stats::setNames(lapply(ids, function(id) input[[id]]), ids))
   }
   if (!is.null(sign_off)) {
-    sign_off$setup(sim_settings_tool, sim_settings_version, sim_settings_file_name, settings_values, compared = sim_settings_used)
+    sign_off$setup(sim_settings_tool, sim_settings_version, sim_settings_file_name, settings_values, compared = sim_settings_used,
+                   results = results, page = shiny_simulator_ui)
   }
   output$settingsIO_save <- downloadHandler(
     filename = function() sim_settings_file_name,

@@ -6,7 +6,7 @@
 # dependence, each line's figures and capital, and the charts. `portfolio` is the result of
 # simulate_portfolio(), `spec` the run's settings (the lines described, the source, the
 # seed), `sf` the Standard formula tab's sii_premium_reserve_risk() result or NULL.
-write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated = Sys.time(), sign_off = NULL) {
+write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated = Sys.time(), sign_off = NULL, copulas = NULL) {
   p <- portfolio
   s <- p$summary
   total <- s[s$line == "total", ]
@@ -18,7 +18,7 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
   key <- list(id = "key-results", title = "Key results", content = tagList(
     tags$p(class = "section-intro", paste0(nrow(lines), " lines, ", format(p$n, big.mark = ",", scientific = FALSE), " simulated years, ",
                                            if (p$copula == "t") paste0("t copula with ", format(p$df), " degrees of freedom") else
-                                             "Gaussian copula", ".")),
+                                             paste(pfo_copula_label(p$copula), "copula"), ".")),
     netsimr_report_tiles(stats::setNames(list(
       list(value = netsimr_amount(total$mean), note = paste("Standard deviation", netsimr_amount(total$sd))),
       list(value = netsimr_amount(total$var), note = "Of the total"),
@@ -39,6 +39,12 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
   } else {
     frame(Line = lines$line, Source = rep(spec$source, nrow(lines)))
   }
+  cat_line <- spec$catastrophe
+  if (!is.null(cat_line)) {
+    text <- paste0(cat_line$source, ", ", or_default(cat_line$layer, "gross"), " (gross average annual loss ", netsimr_amount(cat_line$gross_mean), ")")
+    if (!is.null(described)) line_rows <- rbind(line_rows, frame(Line = cat_line$name, `Claim count` = "Catastrophe table", `Claim size` = text)) else
+      line_rows$Source[line_rows$Line == cat_line$name] <- text
+  }
   R <- p$correlation
   corr <- frame(Line = rownames(R), stats::setNames(as.data.frame(formatC(R, format = "f", digits = 2), stringsAsFactors = FALSE),
                                                     colnames(R)))
@@ -51,7 +57,7 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
                              note = "The correlations of the copula's normal draws, which give the ranks of the lines' losses.")),
     netsimr_report_settings(list(Simulation = list(
       Simulations = format(p$n, big.mark = ",", scientific = FALSE), Level = label,
-      Copula = if (p$copula == "t") paste0("t, ", format(p$df), " degrees of freedom") else "Gaussian",
+      Copula = pfo_copula_label(p$copula, p$df),
       Seed = if (is.null(spec$seed)) "None" else format(spec$seed))))
   ))
 
@@ -69,6 +75,11 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
       "expected loss.", pfo_tail_note(p)), collapse = " ")),
     netsimr_report_chart(function(dark) pfo_capital_chart(s, p$level, dark), "Each line's own VaR and its allocated TVaR",
                          title = "TVaR allocated by line")
+  ))
+
+  dependence <- list(id = "dependence", title = "Dependence in the bad years", content = tagList(
+    netsimr_report_html_table(pfo_dependence_table(p), "How often the lines' worst years come together"),
+    if (!is.null(copulas)) netsimr_report_html_table(pfo_copula_table(copulas), "The capital under each copula")
   ))
 
   standard <- if (!is.null(sf)) {
@@ -111,7 +122,7 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
     tags$li("The figures are those of the simulations: with more simulations, the tail figures move less from one run to another.")
   )))
 
-  netsimr_write_report(file, "Portfolio Capital Report", "NetCapital by NetSimR", Filter(Negate(is.null), list(key, model, capital, standard, charts, guide)),
+  netsimr_write_report(file, "Portfolio Capital Report", "NetCapital by NetSimR", Filter(Negate(is.null), list(key, model, capital, dependence, standard, charts, guide)),
                        accent = c(glow = "rgba(74, 222, 128, 0.30)", dark = "#052e16", middle = "#14532d", bright = "#15803d",
                                   eyebrow = "#86efac"),
                        generated = generated, sign_off = sign_off)

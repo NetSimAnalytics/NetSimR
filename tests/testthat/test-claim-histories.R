@@ -1,0 +1,70 @@
+#simulated claim histories: triangles whose true reserve is known
+
+test_that("the triangles are those of the listing, and every claim is paid in full", {
+  h <- simulate_claim_histories(years = 6, claims = 120, inflation = c(0.02, 0.1), size_effect = 0.3, seed = 3)
+  expect_s3_class(h, "netsimr_claim_histories")
+  from <- function(data, date, value) claims_triangle(data, "loss_date", date, value, valuation_date = h$valuation_date)
+  expect_equal(c(from(h$transactions, "transaction_date", "paid")), c(h$paid), tolerance = 1e-6)
+  expect_equal(c(from(h$transactions, "transaction_date", "incurred")), c(h$incurred), tolerance = 1e-6)
+  reported <- h$claims[h$claims$reported, ]
+  reported$one <- 1
+  expect_equal(c(from(reported, "report_date", "one")), c(h$counts))
+  #paid and incurred both end at the true cost, and incurred is never below paid
+  all <- rbind(h$transactions, h$future)
+  sums <- function(x) as.numeric(tapply(x, all$claim, sum)[h$claims$claim])
+  expect_equal(sums(all$paid), h$claims$ultimate, tolerance = 1e-4)
+  expect_equal(sums(all$incurred), h$claims$ultimate, tolerance = 1e-4)
+  expect_true(all(h$incurred - h$paid > -1, na.rm = TRUE))
+  expect_equal(sum(h$by_origin$ultimate), sum(h$claims$ultimate))
+  expect_equal(h$by_origin$paid, unname(h$paid[cbind(1:6, 6:1)]))
+  #the dates are in order, and nothing known is after the valuation
+  expect_true(all(h$claims$loss_date <= h$claims$report_date & h$claims$report_date <= h$claims$settlement_date))
+  expect_true(all(h$transactions$transaction_date <= h$valuation_date))
+  expect_true(all(h$future$transaction_date > h$valuation_date))
+  expect_output(print(h), "true ultimate")
+})
+
+test_that("a seed repeats the claims and leaves the caller's random numbers", {
+  set.seed(5)
+  before <- .Random.seed
+  a <- simulate_claim_histories(years = 3, claims = 20, seed = 1)
+  expect_identical(.Random.seed, before)
+  expect_identical(a, simulate_claim_histories(years = 3, claims = 20, seed = 1))
+})
+
+test_that("the settings do what they say", {
+  #fixed sizes: the inflation of each payment is all that moves the cost
+  flat <- simulate_claim_histories(years = 4, claims = 100, severity = "Fixed_Severity", severity_params = 1000, seed = 1)
+  expect_equal(flat$claims$ultimate, rep(1000, nrow(flat$claims)))
+  grown <- simulate_claim_histories(years = 4, claims = 100, severity = "Fixed_Severity", severity_params = 1000, inflation = 0.1, payments = 1, seed = 1)
+  years <- as.numeric(format(grown$claims$settlement_date, "%Y")) - 2016 + (as.numeric(format(grown$claims$settlement_date, "%j")) - 0.5) / 365
+  expect_equal(grown$claims$ultimate, 1000 * 1.1^years, tolerance = 0.001)
+  #no delays: everything is paid in its first year
+  quick <- simulate_claim_histories(years = 4, claims = 50, report_delay = 0, settlement_delay = 0, seed = 1)
+  expect_equal(quick$by_origin$paid, quick$by_origin$ultimate)
+  #premiums are the expected claims over the loss ratio
+  expect_equal(flat$by_origin$premium, rep(100 * 1000 / 0.7, 4))
+  capped <- simulate_claim_histories(years = 4, claims = 100, severity = "Pareto", severity_params = c(1.5, 1000), severity_cap = 10000, seed = 1)
+  expect_true(all(capped$claims$ultimate <= 10000))
+  expect_equal(capped$by_origin$premium[1] * 0.7 / 100, pareto_capped_mean(10000, 1000, 1.5), tolerance = 1e-4)
+  expect_error(simulate_claim_histories(claims = c(1, 2)), "one for each of the 10 years")
+  expect_error(simulate_claim_histories(severity_params = c(8, -1)), "severity_params")
+  expect_error(simulate_claim_histories(severity = "Pareto", severity_params = c(0.9, 1000)), "severity_cap")
+  expect_error(simulate_claim_histories(payments = 0), "payments")
+})
+
+test_that("the methods are compared against the reserve needed", {
+  r <- compare_reserving_methods(30, years = 7, claims = 150, seed = 1)
+  expect_identical(nrow(r$summary), 6L)
+  expect_true(all(r$summary$failed == 0))
+  #each reserve of the run is the method's own on the same portfolio
+  expect_equal(r$summary$bias, unname(colMeans(r$reserves[-1] - r$reserves$needed) / mean(r$reserves$needed)))
+  expect_true(all(abs(r$summary$bias) < 0.25))
+  #faster settlement misleads what is made of payments, not of incurred claims
+  fast <- compare_reserving_methods(20, years = 7, claims = 150, seed = 1, settlement_speed = c(rep(1, 6), 3), methods = c("chain ladder paid", "chain ladder incurred"))
+  expect_gt(fast$summary$bias[1], 0.5)
+  expect_lt(abs(fast$summary$bias[2]), 0.25)
+  expect_error(compare_reserving_methods(2, claim = 3), "by their names")
+  expect_error(compare_reserving_methods(2, methods = "none"))
+  expect_output(print(r), "Bias")
+})

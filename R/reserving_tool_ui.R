@@ -100,7 +100,7 @@ reserving_tool_UI <- function(request) {
           class = "sim-stat",
           div(class = "sim-stat-label", icon("calculator"), "Methods"),
           div(class = "sim-stat-value", paste(c("Chain ladder", "Bornhuetter-Ferguson", "Benktander", "Cape Cod",
-                                                "Munich chain ladder", "Case outstanding"), collapse = dot))
+                                                "Munich chain ladder", "Case outstanding", "Average cost", "Large losses, gross and net"), collapse = dot))
         ),
         div(
           class = "sim-stat",
@@ -167,6 +167,12 @@ reserving_tool_UI <- function(request) {
               selectizeInput("incurred_col", "Incurred column (optional)", choices = NULL,
                              options = list(placeholder = "Upload a data file first")),
               netsimr_help("With paid amounts in the amount column, an incurred column adds the Paid & incurred tab.")
+            ),
+            conditionalPanel(
+              condition = "input.layout == 'long'",
+              selectizeInput("counts_col", "Claim count column (optional)", choices = NULL,
+                             options = list(placeholder = "Upload a data file first")),
+              netsimr_help("The number of claims, cumulative or incremental as the amounts are, adds the average cost method.")
             ),
             conditionalPanel(
               condition = "input.layout == 'listing'",
@@ -414,7 +420,7 @@ reserving_tool_UI <- function(request) {
       icon = icon("layer-group"),
 
       netsimr_page_intro("More methods",
-                     "Check the chain ladder against the latest period, fit Clark's growth curves, and allow for claims inflation."),
+                     "Check the chain ladder against the latest period, fit Clark's growth curves, allow for claims inflation, and project the number and the cost of claims apart."),
 
       netsimr_layout(
         netsimr_settings_card(
@@ -432,17 +438,22 @@ reserving_tool_UI <- function(request) {
               numericInput("inflation_past", "Past (% a period)", value = 0, step = 0.5),
               numericInput("inflation_future", "Future (% a period)", value = 0, step = 0.5)),
           netsimr_help("Past payments are restated in today's money by the past inflation, developed by the chain ladder,",
-                   "and the future payments inflated by the future inflation.")
+                   "and the future payments inflated by the future inflation."),
+          rsv_average_cost_settings()
         ),
         uiOutput("more_stats"),
         netsimr_result_tabs(
           id = "more_tabs",
           bslib::nav_panel("Actual vs expected", uiOutput("ave_table"), netsimr_plot_output("ave_plot")),
           bslib::nav_panel("Clark", uiOutput("clark_table"), netsimr_plot_output("clark_plot")),
-          bslib::nav_panel("Claims inflation", uiOutput("inflation_table"))
+          bslib::nav_panel("Claims inflation", uiOutput("inflation_table")),
+          bslib::nav_panel("Average cost", uiOutput("cost_table"), netsimr_plot_output("cost_plot"), uiOutput("cost_per_claim_table"))
         )
       )
     ),
+
+    # ----------------------------------------------------------- Large losses
+    rsv_large_panel(),
 
     # --------------------------------------------------- IFRS 17 & Solvency II
     bslib::nav_panel(
@@ -509,7 +520,7 @@ reserving_tool_UI <- function(request) {
         netsimr_result_tabs(
           id = "ifrs_tabs",
           bslib::nav_panel("Cash flows", netsimr_plot_output("cash_flow_plot"), uiOutput("cash_flow_table")),
-          bslib::nav_panel("Risk adjustment", uiOutput("ra_table")),
+          bslib::nav_panel("Risk adjustment", uiOutput("ra_table"), uiOutput("ra_horizons_table")),
           bslib::nav_panel(
             "Claims development",
             numericInput("cd_years", "Origin periods shown", value = 10, min = 1, step = 1, width = "180px"),

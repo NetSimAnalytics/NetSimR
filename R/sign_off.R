@@ -12,7 +12,7 @@ netsimr_sign_statuses <- c(Draft = "draft", Reviewed = "reviewed", Approved = "a
 
 # The fields of a settings file that hold the sign-off and the data files' fingerprints.
 netsimr_sign_off_fields <- c("sign_prepared_by", "sign_reviewed_by", "sign_status", "sign_comments", "sign_date",
-                             "sign_settings", "sign_data", "data_files", "data_fingerprints")
+                             "sign_settings", "sign_data", "sign_results", "data_files", "data_fingerprints")
 
 # The fingerprint of a file: the SHA-256 of its bytes, or NA when it cannot be read.
 netsimr_file_fingerprint <- function(path) {
@@ -50,6 +50,7 @@ netsimr_sign_off_inputs <- function() {
     selectInput("sign_status", "Status", netsimr_sign_statuses, "draft", selectize = FALSE),
     textAreaInput("sign_comments", "Comments", rows = 3),
     uiOutput("sign_note"),
+    actionButton("compare_open", "Compare with a saved settings file", icon = icon("code-compare"), class = "btn-sm sign-compare"),
     netsimr_help("Optional. These go into the settings file and the report, and nowhere else. The names are as typed:",
                  "the tool does not check who signs.")
   )
@@ -66,6 +67,14 @@ netsimr_sign_off_card <- function() {
 #   compared(settings)  those of them that make the work what it is, by default all: a change in
 #               one is a change since the approval;
 #   extra()     what else the settings file keeps (results, for a later comparison);
+#   results()   the main results now, a named list of numbers (a name ending in " %" is a share), kept in the
+#               settings file so that two versions can be compared (R/settings_compare.R). With an
+#               argument it is given the settings the results are wanted for, and says itself whether
+#               they are of those settings;
+#   page        the function that builds its page, whose labels name the settings in a comparison;
+#   labels      names for the settings that have no input of their own, by id, and
+#   items       which of them go by the values of another: c(origin_ = "origin_labels");
+#   kept        a pattern of the names in its settings file that are not settings;
 #   files()     the uploaded files in use, a named list of the values of their fileInput()s, each
 #               NULL while the file is still to be uploaded, or a list(name, fingerprint);
 # and calls save(file) to write a settings file, load(values) with those of one loaded, and
@@ -80,9 +89,9 @@ netsimr_sign_off_server <- function(input, output, session) {
   own <- netsimr_own_updates()
 
   setup <- function(tool, version, file_name, settings, compared = identity, extra = function() list(),
-                    files = function() list()) {
+                    files = function() list(), results = function() list(), page = NULL, labels = list(), items = character(0), kept = NULL) {
     list2env(list(tool = tool, version = version, file_name = file_name, settings = settings, compared = compared,
-                  extra = extra, files = files), about)
+                  extra = extra, files = files, results = results, page = page, labels = labels, items = items, kept = kept), about)
     invisible(NULL)
   }
 
@@ -97,6 +106,15 @@ netsimr_sign_off_server <- function(input, output, session) {
 
   fingerprint <- function(settings) netsimr_settings_fingerprint(about$compared(settings))
   now <- function() isolate(list(settings = about$settings(), data = data()))
+  # the main results of the work with these settings, a named vector: none for a work that is not the
+  # one in the tool
+  results_of <- function(settings) isolate({
+    own <- length(formals(about$results)) > 0
+    if (!own && !identical(fingerprint(settings), fingerprint(about$settings()))) return(NULL)
+    found <- quiet(if (own) about$results(settings) else about$results())
+    found <- Filter(function(x) is.numeric(x) && length(x) == 1 && is.finite(x), found)
+    if (length(found)) vapply(found, as.numeric, numeric(1))
+  })
 
   sign <- function(status) {
     signed(list(status = status, date = format(Sys.Date()), settings = fingerprint(about$settings()), data = data()$fingerprints))
@@ -172,7 +190,7 @@ netsimr_sign_off_server <- function(input, output, session) {
   })
 
   # the fields of a settings file
-  fields <- function(data) {
+  fields <- function(data, settings) {
     s <- signed()
     # a data file still to be uploaded keeps the name and fingerprint it was loaded with
     before <- loaded_data()
@@ -181,7 +199,9 @@ netsimr_sign_off_server <- function(input, output, session) {
     values <- list(sign_prepared_by = text_input("sign_prepared_by"), sign_reviewed_by = text_input("sign_reviewed_by"),
                    sign_comments = or_default(input$sign_comments, ""))
     values <- values[nzchar(trimws(unlist(values)))]
+    results <- results_of(settings)
     c(values,
+      if (length(results)) list(sign_results = results),
       if (!is.null(s)) list(sign_status = s$status, sign_date = s$date, sign_settings = s$settings),
       if (length(s$data)) list(sign_data = s$data),
       if (length(prints)) list(data_files = c(data$files, before$files[kept]), data_fingerprints = prints))
@@ -190,7 +210,7 @@ netsimr_sign_off_server <- function(input, output, session) {
   save <- function(file, with = now()) {
     values <- c(with$settings, isolate(about$extra()))
     values <- values[!names(values) %in% netsimr_sign_off_fields]
-    write_settings_file(c(values, isolate(fields(with$data))), file, about$tool, about$version)
+    write_settings_file(c(values, isolate(fields(with$data, with$settings))), file, about$tool, about$version)
   }
 
   load <- function(v) {
@@ -237,6 +257,15 @@ netsimr_sign_off_server <- function(input, output, session) {
       file_name = about$file_name, text = paste(readLines(file, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
     )
   }
+
+  netsimr_compare_server(input, output, session, about, function() {
+    signed_off <- signed()
+    data <- data()
+    settings <- about$settings()
+    list(name = NULL, settings = settings, results = results_of(settings), data = data[c("files", "fingerprints")],
+         prepared_by = text_input("sign_prepared_by"), reviewed_by = text_input("sign_reviewed_by"),
+         status = or_default(signed_off$status, "draft"), date = or_default(signed_off$date, ""))
+  })
 
   # what a reactive that shows the report follows: the sign-off as it is filled in
   watch <- function() {

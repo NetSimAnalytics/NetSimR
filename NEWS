@@ -1,5 +1,53 @@
 Changes in Version 0.4.1
 
+  o New function refine_relativities() makes a tariff of a fitted model: it
+    smooths, limits or sets the relativities of chosen rating factors, each
+    with a reason, and fits the other factors again around them. New function
+    suggest_bands() finds the limits that separate the experience of a number
+    best. NetGLM does both, on its Rates and Model tabs; its scored file, rate
+    impact and report then use the tariff.
+  o NetGLM has a Model card tab for the governance of a model: its purpose,
+    data period and limits, the reason for each rating factor, its rates
+    against a rate table saved before, how it does on new experience, and
+    actual against expected by group of customers. They go in the report.
+  o NetGLM saves its rate table as JSON too, for a rating engine, and as an
+    Excel workbook that prices a policy with formulas.
+  o The tools compare the settings on screen with a saved settings file: a
+    list of what changed, from what to what, and of the change in the main
+    results, to download as a change log.
+  o NetReserve has a Large losses tab: from a claims listing it reserves the
+    claims above a threshold on their own and gives the reserve gross and net
+    of excess of loss layers. New functions large_losses() and
+    gross_to_net_reserve() do the same in R.
+  o New function average_cost_reserve() reserves from the number of claims and
+    their cost, by payments per claim or by average cost, with past and future
+    inflation. NetReserve does it on its More methods tab, for data with
+    claim counts.
+  o New function risk_adjustment_horizons() gives the confidence level of a
+    risk adjustment over one year and to the ultimate, side by side.
+    NetReserve shows both on its IFRS 17 tab.
+  o New functions simulate_claim_histories(), which follows each claim from its
+    loss to its last payment, so that the reserve a triangle needs is known,
+    and compare_reserving_methods(), which finds how far each reserving method
+    is from it. NetSimulator does both on its new Claim histories tab, whose
+    listing NetReserve reads.
+  o New function aggregate_distribution() works out the distribution of the
+    annual loss to a layer with a Fourier transform, without simulation, with
+    reinstatements and an aggregate deductible; quantile() and
+    aggregate_tvar() read it. NetTreaty shows it on its Programmes tab.
+  o simulate_portfolio() joins the lines with a Gumbel or a survival Clayton
+    copula too, and reports how often the lines' worst years come together.
+    New functions copula_tail_dependence() and compare_copulas(), which shows
+    how much of the capital rests on the copula chosen. NetCapital does the
+    same.
+  o New functions cat_loss_table(), cat_exceedance() and cat_layer() read a
+    catastrophe model's event or year loss table (ELT or YLT), give its
+    exceedance curves and price an occurrence layer on it. NetTreaty has a
+    Catastrophe tab for it, and NetCapital takes the table as a line of
+    business, gross or net of a layer.
+  o New function compare_quotes() sets the premiums quoted for the layers of a
+    programme against their technical prices. NetTreaty has a Renewal tab for
+    it, with a pack for the person who decides.
   o The website has a validation evidence pack, as a page and a PDF for each
     version: what NetSimR was compared with, its tests, the fixes that
     changed results, its known limitations, and a script that checks an

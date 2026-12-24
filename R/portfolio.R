@@ -4,8 +4,8 @@
 #' Simulate a portfolio of dependent lines
 #'
 #' @description Simulates the annual losses of several lines of business, each with its
-#'   own frequency and severity, and joins them with a Gaussian or t copula, for the
-#'   capital of the portfolio: its value at risk and tail value at risk, the
+#'   own frequency and severity, and joins them with a Gaussian, t, Gumbel or survival
+#'   Clayton copula, for the capital of the portfolio: its value at risk and tail value at risk, the
 #'   diversification between the lines, and each line's share of the capital.
 #'
 #' @details Each line is simulated on its own, by \code{\link{simulate_claims}} (or
@@ -17,7 +17,14 @@
 #'   with the given correlation matrix; with the t copula, the same divided by a
 #'   shared \eqn{\sqrt{W / \nu}}, \eqn{W} chi-squared with \eqn{\nu} degrees of
 #'   freedom, which makes large losses in several lines at once more likely (tail
-#'   dependence). This is the reordering used in capital models (the method of
+#'   dependence). The Gumbel copula and the Clayton copula turned round (survival) are
+#'   dependent in the upper tail, where the large losses are, and less so among the good
+#'   years; they have one strength for every pair of lines, that with the Kendall's tau
+#'   \eqn{(2 / \pi) \arcsin r} of the correlation \eqn{r}, which is at least 0. The result's
+#'   \code{dependence} shows how often the worst years of each pair fall together
+#'   (\code{\link{copula_tail_dependence}}, \code{\link{compare_copulas}}).
+#'
+#'   This is the reordering used in capital models (the method of
 #'   Iman and Conover with the copula's ranks).
 #'
 #'   The value at risk at level \eqn{p} is the \eqn{p} quantile, and the tail value
@@ -36,7 +43,8 @@
 #'   row and a column per line, symmetric and positive definite with ones on the
 #'   diagonal, or one number for every pair of lines. A matrix with row and column
 #'   names is matched to the lines by name.
-#' @param copula \code{"gaussian"} (the default) or \code{"t"}.
+#' @param copula \code{"gaussian"} (the default), \code{"t"}, \code{"gumbel"} or
+#'   \code{"survival clayton"}.
 #' @param df The degrees of freedom of the t copula: the lower, the stronger the
 #'   dependence in the tail.
 #' @param n The number of simulations.
@@ -50,6 +58,9 @@
 #'   \code{summary}, a data frame with the mean, standard deviation, VaR and TVaR of
 #'   each line and of the total, each line's capital (co-TVaR) and its share;
 #'   \code{diversification}, the benefit in amount and as a share of the lines' VaR;
+#'   \code{dependence}, a data frame with a row for each pair of lines: the correlation,
+#'   Kendall's tau, the copula's tail dependence and the share of one line's worst 5\% and 1\%
+#'   of years that are the other's too;
 #'   and the copula settings.
 #' @references Iman, R. L. and Conover, W. J. (1982). A distribution-free approach to
 #'   inducing rank correlation among input variables. Communications in Statistics -
@@ -69,7 +80,7 @@
 #' # stronger dependence in the tail with a t copula
 #' tail <- simulate_portfolio(lines, correlation = 0.3, copula = "t", df = 3, n = 20000, seed = 1)
 #' tail$diversification
-simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t"), df = 4, n = 10000, level = 0.995,
+simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t", "gumbel", "survival clayton"), df = 4, n = 10000, level = 0.995,
                                seed = NULL) {
   copula <- match.arg(copula)
   if (!is.list(lines) || length(lines) < 2 || is.null(names(lines)) || any(!nzchar(names(lines))) ||
@@ -91,6 +102,11 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
   }
   k <- length(lines)
   R <- portfolio_correlation(correlation, names(lines))
+  archimedean <- copula %in% c("gumbel", "survival clayton")
+  if (archimedean && (R[1, 2] < 0 || diff(range(R[upper.tri(R)])) > 1e-12)) {
+    stop(structure(class = c("netsimr_copula_strength", "error", "condition"), list(
+      message = "The Gumbel and Clayton copulas have one strength for every pair of lines: give one correlation, of at least 0.", call = NULL)))
+  }
 
   if (!is.null(seed)) {
     if (!is.numeric(seed) || length(seed) != 1 || !is.finite(seed) || seed != round(seed) || abs(seed) > .Machine$integer.max) {
@@ -122,8 +138,12 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
   names(losses) <- names(lines)
 
   # the copula's draws, and each line's losses in the order of their ranks
-  z <- matrix(stats::rnorm(n * k), n, k) %*% chol(R)
-  if (copula == "t") z <- z / sqrt(stats::rchisq(n, df) / df)
+  if (archimedean) {
+    z <- copula_archimedean(copula, n, k, copula_theta(copula, 2 / pi * asin(R[1, 2])))
+  } else {
+    z <- matrix(stats::rnorm(n * k), n, k) %*% chol(R)
+    if (copula == "t") z <- z / sqrt(stats::rchisq(n, df) / df)
+  }
   joined <- lapply(seq_len(k), function(j) sort(losses[[j]])[rank(z[, j], ties.method = "first")])
   joined <- as.data.frame(stats::setNames(joined, names(lines)), check.names = FALSE)
   joined$total <- rowSums(joined)
@@ -152,6 +172,7 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
     losses = joined, summary = summary,
     diversification = c(stand_alone_var = stand_alone, total_var = summary$var[k + 1], benefit = benefit,
                         benefit_share = benefit / stand_alone),
+    dependence = portfolio_dependence(joined[names(lines)], R, copula, if (copula == "t") df),
     correlation = R, copula = copula, df = if (copula == "t") df, level = level, n = n,
     # the number of simulated years the TVaR and its allocation are the mean of
     tail_years = worst
@@ -203,7 +224,8 @@ portfolio_correlation <- function(correlation, names) {
 #' @keywords internal
 print.netsimr_portfolio <- function(x, ...) {
   cat("Portfolio of ", length(x$summary$line) - 1, " lines, ", format(x$n, big.mark = ",", scientific = FALSE), " simulations, ",
-      if (x$copula == "t") paste0("t copula (", format(x$df), " degrees of freedom)") else "Gaussian copula", "\n\n", sep = "")
+      switch(x$copula, t = paste0("t copula (", format(x$df), " degrees of freedom)"), gumbel = "Gumbel copula",
+             `survival clayton` = "survival Clayton copula", "Gaussian copula"), "\n\n", sep = "")
   s <- x$summary
   amount <- function(v) formatC(v, format = "f", digits = 0, big.mark = ",")
   shown <- data.frame(line = s$line, mean = amount(s$mean), sd = amount(s$sd), amount(s$var), amount(s$tvar),

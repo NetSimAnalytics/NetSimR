@@ -307,6 +307,18 @@ GLMFittingToolUI <- function(request) {
             actionButton("run_selection", "Suggest terms", icon = icon("wand-magic-sparkles"), class = "btn-outline-glm"),
             div(class = "mt-3", uiOutput("selection_result"))
           )
+        ),
+        bslib::card(
+          netsimr_card_header("grip-lines-vertical", "Bands of a number", "The limits that separate its experience best, for a tariff in bands."),
+          bslib::card_body(
+            div(
+              class = "param-grid-2",
+              selectInput("bands_column", "Column", choices = NULL),
+              numericInput("bands_count", "Most bands", value = 6, min = 2, max = 20, step = 1)
+            ),
+            actionButton("suggest_bands", "Suggest bands", icon = icon("wand-magic-sparkles"), class = "btn-outline-glm"),
+            div(class = "mt-3", uiOutput("bands_result"))
+          )
         )
       )
     ),
@@ -390,10 +402,13 @@ GLMFittingToolUI <- function(request) {
           numericInput("rate_values", "Values shown for a number", value = 100, min = 5, max = 500, step = 5),
           div(class = "d-flex flex-wrap gap-2 mt-1",
               downloadButton("download_rate_table", "Rate table (CSV)", class = "btn-outline-glm"),
-              netsimr_excel_button("download_rates_excel", "Rate table (Excel)", class = "btn-outline-glm")),
+              netsimr_excel_button("download_rates_excel", "Rate table (Excel)", class = "btn-outline-glm"),
+              downloadButton("download_rates_json", "Rate table (JSON)", class = "btn-outline-glm"),
+              netsimr_excel_button("download_pricing_workbook", "Pricing workbook (Excel)", class = "btn-outline-glm")),
           netsimr_help("Each rating factor is a column of the data, or two for an interaction, with every term that uses it: ",
                    "age and ns(age, 4), say. Its base value, at relativity 1, is the most common level, or the value ",
-                   "nearest the median. The CSV has the base rate and every rating factor, ready for a rating engine."),
+                   "nearest the median. The CSV and the JSON have the base rate and every rating factor, ready for a rating engine; ",
+                   "the pricing workbook prices a policy you type in, with formulas."),
           tags$hr(class = "sim-divider"),
           div(class = "sim-section-label", "Score new data"),
           fileInput("score_file", "File of policies", accept = netsimr_data_accept, placeholder = "No file selected"),
@@ -409,6 +424,31 @@ GLMFittingToolUI <- function(request) {
         bslib::card(
           netsimr_card_header("chart-column", "Chart", "The relativity of each value of the rating factor."),
           bslib::card_body(netsimr_plot_output("rate_plot", height = 420))
+        ),
+        bslib::card(
+          netsimr_card_header("pen-ruler", "Refine into a tariff", "Smooth, limit or set relativities, and fit the other factors again around them."),
+          bslib::card_body(
+            div(class = "sim-section-label", "Change the chosen rating factor"),
+            div(
+              class = "param-grid-2",
+              selectInput("refine_smooth", "Smooth (numbers only)",
+                          c("No" = "0", "Straight line" = "1", "Curve, 2 df" = "2", "Curve, 3 df" = "3", "Curve, 4 df" = "4", "Curve, 5 df" = "5",
+                            "Curve, 6 df" = "6", "Curve, 8 df" = "8"), selected = "0"),
+              textInput("refine_reason", "Reason", placeholder = "Kept in the report"),
+              numericInput("refine_min", "Smallest relativity", value = NA, min = 0, max = 1, step = 0.05),
+              numericInput("refine_max", "Largest relativity", value = NA, min = 1, step = 0.05)
+            ),
+            textInput("refine_set", "Relativities to set", width = "100%", placeholder = "North = 1.1, East = 0.9"),
+            div(class = "d-flex flex-wrap gap-2",
+                actionButton("refine_add", "Apply to this factor", icon = icon("check"), class = "btn-outline-glm"),
+                actionButton("refine_clear", "Clear all", icon = icon("rotate-left"), class = "btn-outline-glm")),
+            tags$hr(class = "sim-divider"),
+            glm_refinement_list(),
+            bslib::input_switch("refine_refit", "Fit the other factors again", value = TRUE),
+            uiOutput("refine_result"),
+            netsimr_help("One line per rating factor; edit or delete a line to change it. The rates above, the scored file, the rate impact and the ",
+                     "report use the tariff; the Model and Validation tabs stay with the fitted model. A factor in an interaction cannot be refined.")
+          )
         )
       )
     ),
@@ -474,6 +514,44 @@ GLMFittingToolUI <- function(request) {
           bslib::nav_panel("Distribution", netsimr_plot_output("impact_plot", height = 440), uiOutput("impact_plot_note")),
           bslib::nav_panel("By segment", netsimr_plot_output("impact_segment_plot", height = 400), uiOutput("impact_segment_table")),
           bslib::nav_panel("Largest changes", uiOutput("impact_largest"))
+        )
+      )
+    ),
+
+    # ----------------------------------------------------------- Model card
+    bslib::nav_panel(
+      title = "Model card",
+      value = "card",
+      icon = icon("id-card"),
+
+      netsimr_page_intro("Model card",
+                     "What the model is for, why it rates as it does, and how its rates compare: the part of the report a reviewer reads first."),
+
+      netsimr_layout(
+        netsimr_settings_card(
+          "sliders", "The model", "All of it optional; what is filled in goes in the report.",
+          textAreaInput("card_purpose", "Purpose", rows = 2, width = "100%", placeholder = "Claim frequency for the 2027 private motor rates"),
+          textInput("card_period", "Data period", width = "100%", placeholder = "Policies earned in 2022 to 2025"),
+          textAreaInput("card_reasons", "Why each rating factor is in it", rows = 4, width = "100%",
+                        placeholder = "age: Claims fall with experience until 60"),
+          textAreaInput("card_limitations", "Limits of its use", rows = 2, width = "100%", placeholder = "Not for fleets, or vehicles above 100,000"),
+          tags$hr(class = "sim-divider"),
+          fileInput("previous_file", "Previous rate table", accept = netsimr_data_accept, placeholder = "No file selected"),
+          netsimr_private_note(),
+          netsimr_help("The Rate table (CSV) or (Excel) this tool saved for the model in use now."),
+          fileInput("experience_file", "New experience", accept = netsimr_data_accept, placeholder = "No file selected"),
+          netsimr_private_note(),
+          netsimr_help("Policies with their claims from after the model's data, in the same columns. Read with the file options of the Data tab."),
+          selectInput("card_group", "Group of customers", choices = c("None")),
+          netsimr_help("A column of the data, such as an age band or a flag for vulnerable customers. The model need not use it.")
+        ),
+        netsimr_result_tabs(
+          id = "card_tabs",
+          bslib::nav_panel("Rating factors", uiOutput("card_factors")),
+          bslib::nav_panel("Against the previous rates", uiOutput("card_comparison")),
+          bslib::nav_panel("New experience", selectInput("card_experience_by", "Show it by", choices = NULL),
+                           uiOutput("card_experience_note"), netsimr_plot_output("card_experience_plot", height = 380), uiOutput("card_experience_table")),
+          bslib::nav_panel("Groups of customers", netsimr_plot_output("card_group_plot", height = 380), uiOutput("card_group_table"))
         )
       )
     ),
