@@ -1,0 +1,126 @@
+#the risk-adjusted rate change, rate_change(), and plan_against_actual()
+
+test_that("the rate change is the premium over last year's rate for this year's risk", {
+  r <- rate_change(data.frame(expiring_premium = 100000, renewing_premium = 110000, expiring_exposure = 10, renewing_exposure = 11,
+                              other_change = 0.05))
+  expect_s3_class(r, "netsimr_rate_change")
+  expect_equal(r$total$as_if_premium, 100000 * 1.1 * 1.05)
+  expect_equal(r$total$rate_change, 110000 / (100000 * 1.1 * 1.05) - 1)
+  expect_equal(r$total$premium_change, 0.1)
+  #an unchanged risk: the whole change is the rate
+  expect_equal(rate_change(data.frame(expiring_premium = 200, renewing_premium = 230))$total$rate_change, 0.15)
+})
+
+test_that("changes of cover are valued as an independent calculation does", {
+  policy <- data.frame(expiring_premium = 1000, renewing_premium = 1100, expiring_exposure = 5e6, renewing_exposure = 6e6,
+                       expiring_limit = 2e6, renewing_limit = 3e6, expiring_deductible = 1e5, renewing_deductible = 2e5)
+  value <- function(terms) rate_change(policy, terms = terms)$policies$as_if_premium
+  #Swiss Re's curve with c = 3, written out here
+  b <- exp(3.1 - 0.15 * 3 * 4)
+  g <- exp((0.78 + 0.12 * 3) * 3)
+  G <- function(x) log(((g - 1) * b + (1 - g * b) * b^x) / (1 - b)) / log(g * b)
+  cover <- function(d, l, m) G((d + l) / m) - G(d / m)
+  expect_equal(value(list(curve = "Y3")), 1000 * 1.2 * cover(2e5, 3e6, 6e6) / cover(1e5, 2e6, 5e6), tolerance = 1e-9)
+  #Riebesell: twice the limit costs 20% more
+  a <- log(1.2) / log(2)
+  expect_equal(value(list(doubling = 0.2)), 1000 * 1.2 * (3.2e6^a - 2e5^a) / (2.1e6^a - 1e5^a), tolerance = 1e-9)
+  first <- data.frame(expiring_premium = 1, renewing_premium = 1, expiring_limit = 1e6, renewing_limit = 2e6)
+  expect_equal(rate_change(first, terms = list(doubling = 0.2))$total$as_if_premium, 1.2)
+  #claim sizes: the integral of the survival function over the cover
+  layer <- function(d, l, survival) stats::integrate(survival, d, d + l, rel.tol = 1e-10, subdivisions = 2000)$value
+  lognormal <- function(x) stats::plnorm(x, 11, 2, lower.tail = FALSE)
+  expect_equal(value(list(severity = "LogNormal", severity_params = c(11, 2))),
+               1000 * 1.2 * layer(2e5, 3e6, lognormal) / layer(1e5, 2e6, lognormal), tolerance = 1e-6)
+  pareto <- function(x) (x / 10000)^-1.5
+  expect_equal(value(list(severity = "Pareto", severity_params = c(1.5, 10000))),
+               1000 * 1.2 * layer(2e5, 3e6, pareto) / layer(1e5, 2e6, pareto), tolerance = 1e-6)
+})
+
+test_that("the steps add up to the renewing premium, in all and in each segment", {
+  terms <- list(Property = list(curve = "Y3"), Liability = list(doubling = 0.2), Cyber = list(severity = "LogNormal", severity_params = c(11, 2)))
+  r <- rate_change(renewal_book, terms = terms, by = c("class", "underwriter"))
+  for (t in list(r$total, r$by)) {
+    expect_equal(t$expiring_premium + t$exposure_effect + t$limit_effect + t$deductible_effect + t$other_effect, t$as_if_premium)
+    expect_equal(t$as_if_premium + t$rate_effect, t$renewing_premium)
+  }
+  for (column in c("class", "underwriter")) {
+    rows <- r$by[r$by$by == column, ]
+    for (name in c("renewed", "new", "lapsed", "assessed", "renewing_premium", "technical_premium")) expect_equal(sum(rows[[name]]), r$total[[name]])
+  }
+  #the totals are those of the policies
+  p <- r$policies
+  expect_equal(r$total$rate_change, sum(p$renewing_premium[p$status == "renewed"]) / sum(p$as_if_premium, na.rm = TRUE) - 1)
+  charged <- p$status != "lapsed"
+  expect_equal(r$total$adequacy, sum(p$renewing_premium[charged]) / sum(p$technical_premium[charged]))
+  expect_equal(r$total$retention, sum(p$expiring_premium[p$status == "renewed"]) / sum(p$expiring_premium, na.rm = TRUE))
+  expect_equal(rate_change_steps(r$total)$amount[7], r$total$renewing_premium)
+  #the order of the policies does not matter
+  again <- rate_change(renewal_book[600:1, ], terms = terms)
+  expect_equal(again$total, r$total)
+})
+
+test_that("a policy that cannot be compared is left out with its reason, and counted", {
+  book <- data.frame(expiring_premium = c(100, 100, NA, 100, 100, -5, NA, 100), renewing_premium = c(110, NA, 90, 110, 110, 10, NA, 100),
+                     expiring_exposure = c(1, 1, NA, NA, 1, 1, 1, 1), renewing_exposure = c(1, NA, 1, 1, 1, 1, 1, 1),
+                     expiring_limit = c(10, 10, NA, 10, 10, 10, 10, 10), renewing_limit = c(10, NA, 10, 10, 20, 10, 10, NA))
+  r <- rate_change(book)
+  expect_identical(r$policies$status, c("renewed", "lapsed", "new", "renewed", "renewed", "left out", "left out", "renewed"))
+  expect_identical(which(!is.na(r$policies$rate_change)), 1L)
+  expect_match(r$policies$problem[4], "exposure is missing")
+  expect_match(r$policies$problem[5], "no way to value it")
+  expect_match(r$policies$problem[8], "limit is given for one year only")
+  expect_equal(sum(r$problems$policies), 5)
+  #the renewed ones still count for the retention
+  expect_equal(r$total$retention, 400 / 500)
+  expect_equal(r$total$rate_change, 0.1)
+  #valued, the policy with twice the limit has a rate change
+  expect_equal(rate_change(book, terms = list(doubling = 0.1))$policies$rate_change[5], 0)
+})
+
+test_that("the renewals and the terms are checked", {
+  ok <- data.frame(expiring_premium = 1, renewing_premium = 1)
+  expect_error(rate_change(ok["expiring_premium"]), "renewing_premium")
+  expect_error(rate_change(cbind(ok, expiring_limit = 1)), "one year only")
+  expect_error(rate_change(cbind(ok, other_change = -1)), "above -1")
+  expect_error(rate_change(ok, by = "region"), "columns of renewals")
+  expect_error(rate_change(ok, terms = list(doubling = 20)), "between 0 and 1")
+  expect_error(rate_change(ok, terms = list(curve = "Y3", doubling = 0.2)), "one of curve")
+  expect_error(rate_change(cbind(ok, class = "A"), terms = list(B = list(doubling = 0.2))), "'B'")
+  expect_output(print(rate_change(ok)), "Risk-adjusted rate change")
+})
+
+test_that("the plan is compared with the actual as by hand", {
+  r <- data.frame(year = 2023:2025, premium = c(100, 200, 300), plan_loss_ratio = c(0.6, 0.6, 0.5), actual_loss_ratio = c(0.7, 0.6, 0.55),
+                  plan_rate_change = c(0, 0.05, 0.1), actual_rate_change = c(0, 0.02, 0.08))
+  p <- plan_against_actual(r, trend = 0.04, next_rate_change = 0.03)
+  y <- p$by_year
+  expect_equal(y$difference, c(0.1, 0, 0.05))
+  expect_equal(y$rate_effect[3], 0.5 * (1.1 / 1.08 - 1))
+  expect_equal(y$rate_effect + y$claims_effect, y$difference)
+  expect_equal(y$on_level_loss_ratio, c(0.7 * 1.04^2 / (1.02 * 1.08), 0.6 * 1.04 / 1.08, 0.55))
+  b <- p$by_class
+  expect_equal(b$actual_loss_ratio, (70 + 120 + 165) / 600)
+  #on level: the claims at today's level over the premium at today's rates
+  on_level <- (70 * 1.04^2 + 120 * 1.04 + 165) / (100 * 1.02 * 1.08 + 200 * 1.08 + 300)
+  expect_equal(b$on_level_loss_ratio, on_level)
+  expect_equal(b$next_loss_ratio, on_level * 1.04 / 1.03)
+  #a year on plan is neither over nor under: 2 of 2 over has a chance of 1 in 4
+  expect_equal(c(b$over, b$years), c(2, 3))
+  expect_equal(b$chance, 0.25)
+  expect_output(print(p), "2026")
+})
+
+test_that("several classes add up, and gaps in the years or the rates are told", {
+  p <- plan_against_actual(plan_history, trend = 0.04)
+  h <- plan_history
+  expect_equal(p$all_years$premium, as.numeric(tapply(h$premium, h$year, sum)))
+  expect_equal(p$all_years$actual_loss_ratio, as.numeric(tapply(h$premium * h$actual_loss_ratio, h$year, sum) / tapply(h$premium, h$year, sum)))
+  expect_identical(utils::tail(p$by_class$class, 1), "Total")
+  expect_error(plan_against_actual(h[h$year != 2020, ]), "follow each other")
+  expect_error(plan_against_actual(h[!(h$year == 2025 & h$class == "Cyber"), ]), "same latest year")
+  expect_error(plan_against_actual(rbind(h, h[1, ])), "one row a year")
+  #without the rate changes there is no on-level loss ratio, and the rest stands
+  bare <- plan_against_actual(h[c("year", "class", "premium", "plan_loss_ratio", "actual_loss_ratio")])
+  expect_equal(bare$by_class$difference, p$by_class$difference)
+  expect_true(all(is.na(bare$by_class$on_level_loss_ratio)))
+})

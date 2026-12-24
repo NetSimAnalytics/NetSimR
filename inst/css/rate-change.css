@@ -1,0 +1,169 @@
+/* The rate change tool's styles, after tools.css and analysis.css: its magenta accent and
+   the parts only it has. */
+
+:root, [data-bs-theme='light'] {
+  --dft-accent: #a21caf;
+  --dft-accent-strong: #86198f;
+  --dft-pill-bg: #86198f;
+  --dft-pill-text: #ffffff;
+  --dft-accent-shadow: rgba(162, 28, 175, 0.26);
+  --sim-accent-soft: #fdf4ff;
+  --sim-accent-text: #86198f;
+  --dft-row-hover: #fdf7ff;
+  --dft-slider-value: #86198f;
+}
+
+[data-bs-theme='dark'] {
+  --dft-accent: #e879f9;
+  --dft-accent-strong: #d946ef;
+  --dft-pill-bg: #e879f9;
+  --dft-pill-text: #0f172a;
+  --dft-accent-shadow: rgba(232, 121, 249, 0.28);
+  --sim-accent-soft: rgba(232, 121, 249, 0.14);
+  --sim-accent-text: #f0abfc;
+  --dft-row-hover: rgba(232, 121, 249, 0.08);
+  --dft-slider-value: #86198f;
+  --bs-link-color: #f0abfc;
+  --bs-link-color-rgb: 240, 171, 252;
+  --bs-link-hover-color: #f5d0fe;
+  --bs-link-hover-color-rgb: 245, 208, 254;
+}
+
+/* the accent of the navbar, the welcome card, the run button and the focus rings (see
+   analysis.css) */
+:root {
+  --tool-navbar-bg: linear-gradient(90deg, #4a044e 0%, #701a75 100%);
+  --tool-mark-bg: linear-gradient(135deg, #e879f9, #a21caf);
+  --tool-mark-shadow: 0 6px 18px rgba(162, 28, 175, 0.35);
+  --tool-on-accent: #4a044e;
+  --tool-focus-outline: #f0abfc;
+  --tool-focus-ring: rgba(162, 28, 175, 0.18);
+  /* white on the button: the darker shades, as white on the lighter ones is under 4.5:1 */
+  --tool-run-bg: linear-gradient(135deg, #a21caf, #86198f);
+  --tool-run-hover-bg: linear-gradient(135deg, #86198f, #701a75);
+  --tool-hero-bg: radial-gradient(circle at 85% 20%, rgba(232, 121, 249, 0.30), transparent 45%),
+    linear-gradient(135deg, #4a044e 0%, #701a75 55%, #a21caf 130%);
+  --tool-eyebrow: #f0abfc;
+}
+
+.btn-outline-rch {
+  border: 1px solid var(--sim-border-strong);
+  background: var(--sim-input-bg);
+  color: var(--sim-label);
+  font-size: 0.85rem;
+  padding: 0.4rem 0.75rem;
+}
+
+.btn-outline-rch:hover, .btn-outline-rch:focus {
+  border-color: var(--dft-accent);
+  background: var(--sim-accent-soft);
+  color: var(--sim-accent-text);
+}
+
+.rch-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.rch-settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.rch-settings-stack > .card {
+  margin-bottom: 0;
+}
+
+/* ---------- The grids of lines and correlations ---------- */
+/* they scroll sideways on a narrow screen; positioned, so that the inputs' hidden labels
+   (absolutely positioned) scroll with them instead of widening the page */
+.rch-grid-wrap {
+  overflow-x: auto;
+  position: relative;
+}
+
+.rch-line-grid {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1.3fr) minmax(11rem, 1fr) minmax(5.5rem, 0.7fr) minmax(5.5rem, 0.7fr)
+                         minmax(8rem, 1fr) minmax(5.5rem, 0.7fr) minmax(6rem, 0.8fr);
+  gap: 0.45rem 0.6rem;
+  align-items: center;
+  min-width: 800px;
+}
+
+/* ---------- The grids of classes and of underwriting years ---------- */
+/* they scroll sideways on a narrow screen; positioned, so that the inputs' hidden labels
+   (absolutely positioned) scroll with them instead of widening the page */
+.rch-grid-wrap {
+  overflow-x: auto;
+  position: relative;
+}
+
+.rch-term-grid, .rch-year-grid {
+  display: grid;
+  gap: 0.45rem 0.6rem;
+  align-items: end;
+}
+
+.rch-term-grid {
+  grid-template-columns: minmax(7rem, 0.8fr) minmax(13rem, 1.1fr) minmax(15rem, 1.6fr);
+  min-width: 640px;
+}
+
+.rch-year-grid {
+  grid-template-columns: minmax(4rem, 0.5fr) minmax(8rem, 1.3fr) repeat(4, minmax(5.5rem, 1fr));
+  align-items: center;
+  min-width: 620px;
+}
+
+.rch-term-params {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 0.6rem;
+}
+
+.rch-term-grid .shiny-input-container, .rch-year-grid .shiny-input-container {
+  margin-bottom: 0 !important;
+  width: 100% !important;
+}
+
+.rch-term-grid .form-control, .rch-term-grid .form-select, .rch-year-grid .form-control {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+  font-size: 0.88rem;
+}
+
+.rch-head {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--sim-muted);
+}
+
+.rch-name {
+  font-weight: 700;
+  color: var(--sim-heading);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.rch-term-grid .rch-name {
+  padding-bottom: 0.4rem;
+}
+
+.rch-column-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 0.6rem;
+}
+
+.dft-table tr.rsv-total td {
+  font-weight: 800;
+  border-top: 1px solid var(--sim-border-strong);
+  background: var(--sim-accent-soft);
+}

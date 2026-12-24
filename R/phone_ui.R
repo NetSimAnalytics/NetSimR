@@ -1,4 +1,4 @@
-#' Styles of the six tools on a phone
+#' Styles of the tools on a phone
 #'
 #' Added after each tool's own styles, so that these rules win where both apply. Most
 #' visitors of the website open the tools on a phone: the notifications move to the top of

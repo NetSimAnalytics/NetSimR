@@ -1,0 +1,447 @@
+##############
+#Rate monitoring: the risk-adjusted rate change, price adequacy and plan against actual
+##############
+
+# The columns of a book of renewals that are numbers, and those a policy may leave out.
+rate_change_numbers <- c("expiring_premium", "renewing_premium", "expiring_exposure", "renewing_exposure", "expiring_limit",
+                         "renewing_limit", "expiring_deductible", "renewing_deductible", "other_change", "technical_premium")
+
+# How the cover of one class is valued, from an entry of `terms`: a function of the deductible,
+# the limit in excess of it and the exposure that gives the share of the risk's claims in the
+# cover (up to a constant), its description, and whether it needs the exposure (a sum insured).
+rate_change_cover <- function(spec, class = NULL) {
+  where <- if (is.null(class)) "terms" else paste0("terms, class '", class, "'")
+  fail <- function(...) stop(where, ": ", ..., call. = FALSE)
+  if (is.null(spec)) return(NULL)
+  known <- c("curve", "doubling", "severity", "severity_params")
+  if (!is.list(spec) || is.null(names(spec)) || !all(names(spec) %in% known) ||
+      sum(c("curve", "doubling", "severity") %in% names(spec)) != 1) {
+    fail("give one of curve, doubling or severity (with severity_params), such as list(curve = \"Y3\").")
+  }
+  if (!is.null(spec$curve)) {
+    curve <- tryCatch(pricing_curve(spec$curve), error = function(e) fail(conditionMessage(e)))
+    return(list(value = function(d, l, m) curve$fn(pmin((d + l) / m, 1)) - curve$fn(pmin(d / m, 1)), exposure = TRUE,
+                label = paste0("exposure curve ", curve$label, " on the sum insured")))
+  }
+  if (!is.null(spec$doubling)) {
+    z <- spec$doubling
+    if (!is.numeric(z) || length(z) != 1 || !is.finite(z) || z <= 0 || z >= 1) {
+      fail("doubling must be between 0 and 1: 0.2 when twice the limit costs 20% more.")
+    }
+    a <- log2(1 + z)
+    return(list(value = function(d, l, m) (d + l)^a - d^a, exposure = FALSE,
+                label = paste0(format(100 * z), "% more for each doubling of the limit (Riebesell)")))
+  }
+  lev <- tryCatch(pricing_lev(spec$severity, spec$severity_params), error = function(e) fail(conditionMessage(e)))
+  list(value = function(d, l, m) lev$fn(d + l) - lev$fn(d), exposure = FALSE,
+       label = paste0(lev$label, " claim sizes (", paste(names(lev$params), pricing_param_text(lev$params), sep = " = ", collapse = ", "), ")"))
+}
+
+# The cover of each class from the argument `terms`: one entry for every policy, or a list named
+# by class; a class without an entry is not valued.
+rate_change_covers <- function(terms, classes) {
+  if (is.null(terms)) return(stats::setNames(vector("list", length(classes)), classes))
+  if (!is.list(terms)) stop("terms must be a list, such as list(curve = \"Y3\"), or a list of these named by class.", call. = FALSE)
+  one <- length(terms) > 0 && !is.null(names(terms)) && !any(vapply(terms, is.list, logical(1)))
+  if (one) {
+    cover <- rate_change_cover(terms)
+    return(stats::setNames(rep(list(cover), length(classes)), classes))
+  }
+  if (is.null(names(terms)) || anyDuplicated(names(terms))) stop("terms must be named by class, each class once.", call. = FALSE)
+  unknown <- setdiff(names(terms), classes)
+  if (length(unknown)) stop("terms has a class that the renewals do not have: ", paste0("'", unknown, "'", collapse = ", "), ".", call. = FALSE)
+  stats::setNames(lapply(classes, function(class) rate_change_cover(terms[[class]], class)), classes)
+}
+
+# The sums of a rate_change() at each value of the factor `by`: `p` its policies.
+rate_change_sums <- function(p, by) {
+  renewed <- p$status == "renewed"
+  assessed <- !is.na(p$rate_change)
+  priced <- p$status %in% c("renewed", "new") & !is.na(p$adequacy)
+  add <- function(v, keep) {
+    out <- tapply(ifelse(keep, v, 0), by, sum)
+    as.numeric(ifelse(is.na(out), 0, out))
+  }
+  step <- function(v) add(v, assessed)
+  out <- data.frame(
+    renewed = add(1, renewed), new = add(1, p$status == "new"), lapsed = add(1, p$status == "lapsed"),
+    assessed = add(1, assessed),
+    expiring_premium = step(p$expiring_premium), exposure_effect = step(p$exposure_effect), limit_effect = step(p$limit_effect),
+    deductible_effect = step(p$deductible_effect), other_effect = step(p$other_effect), as_if_premium = step(p$as_if_premium),
+    rate_effect = step(p$renewing_premium - p$as_if_premium), renewing_premium = step(p$renewing_premium)
+  )
+  out$premium_change <- out$renewing_premium / out$expiring_premium - 1
+  out$rate_change <- out$renewing_premium / out$as_if_premium - 1
+  renewable <- p$status %in% c("renewed", "lapsed")
+  out$retention <- add(p$expiring_premium, renewed) / add(p$expiring_premium, renewable)
+  out$new_premium <- add(p$renewing_premium, p$status == "new")
+  out$priced_premium <- add(p$renewing_premium, priced)
+  out$technical_premium <- add(p$technical_premium, priced)
+  out$adequacy <- out$priced_premium / out$technical_premium
+  out$share_below <- add(p$renewing_premium, priced & p$adequacy < 1 - 1e-9) / out$priced_premium
+  number <- vapply(out, is.numeric, logical(1))
+  out[number] <- lapply(out[number], function(x) ifelse(is.finite(x), x, NA_real_))
+  out
+}
+
+# The figures of a rate_change() by the values of one column, its policies' `p`.
+rate_change_by <- function(p, x, name) {
+  used <- p$status != "left out"
+  level <- rate_impact_levels(x[used], 10)
+  data.frame(by = name, level = levels(level), rate_change_sums(p[used, , drop = FALSE], level), stringsAsFactors = FALSE)
+}
+
+#' The risk-adjusted rate change and price adequacy of a book of renewals
+#'
+#' @description Splits the change of the premium of each renewed policy into what the risk
+#'   changed (its exposure, limit, deductible and other terms) and what is left, the change
+#'   of the rate: the risk-adjusted rate change (RARC). It adds the retention of the
+#'   expiring premium, and the price adequacy, the premium charged over the technical
+#'   premium, for the policies renewed and the new ones.
+#' @param renewals A data frame with a row per policy and the columns
+#'   \describe{
+#'     \item{\code{expiring_premium}, \code{renewing_premium}}{the premium of last year and of
+#'       this year, for the same share and term. Without the first the policy is new; without
+#'       the second it lapsed.}
+#'     \item{\code{expiring_exposure}, \code{renewing_exposure}}{optional: the exposure, such as
+#'       the sum insured, the turnover or the number of vehicles. In property classes valued
+#'       with an exposure curve it is the sum insured (or the maximum possible loss).}
+#'     \item{\code{expiring_limit}, \code{renewing_limit}}{optional: the limit, in excess of the
+#'       deductible; empty in both years for none.}
+#'     \item{\code{expiring_deductible}, \code{renewing_deductible}}{optional: the deductible;
+#'       empty in both years for none.}
+#'     \item{\code{other_change}}{optional: what other changes of the cover are worth, as a share
+#'       of the premium: -0.03 for an exclusion worth 3\% less. Empty for none.}
+#'     \item{\code{technical_premium}}{optional: this year's premium by the pricing model.}
+#'     \item{\code{class}}{optional: the class of business, which \code{terms} can name.}
+#'   }
+#'   Any other column is kept, and can be named in \code{by}.
+#' @param terms How a change of the limit or the deductible is valued: one of
+#'   \code{list(curve = "Y3")}, an exposure curve on the sum insured
+#'   (\code{\link{property_exposure_rating}} says which); \code{list(doubling = 0.2)},
+#'   20\% more for each doubling of the limit (Riebesell's rule); or \code{list(severity =
+#'   "LogNormal", severity_params = c(10, 2))}, the capped mean of a claim size
+#'   distribution, as in \code{\link{casualty_exposure_rating}}. For several classes, a list of
+#'   these named by \code{class}. \code{NULL}, or a class left out, for none.
+#' @param by The names of the columns to show the figures by.
+#' @return An object of class \code{netsimr_rate_change}, a list with
+#'   \item{policies}{the renewals with, for each, its \code{status} (\code{"renewed"},
+#'     \code{"new"}, \code{"lapsed"} or \code{"left out"}); the amounts that its exposure, limit,
+#'     deductible and other changes add to the expiring premium; the \code{as_if_premium}, their
+#'     sum, which is the premium at last year's rate for this year's risk; the
+#'     \code{rate_change}, the \code{adequacy}, and the \code{problem} of a policy without a rate
+#'     change.}
+#'   \item{total}{one row with the counts, the premiums, the amounts of each step, the
+#'     premium change, the rate change, the retention, and the price adequacy with the share of
+#'     the premium written below the technical premium.}
+#'   \item{by}{the same for each value of the columns of \code{by}.}
+#'   \item{problems}{the reasons policies have no rate change, with their number and premium.}
+#'   \item{terms}{how each class was valued.}
+#' @details For each renewed policy
+#'   \deqn{RARC = \frac{\textrm{renewing premium}}{\textrm{expiring premium} \times E \times L
+#'     \times D \times (1 + o)} - 1}
+#'   where \eqn{E} is the ratio of the exposures, \eqn{L} and \eqn{D} the ratios of the value of
+#'   the cover after and before the change of the limit and then of the deductible, and \eqn{o}
+#'   the other changes. A cover of \eqn{l} in excess of \eqn{d} is worth \eqn{G((d + l) / M) -
+#'   G(d / M)} of a sum insured \eqn{M} with an exposure curve, \eqn{(d + l)^a - d^a} with
+#'   \eqn{a = \log_2(1 + z)} for \eqn{z} more a doubling, and the difference of the capped means
+#'   with a claim size distribution. With an exposure curve, \eqn{E} also has the value of the old
+#'   terms on the new sum insured, as the same limit covers less of a larger risk. The steps are
+#'   taken in that order; another order would move amounts between them, not change the rate
+#'   change.
+#'
+#'   The rate change of several policies is their total renewing premium over their total as-if
+#'   premium, less 1, so that a large policy counts for more. The premium is taken to follow the
+#'   expected claims: expenses that do not grow with the cover are not allowed for. Claims
+#'   inflation is not part of the rate change: a rate change below it is a fall in real terms.
+#'
+#'   A policy whose limit or deductible changed in a class that \code{terms} does not value, or
+#'   that has one of a pair of values and not the other, has no rate change: \code{problems}
+#'   lists them, and they are in no rate change figure.
+#' @references Mack, T. and Fackler, M. (2003). Exposure rating in liability reinsurance. ASTIN
+#'   Bulletin 33(2), 229-238, for Riebesell's rule.
+#' @seealso \code{\link{plan_against_actual}}, \code{\link{rate_impact}} for the effect of new rates
+#'   before they are charged, and \code{\link{run_shiny_rate_change_tool}}.
+#' @export
+#' @examples
+#' # the premium is up 10%, and the rate down 4.8%
+#' rate_change(data.frame(expiring_premium = 100000, renewing_premium = 110000,
+#'                        expiring_exposure = 10, renewing_exposure = 11, other_change = 0.05))
+#'
+#' book <- rate_change(renewal_book, by = c("class", "underwriter"),
+#'                     terms = list(Property = list(curve = "Y3"), Liability = list(doubling = 0.2),
+#'                                  Cyber = list(severity = "LogNormal", severity_params = c(11, 2))))
+#' book
+#' book$by[, c("level", "premium_change", "rate_change", "adequacy")]
+rate_change <- function(renewals, terms = NULL, by = NULL) {
+  if (!is.data.frame(renewals) || nrow(renewals) == 0) stop("renewals must be a data frame with a row per policy.", call. = FALSE)
+  needed <- setdiff(c("expiring_premium", "renewing_premium"), names(renewals))
+  if (length(needed)) stop("renewals needs the column ", paste(needed, collapse = " and "), ".", call. = FALSE)
+  for (pair in c("exposure", "limit", "deductible")) {
+    has <- paste0(c("expiring_", "renewing_"), pair) %in% names(renewals)
+    if (sum(has) == 1) stop("renewals has the ", pair, " of one year only: it needs both, or neither.", call. = FALSE)
+  }
+  n <- nrow(renewals)
+  value <- function(name) {
+    x <- renewals[[name]]
+    if (is.null(x)) return(rep(NA_real_, n))
+    if (!is.numeric(x) && !all(is.na(x))) stop("the column ", name, " must hold numbers.", call. = FALSE)
+    x <- as.numeric(x)
+    x[is.nan(x)] <- NA
+    x
+  }
+  v <- lapply(stats::setNames(nm = rate_change_numbers), value)
+  if (!is.null(by) && (!is.character(by) || !all(by %in% names(renewals)))) stop("by must name columns of renewals.", call. = FALSE)
+  if (any(v$other_change <= -1, na.rm = TRUE)) stop("other_change must be above -1 (-100%).", call. = FALSE)
+
+  class <- if (is.null(renewals$class)) rep("All policies", n) else as.character(renewals$class)
+  class[is.na(class) | !nzchar(class)] <- "(no class)"
+  covers <- rate_change_covers(terms, unique(class))
+
+  # what became of each policy
+  p0 <- v$expiring_premium
+  p1 <- v$renewing_premium
+  there0 <- !is.na(p0) & p0 > 0
+  there1 <- !is.na(p1) & p1 > 0
+  bad <- (!is.na(p0) & (p0 < 0 | is.infinite(p0))) | (!is.na(p1) & (p1 < 0 | is.infinite(p1)))
+  status <- ifelse(bad | (!there0 & !there1), "left out", ifelse(there0 & there1, "renewed", ifelse(there1, "new", "lapsed")))
+
+  problem <- rep(NA_character_, n)
+  note <- function(which, text) problem[which & is.na(problem)] <<- text
+  note(bad, "a premium is negative or infinite")
+  note(status == "left out", "it has no premium in either year")
+  renewed <- status == "renewed"
+
+  pair <- function(what) list(old = v[[paste0("expiring_", what)]], new = v[[paste0("renewing_", what)]])
+  given <- function(what) paste0("expiring_", what) %in% names(renewals)
+  m <- pair("exposure")
+  if (given("exposure")) {
+    note(renewed & (is.na(m$old) | is.na(m$new)), "an exposure is missing")
+    note(renewed & (m$old <= 0 | m$new <= 0 | is.infinite(m$old) | is.infinite(m$new)) %in% TRUE, "an exposure is not above 0")
+  }
+  l <- pair("limit")
+  note(renewed & xor(is.na(l$old), is.na(l$new)), "a limit is given for one year only")
+  note(renewed & (l$old <= 0 | l$new <= 0) %in% TRUE, "a limit is not above 0")
+  d <- pair("deductible")
+  note(renewed & xor(is.na(d$old), is.na(d$new)), "a deductible is given for one year only")
+  note(renewed & (d$old < 0 | d$new < 0 | is.infinite(d$old) | is.infinite(d$new)) %in% TRUE, "a deductible is negative or infinite")
+  l <- lapply(l, function(x) ifelse(is.na(x), Inf, x))
+  d <- lapply(d, function(x) ifelse(is.na(x), 0, x))
+
+  exposure <- if (given("exposure")) m$new / m$old else rep(1, n)
+  limit <- deductible <- rep(1, n)
+  changed <- l$old != l$new | d$old != d$new
+  for (name in unique(class)) {
+    cover <- covers[[name]]
+    mine <- renewed & is.na(problem) & class == name
+    if (is.null(cover)) {
+      note(mine & changed, "the limit or the deductible changed, and its class has no way to value it")
+      next
+    }
+    at <- which(mine & (changed | (cover$exposure & given("exposure") & (is.finite(l$old) | d$old > 0) & exposure != 1)))
+    if (length(at) == 0) next
+    if (cover$exposure && !given("exposure")) {
+      note(seq_len(n) %in% at, "an exposure curve needs the sum insured of both years")
+      next
+    }
+    worth <- function(d, l, m) suppressWarnings(cover$value(d[at], l[at], m[at]))
+    v0 <- worth(d$old, l$old, m$old)
+    v1 <- if (cover$exposure) worth(d$old, l$old, m$new) else v0
+    v2 <- ifelse(l$old[at] == l$new[at], v1, worth(d$old, l$new, m$new))
+    v3 <- ifelse(d$old[at] == d$new[at], v2, worth(d$new, l$new, m$new))
+    fine <- is.finite(v0) & is.finite(v1) & is.finite(v2) & is.finite(v3) & v0 > 0 & v1 > 0 & v2 > 0 & v3 > 0
+    # (an unlimited cover has no finite value under some curves, though its ratios of 1 are known)
+    note(seq_len(n) %in% at[!fine], "its class's curve gives no value for these terms")
+    k <- at[fine]
+    exposure[k] <- exposure[k] * (v1 / v0)[fine]
+    limit[k] <- (v2 / v1)[fine]
+    deductible[k] <- (v3 / v2)[fine]
+  }
+  other <- 1 + ifelse(is.na(v$other_change), 0, v$other_change)
+  assessed <- renewed & is.na(problem)
+  only <- function(x) ifelse(assessed, x, NA_real_)
+  as_if <- p0 * exposure * limit * deductible * other
+
+  technical <- ifelse(is.finite(v$technical_premium) & v$technical_premium > 0, v$technical_premium, NA_real_)
+  added <- data.frame(
+    status = status,
+    exposure_effect = only(p0 * (exposure - 1)), limit_effect = only(p0 * exposure * (limit - 1)),
+    deductible_effect = only(p0 * exposure * limit * (deductible - 1)),
+    other_effect = only(p0 * exposure * limit * deductible * (other - 1)),
+    as_if_premium = only(as_if), premium_change = ifelse(renewed, p1 / p0 - 1, NA_real_), rate_change = only(p1 / as_if - 1),
+    adequacy = ifelse(there1 & !bad, p1 / technical, NA_real_), problem = problem, stringsAsFactors = FALSE
+  )
+  policies <- cbind(renewals[setdiff(names(renewals), names(added))], added)
+  sums <- cbind(data.frame(lapply(v[c("expiring_premium", "renewing_premium", "technical_premium")], identity)), added)
+  sums$technical_premium <- technical
+
+  total <- rate_change_sums(sums, factor(rep("Total", n)))
+  tables <- if (length(by)) do.call(rbind, lapply(by, function(name) rate_change_by(sums, renewals[[name]], name)))
+  why <- problem[!is.na(problem)]
+  reasons <- unique(why)
+  problems <- data.frame(problem = reasons, policies = vapply(reasons, function(r) sum(why == r), numeric(1)),
+                         expiring_premium = vapply(reasons, function(r) sum(p0[problem %in% r & there0 & !bad]), numeric(1)),
+                         stringsAsFactors = FALSE, row.names = NULL)
+  how <- vapply(covers, function(x) if (is.null(x)) "Not valued" else x$label, character(1))
+  structure(list(policies = policies, total = total, by = tables, problems = problems,
+                 terms = data.frame(class = names(covers), valued = unname(how), stringsAsFactors = FALSE)),
+            class = "netsimr_rate_change")
+}
+
+# The steps from the expiring to the renewing premium, of a row of rate_change()'s totals.
+rate_change_steps <- function(total) {
+  data.frame(step = c("Expiring premium", "Exposure", "Limit", "Deductible", "Other terms", "Rate", "Renewing premium"),
+             amount = c(total$expiring_premium, total$exposure_effect, total$limit_effect, total$deductible_effect,
+                        total$other_effect, total$rate_effect, total$renewing_premium), stringsAsFactors = FALSE)
+}
+
+#' @rdname rate_change
+#' @param x The result of \code{rate_change()}.
+#' @param ... Not used.
+#' @export
+print.netsimr_rate_change <- function(x, ...) {
+  t <- x$total
+  amount <- function(v) formatC(v, format = "f", digits = 0, big.mark = ",")
+  cat("Rate monitoring: ", amount(t$renewed), " renewed, ", amount(t$new), " new, ", amount(t$lapsed), " lapsed\n", sep = "")
+  if (t$assessed > 0) {
+    s <- rate_change_steps(t)
+    cat("\n", paste0(format(s$step), "  ", format(amount(s$amount), justify = "right"), "\n"), sep = "")
+    cat("\nPremium change:            ", netsimr_percent(t$premium_change), "\n", sep = "")
+    cat("Risk-adjusted rate change: ", netsimr_percent(t$rate_change), "\n", sep = "")
+  }
+  if (is.finite(t$retention)) cat("Retention (of premium):    ", netsimr_percent(t$retention), "\n", sep = "")
+  if (is.finite(t$adequacy)) {
+    cat("Price adequacy:            ", netsimr_percent(t$adequacy), " (", netsimr_percent(t$share_below), " of the premium is below technical)\n", sep = "")
+  }
+  if (nrow(x$problems)) {
+    cat("\nWithout a rate change:\n")
+    cat(paste0("  ", amount(x$problems$policies), ": ", x$problems$problem, "\n"), sep = "")
+  }
+  invisible(x)
+}
+
+#' Planned loss ratios and rate changes against what happened
+#'
+#' @description Compares the loss ratio planned for each underwriting year with the current view
+#'   of it: the difference, how much of it comes from a rate change other than the one planned,
+#'   the years over plan, and each year's loss ratio brought to the latest year's rates, the
+#'   basis for the next plan.
+#' @param results A data frame with a row per underwriting year (and class) and the columns
+#'   \code{year}, \code{premium}, \code{plan_loss_ratio} and \code{actual_loss_ratio} (the current
+#'   ultimate loss ratio, 0.65 for 65\%); optionally \code{plan_rate_change} and
+#'   \code{actual_rate_change} (against the year before, 0.05 for 5\%) and \code{class}.
+#' @param trend The claims trend a year, over the growth of the exposure: 0.04 for 4\%.
+#' @param next_rate_change The rate change planned for the year after the latest.
+#' @return An object of class \code{netsimr_plan_actual}, a list with
+#'   \item{by_year}{the results with the \code{difference} of the loss ratios (actual less
+#'     plan), its \code{rate_effect} and the rest (\code{claims_effect}), and
+#'     \code{on_level_loss_ratio}, the actual one at the latest year's rates and claims level.}
+#'   \item{all_years}{the same for each year, all classes together.}
+#'   \item{by_class}{for each class, and for the total: the premium, the plan and the actual loss
+#'     ratio, their difference, the number of \code{years}, those \code{over} plan, and
+#'     \code{chance}, the probability of at least as many years over plan if each were as likely
+#'     to be over as under; the mean \code{on_level_loss_ratio} and the \code{next_loss_ratio}, for
+#'     the year after the latest.}
+#' @details With the planned rate change \eqn{p} and the achieved one \eqn{r}, the loss ratio
+#'   planned would have been \eqn{plan (1 + p) / (1 + r)}: the rate effect is that less the plan,
+#'   the claims effect the rest. The on-level loss ratio of year \eqn{y} is the actual one times
+#'   \eqn{(1 + trend) / (1 + r)} of each later year. Loss ratios of several years or classes are
+#'   weighted by premium, those on level by on-level premium.
+#'
+#'   Rate changes compare each year with the one before, so the years of a class must follow each
+#'   other; without them for every year after the first, the class has no on-level loss ratio. The
+#'   chance takes the years as independent, which a market cycle makes them not: with few years
+#'   it is an indication.
+#' @seealso \code{\link{rate_change}} for the rate change achieved, \code{\link{on_level_premium}} and
+#'   \code{\link{indicated_rate_change}}.
+#' @export
+#' @examples
+#' plan <- plan_against_actual(plan_history, trend = 0.04, next_rate_change = 0.03)
+#' plan
+#' plan$all_years[, c("year", "plan_loss_ratio", "actual_loss_ratio", "rate_effect", "claims_effect")]
+plan_against_actual <- function(results, trend = 0, next_rate_change = 0) {
+  if (!is.data.frame(results) || nrow(results) == 0) stop("results must be a data frame with a row per year.", call. = FALSE)
+  needed <- setdiff(c("year", "premium", "plan_loss_ratio", "actual_loss_ratio"), names(results))
+  if (length(needed)) stop("results needs the column", if (length(needed) > 1) "s", " ", paste(needed, collapse = ", "), ".", call. = FALSE)
+  for (x in c("trend", "next_rate_change")) {
+    value <- get(x)
+    if (!is.numeric(value) || length(value) != 1 || !is.finite(value) || value <= -1) stop(x, " must be one share above -1, 0.05 for 5%.", call. = FALSE)
+  }
+  r <- as.data.frame(results, stringsAsFactors = FALSE)
+  numbers <- c("year", "premium", "plan_loss_ratio", "actual_loss_ratio")
+  for (name in numbers) {
+    if (!is.numeric(r[[name]]) || any(!is.finite(r[[name]]))) stop("the column ", name, " needs a number in every row.", call. = FALSE)
+  }
+  if (any(r$year != round(r$year))) stop("the years must be whole numbers.", call. = FALSE)
+  if (any(r$premium <= 0)) stop("the premiums must be above 0.", call. = FALSE)
+  if (any(r$plan_loss_ratio < 0) || any(r$actual_loss_ratio < 0)) stop("the loss ratios must not be negative.", call. = FALSE)
+  for (name in c("plan_rate_change", "actual_rate_change")) {
+    if (is.null(r[[name]])) r[[name]] <- NA_real_
+    if (!is.numeric(r[[name]]) && !all(is.na(r[[name]]))) stop("the column ", name, " must hold numbers.", call. = FALSE)
+    r[[name]] <- as.numeric(r[[name]])
+    if (any(r[[name]] <= -1 | is.infinite(r[[name]]), na.rm = TRUE)) stop("the rate changes must be above -1 (-100%).", call. = FALSE)
+  }
+  r$class <- if (is.null(r$class)) "All business" else as.character(r$class)
+  r$class[is.na(r$class) | !nzchar(r$class)] <- "(no class)"
+  if (any(r$class == "Total")) stop("a class cannot be called Total: the total of the classes has that name.", call. = FALSE)
+  if (anyDuplicated(r[c("class", "year")])) stop("each class can have one row a year.", call. = FALSE)
+  classes <- unique(r$class)
+  if (length(unique(vapply(classes, function(k) max(r$year[r$class == k]), numeric(1)))) > 1) {
+    stop("the classes must have the same latest year, whose rates the loss ratios are brought to.", call. = FALSE)
+  }
+  r <- r[order(match(r$class, classes), r$year), ]
+  rownames(r) <- NULL
+  last <- max(r$year)
+
+  r$difference <- r$actual_loss_ratio - r$plan_loss_ratio
+  r$rate_effect <- r$plan_loss_ratio * ((1 + r$plan_rate_change) / (1 + r$actual_rate_change) - 1)
+  r$claims_effect <- r$difference - r$rate_effect
+  # what the rates did after each year
+  r$rate_since <- NA_real_
+  for (k in classes) {
+    at <- which(r$class == k)
+    if (length(at) > 1 && any(diff(r$year[at]) != 1)) stop("the years of '", k, "' must follow each other: one is missing.", call. = FALSE)
+    later <- c(1 + r$actual_rate_change[at][-1], 1)
+    r$rate_since[at] <- rev(cumprod(rev(later)))
+  }
+  trended <- (1 + trend)^(last - r$year)
+  r$on_level_loss_ratio <- r$actual_loss_ratio * trended / r$rate_since
+
+  pooled <- function(x) {
+    on_level <- sum(x$premium * x$rate_since)
+    share <- function(v) sum(x$premium * v) / sum(x$premium)
+    data.frame(premium = sum(x$premium), plan_loss_ratio = share(x$plan_loss_ratio), actual_loss_ratio = share(x$actual_loss_ratio),
+               difference = share(x$difference), rate_effect = share(x$rate_effect), claims_effect = share(x$claims_effect),
+               on_level_loss_ratio = sum(x$premium * x$rate_since * x$on_level_loss_ratio) / on_level)
+  }
+  years <- sort(unique(r$year))
+  all_years <- cbind(year = years, do.call(rbind, lapply(years, function(y) pooled(r[r$year == y, ]))))
+  count <- function(difference) {
+    over <- sum(difference > 1e-9)
+    decided <- sum(abs(difference) > 1e-9)
+    data.frame(years = length(difference), over = over,
+               chance = if (decided > 0) stats::pbinom(over - 1, decided, 0.5, lower.tail = FALSE) else NA_real_)
+  }
+  rows <- lapply(classes, function(k) cbind(class = k, pooled(r[r$class == k, ]), count(r$difference[r$class == k])))
+  if (length(classes) > 1) rows <- c(rows, list(cbind(class = "Total", pooled(r), count(all_years$difference))))
+  by_class <- do.call(rbind, rows)
+  by_class$next_loss_ratio <- by_class$on_level_loss_ratio * (1 + trend) / (1 + next_rate_change)
+  structure(list(by_year = r[setdiff(names(r), "rate_since")], all_years = all_years, by_class = by_class, trend = trend,
+                 next_rate_change = next_rate_change, next_year = last + 1), class = "netsimr_plan_actual")
+}
+
+#' @rdname plan_against_actual
+#' @param x The result of \code{plan_against_actual()}.
+#' @param ... Not used.
+#' @export
+print.netsimr_plan_actual <- function(x, ...) {
+  b <- x$by_class
+  cat("Plan against actual, ", min(x$by_year$year), " to ", max(x$by_year$year), "\n\n", sep = "")
+  print(data.frame(class = b$class, plan = netsimr_percent(b$plan_loss_ratio), actual = netsimr_percent(b$actual_loss_ratio),
+                   difference = netsimr_percent(b$difference), `years over` = paste(b$over, "of", b$years),
+                   `on level` = netsimr_percent(b$on_level_loss_ratio), `next year` = netsimr_percent(b$next_loss_ratio),
+                   check.names = FALSE), row.names = FALSE)
+  cat("\nNext year: ", x$next_year, ", with a claims trend of ", netsimr_percent(x$trend), " and a rate change of ",
+      netsimr_percent(x$next_rate_change), "\n", sep = "")
+  invisible(x)
+}

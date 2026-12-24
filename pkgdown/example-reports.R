@@ -1,5 +1,5 @@
 # Writes the reports of the website's worked example (vignettes/articles/worked-example.Rmd):
-# each of the six tools run on the package's example data, as a visitor can with a few
+# each of the tools run on the package's example data, as a visitor can with a few
 # clicks, and its report saved. The tools' servers are driven without a browser, with
 # shiny::testServer(): the test session has no page, so the script sets the inputs to the
 # values the page starts with, and those the page would set when the server asks it to. Each
@@ -99,6 +99,13 @@ testServer(internal("reserving_tool_Server"), {
                     ra_method = "percentile", ra_level = 75, coc_rate = 6, ra_capital = "sii", sii_segment = "1")
   session$setInputs(boot_n = 5000, boot_seed = 1, boot_tail = TRUE, boot_process = "gamma", run_bootstrap = 1)
   keep(output$download_report, "netreserve-report.html")
+})
+
+# ---- NetRateChange: the example book of renewals and plans ------------------------------------
+testServer(internal("rate_change_tool_Server"), {
+  session$setInputs(source = "example", other_units = "share", segment = "class", adequacy_segment = "class",
+                    plan_source = "example", plan_trend = 4, plan_next = 0)
+  keep(output$download_report, "netratechange-report.html")
 })
 
 # on the website, each report's page counts its visits with GoatCounter, as the rest of the

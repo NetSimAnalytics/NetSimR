@@ -80,6 +80,8 @@
 #'
 #' @section NetSimR pricing model functions:
 #' \code{\link{tweedie_family}}
+#' \code{\link{rate_change}}
+#' \code{\link{plan_against_actual}}
 #'
 #' @section NetSimR reinsurance pricing functions:
 #' \code{\link{burning_cost}}
@@ -104,6 +106,7 @@
 #' \code{\link{run_shiny_reserving_tool}}
 #' \code{\link{run_shiny_reinsurance_pricing_tool}}
 #' \code{\link{run_shiny_portfolio_tool}}
+#' \code{\link{run_shiny_rate_change_tool}}
 #'
 #' @keywords internal
 "_PACKAGE"

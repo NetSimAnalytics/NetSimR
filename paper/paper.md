@@ -27,7 +27,7 @@ Non-life (general) insurers and reinsurers price policies, set aside reserves fo
 claims they have not yet paid, buy reinsurance and hold capital against bad years. Each of
 these tasks has standard actuarial methods, and most actuaries apply them in spreadsheets.
 NetSimR is an R package that implements these methods, validated against established
-packages and the regulations they follow, and puts them in six Shiny [@shiny] tools that run
+packages and the regulations they follow, and puts them in seven Shiny [@shiny] tools that run
 on an actuary's computer, on a server, or in the web browser with webR, with nothing to
 install:
 
@@ -36,6 +36,9 @@ install:
   variable selection, and a rate table from the effects of the model's terms that a rating
   engine can load; and rate reviews by the loss ratio method, with on-levelling by the
   parallelogram method, trend and Buhlmann-Straub credibility [@buhlmann1970].
+- **Rate monitoring**: the risk-adjusted rate change of a book of renewals, with changes of
+  exposure, limit and deductible valued and taken out, the price adequacy against the
+  technical premium, and the planned loss ratios against the actual ones.
 - **Claim distributions**: frequency and severity fits, including claims reported only
   above a threshold and claims censored at their policy limits.
 - **Simulation and capital**: frequency-severity simulation with Pareto tails and

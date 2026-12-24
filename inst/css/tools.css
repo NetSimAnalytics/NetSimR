@@ -1,4 +1,4 @@
-/* The styles of NetSimR's six Shiny tools: the colour variables of the light and dark themes
+/* The styles of NetSimR's Shiny tools: the colour variables of the light and dark themes
    (--sim-*), the navbar and its theme switch, cards, inputs, buttons and the welcome page. The
    tools that analyse data add analysis.css after these, and each tool then its own style sheet
    (netsimr_tool_head() in R/tool_ui.R). */

@@ -231,6 +231,11 @@ netsimr_data_preview <- function(df, max_rows = 100, max_cols = 50) {
   cells <- lapply(seq_len(cols), function(j) {
     column <- shown[[j]]
     text <- netsimr_escape(as.character(column))
+    if (is.numeric(column)) {
+      # 4900000, not 4.9e+06
+      whole <- which(is.finite(column) & abs(column) < 1e15 & grepl("e+", text, fixed = TRUE))
+      text[whole] <- formatC(as.numeric(column[whole]), format = "f", digits = 0)
+    }
     text[is.na(column)] <- missing
     paste0(td[j + 1], text, "</td>")
   })
