@@ -82,7 +82,9 @@ somewhere: at `upper`, or at an amount that one claim of the year passes
 with a probability of about one in a million, and larger claims are
 counted at the end of the grid. The result says how far its mean is from
 the exact mean (`check`), which can be infinite for a heavy tail; more
-`points`, or a smaller `upper`, make the steps finer.
+`points`, or a smaller `upper`, make the steps finer. More than 50,000
+claims a year in the layer are refused, as the steps would be too coarse
+for them.
 
 ## See also
 
@@ -104,14 +106,14 @@ layer
 #>  Standard deviation   15,077
 #>  Years without a loss 73.59%
 #>  50.0%                0     
-#>  75.0%                1,125 
+#>  75.0%                1,122 
 #>  90.0%                26,507
 #>  95.0%                50,000
-#>  99.0%                59,294
-#>  99.5%                73,715
+#>  99.0%                59,293
+#>  99.5%                73,714
 quantile(layer, c(0.9, 0.99, 0.995))
 #>    90.0%    99.0%    99.5% 
-#> 26507.47 59293.85 73714.87 
+#> 26506.94 59293.45 73714.33 
 aggregate_tvar(layer, 0.99)
-#> [1] 78330.01
+#> [1] 78330.02
 ```

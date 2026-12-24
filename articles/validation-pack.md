@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 42 comparisons of 1,605 figures, all within tolerance; 27 agree to better than one part in 100 million |
-| **Automated tests** | 829 tests with 5,696 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 832 tests with 5,705 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -186,8 +186,8 @@ properties that must hold.
 | Pricing and rate monitoring          |   102 |                    795 |
 | Reinsurance                          |    36 |                    313 |
 | The tools in a browser               |    54 |                    293 |
-| Reports, charts, settings and other  |   179 |                  1,048 |
-| **In all**                           |   829 |                  5,696 |
+| Reports, charts, settings and other  |   182 |                  1,057 |
+| **In all**                           |   832 |                  5,705 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -231,6 +231,7 @@ it is released):
 | [`clark_growth()`](https://netsimr.netsimanalytics.com/reference/clark_growth.md) | The origins were longer than the development periods, such as years developed by quarter: the first periods of an origin, when part of its claims are still to happen, were taken as full ones |
 | [`clark_growth()`](https://netsimr.netsimanalytics.com/reference/clark_growth.md) | The truncation was before the last development period: the oldest origin had a negative reserve |
 | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md), NetCapital | A line had no losses in most years: its TVaR was its mean. Also when a named correlation matrix was in another order than the lines |
+| [`aggregate_distribution()`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md), NetTreaty’s layer without simulation | On the website or in a development version before 25 December 2026: only part of the claims reached the layer. Its expected loss and its percentiles were too low, more so for a high layer and for many claims |
 | [`sii_premium_reserve_risk()`](https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.md) | Geographical diversification was given for segments that can’t have it, or undertaking-specific parameters had no names |
 | [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md), [`pareto_rating()`](https://netsimr.netsimanalytics.com/reference/pareto_rating.md) | Values by year had no names, and the premium’s years were not in order |
 | [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) | Reinstatements were unlimited: they were not charged |

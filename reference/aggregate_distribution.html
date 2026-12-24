@@ -157,7 +157,8 @@ before the reinstatement limit.</p></dd>
   million, and larger claims are counted at the end of the grid. The result says how far
   its mean is from the exact mean (<code>check</code>), which can be infinite for a heavy tail;
   more <code>points</code>, or a smaller
-  <code>upper</code>, make the steps finer.</p>
+  <code>upper</code>, make the steps finer. More than 50,000 claims a year in the layer are
+  refused, as the steps would be too coarse for them.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -177,16 +178,16 @@ before the reinstatement limit.</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  Standard deviation   15,077</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  Years without a loss 73.59%</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  50.0%                0     </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  75.0%                1,125 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  75.0%                1,122 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  90.0%                26,507</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  95.0%                50,000</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  99.0%                59,294</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  99.5%                73,715</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  99.0%                59,293</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  99.5%                73,714</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">layer</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.9</span>, <span class="fl">0.99</span>, <span class="fl">0.995</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    90.0%    99.0%    99.5% </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 26507.47 59293.85 73714.87 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26506.94 59293.45 73714.33 </span>
 <span class="r-in"><span><span class="fu"><a href="aggregate_tvar.html">aggregate_tvar</a></span><span class="op">(</span><span class="va">layer</span>, <span class="fl">0.99</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 78330.01</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 78330.02</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
