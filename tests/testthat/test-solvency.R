@@ -148,3 +148,36 @@ test_that("the standard formula checks diversification and undertaking-specific 
                                         premium_sd = c("4" = 0.05)), "undertaking-specific")
   expect_silent(sii_premium_reserve_risk(data.frame(segment = 1, premium = 1e7, reserve = 1e7, diversification = 1 / 18)))
 })
+
+test_that("an origin with no claims yet pays its reserve as the development factors say", {
+  none <- taylor_ashe_triangle
+  none[10, 1] <- 0
+  one <- none
+  one[10, 1] <- 1
+  for (tail in c(1, 1.05)) {
+    reserves <- c(chain_ladder(none, tail = tail)$by_origin$ibnr[-10], 5e6)
+    d <- discount_reserves(none, 0.04, tail = tail, tail_periods = 2, reserves = reserves)
+    # the chain ladder's expected increments of 1 of claims, at the mid-point of each period
+    cdf <- unname(chain_ladder(none, tail = tail)$cdf)
+    increments <- c(diff(cdf[1] / cdf), rep((cdf[1] - cdf[1] / cdf[10]) / 2, 2))
+    expect_equal(d$by_origin$mean_term[10], sum(increments * (seq_along(increments) - 0.5)) / sum(increments))
+    expect_equal(d$by_origin$reserve, reserves)
+    # and nearly those of an origin with claims of next to nothing
+    near <- discount_reserves(one, 0.04, tail = tail, tail_periods = 2, reserves = reserves)
+    expect_equal(d$by_origin$discounted[10], near$by_origin$discounted[10], tolerance = 1e-4)
+  }
+})
+
+test_that("the capital of the cost of capital does not go below 0 when the last payments are recoveries", {
+  factors <- c(1.5, 1.1, 0.97, 0.96, 0.98, 0.99)
+  tri <- outer(1000 + 50 * (1:7), cumprod(c(1, factors)))
+  tri[row(tri) + col(tri) > 8] <- NA
+  be <- discount_reserves(tri, 0.03)
+  payments <- be$cash_flows$payments
+  expect_lt(min(payments), 0)
+  left <- (sum(payments) - c(0, cumsum(payments)[-length(payments)])) / sum(payments)
+  expect_lt(min(left), 0)
+  ra <- risk_adjustment("cost of capital", discounted = be, capital = 100)
+  expect_equal(ra$run_off$capital, 100 * pmax(left, 0))
+  expect_gte(ra$risk_adjustment, 0)
+})

@@ -588,3 +588,199 @@ test_that("the Back-test tab ranks the factor choices with the one in use, and a
     expect_match(html, "Back-test of the factor choices", fixed = TRUE)
   })
 })
+
+#what the page sends for a file of the simulated motor claims
+motor_file <- function(data, name = "motor.csv", env = parent.frame()) {
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(data, path, row.names = FALSE)
+  do.call(on.exit, list(substitute(unlink(x), list(x = path)), add = TRUE), envir = env)
+  list(data_source = "upload", file1 = list(datapath = path, name = name), data_includes_header = TRUE, sep = ",", dec = ".", quote = "\"",
+       layout = "long", origin_col = "accident_year", development_col = "development_year", value_col = "paid", incurred_col = "none",
+       counts_col = "none", premium_col = "earned_premium", loss_ratio_col = "none", cumulative = "incremental")
+}
+
+test_that("the origins of a loaded settings file are for the first triangle after it, and give way to the data's own", {
+  skip_server_on_cran()
+  settings <- tempfile(fileext = ".txt")
+  on.exit(unlink(settings), add = TRUE)
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "motor", prior_loss_ratio = 70, method_all = "bf")
+    file.copy(output$save_settings, settings, overwrite = TRUE)
+    session$setInputs(load_settings = list(datapath = settings, name = "motor.txt"))
+    expect_equal(origin_values()$premium, data_premium())
+    #another example, with origins of the same names, has its own premiums
+    session$setInputs(example = "quarterly")
+    expect_null(loaded_origins())
+    expect_equal(origin_values()$premium, data_premium())
+  })
+  #last year's settings, with a premium typed for 2023 and Bornhuetter-Ferguson for 2024
+  data <- simulated_motor_claims[c("accident_year", "development_year", "paid", "earned_premium")]
+  last_year <- motor_file(data[data$accident_year + data$development_year <= 2025, ])
+  shiny::testServer(reserving_tool_Server, {
+    do.call(session$setInputs, c(last_year, list(prior_loss_ratio = 70, method_all = "cl")))
+    cl()
+    do.call(session$setInputs, stats::setNames(list(9e6, "bf"), paste0(c("premium_", "method_"), generation(), "_", 10:11)))
+    file.copy(output$save_settings, settings, overwrite = TRUE)
+  })
+  data$earned_premium[data$accident_year == 2024] <- 15e6
+  this_year <- motor_file(data)
+  told <- character(0)
+  local_mocked_bindings(showNotification = function(ui, ...) told <<- c(told, as.character(ui)))
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(load_settings = list(datapath = settings, name = "last.txt"))
+    do.call(session$setInputs, c(this_year, list(prior_loss_ratio = 70, method_all = "cl")))
+    expect_equal(origin_values()$premium, data_premium())
+    expect_equal(origin_values()$premium[11], 15e6)
+    expect_identical(origin_values()$method[11], "bf")
+    expect_match(told, "premiums of its own that differ from those of the settings file, for 2023, 2024: the data's are used", all = FALSE)
+  })
+  #with the file they were saved with, a premium typed over the data's is kept
+  told <- character(0)
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(load_settings = list(datapath = settings, name = "last.txt"))
+    do.call(session$setInputs, c(last_year, list(prior_loss_ratio = 70, method_all = "cl")))
+    expect_equal(origin_values()$premium[10], 9e6)
+    expect_false(any(grepl("of its own", told)))
+  })
+  #premiums typed for data without any are used with another file too
+  values <- read_settings_file(settings, rsv_settings_tool)$values
+  values$premium_col <- "none"
+  write_settings_file(values, settings, rsv_settings_tool, rsv_settings_version)
+  this_year$premium_col <- "none"
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(load_settings = list(datapath = settings, name = "last.txt"))
+    do.call(session$setInputs, c(this_year, list(prior_loss_ratio = 70, method_all = "cl")))
+    expect_equal(origin_values()$premium[10], 9e6)
+    expect_false(any(grepl("of its own", told)))
+    #a premium column chosen since takes their place, and the methods stay
+    session$setInputs(premium_col = "earned_premium")
+    expect_equal(origin_values()$premium, data_premium())
+    expect_identical(origin_values()$method[11], "bf")
+  })
+})
+
+test_that("a loaded file's choices wait for its columns, and not for the choices of another layout", {
+  skip_server_on_cran()
+  settings <- tempfile(fileext = ".txt")
+  on.exit(unlink(settings), add = TRUE)
+  data <- simulated_motor_claims[c("accident_year", "development_year", "paid", "incurred", "earned_premium")]
+  file <- motor_file(data)
+  shiny::testServer(reserving_tool_Server, {
+    do.call(session$setInputs, c(file, list(listing_values = "snapshots", prior_loss_ratio = 70, method_all = "cl")))
+    session$setInputs(ratio_toggle = list(row = 8, col = 1))
+    file.copy(output$save_settings, settings, overwrite = TRUE)
+  })
+  shiny::testServer(reserving_tool_Server, {
+    #the kind of a listing's amounts, which this layout does not read, is another
+    do.call(session$setInputs, c(file, list(listing_values = "movements", prior_loss_ratio = 70, method_all = "cl")))
+    session$setInputs(load_settings = list(datapath = settings, name = "motor.txt"))
+    expect_true(excluded()["2021", "1-2"])
+    expect_null(loaded$pending)
+  })
+  shiny::testServer(reserving_tool_Server, {
+    #the page shows the columns of an earlier file until it reports those of the settings
+    session$setInputs(load_settings = list(datapath = settings, name = "motor.txt"))
+    before <- file
+    before$value_col <- "incurred"
+    do.call(session$setInputs, c(before, list(prior_loss_ratio = 70, method_all = "cl")))
+    expect_equal(sum(excluded()), 0)
+    expect_false(is.null(loaded$pending))
+    session$setInputs(value_col = "paid")
+    expect_true(excluded()["2021", "1-2"])
+    expect_false(is.null(loaded_origins()))
+  })
+})
+
+test_that("the length of a development period follows the data until one is chosen", {
+  skip_server_on_cran()
+  settings <- tempfile(fileext = ".txt")
+  on.exit(unlink(settings), add = TRUE)
+  days <- as.Date("2023-01-01") + seq(0, 1090, 5)
+  claims <- data.frame(loss_date = rep(days, 3), payment_date = rep(days, 3) + rep(c(20, 150, 400), each = length(days)),
+                       paid = 1000 + 300 * sin(seq_len(3 * length(days))))
+  claims <- claims[claims$payment_date <= as.Date("2025-12-31"), ]
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path), add = TRUE)
+  utils::write.csv(claims, path, row.names = FALSE)
+  listing <- list(data_source = "upload", file1 = list(datapath = path, name = "claims.csv"), data_includes_header = TRUE, sep = ",", dec = ".",
+                  quote = "\"", layout = "listing", listing_origin_col = "loss_date", listing_date_col = "payment_date", value_col = "paid",
+                  listing_origin_period = "quarter", listing_development_period = "quarter", listing_valuation = "31/12/2025", yield_curve = "4")
+  sent <- list()
+  local_mocked_bindings(updateSelectInput = function(session, inputId, ..., selected = NULL) sent[[inputId]] <<- selected)
+  shiny::testServer(reserving_tool_Server, {
+    do.call(session$setInputs, listing)
+    expect_identical(sent$period_length, "0.25")
+    expect_equal(discounted()$total, discount_reserves(cl(), 0.04, period = 0.25)$total)
+    expect_match(output$one_year_table$html, "Next quarter's standard error")
+    expect_match(output$uncertainty_stats$html, "Next quarter's standard error")
+    #the page's answer is not a choice: another period of the listing sets it again
+    session$setInputs(period_length = "0.25")
+    session$setInputs(listing_origin_period = "month", listing_development_period = "month")
+    expect_identical(sent$period_length, rsv_period_lengths[["month"]])
+    session$setInputs(period_length = rsv_period_lengths[["month"]])
+    expect_equal(discounted()$period, 1 / 12, tolerance = 1e-9)
+    expect_null(discounted()$notes)
+    #a length the user chose stays, and is queried
+    session$setInputs(period_length = "0.5")
+    session$setInputs(listing_origin_period = "quarter", listing_development_period = "quarter")
+    expect_identical(sent$period_length, rsv_period_lengths[["month"]])
+    expect_equal(discounted()$period, 0.5)
+    expect_match(discounted()$notes, "by its data it is a quarter, and the length chosen is a half-year")
+    session$setInputs(period_length = "1")
+    file.copy(output$save_settings, settings, overwrite = TRUE)
+  })
+  #and so does that of a settings file, also when the page shows it already
+  sent <- list()
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(period_length = "1")
+    loaded$period_chosen <- FALSE
+    session$setInputs(load_settings = list(datapath = settings, name = "listing.txt"))
+    sent <<- list()
+    do.call(session$setInputs, listing)
+    expect_null(sent$period_length)
+    expect_equal(discounted()$period, 1)
+  })
+})
+
+test_that("origins named as months set the length of a period, which the tool's tables and report name", {
+  skip_server_on_cran()
+  tri <- outer(1000 + 60 * (1:12 %% 3), cumprod(c(1, 2, 1.5, 1.3, 1.2, 1.1, 1.08, 1.05, 1.03, 1.02, 1.01, 1.005)))
+  tri <- tri * (1 + 0.02 * sin(row(tri) * col(tri)))
+  tri[row(tri) + col(tri) > 13] <- NA
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  utils::write.csv(data.frame(origin = paste0("2024-", sprintf("%02d", 1:12)), unname(tri)), path, row.names = FALSE, na = "")
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "upload", file1 = list(datapath = path, name = "months.csv"), data_includes_header = TRUE, sep = ",", dec = ".",
+                      quote = "\"", layout = "wide", origin_col = "origin", cumulative = "cumulative", yield_curve = "3%", ra_method = "cost of capital",
+                      coc_rate = 6, ra_capital = "sii", sii_segment = "1", cd_years = 3)
+    expect_identical(horizons()$horizons$horizon[1], "Next month")
+    expect_match(output$ra_horizons_table$html, "over the next one only")
+    expect_match(output$claims_dev_table$html, "At the end of the month")
+    html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "Next month's standard error")
+    expect_match(html, "the next month's, the part that can emerge over the next month")
+    expect_no_match(html, "One-year standard error|the next year")
+    expect_no_match(html, "3%%", fixed = TRUE)
+    #the length chosen names them all
+    session$setInputs(period_length = "1")
+    expect_identical(horizons()$horizons$horizon[1], "One year")
+    expect_match(output$one_year_table$html, "One-year standard error")
+    expect_match(discounted()$notes, "by its data it is a month, and the length chosen is a year")
+  })
+})
+
+test_that("the back-test tries the latest 3 and 5 years, and claims inflation says it leaves entered factors out", {
+  skip_server_on_cran()
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "quarterly")
+    expect_setequal(backtest()$table$periods[!backtest()$table$selected], c(NA, 12, 20))
+    session$setInputs(example = "raa", inflation_past = 0, inflation_future = 0)
+    expect_setequal(backtest()$table$periods[!backtest()$table$selected], c(NA, 3, 5))
+    expect_no_match(output$inflation_table$html, "The factors entered")
+    do.call(session$setInputs, stats::setNames(list(2), factor_id("factor", 1)))
+    expect_match(output$inflation_table$html, "The factors entered on the Development tab")
+    html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "The factors entered on the Development tab are of nominal claims")
+  })
+})

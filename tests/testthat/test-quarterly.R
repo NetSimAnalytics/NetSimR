@@ -210,7 +210,7 @@ test_that("NetReserve works through the quarterly example", {
                       clark_curve = "weibull", clark_method = "ldf", clark_truncation = NA, inflation_past = 1, inflation_future = 1)
     session$flushReact()
     expect_equal(cl()$total[["ibnr"]], chain_ladder(quarterly_example("paid"), periods = 4)$total[["ibnr"]])
-    expect_match(output$one_year_table$html, "the next year is the next development period")
+    expect_match(output$one_year_table$html, "Next development period's standard error")
     expect_match(output$clark_table$html, "Total")
     expect_match(output$ifrs_table$html, "Check the length of a development period")
     expect_match(paste(readLines(output$download_report, warn = FALSE), collapse = " "), "Check the length of a development period")

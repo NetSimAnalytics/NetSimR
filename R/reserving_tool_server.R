@@ -25,7 +25,11 @@ reserving_tool_Server <- function(input, output, session) {
   loaded <- new.env(parent = emptyenv())
   loaded$columns <- list()
   loaded$pending <- NULL
-  # each origin's premium, a priori loss ratio and method from a loaded settings file, by label
+  # whether the length of a development period was chosen, by the user or a settings file, and so
+  # does not follow the data
+  loaded$period_chosen <- FALSE
+  # each origin's premium, a priori loss ratio and method from a loaded settings file, by label:
+  # for the first triangle after the load, whose data (`data`) it then holds
   loaded_origins <- reactiveVal(NULL)
   # the loss ratio and method for all origins that a loaded file sets, which must then
   # not overwrite the file's values of each origin
@@ -62,6 +66,13 @@ reserving_tool_Server <- function(input, output, session) {
 rsv_server_data <- function(input, output, session, tool) {
   checked <- tool$checked
   loaded <- tool$loaded
+  own_updates <- tool$own_updates
+
+  # the columns a loaded settings file names, sent to the page and not yet reported by it: until they
+  # are, the triangle is of other columns, and what the file has for its own must wait
+  coming <- netsimr_replaced_inputs(input)
+  column_ids <- names(rsv_settings_inputs)[rsv_settings_inputs == "column"]
+  columns_settled <- reactive(all(vapply(column_ids, function(id) is.null(input[[id]]) || !is.null(coming$value(id)), logical(1))))
 
   upload_data <- reactive({
     netsimr_read_upload(input, input$file1, list(header = "data_includes_header", sep = "sep", dec = "dec", quote = "quote"),
@@ -83,6 +94,8 @@ rsv_server_data <- function(input, output, session, tool) {
       current <- input[[id]]
       if (!is.null(current) && current %in% columns) current else guess
     }
+    sent <- setdiff(names(wanted), "listing_filter_value")
+    coming$replace(sent[vapply(sent, function(id) wanted[[id]] %in% c("none", columns) && !identical(wanted[[id]], input[[id]]), logical(1))])
     guess <- rsv_guess_columns(columns, numbers)
     origin <- keep("origin_col", guess[["origin"]])
     # the amount is guessed before a development column without a telling name, which then is
@@ -123,7 +136,7 @@ rsv_server_data <- function(input, output, session, tool) {
     updateSelectizeInput(session, "listing_date_col", choices = columns, selected = listing_date)
     updateSelectizeInput(session, "listing_claim_col", choices = c("None" = "none", columns), selected = keep("listing_claim_col", claim_guess))
     updateSelectizeInput(session, "listing_filter_col", choices = c("None" = "none", columns), selected = keep("listing_filter_col", "none"))
-  })
+  }, priority = 20)
   # the values of the column rows are kept by (a loaded settings file's value, while the column has it)
   observeEvent(list(upload_data(), input$listing_filter_col), {
     df <- upload_data()
@@ -136,8 +149,9 @@ rsv_server_data <- function(input, output, session, tool) {
     wanted <- loaded$columns$listing_filter_value
     current <- input$listing_filter_value
     selected <- if (!is.null(wanted) && wanted %in% choices) wanted else if (!is.null(current) && current %in% choices) current else choices[1]
+    if (identical(selected, wanted) && !identical(selected, current)) coming$replace("listing_filter_value")
     updateSelectizeInput(session, "listing_filter_value", choices = utils::head(choices, 1000), selected = selected)
-  })
+  }, priority = 20)
 
   # the triangle and premiums, and the data they come from
   data_input <- reactive({
@@ -177,6 +191,21 @@ rsv_server_data <- function(input, output, session, tool) {
     if (is.null(p)) rep(NA_real_, nrow(triangle())) else p
   })
 
+  # the length of a development period in years: what the data says it is (a claims listing's, or that
+  # of origins named as months or quarters; NULL when it does not say), which a new triangle sets
+  # unless a length was chosen, and the one in use
+  data_period <- reactive(or_default(data_input()$development_period, reserving_label_period(triangle())))
+  period_default <- reactive(rsv_period_choice(or_default(data_period(), 1)))
+  observeEvent(input$period_length, {
+    if (!own_updates$is_echo("period_length", input$period_length)) loaded$period_chosen <- TRUE
+  }, ignoreInit = TRUE)
+  observeEvent(period_default(), {
+    if (loaded$period_chosen || identical(period_default(), or_default(input$period_length, "1"))) return()
+    own_updates$expect("period_length", period_default())
+    updateSelectInput(session, "period_length", selected = period_default())
+  })
+  period_length <- reactive(or_default(suppressWarnings(as.numeric(or_default(input$period_length, period_default()))), 1))
+
   output$data_overview <- renderUI({
     tri <- triangle()
     checked <- reserving_check_triangle(tri)
@@ -202,7 +231,7 @@ rsv_server_data <- function(input, output, session, tool) {
   output$data_table <- renderUI(netsimr_data_preview(data_input()$data, 100))
 
   list(upload_data = upload_data, data_input = data_input, triangle = triangle, data_premium = data_premium,
-       data_prior = data_prior)
+       data_prior = data_prior, columns_settled = columns_settled, data_period = data_period, period_length = period_length)
 }
 
 # The Development factors tab of the reserving tool: its outputs and observers. `tool` holds what the
@@ -228,9 +257,10 @@ rsv_server_development <- function(input, output, session, tool) {
   factor_id <- function(kind, j) paste0("entered_", kind, "_", entered_start()$id, "_", j)
   last_triangle <- NULL
   generation <- reactiveVal(0)
-  observeEvent(triangle(), {
+  observeEvent(list(triangle(), tool$columns_settled()), {
     tri <- triangle()
-    if (identical(tri, last_triangle) && is.null(loaded$pending)) return()
+    wanted <- if (tool$columns_settled()) loaded$pending
+    if (identical(tri, last_triangle) && is.null(wanted)) return()
     last_triangle <<- tri
     generation(isolate(generation()) + 1)
     ratios <- reserving_link_ratios(tri)
@@ -239,8 +269,7 @@ rsv_server_development <- function(input, output, session, tool) {
     # (none when the link ratios are of one diagonal, as in a triangle of two origins)
     period_choices <- c("All" = "all", if (length(recent)) stats::setNames(recent, paste("Latest", recent)))
     tail_choices <- stats::setNames(seq_len(ncol(ratios)), colnames(ratios))
-    wanted <- loaded$pending
-    loaded$pending <- NULL
+    if (!is.null(wanted)) loaded$pending <- NULL
     choose <- function(value, choices, default) if (!is.null(value) && as.character(value) %in% choices) as.character(value) else default
     excluded(rsv_exclusion_matrix(if (is.null(wanted)) character(0) else wanted$exclusions, ratios))
     set_entered(wanted$entered, wanted$reasons)
@@ -499,7 +528,9 @@ rsv_server_development <- function(input, output, session, tool) {
     if (!identical(dim(ex), dim(fit$link_ratios))) ex <- NULL
     diagonals <- suppressWarnings(as.integer(or_default(input$backtest_diagonals, 3)))
     if (is.na(diagonals)) diagonals <- 3
-    checked(backtest_development(fit$triangle, diagonals = diagonals, periods = c(NA, 3, 5),
+    # (the latest 3 and 5 years of the origins, also when these are developed by quarter)
+    step <- reserving_origin_step(rowSums(!is.na(fit$triangle)), ncol(fit$triangle))
+    checked(backtest_development(fit$triangle, diagonals = diagonals, periods = c(NA, 3, 5) * step,
                                  selected = list(average = fit$average, periods = periods_used(), exclude = ex,
                                                  factors = development_settings()$factors, label = "Your selection")))
   })
@@ -586,7 +617,7 @@ rsv_server_ultimates <- function(input, output, session, tool) {
     in_data <- data_prior()
     if (!prior_for_all()) defaults$prior[is.finite(in_data)] <- in_data[is.finite(in_data)]
     saved <- loaded_origins()
-    if (!is.null(saved)) {
+    if (!is.null(saved$data)) {
       at <- match(rownames(tri), saved$label)
       known <- !is.na(at)
       defaults$premium[known] <- saved$premium[at[known]]
@@ -595,6 +626,63 @@ rsv_server_ultimates <- function(input, output, session, tool) {
     }
     defaults
   }
+
+  origin_data <- function() list(triangle = triangle(), premium = data_premium(), prior = data_prior())
+  # whether the data showing is what the loaded settings were saved with: the same example or file
+  same_data <- function(saved) {
+    if (!identical(input$data_source, "upload")) return(!identical(saved$source, "upload") && identical(saved$example, or_default(input$example, "raa")))
+    isTRUE(unname(saved$fingerprint) == unname(tool$sign_off$data()$fingerprints["file1"]))
+  }
+  # gives the loaded values to the triangle showing. A premium or loss ratio that differs from the
+  # data's own was typed over it when the data is the one the settings were saved with. Otherwise it
+  # is an earlier one (last year's settings with this year's file), and the data's is used
+  use_loaded_origins <- function() {
+    saved <- loaded_origins()
+    if (is.null(saved) || !is.null(saved$data)) return()
+    now <- origin_data()
+    if (!same_data(saved)) {
+      at <- match(saved$label, rownames(now$triangle))
+      for (kind in c("premium", "prior")) {
+        own <- now[[kind]][at]
+        other <- is.finite(own) & !(is.finite(saved[[kind]]) & abs(own - saved[[kind]]) <= 1e-9 * abs(own))
+        told <- saved$label[other & is.finite(saved[[kind]])]
+        saved[[kind]][other] <- own[other]
+        if (length(told)) {
+          showNotification(paste0("The data has ", if (kind == "premium") "premiums" else "loss ratios", " of its own that differ from those of the settings file, for ",
+                                  if (length(told) > 5) paste(length(told), "origins") else paste(told, collapse = ", "), ": the data's are used."),
+                           type = "warning", duration = 12)
+        }
+      }
+    }
+    saved$data <- now
+    loaded_origins(saved)
+  }
+  # (once the choices that wait for the triangle were taken for it, just before). Another triangle has
+  # none of the loaded values, as it has none of those typed, and another premium or loss ratio column
+  # takes the place of what was loaded
+  observeEvent(list(triangle(), data_premium(), data_prior(), tool$columns_settled()), {
+    saved <- loaded_origins()
+    if (is.null(saved)) return()
+    if (is.null(saved$data)) {
+      if (is.null(tool$loaded$pending)) use_loaded_origins()
+      return()
+    }
+    now <- origin_data()
+    if (identical(now, saved$data)) return()
+    if (!identical(now$triangle, saved$data$triangle)) {
+      loaded_origins(NULL)
+      return()
+    }
+    at <- match(saved$label, rownames(now$triangle))
+    for (kind in c("premium", "prior")) {
+      changed <- !mapply(identical, now[[kind]], saved$data[[kind]])[at] %in% c(TRUE, NA)
+      value <- now[[kind]][at]
+      if (kind == "prior") value[!is.finite(value)] <- netsimr_input_number(input$prior_loss_ratio)
+      saved[[kind]][changed] <- value[changed]
+    }
+    saved$data <- now
+    loaded_origins(saved)
+  }, priority = 9)
 
   # the defaults the inputs showing were drawn with (or were since set to), so that drawing
   # them again keeps what was typed or pasted: a value is only replaced when its default is new
@@ -780,7 +868,7 @@ rsv_server_ultimates <- function(input, output, session, tool) {
     }
   )
 
-  list(origin_id = origin_id, shown_origins = shown_origins, origin_defaults = origin_defaults, origin_values = origin_values,
+  list(use_loaded_origins = use_loaded_origins, origin_id = origin_id, shown_origins = shown_origins, origin_defaults = origin_defaults, origin_values = origin_values,
        results = results, method_ultimates = method_ultimates)
 }
 
@@ -1056,7 +1144,8 @@ rsv_server_more_methods <- function(input, output, session, tool) {
               rows, total,
               c("The chain ladder of nominal claims carries the past's average inflation into the future;",
                 "here the past is restated in today's money and the future inflated at the rate you expect.",
-                "With the same rate for both, the result is close to the chain ladder's."))
+                "With the same rate for both, the result is close to the chain ladder's.",
+                rsv_inflation_factor_note(cl())))
   })
 
   list(ave = ave, clark = clark, inflation = inflation)
@@ -1069,28 +1158,31 @@ rsv_server_one_year <- function(input, output, session, tool) {
   triangle <- tool$triangle
 
   one_year <- reactive(checked(merz_wuthrich(triangle(), sigma = or_default(input$sigma, "log-linear"))))
-  # whether what the formulas call a year is a shorter period, as in years developed by quarter
-  by_period <- reactive(reserving_origin_step(rowSums(!is.na(triangle())), ncol(triangle())) > 1)
+  # what the formulas call a year: it is a shorter period in years developed by quarter, or months by month
+  next_period <- reactive(next_period_name(one_year(), list(period = tool$period_length())))
 
   output$one_year_table <- renderUI({
     mw <- one_year()
     b <- mw$by_origin
     rows <- lapply(seq_len(nrow(b)), function(i) {
       list(b$origin[i], netsimr_amount(b$ibnr[i], scale = b$ibnr), netsimr_amount(b$one_year_se[i], scale = b$one_year_se), netsimr_amount(b$mack_se[i], scale = b$mack_se),
-           netsimr_percent(if (b$mack_se[i] > 0) b$one_year_se[i] / b$mack_se[i] else NA_real_))
+           netsimr_percent(if (isTRUE(b$mack_se[i] > 0)) b$one_year_se[i] / b$mack_se[i] else NA_real_))
     })
     t <- mw$total
     total <- list("Total", netsimr_amount(t[["ibnr"]]), netsimr_amount(t[["one_year_se"]]), netsimr_amount(t[["mack_se"]]),
                   netsimr_percent(t[["one_year_se"]] / t[["mack_se"]]))
-    netsimr_table(c("Origin", "IBNR", "One-year standard error", "Until ultimate", "One-year share"), rows, total,
-              paste("How much the ultimate can move over the next year, as its claims emerge and the factors are",
-                    "estimated again: the reserve risk over one year that Solvency II measures, against Mack's standard",
-                    "error until the claims are all paid. Merz and W\u00fcthrich's formulas use the volume-weighted chain",
+    period <- next_period()
+    netsimr_table(c("Origin", "IBNR", next_period_label(period, "standard error"), "Until ultimate", next_period_label(period, "share")), rows, total,
+              paste("How much the ultimate can move over the", if (period == "One year") "next year," else paste0(tolower(period), ","),
+                    "as its claims emerge and the factors are estimated again:",
+                    if (period == "One year") "the reserve risk over one year that Solvency II measures, against" else
+                      "less than over the year that Solvency II measures. Beside it is",
+                    "Mack's standard error until the claims are all paid. Merz and W\u00fcthrich's formulas use the volume-weighted chain",
                     "ladder of every link ratio without a tail, whatever the Development tab's choices.",
-                    if (by_period()) "This triangle's development periods are shorter than its origins': here the next year is the next development period."))
+                    if (period != "One year") "This triangle's development periods are shorter than a year: for the risk over a year, use a yearly triangle."))
   })
 
-  list(one_year = one_year)
+  list(one_year = one_year, next_period = next_period)
 }
 
 # The Uncertainty tab of the reserving tool: its outputs and observers. `tool` holds what the
@@ -1152,7 +1244,8 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
       netsimr_stat_tile("Chain ladder IBNR", netsimr_amount(fit$total[["ibnr"]]), icon_name = "hourglass-half"),
       netsimr_stat_tile("Mack standard error", netsimr_amount(fit$total[["se"]]), icon_name = "arrows-left-right",
                     note = paste("CV", netsimr_percent(fit$total[["cv"]]))),
-      netsimr_stat_tile("One-year standard error", tryCatch(netsimr_amount(one_year()$total[["one_year_se"]]), error = function(e) netsimr_dash),
+      netsimr_stat_tile(next_period_label(or_default(quiet(tool$next_period()), "One year"), "standard error"),
+                    tryCatch(netsimr_amount(one_year()$total[["one_year_se"]]), error = function(e) netsimr_dash),
                     icon_name = "calendar-check", note = "Merz-W\u00fcthrich, plain chain ladder"),
       netsimr_stat_tile("Bootstrap mean", percentile("ibnr"), icon_name = "bullseye",
                     note = if (!is.null(b)) paste("Standard deviation", netsimr_amount(b$total[["se"]])) else "Not run yet"),
@@ -1228,7 +1321,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
   })
 
   discounted <- reactive({
-    period <- suppressWarnings(as.numeric(or_default(input$period_length, "1")))
+    period <- tool$period_length()
     timing <- suppressWarnings(as.numeric(or_default(input$payment_timing, "0.5")))
     # the selected reserves of the Ultimates tab, paid as the chain ladder pays them (the
     # chain ladder's own when an origin has no selected ultimate)
@@ -1237,7 +1330,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     d <- checked(discount_reserves(cl(), yield_curve = yield_curve(), period = period, timing = timing,
                                    reserves = if (use_selected) selected))
     d$basis <- if (use_selected) "selected" else "chain ladder"
-    d$notes <- rsv_period_note(triangle(), period)
+    d$notes <- rsv_period_note(triangle(), period, tool$data_period())
     d
   })
 
@@ -1386,10 +1479,10 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     # (when an origin has no selected ultimate, the reserves discounted are the chain ladder's)
     method <- if (identical(d$basis, "selected")) unname(rsv_method_names[v$method]) else "chain ladder"
     adjustment <- tryCatch(ra(), error = function(e) NULL)
-    unit <- c("1" = "year", "0.5" = "half-year", "0.25" = "quarter")[or_default(input$period_length, "1")]
+    unit <- rsv_period_name(tool$period_length())
     cd <- checked(do.call(claims_development, c(
       list(triangle(), years = years, method = method, premium = v$premium, loss_ratio = v$prior, decay = or_default(input$decay, 1),
-           discounted = d, risk_adjustment = adjustment, unit = if (is.na(unit)) "month" else unname(unit)),
+           discounted = d, risk_adjustment = adjustment, unit = unit),
       development_settings())))
     if (is.null(adjustment)) cd$notes <- c(cd$notes, "The risk adjustment is not included: see the Risk adjustment tab.")
     cd
@@ -1609,7 +1702,7 @@ rsv_server_report <- function(input, output, session, tool) {
       },
       `IFRS 17` = {
         method <- or_default(input$ra_method, "percentile")
-        c(list(`Spot rates` = paste0(or_default(input$yield_curve, "0"), "%"),
+        c(list(`Spot rates` = paste0(sub("\\s*%\\s*$", "", or_default(input$yield_curve, "0")), "%"),
                `Risk adjustment` = if (method == "percentile") "Percentile" else "Cost of capital"),
           if (method == "percentile") list(`Confidence level` = percent_input(input$ra_level)) else {
             regime <- or_default(input$coc_regime, "custom")
@@ -1630,7 +1723,7 @@ rsv_server_report <- function(input, output, session, tool) {
     content = function(file) {
       write_reserving_report(file, list(
         source = data_input()$source, settings = report_settings(), cl = cl(), results = results(),
-        one_year = netsimr_report_part(one_year()), ave = netsimr_report_part(ave()), clark = netsimr_report_part(clark()),
+        one_year = netsimr_report_part(one_year()), next_period = quiet(tool$next_period()), ave = netsimr_report_part(ave()), clark = netsimr_report_part(clark()),
         inflation = netsimr_report_part(inflation()), munich = netsimr_report_part(munich()),
         case_outstanding = netsimr_report_part(case_os()), mack = netsimr_report_part(mack()),
         backtest = netsimr_report_part(backtest()),
@@ -1673,6 +1766,7 @@ rsv_server_report <- function(input, output, session, tool) {
         `Tail factors` = quiet(tail_options()),
         `One-year view` = quiet({
           b <- one_year()$by_origin
+          b$one_year_se_over <- tool$next_period()
           # (the figures are of the plain chain ladder, which the sheet says beside them)
           b$basis <- "Volume-weighted chain ladder of every link ratio, no tail, whatever the Development tab's choices"
           b
@@ -1816,9 +1910,15 @@ rsv_server_settings <- function(input, output, session, tool) {
     usable <- function(id) setting_usable(v[[id]], rsv_settings_inputs[[id]], choices[[id]])
     # the data shows another triangle once these are set, which then takes the periods, tail and
     # link ratios of the file; otherwise they are set on the triangle showing
+    # (of the choices of a layout, only those it reads: another's change nothing, and would leave the
+    # file's choices waiting for a triangle that does not come)
+    layout <- if (usable("layout")) v$layout else or_default(input$layout, "long")
     data_ids <- c("data_source", if (identical(v$data_source, "upload")) {
-      c("data_includes_header", "sep", "dec", "quote", "layout", "origin_col", "development_col", "value_col",
-        "incurred_col", "counts_col", "premium_col", "loss_ratio_col", "cumulative", grep("^listing_", names(rsv_settings_inputs), value = TRUE))
+      c("data_includes_header", "sep", "dec", "quote", "layout", switch(
+        layout,
+        listing = c("value_col", "incurred_col", grep("^listing_", names(rsv_settings_inputs), value = TRUE)),
+        wide = c("origin_col", "premium_col", "loss_ratio_col", "cumulative"),
+        c("origin_col", "development_col", "value_col", "incurred_col", "counts_col", "premium_col", "loss_ratio_col", "cumulative")))
     } else "example")
     changes <- vapply(data_ids, function(id) usable(id) && !identical(as.character(v[[id]]), as.character(input[[id]])), logical(1))
     new_triangle <- any(changes) || (identical(v$data_source, "upload") && is.null(input$file1))
@@ -1834,6 +1934,8 @@ rsv_server_settings <- function(input, output, session, tool) {
     for (id in names(rsv_settings_inputs)) {
       if (usable(id) && !id %in% c("periods", "tail_from")) update_setting_input(session, id, rsv_settings_inputs[[id]], v[[id]])
     }
+    # (also when it is the length showing already, which the page then does not report)
+    if (usable("period_length")) loaded$period_chosen <- TRUE
     found <- rsv_recorded_valuations(v)
     if (length(found)) recorded(utils::head(c(found, recorded()), 6))
     loaded$columns <- v[intersect(names(v), names(rsv_settings_inputs)[rsv_settings_inputs == "column"])]
@@ -1844,7 +1946,8 @@ rsv_server_settings <- function(input, output, session, tool) {
         if (numeric) suppressWarnings(as.numeric(x)) else as.character(x)
       }
       loaded_origins(list(label = labels, premium = take(v$origin_premium), prior = take(v$origin_prior),
-                          method = take(v$origin_method, numeric = FALSE)))
+                          method = take(v$origin_method, numeric = FALSE), source = v$data_source, example = v$example,
+                          fingerprint = if (is.character(v$data_fingerprints)) v$data_fingerprints["file1"] else NA_character_))
     }
     wanted <- list(periods = v$periods, tail_from = v$tail_from,
                    exclusions = if (is.character(v$excluded_ratios)) v$excluded_ratios else character(0),
@@ -1853,6 +1956,8 @@ rsv_server_settings <- function(input, output, session, tool) {
       loaded$pending <- wanted
     } else {
       # the triangle showing is the file's: set its periods, tail, link ratios and origins now
+      loaded$pending <- NULL
+      tool$use_loaded_origins()
       tri <- triangle()
       ratios <- reserving_link_ratios(tri)
       excluded(rsv_exclusion_matrix(wanted$exclusions, ratios))
