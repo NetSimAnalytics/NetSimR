@@ -266,8 +266,8 @@ sim_report_facts <- function(settings, results) {
   #show as zero); the gross totals are formatted on their own scale in their table
   amount_digits <- display_digits(claims)
   fmt_amount <- function(x) if (is_blank(x)) dash else fmt_num(x, amount_digits)
-  #settings amounts are formatted on their own scale
-  fmt_setting <- function(x) if (is_blank(x)) dash else fmt_num(x, display_digits(x))
+  #the amounts of the settings are written as entered
+  fmt_setting <- function(x) if (is_blank(x)) dash else sim_fmt_entered(x)
   fmt_return_period <- function(p) paste("1 in", formatC(round(1 / (1 - p)), format = "d", big.mark = ","))
   #a count with its noun, e.g. "1 simulation" and "2 simulations"
   count_of <- function(k, noun) paste(fmt_int(k), if (isTRUE(k == 1)) noun else paste0(noun, "s"))
@@ -283,7 +283,7 @@ sim_report_facts <- function(settings, results) {
     if (is_blank(values)) return(dash)
     #four decimals, or more for a small parameter (an Exponential rate of 1e-5, say, which
     #four would show as 0), with the trailing zeros stripped
-    shown <- vapply(values, function(v) sub("\\.?0+$", "", fmt_num(v, max(4, display_digits(v)))), character(1))
+    shown <- sim_fmt_entered(values, 4)
     labels <- if (known(options, id)) options[[id]]@param_labels else NULL
     if (length(labels) == length(values)) {
       #in the order the app shows them (the Pareto's x_m before alpha); non-breaking spaces
@@ -494,7 +494,6 @@ sim_report_model_settings <- function(r) {
   distr_label <- r$distr_label
   eel <- r$eel
   fmt_int <- r$fmt_int
-  fmt_num <- r$fmt_num
   fmt_setting <- r$fmt_setting
   has_deductible <- r$has_deductible
   has_limit <- r$has_limit
@@ -515,7 +514,7 @@ sim_report_model_settings <- function(r) {
         #the threshold first, as the app asks for it
         #the alpha as entered (at least four decimals, as the severity's parameters), so that the
         #run can be repeated from the report: two decimals showed an alpha of 0.004 as 0.00
-        paste0("From ", fmt_setting(x_ms[j]), ", ", alpha, " ", sub("\\.?0+$", "", fmt_num(alphas[j], max(4, display_digits(alphas[j])))))
+        paste0("From ", fmt_setting(x_ms[j]), ", ", alpha, " ", sim_fmt_entered(alphas[j], 4))
       }),
       paste("Pareto slice", seq_len(slice_count))
     )
@@ -1018,8 +1017,8 @@ sim_report_reading_guide <- function(r) {
 
 #' Write the simulation report as a self-contained HTML file
 #'
-#' Builds the page with shiny's HTML tag functions and embeds the charts as PNG images, so the
-#' report needs neither pandoc nor rmarkdown.
+#' Builds the page with shiny's HTML tag functions, and the page draws the charts itself from
+#' their figures, so the report needs neither pandoc nor rmarkdown.
 #'
 #' @param file Path of the HTML file to write.
 #' @param settings The list of \code{simulate_function} arguments used for the run.

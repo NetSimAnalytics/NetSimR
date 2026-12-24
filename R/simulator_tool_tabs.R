@@ -84,11 +84,7 @@ sim_tab_describe_settings <- function(s) {
   #values too large for a readable fixed format (e.g. 1e308) use the report's scientific
   #format, "1.000e+308", instead of printing hundreds of digits
   huge <- function(x) is.finite(x) & abs(x) >= 1e15
-  fmt <- function(x) {
-    if (!is_number(x)) return("?")
-    if (huge(x)) return(formatC(x, format = "e", digits = 3))
-    formatC(x, format = "f", digits = if (x == round(x)) 0 else max(2, display_digits(x)), big.mark = ",")
-  }
+  fmt <- function(x) if (is_number(x)) sim_fmt_entered(x) else "?"
   #four decimals, or more for a small parameter (an Exponential rate of 1e-5, say, which four
   #would show as 0), with the trailing zeros stripped
   fmt_param <- function(x) {
@@ -131,10 +127,12 @@ sim_tab_describe_settings <- function(s) {
       isTRUE(s$reinsuranceStructureLimitedReinstatements) &&
       is_number(s$reinsuranceStructureReinstatementLimit)) {
     eel <- paste0(eel, " (", fmt(s$reinsuranceStructureReinstatementLimit), " reinst.)")
-  }
-  if (!identical(s$reinsuranceStructureEEL, "No Reinsurance Structure") && is_number(s$reinsurance_structure_eel_premium) &&
-      s$reinsurance_structure_eel_premium > 0) {
-    eel <- paste0(eel, ", premium ", fmt(s$reinsurance_structure_eel_premium))
+    #the premium prices those reinstatements, and stays in the settings of other layers unused
+    if (is_number(s$reinsurance_structure_eel_premium) && s$reinsurance_structure_eel_premium > 0) {
+      rates <- or_default(s$reinsurance_structure_eel_reinstatement_rates, 1)
+      eel <- paste0(eel, ", premium ", fmt(s$reinsurance_structure_eel_premium),
+                    ", reinstated at ", paste0(signif(100 * rates, 6), "%", collapse = ", "))
+    }
   }
   al <- structure_text(s$reinsuranceStructureAL, s$reinsurance_structure_al_deductible_amount,
                        s$reinsurance_structure_al_limit_amount)

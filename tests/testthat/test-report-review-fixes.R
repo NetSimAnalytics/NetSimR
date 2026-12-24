@@ -131,6 +131,18 @@ test_that("the Compare description says when a Normal severity is truncated at z
   expect_false(grepl("truncated", sim_tab_describe_settings(base_settings(sevTruncateAtZero = TRUE)), fixed = TRUE))
 })
 
+test_that("the Compare description gives the reinstatement premium only where it is used", {
+  layer <- base_settings(reinsuranceStructureEEL = "Limited Layer", reinsurance_structure_eel_deductible_amount = 1000,
+                         reinsurance_structure_eel_limit_amount = 5000, reinsuranceStructureLimitedReinstatements = TRUE,
+                         reinsuranceStructureReinstatementLimit = 2, reinsurance_structure_eel_premium = 400,
+                         reinsurance_structure_eel_reinstatement_rates = 0.5)
+  expect_match(sim_tab_describe_settings(layer), "(2 reinst.), premium 400, reinstated at 50%, AL", fixed = TRUE)
+  #the premium's field keeps its value when the layer is changed or its reinstatements are unlimited
+  for (change in list(list(reinsuranceStructureEEL = "Unlimited Layer"), list(reinsuranceStructureLimitedReinstatements = FALSE))) {
+    expect_false(grepl("premium", sim_tab_describe_settings(utils::modifyList(layer, change)), fixed = TRUE))
+  }
+})
+
 # ---------------------------------------------------------------- charts
 
 test_that("a run of 20 simulations has no return-period curve, and the chart says so", {
