@@ -20,7 +20,8 @@
 #'   million, and larger claims are counted at the end of the grid. The result says how far
 #'   its mean is from the exact mean (\code{check}), which can be infinite for a heavy tail;
 #'   more \code{points}, or a smaller
-#'   \code{upper}, make the steps finer.
+#'   \code{upper}, make the steps finer. More than 50,000 claims a year in the layer are
+#'   refused, as the steps would be too coarse for them.
 #' @param frequency,frequency_params,severity,severity_params,pareto_thresholds,pareto_alphas,severity_cap
 #'   The claim count and claim size, as for \code{\link{simulate_claims}}. The Normal
 #'   distribution, whose claims can be negative, is not offered.
@@ -74,14 +75,20 @@ aggregate_distribution <- function(frequency, frequency_params, severity, severi
   excess <- function(y) survival(deductible + y)
   top <- min(limit, if (is.null(severity_cap)) Inf else max(severity_cap - deductible, 0))
   moments <- count@moments_func(fp)
-  busy <- aggregate_count_quantile(frequency_id, fp, excess(0))
+  # (the claims that reach the layer: the counts and the moments below are of those)
+  reach <- excess(0)
+  if (moments[[1]] * reach > aggregate_most_claims) {
+    stop("About ", netsimr_count(signif(moments[[1]] * reach, 2)), " claims a year reach the layer, more than the ",
+         netsimr_count(aggregate_most_claims), " that this calculation is accurate for: use a higher deductible, or simulate_claims().", call. = FALSE)
+  }
+  busy <- aggregate_count_quantile(frequency_id, fp, reach)
   if (is.null(upper)) {
     # a claim that is passed about once in a million years, and room for the rest of a busy year:
-    # its mean and eight standard deviations
+    # its mean and eight standard deviations, with the moments of a claim that reaches the layer
     far <- if (is.finite(top)) top else aggregate_far(excess, 1e-6 / max(moments[[1]], 1e-3))
     first <- aggregate_partial_mean(excess, far, 2000)
     second <- aggregate_partial_mean(function(y) 2 * y * excess(y), far, 2000)
-    upper <- far + busy * first + 8 * sqrt(busy * second)
+    if (reach > 0) upper <- far + busy * first / reach + 8 * sqrt(busy * second / reach) else upper <- far
     if (is.finite(top)) upper <- max(min(upper, top * busy), top)
   }
   if (top <= 0) upper <- 1
@@ -155,6 +162,10 @@ aggregate_pgf <- function(id, p, z) {
          Fixed_number_of_Counts = z^p[1],
          stop("The claim count has no generating function here.", call. = FALSE))
 }
+
+# The most claims a year for which the grid's steps are fine enough: the rounding of each claim to
+# them adds to the total's standard deviation, by about 1% at this many
+aggregate_most_claims <- 50000
 
 # A number of claims (each reaching the layer with probability `reach`) that a year almost never passes
 aggregate_count_quantile <- function(id, p, reach) {

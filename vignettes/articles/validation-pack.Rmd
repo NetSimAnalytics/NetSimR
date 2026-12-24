@@ -196,6 +196,7 @@ If you used one of these versions for the case described, work the figure out ag
 | `clark_growth()` | The origins were longer than the development periods, such as years developed by quarter: the first periods of an origin, when part of its claims are still to happen, were taken as full ones |
 | `clark_growth()` | The truncation was before the last development period: the oldest origin had a negative reserve |
 | `simulate_portfolio()`, NetCapital | A line had no losses in most years: its TVaR was its mean. Also when a named correlation matrix was in another order than the lines |
+| `aggregate_distribution()`, NetTreaty's layer without simulation | On the website or in a development version before 25 December 2026: only part of the claims reached the layer. Its expected loss and its percentiles were too low, more so for a high layer and for many claims |
 | `sii_premium_reserve_risk()` | Geographical diversification was given for segments that can't have it, or undertaking-specific parameters had no names |
 | `burning_cost()`, `pareto_rating()` | Values by year had no names, and the premium's years were not in order |
 | `compare_reinsurance()` | Reinstatements were unlimited: they were not charged |
