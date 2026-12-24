@@ -1,6 +1,15 @@
 NetSimR
 Copyright Yiannis Parizas. Licensed under the GNU General Public License, version 3.
 
+Reports: additional permission under section 7 of the GNU General Public License, version 3
+
+The HTML reports that NetSimR's tools write contain parts of NetSimR, such as its scripts and
+styles. The copyright holder gives you permission to use, copy, change and share these reports,
+with the parts of NetSimR that they contain, for any purpose and on terms of your choice,
+without the conditions of the GNU General Public License. This applies to the reports of every
+version of NetSimR. It does not apply to NetSimR itself, or to these parts when they are taken
+out of a report and used in other software.
+
 The package includes the following fonts, which its Shiny tools use, in inst/fonts. They are
 unmodified files of the Fontsource packages named, and are licensed under the SIL Open Font
 License, version 1.1, whose text is beside them.

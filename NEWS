@@ -1,5 +1,9 @@
 Changes in Version 0.4.1
 
+  o The HTML reports of the tools can be shared freely: a permission in the
+    file COPYRIGHTS lets the scripts and styles of NetSimR in them go with the
+    report without the conditions of the GPL, for the reports of every version.
+
   o New function refine_relativities() makes a tariff of a fitted model: it
     smooths, limits or sets the relativities of chosen rating factors, each
     with a reason, and fits the other factors again around them. New function
