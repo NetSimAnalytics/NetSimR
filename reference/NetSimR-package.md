@@ -26,7 +26,8 @@ The NetSimR package provides eight categories of functions:
     with MBBEFD curves, and the technical premium
 
 8.  Shiny apps for simulating claims, fitting distributions, fitting
-    GLMs, reserving, reinsurance pricing and portfolio capital
+    GLMs, reserving, reinsurance pricing, portfolio capital and rate
+    monitoring
 
 ## NetSimR special functions
 
