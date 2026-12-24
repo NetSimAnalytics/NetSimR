@@ -264,6 +264,46 @@ glm_offset_term <- function(offset, offset_log) {
   if (isTRUE(offset_log)) paste0("offset(log(", glm_term(offset), "))") else paste0("offset(", glm_term(offset), ")")
 }
 
+# A formula with the breaks of cut(age, 5) written out: a number of bands is of the range of the data at
+# hand, so new policies, or the rows held out, would be put in other bands than the model's. The breaks
+# are cut()'s own for these rows, with as few digits as put every row in the same band.
+glm_fixed_cuts <- function(formula, data) {
+  walk <- function(e) {
+    if (!is.call(e)) return(e)
+    if (!identical(e[[1]], quote(cut))) {
+      for (i in seq_along(e)[-1]) if (!identical(e[[i]], quote(expr = ))) e[[i]] <- walk(e[[i]])
+      return(e)
+    }
+    given <- match.call(cut.default, e)
+    number <- tryCatch(eval(given$breaks, baseenv()), error = function(err) NULL)
+    x <- tryCatch(eval(given$x, data, environment(formula)), error = function(err) NULL)
+    if (!is.numeric(number) || length(number) != 1 || is.na(number) || number < 2 || !is.numeric(x)) return(e)
+    ends <- range(x, na.rm = TRUE)
+    if (!all(is.finite(ends)) || ends[1] == ends[2]) return(e)
+    breaks <- seq.int(ends[1], ends[2], length.out = floor(number) + 1)
+    breaks[c(1, length(breaks))] <- ends + c(-1, 1) * diff(ends) / 1000
+    band <- function(b) findInterval(x, b, left.open = !isFALSE(given$right))
+    digits <- 3
+    while (digits < 15 && !identical(band(signif(breaks, digits)), band(breaks))) digits <- digits + 1
+    e[[which(vapply(as.list(e), identical, logical(1), given$breaks))[1]]] <- as.call(c(quote(c), as.list(signif(breaks, digits))))
+    e
+  }
+  formula[[3]] <- walk(formula[[3]])
+  formula
+}
+
+# What a binomial model of text or TRUE/FALSE predicts the probability of, in words: glm() takes the first
+# value in alphabetical order as the failure. NULL for numbers, and for the other families.
+glm_outcome_words <- function(spec, data) {
+  if (!identical(spec$family, "binomial")) return(NULL)
+  response <- data[[spec$response]]
+  if (is.logical(response)) return(paste0("the probability that ", spec$response, " is TRUE"))
+  outcomes <- levels(response)
+  if (length(outcomes) < 2) return(NULL)
+  if (length(outcomes) == 2) return(paste0("the probability that ", spec$response, " is '", outcomes[2], "', not '", outcomes[1], "'"))
+  paste0("the probability that ", spec$response, " is anything but '", outcomes[1], "'")
+}
+
 # The fit of the GLM tool, apart from the tool: `spec` is the model the tool's inputs describe
 # (response, family, link, Tweedie power, formula terms, offset and whether it is logged,
 # weights, the share of rows held out and its seed) and `model_data` the imported data. It
@@ -361,6 +401,7 @@ glm_fit_model <- function(spec, model_data) {
   # the rows held out for testing: the model is fitted to the others, the training rows
   test <- glm_holdout_rows(nrow(model_data), or_default(spec$holdout, "0"), or_default(spec$seed, 1L))
   if (!any(complete & !test)) stop("no training row has a value in every column the model uses")
+  model_formula <- glm_fixed_cuts(model_formula, model_data[!test, , drop = FALSE])
   # a text predictor with a single value in those rows has no contrasts, which glm() reports as
   # "contrasts can be applied only to factors with 2 or more levels" without naming it
   frame <- stats::model.frame(model_formula, data = model_data[complete & !test, used_columns, drop = FALSE])
@@ -415,6 +456,10 @@ glm_fit_model <- function(spec, model_data) {
       if (grepl("NA/NaN/Inf in 'x'|no valid set of coefficients|inner loop", conditionMessage(e))) {
         stop("the fit diverged: the estimates grew without limit before they settled.", hint,
              " Fewer terms, or a column with fewer levels, can help too.", call. = FALSE)
+      }
+      if (grepl("missing values are not allowed in 'poly'", conditionMessage(e), fixed = TRUE)) {
+        stop("a column in poly() has missing values, which poly() cannot take: use ns() or bs() instead, which leave those rows out, ",
+             "or leave the rows out of the data.", call. = FALSE)
       }
       stop(e)
     }),

@@ -204,3 +204,80 @@ test_that("a number made a factor shows every level, and the logit table starts 
   expect_identical(long$rating_factor[1], "Base odds")
   expect_equal(long$odds_ratio[1], logit$base_odds)
 })
+
+#the predictions a rate table gives for the rows of d, by its values, its bands and the lines between numbers
+rates_price <- function(rates, d) {
+  eta <- rates$constant
+  for (f in rates$factors) {
+    vars <- glm_factor_variables(f)
+    if (length(vars) == 1) {
+      eta <- eta + refined_effect(f, vars, d[[vars]], rates$bands[[vars]])
+    } else {
+      at <- lapply(vars, function(v) if (is.null(rates$bands[[v]])) as.character(d[[v]]) else glm_band_text(rates$bands[[v]], d[[v]]))
+      eta <- eta + f$effect[match(do.call(paste, at), do.call(paste, lapply(vars, function(v) as.character(f[[v]]))))]
+    }
+  }
+  exp(eta) * d$exposure
+}
+
+test_that("a number used only in bands has a row per band, which gives every prediction", {
+  d <- motor_policies
+  fit <- function(terms) stats::glm(stats::as.formula(paste("claim_count ~ offset(log(exposure)) +", terms)), stats::poisson(), d)
+  for (terms in c("region + cut(vehicle_value, c(-Inf, 15200, 23500, Inf))", "region * cut(vehicle_value, c(-Inf, 15200, 23500, Inf))",
+                  "cut(age, c(17, 25, 40, 85)) + cut(age, c(17, 30, 85))", "cut(age, c(18, 25, 40, 85), include.lowest = TRUE)",
+                  "cut(age, c(18, 25, 40, 85), right = FALSE, include.lowest = TRUE)")) {
+    m <- fit(terms)
+    rates <- glm_rate_table(m, d)
+    expect_true(rates$exact)
+    expect_equal(rates_price(rates, d), unname(stats::fitted(m)), tolerance = 1e-10)
+    for (f in rates$factors) expect_equal(sum(f$rows), nrow(d))
+  }
+  values <- glm_rate_table(fit("cut(vehicle_value, c(-Inf, 15200, 23500, Inf))"), d)
+  expect_identical(values$factors$vehicle_value$vehicle_value, c("Up to 15200", "Over 15200 to 23500", "Over 23500"))
+  expect_identical(values$base$vehicle_value, "Over 15200 to 23500")
+  #a curve beside the bands is a number at its values, as before
+  expect_type(glm_rate_table(fit("age + cut(age, c(17, 40, 85))"), d)$factors$age$age, "integer")
+  #the texts of the bands read back as their limits
+  limits <- glm_band_limits(glm_bands_text(c(-Inf, -1.5, 2, Inf), big.mark = ""))
+  expect_equal(limits$from, c(-Inf, -1.5, 2))
+  expect_equal(limits$to, c(-1.5, 2, Inf))
+  other_end <- glm_band_limits(glm_bands_text(c(1, 2, 3), right = FALSE, lowest = TRUE, big.mark = ""))
+  expect_identical(other_end$from_included, c(TRUE, TRUE))
+  expect_identical(other_end$to_included, c(FALSE, TRUE))
+  expect_null(glm_band_limits(c("Up to 5", "North")))
+})
+
+test_that("the values shown of a number in a narrow range stay apart", {
+  latitude <- seq(51.2, 51.8, length.out = 5000)
+  shown <- glm_rating_values(latitude)$values
+  expect_length(shown, 100)
+  expect_lt(max(diff(shown)), 0.01)
+  #three digits where they are enough
+  expect_equal(glm_rating_values(seq(1000, 50000, length.out = 5000), 20)$values, signif(seq(1000, 50000, length.out = 20), 3))
+})
+
+test_that("a column with a name of the rate table's own, or a level with no rows, is an error that says what to do", {
+  d <- rating_data(500)
+  d$base <- d$region
+  expect_error(glm_rate_table(stats::glm(claims ~ base, stats::poisson(), d), d), "the column 'base' has the name of a column of the table itself")
+  d <- d[!(d$region == "E" & d$van), ]
+  expect_error(glm_rate_table(stats::glm(claims ~ interaction(region, van), stats::poisson(), d), d), "no row the model was fitted to is at E.TRUE")
+})
+
+test_that("a file whose columns read as another type is scored, or refused in plain words", {
+  d <- rating_data(1000)
+  d$code <- c(N = "A", S = "2", E = "100000")[d$region]
+  m <- stats::glm(claims ~ offset(log(exposure)) + code, stats::poisson(), d)
+  s <- glm_score(m, data.frame(code = c(2, 100000, 3), exposure = 1))
+  expect_equal(s$data$prediction, c(unname(stats::predict(m, data.frame(code = c("2", "100000"), exposure = 1), type = "response")), NA))
+  expect_equal(s$unseen, 1)
+  curve <- stats::glm(stats::as.formula("claims ~ offset(log(exposure)) + ns(age, 3) + region", env = glm_formula_env()), stats::poisson(), d)
+  for (blank in c("age", "region")) {
+    new <- d[1:3, ]
+    new[[blank]] <- NA
+    expect_identical(glm_score(curve, new)$incomplete, 3L)
+    expect_identical(glm_score(curve, new)$data$prediction, rep(NA_real_, 3))
+  }
+  new$age <- c("40", "n/a", "50")
+  expect_error(glm_score(curve, new), "the file's column 'age' has text, such as '40', where the model has numbers")
+})

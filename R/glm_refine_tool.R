@@ -87,14 +87,6 @@ glm_refinement_list <- function() {
   do.call(textAreaInput, box)
 }
 
-# The bands between breaks in words: "Up to 15,200", "15,200 to 23,500", "Over 30,700" (each takes its upper limit)
-glm_bands_text <- function(breaks) {
-  inner <- breaks[is.finite(breaks)]
-  text <- vapply(inner, function(b) format(b, digits = 12, big.mark = ",", scientific = FALSE, trim = TRUE), character(1))
-  n <- length(text)
-  c(paste("Up to", text[1]), if (n > 1) paste("Over", text[-n], "to", text[-1]), paste("Over", text[n]))
-}
-
 # A formula's terms with the bands of a column in place of the terms of that column alone; a term with
 # another column too, such as an interaction, stays
 glm_formula_with_bands <- function(formula, column, term) {
@@ -267,6 +259,10 @@ glm_server_refine <- function(input, output, session, tool) {
 # tariff does beside the model, and each changed factor as fitted and in the tariff
 glm_refine_section <- function(tariff, measures) {
   if (is.null(tariff)) return(NULL)
+  if (inherits(tariff, "error")) {
+    return(list(id = "refinements", title = "Refined relativities", content = tags$p(class = "section-intro", paste0(
+      sub("[.]?$", ".", conditionMessage(tariff)), " So this report has no rate table, and its other figures are the fitted model's."))))
+  }
   changes <- tariff$changes
   reason <- vapply(changes, function(x) or_default(x$reason, netsimr_dash), character(1))
   factors <- lapply(names(changes), function(name) {
@@ -287,15 +283,38 @@ glm_refine_section <- function(tariff, measures) {
   ))
 }
 
+# How a price takes the model's offset, in words: "exposure", or "exp(log_exposure)" for a column that is the
+# offset itself; NULL without one
+glm_offset_words <- function(spec) {
+  if (is.null(spec$offset) || identical(spec$offset, "None")) return(NULL)
+  if (isFALSE(spec$offset_log)) paste0("exp(", spec$offset, ")") else spec$offset
+}
+
+# The offset() calls a formula has itself, beside the offset chosen for it
+glm_typed_offsets <- function(formula) {
+  walk <- function(e) {
+    if (!is.call(e)) return(NULL)
+    if (identical(e[[1]], quote(offset))) return(paste(deparse(e, width.cutoff = 500), collapse = " "))
+    unlist(lapply(as.list(e)[-1], walk))
+  }
+  if (!is.null(formula)) walk(tryCatch(str2lang(formula), error = function(e) NULL))
+}
+
 # The rate tables as JSON for a rating engine: what they are of, the base rate, each rating factor
-# with its values and relativities, how a number between two values is read, and the SHA-256
+# with its values and relativities, the limits of a number's bands, how a number between two values is read, and the SHA-256
 # fingerprint of the base rate and the tables, which names the version loaded
 glm_rate_json <- function(rates, spec, tariff = NULL, created = Sys.time()) {
   factors <- lapply(names(rates$factors), function(name) {
     f <- rates$factors[[name]]
     vars <- glm_factor_variables(f)
+    banded <- intersect(vars, names(rates$bands))
+    limits <- lapply(stats::setNames(banded, banded), function(v) {
+      l <- glm_band_limits(names(rates$bands[[v]]$typical))
+      lapply(seq_len(nrow(l)), function(i) as.list(l[i, ]))
+    })
     list(name = name, variables = I(vars),
-         kind = if (length(vars) > 1) "interaction" else if (is.numeric(f[[vars]])) "number" else "level",
+         kind = if (length(vars) > 1) "interaction" else if (length(banded)) "band" else if (is.numeric(f[[vars]])) "number" else "level",
+         bands = if (length(banded)) limits,
          base = lapply(stats::setNames(vars, vars), function(v) if (is.numeric(f[[v]])) rates$base[[v]] else as.character(rates$base[[v]])),
          rows = lapply(seq_len(nrow(f)), function(i) {
            c(lapply(stats::setNames(vars, vars), function(v) if (is.numeric(f[[v]])) f[[v]][i] else as.character(f[[v]][i])),
@@ -306,12 +325,17 @@ glm_rate_json <- function(rates, spec, tariff = NULL, created = Sys.time()) {
   tables <- list(link = rates$link, base = if (logit) rates$base_odds else rates$base_rate,
                  base_is = if (logit) "odds" else if (is.na(rates$relativity)) "prediction" else "rate", factors = factors)
   body <- netsimr_json(tables)
-  how <- if (is.na(rates$relativity)) "Add the effects to the base on the link scale, then invert the link." else if (logit) {
-    "odds = base x the relativity of every factor; probability = odds / (1 + odds)."
-  } else "prediction = base x the relativity of every factor (x exposure when the model has an offset)."
+  offsets <- c(glm_offset_words(spec), if (length(glm_typed_offsets(spec$formula))) "the exponential of each offset() of the formula")
+  times <- if (length(offsets)) paste0(" x ", offsets, collapse = "") else ""
+  how <- if (is.na(rates$relativity)) {
+    paste0("Add the effects ", if (length(offsets)) "and the offset ", "to the base on the link scale, then invert the link.")
+  } else if (logit) {
+    paste0("odds = base x the relativity of every factor", times, "; probability = odds / (1 + odds).")
+  } else paste0("prediction = base x the relativity of every factor", times, ".")
   head <- netsimr_json(list(
     format = "netsimr-rate-table", format_version = 1, netsimr_version = netsimr_version(), created = format(created, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
-    model = list(response = spec$response, family = spec$family, terms = spec$formula, offset = spec$offset, weights = spec$weights),
+    model = list(response = spec$response, family = spec$family, terms = spec$formula, offset = spec$offset,
+                 offset_is_log_of_column = if (!is.null(glm_offset_words(spec))) !isFALSE(spec$offset_log), weights = spec$weights),
     refinements = if (!is.null(tariff)) I(strsplit(refinement_write(tariff$changes), "\n", fixed = TRUE)[[1]]),
     how_to_price = how,
     numbers = "Between two values, read the effect on the straight line between theirs; beyond the first or last value, use that value.",
@@ -325,20 +349,44 @@ glm_rate_json <- function(rates, spec, tariff = NULL, created = Sys.time()) {
 glm_pricing_workbook <- function(rates, spec) {
   if (is.na(rates$relativity)) stop("only a model with relativities (the log or the logit link) has a pricing workbook", call. = FALSE)
   if (!length(rates$factors)) stop("the model has no rating factors", call. = FALSE)
+  typed <- glm_typed_offsets(spec$formula)
+  if (length(typed)) stop("the workbook does not price the formula's own ", typed[1], ": choose the column as the model's offset instead", call. = FALSE)
   many <- vapply(rates$factors, function(f) length(glm_factor_variables(f)) > 1 && any(vapply(f[glm_factor_variables(f)], is.numeric, logical(1))), logical(1))
   if (any(many)) {
     stop("the workbook cannot look up an interaction with a number (", paste(names(rates$factors)[many], collapse = ", "), "): put the number in bands", call. = FALSE)
   }
   letters_of <- function(k) if (k > 26) paste0(LETTERS[(k - 1) %/% 26], LETTERS[(k - 1) %% 26 + 1]) else LETTERS[k]
   text <- function(x) paste0("\"", gsub("\"", "\"\"", x, fixed = TRUE), "\"")
-  # three columns per factor on the sheet of tables: the value, the relativity and its logarithm
+  # three columns per factor on the sheet of tables, the value, the relativity and its logarithm, and two
+  # more for the limits of a number's bands
   longest <- max(vapply(rates$factors, nrow, integer(1)))
   pad <- function(x) c(x, rep(NA, longest - length(x)))
   tables <- list()
   single <- names(rates$factors)[vapply(rates$factors, function(f) length(glm_factor_variables(f)) == 1, logical(1))]
   row_of <- stats::setNames(seq_along(single) + 2, vapply(rates$factors[single], glm_factor_variables, character(1)))
+  range_of <- function(column, rows) {
+    column <- letters_of(match(column, names(tables)))
+    paste0("Tables!$", column, "$2:$", column, "$", rows + 1)
+  }
+  # the row of the band that a number typed in is in, or #N/A
+  band_row <- function(v) {
+    cell <- paste0("$B$", row_of[[v]])
+    b <- rates$bands[[v]]
+    n <- length(b$typical)
+    from <- range_of(paste(v, "from"), n)
+    to <- range_of(paste(v, "to"), n)
+    within <- if (b$right) paste0("(", from, "<", cell, ")*(", cell, "<=", to, ")") else paste0("(", from, "<=", cell, ")*(", cell, "<", to, ")")
+    if (b$lowest) {
+      end <- glm_level_text(if (b$right) b$breaks[1] else b$breaks[length(b$breaks)])
+      at_end <- paste0("(", if (b$right) from else to, "=", end, ")*(", cell, "=", end, ")")
+      if (is.finite(as.numeric(end))) within <- paste0("(", within, "+", at_end, ")")
+    }
+    found <- paste0("SUMPRODUCT(", within, "*(ROW(", from, ")-1))")
+    paste0("IF(", found, "=0,NA(),", found, ")")
+  }
+  # (the tables of the numbers in bands come first, for the interactions that look a band up)
   formulas <- character(0)
-  for (k in seq_along(rates$factors)) {
+  for (k in order(!names(rates$factors) %in% single)) {
     name <- names(rates$factors)[k]
     f <- rates$factors[[k]]
     vars <- glm_factor_variables(f)
@@ -348,41 +396,56 @@ glm_pricing_workbook <- function(rates, spec) {
     tables[[name]] <- pad(keys)
     tables[[paste(name, rates$relativity)]] <- pad(f$relativity)
     tables[[paste(name, "log")]] <- pad(f$effect)
-    range <- function(offset) {
-      column <- letters_of(3 * (k - 1) + offset)
-      paste0("Tables!$", column, "$2:$", column, "$", nrow(f) + 1)
+    banded <- vars %in% names(rates$bands)
+    if (length(vars) == 1 && banded) {
+      limits <- glm_band_limits(keys)
+      # (a cell has no infinity)
+      for (end in c("from", "to")) tables[[paste(name, end)]] <- pad(pmin(pmax(limits[[end]], -1e307), 1e307))
     }
+    range <- function(offset) range_of(c(name, paste(name, rates$relativity), paste(name, "log"))[offset], nrow(f))
     cell <- paste0("$B$", row_of[vars])
-    formulas[k] <- if (length(vars) == 1 && is.numeric(keys) && nrow(f) > 1) {
+    formulas[k] <- if (length(vars) == 1 && banded) {
+      paste0("=INDEX(", range(2), ",", band_row(vars), ")")
+    } else if (length(vars) == 1 && is.numeric(keys) && nrow(f) > 1) {
       at <- paste0("MATCH(", cell, ",", range(1), ",1)")
       value <- function(offset, plus = "") paste0("INDEX(", range(offset), ",", at, plus, ")")
       paste0("=IF(", cell, "<=", glm_level_text(keys[1]), ",INDEX(", range(2), ",1),IF(", cell, ">=", glm_level_text(keys[nrow(f)]), ",INDEX(", range(2), ",", nrow(f),
              "),EXP(", value(3), "+(", cell, "-", value(1), ")/(", value(1, "+1"), "-", value(1), ")*(", value(3, "+1"), "-", value(3), "))))")
     } else {
-      key <- paste(paste0(cell, if (!is.numeric(keys)) "&\"\""), collapse = "&\" | \"&")
+      typed_in <- paste0(cell, if (!is.numeric(keys)) "&\"\"")
+      typed_in[banded] <- vapply(vars[banded], function(v) paste0("INDEX(", range_of(v, length(rates$bands[[v]]$typical)), ",", band_row(v), ")"), character(1))
+      key <- paste(typed_in, collapse = "&\" | \"&")
       paste0("=INDEX(", range(2), ",MATCH(", key, ",", range(1), ",0))")
     }
   }
   names(formulas) <- names(rates$factors)
   crossed <- setdiff(names(rates$factors), single)
   base_value <- vapply(names(row_of), function(v) {
-    b <- rates$base[[v]]
+    b <- if (is.null(rates$bands[[v]])) rates$base[[v]] else rates$bands[[v]]$base
     if (is.numeric(b)) paste0("=", glm_level_text(b)) else paste0("=", text(as.character(b)))
   }, character(1))
   logit <- identical(rates$link, "logit")
-  exposed <- !identical(spec$offset, "None") && !logit
+  offset <- glm_offset_words(spec)
+  exposed <- !is.null(offset)
+  # (a column that is the offset itself is typed as the file has it, and 0 is an exposure of 1)
+  raw <- exposed && isFALSE(spec$offset_log)
   last <- 2 + length(single) + length(crossed) + exposed
-  item <- c(if (logit) "Base odds" else "Base rate", names(row_of), crossed, if (exposed) paste("Exposure:", spec$offset), if (logit) "Odds", "Prediction")
-  value <- c("=\"\"", unname(base_value), rep("=\"\"", length(crossed)), if (exposed) "=1", if (logit) "=\"\"", "=\"\"")
+  item <- c(if (logit) "Base odds" else "Base rate", names(row_of), crossed, if (exposed) paste(if (raw) "Offset:" else "Exposure:", spec$offset),
+            if (logit) "Odds", "Prediction")
+  value <- c("=\"\"", unname(base_value), rep("=\"\"", length(crossed)), if (exposed) if (raw) "=0" else "=1", if (logit) "=\"\"", "=\"\"")
   product <- paste0("=PRODUCT(C2:C", last, ")")
   relativity <- c(paste0("=", glm_level_text(if (logit) rates$base_odds else rates$base_rate)), unname(formulas[c(single, crossed)]),
-                  if (exposed) paste0("=B", last), product, if (logit) paste0("=C", last + 1, "/(1+C", last + 1, ")"))
+                  if (exposed) if (raw) paste0("=EXP(B", last, ")") else paste0("=B", last), product, if (logit) paste0("=C", last + 1, "/(1+C", last + 1, ")"))
   note <- c("From the model; change it only with the tables", vapply(single, function(name) {
     f <- rates$factors[[name]]
     v <- f[[glm_factor_variables(f)]]
-    if (is.numeric(v)) paste("A number from", glm_level_text(min(v)), "to", glm_level_text(max(v))) else paste("One of:", paste(utils::head(as.character(v), 12), collapse = ", "),
-                                                                                             if (length(v) > 12) "... (see Tables)")
-  }, character(1)), rep("From the values above", length(crossed)), if (exposed) "As the model's exposure", if (logit) "The product of the column", paste(if (logit) "Odds / (1 + odds)." else "The product of the column.", "All zeros in LibreOffice? Press Ctrl+Shift+F9"))
+    if (name %in% names(rates$bands)) return(paste("A number, in one of:", paste(v, collapse = ", ")))
+    if (is.numeric(v)) return(paste("A number from", glm_level_text(min(v)), "to", glm_level_text(max(v))))
+    paste("One of:", paste(utils::head(as.character(v), 12), collapse = ", "), if (length(v) > 12) "... (see Tables)")
+  }, character(1)), rep("From the values above", length(crossed)),
+  if (exposed) if (raw) "The offset as the file has it, on the scale of the link" else "As the model's exposure",
+  if (logit) "The product of the column",
+  paste(if (logit) "Odds / (1 + odds)." else "The product of the column.", "All zeros in LibreOffice? Press Ctrl+Shift+F9"))
   price <- data.frame(Item = item, Value = writexl::xl_formula(value), Relativity = writexl::xl_formula(relativity), Note = unname(note), stringsAsFactors = FALSE)
   names(price)[3] <- if (logit) "Odds ratio" else "Relativity"
   list(Price = price, Tables = data.frame(tables, check.names = FALSE, stringsAsFactors = FALSE))

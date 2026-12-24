@@ -9,6 +9,12 @@ glm_rate_label <- function(rates) {
                                                                      substring(rates$relativity, 2))
 }
 
+# What a price takes beside the relativities, in brackets, "" for a model without an offset
+glm_times_exposure <- function(spec) {
+  words <- glm_offset_words(spec)
+  if (is.null(words)) "" else if (isFALSE(spec$offset_log)) paste0(" (times ", words, ")") else " (times its exposure)"
+}
+
 # The chart of a rating factor (a data frame of glm_rate_table()'s factors): a line for a
 # number, bars for a factor, and for an interaction a line per value of its second
 # variable, at most eight.
@@ -48,6 +54,8 @@ glm_rate_chart <- function(f, rates, dark = FALSE, before = NULL) {
 # Gini and rows of each set; test NULL without rows held out), lift (glm_lift_table() of
 # the set charted), lorenz (glm_gini_curve()), used (the label of that set), y_title and
 # bar_name (the lift chart's titles), and response.
+#
+# (a tariff or its measures may be the error that says why the refinements cannot be applied)
 write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   ok <- function(x) !is.null(x) && !inherits(x, "error")
   model <- r$model
@@ -63,12 +71,12 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   key <- list(id = "key-results", title = "Key results", content = tagList(
     tags$p(class = "section-intro", paste0(formula_text, ", ", if (identical(spec$family, "tweedie")) {
       paste0("Tweedie family (power ", format(glm_tweedie_power(spec$power)), ")")
-    } else paste(spec$family, "family"), " with the ", spec$link, " link.")),
+    } else paste(spec$family, "family"), " with the ", spec$link, " link.", if (!is.null(r$outcome)) paste0(" It predicts ", r$outcome, "."))),
     netsimr_report_tiles(c(
       list(Observations = list(value = format(stats::nobs(model), big.mark = ",", scientific = FALSE),
                                note = if (!is.null(test)) paste(format(test$rows, big.mark = ",", scientific = FALSE), "rows held out for testing")),
            Parameters = format(sum(!is.na(stats::coef(model)))),
-           AIC = list(value = fmt(aic, 7), note = if (!is.finite(aic)) "None for a quasi-likelihood family"),
+           AIC = list(value = fmt(aic, 7), note = if (!is.finite(aic)) paste0("None: ", glm_no_aic_reason(model))),
            `Deviance explained` = if (is.finite(explained)) paste0(netsimr_fmt(100 * explained, 3), "%") else netsimr_dash),
       list(`Gini` = list(value = if (!is.null(test)) fmt(test$gini, 3) else fmt(training$gini, 3),
                          note = if (!is.null(test)) paste("Test rows; training", fmt(training$gini, 3)) else "Training rows"),
@@ -80,7 +88,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   settings <- list(id = "model", title = "Data and model", content = netsimr_report_settings(list(
     Data = list(Source = r$source, Rows = format(r$rows, big.mark = ",", scientific = FALSE),
                 `Held out for testing` = if (!is.null(test)) paste0(format(test$rows, big.mark = ",", scientific = FALSE), " rows (seed ", spec$seed, ")") else "None"),
-    Model = list(Response = spec$response, Family = glm_family_label(spec), Link = spec$link,
+    Model = list(Response = paste0(spec$response, if (!is.null(r$outcome)) paste0(" (predicted: ", r$outcome, ")")), Family = glm_family_label(spec), Link = spec$link,
                  Offset = if (spec$offset == "None") "None" else if (spec$offset_log) paste0("log(", spec$offset, ")") else spec$offset,
                  Weights = spec$weights, Terms = if (nzchar(spec$formula)) spec$formula else "1")
   )))
@@ -114,13 +122,13 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
       tags$p(class = "section-intro", paste0(
         if (identical(rates$link, "logit")) {
           paste0("Base odds ", netsimr_fmt(rates$base_odds, 5), " (a probability of ", netsimr_fmt(rates$base_rate, 4),
-                 "): a policy's odds are the base odds times its odds ratio in every rating factor, and its probability ",
+                 "): a policy's odds are the base odds times its odds ratio in every rating factor", glm_times_exposure(spec), ", and its probability ",
                  "is its odds over one plus its odds.")
         } else {
           paste0(if (is.na(rates$relativity)) "Base prediction " else "Base rate ", netsimr_fmt(rates$base_rate, 5),
                  if (identical(rates$relativity, "relativity")) {
                    paste0(": a policy's prediction is the base rate times its relativity in every rating factor",
-                          if (!identical(spec$offset, "None")) " (times its exposure)" else "", ".")
+                          glm_times_exposure(spec), ".")
                  } else
                    ": the effects add up on the scale of the link.")
         }, if (!is.null(r$tariff)) " These are the tariff's rates: the fitted model with the refinements below. The coefficients and the validation are the fitted model's.")),

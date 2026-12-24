@@ -273,3 +273,105 @@ test_that("the pricing workbook's sheets have a formula for every factor", {
   expect_error(glm_pricing_workbook(glm_rate_table(refine_model(d, "age * region"), d), spec), "cannot look up an interaction with a number")
   expect_error(glm_pricing_workbook(glm_rate_table(stats::glm(claims ~ age, data = d), d), spec), "log or the logit")
 })
+
+#the price of a pricing workbook with these cells typed in, by working out its formulas in R
+workbook_price <- function(sheets, typed) {
+  records <- function(x) vapply(attr(x, "records"), function(r) r$formula, character(1))
+  formulas <- list(B = records(sheets$Price$Value), C = records(sheets$Price[[3]]))
+  for (item in names(typed)) {
+    x <- typed[[item]]
+    formulas$B[match(item, sheets$Price$Item)] <- paste0("=", if (is.character(x)) paste0("\"", x, "\"") else format(x, digits = 15))
+  }
+  column <- function(letters) Reduce(function(a, b) 26 * a + b, match(strsplit(letters, "")[[1]], LETTERS))
+  env <- list(
+    range = function(letters, from, to) sheets$Tables[[column(letters)]][from:to - 1],
+    cell = function(letters, row) value(letters, row), rows = function(from, to) from:to,
+    INDEX = function(x, i) x[i], IF = function(test, yes, no) if (test) yes else no, SUMPRODUCT = sum, EXP = exp, "NA" = function() NA,
+    MATCH = function(x, table, type) if (type == 0) match(as.character(x), as.character(table)) else findInterval(x, table),
+    "%&%" = function(a, b) paste0(a, b)
+  )
+  value <- function(letters, row) {
+    x <- sub("^=", "", formulas[[letters]][row - 1])
+    x <- gsub("ROW\\(Tables!\\$[A-Z]+\\$(\\d+):\\$[A-Z]+\\$(\\d+)\\)", "rows(\\1, \\2)", x)
+    x <- gsub("Tables!\\$([A-Z]+)\\$(\\d+):\\$[A-Z]+\\$(\\d+)", "range('\\1', \\2, \\3)", x)
+    x <- gsub("^PRODUCT\\(C(\\d+):C(\\d+)\\)", "prod(vapply(\\1:\\2, function(i) as.numeric(cell('C', i)), numeric(1)))", x)
+    x <- gsub("\\$?\\b([BC])\\$?(\\d+)\\b", "cell('\\1', \\2)", x, perl = TRUE)
+    x <- gsub("(?<![<>=])=(?!=)", "==", gsub("&", "%&%", x), perl = TRUE)
+    x <- gsub("NA()", "NA", x, fixed = TRUE)
+    eval(str2lang(x), env)
+  }
+  value("C", nrow(sheets$Price) + 1)
+}
+
+test_that("the pricing workbook takes an offset that is not logged as it is, on the scale of the link", {
+  skip_if_not_installed("writexl")
+  d <- motor_policies
+  d$log_exposure <- log(d$exposure)
+  fit <- glm_fit_model(list(response = "claim_count", family = "poisson", link = "log", formula = "region", offset = "log_exposure", offset_log = FALSE,
+                            weights = "None", holdout = "0", seed = 1L), d)
+  sheets <- glm_pricing_workbook(glm_rate_table(fit$model, d), fit$spec)
+  offset <- grep("log_exposure", sheets$Price$Item, value = TRUE)
+  price <- workbook_price(sheets, stats::setNames(list("North", log(0.5)), c("region", offset)))
+  expect_equal(price, unname(stats::predict(fit$model, data.frame(region = "North", log_exposure = log(0.5)), type = "response")), tolerance = 1e-9)
+})
+
+test_that("the pricing workbook's formulas give the prediction, with bands and with either kind of offset", {
+  skip_if_not_installed("writexl")
+  d <- motor_policies
+  d$log_exposure <- log(d$exposure)
+  d$any <- as.integer(d$claim_count > 0)
+  terms <- "region * cut(vehicle_value, c(-Inf, 15200, 23500, Inf)) + ns(age, df = 3)"
+  spec <- function(...) utils::modifyList(list(response = "claim_count", family = "poisson", link = "log", formula = terms, offset = "exposure",
+                                               offset_log = TRUE, weights = "None", holdout = "0", seed = 1L), list(...))
+  #a value on the limit of two bands is in the lower
+  rows <- c(7, which(d$vehicle_value == 23500)[1])
+  for (s in list(spec(), spec(offset = "log_exposure", offset_log = FALSE),
+                 spec(response = "any", family = "binomial", link = "logit", offset = "log_exposure", offset_log = FALSE))) {
+    fit <- glm_fit_model(s, d)
+    sheets <- glm_pricing_workbook(glm_rate_table(fit$model, d), fit$spec)
+    offset <- grep("^(Exposure|Offset): ", sheets$Price$Item, value = TRUE)
+    expect_length(offset, 1)
+    typed_in <- function(i) c(as.list(d[i, c("region", "vehicle_value", "age")]), stats::setNames(list(d[[s$offset]][i]), offset))
+    price <- vapply(rows, function(i) workbook_price(sheets, typed_in(i)), numeric(1))
+    expect_equal(price, unname(stats::predict(fit$model, d[rows, ], type = "response")), tolerance = 1e-9)
+    how <- glm_rate_json(glm_rate_table(fit$model, d), fit$spec)
+    expect_match(how, if (s$offset_log) "every factor x exposure" else "every factor x exp(log_exposure)", fixed = TRUE)
+  }
+  typed <- glm_fit_model(spec(offset = "None", formula = "region + offset(log(exposure))"), d)
+  expect_error(glm_pricing_workbook(glm_rate_table(typed$model, d), typed$spec), "does not price the formula's own offset(log(exposure))", fixed = TRUE)
+})
+
+test_that("a band's relativity can be set, by its name or by a value of an earlier version's list, and a curve goes through its values", {
+  skip_if_not_installed("jsonlite")
+  d <- motor_policies
+  m <- stats::glm(claim_count ~ offset(log(exposure)) + region + cut(vehicle_value, c(-Inf, 15200, 23500, Inf)), stats::poisson(), d)
+  #a limit that holds nothing changes no premium, for a band or for a number in a narrow range
+  expect_equal(predict(refine_relativities(m, d, list(vehicle_value = list(max = 100))), d), unname(stats::fitted(m)), tolerance = 1e-9)
+  by_name <- refine_relativities(m, d, list(vehicle_value = list(set = c("Over 23500" = 1.6))))
+  over <- d$vehicle_value > 23500
+  ratio <- predict(by_name, d) / unname(stats::fitted(refine_relativities(m, d, list(vehicle_value = list(set = c("Over 23500" = 1))))$model))
+  expect_equal(max(ratio[over]) / min(ratio[!over & d$vehicle_value > 15200]), 1.6, tolerance = 0.02)
+  by_value <- refine_relativities(m, d, list(vehicle_value = list(set = c("25400" = 1.6, "93100" = 1.6))))
+  expect_equal(predict(by_value, d), predict(by_name, d))
+  expect_error(refine_relativities(m, d, list(vehicle_value = list(set = c("25400" = 1.6, "93100" = 1.5)))), "twice")
+  for (refit in c(TRUE, FALSE)) {
+    curve <- refine_relativities(m, d, list(vehicle_value = list(smooth = 2)), refit = refit)
+    expect_type(curve$rates$factors$vehicle_value$vehicle_value, "double")
+    expect_equal(sum(predict(curve, d)), sum(d$claim_count), tolerance = 1e-7)
+  }
+  spec <- list(response = "claim_count", family = "poisson", formula = "", offset = "exposure", weights = "None")
+  factor <- jsonlite::fromJSON(glm_rate_json(by_name$rates, spec), simplifyVector = FALSE)$tables$factors[[2]]
+  expect_identical(factor$kind, "band")
+  expect_identical(factor$bands$vehicle_value[[2]], list(band = "Over 15200 to 23500", from = 15200L, to = 23500L, from_included = FALSE, to_included = TRUE))
+})
+
+test_that("the report is written, and says so, when the refinements cannot be applied", {
+  skip_server_on_cran()
+  shiny::testServer(GLMFittingToolServer, {
+    refine_server_inputs(session)
+    session$setInputs(refinements = "colour: max 2")
+    html <- paste(readLines(output$download_glm_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "The refinements cannot be applied: The model has no rating factor", fixed = TRUE)
+    expect_match(html, "So this report has no rate table", fixed = TRUE)
+  })
+})
