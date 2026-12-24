@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 42 comparisons of 1,605 figures, all within tolerance; 27 agree to better than one part in 100 million |
-| **Automated tests** | 804 tests with 5,586 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 805 tests with 5,589 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -186,8 +186,8 @@ properties that must hold.
 | Pricing and rate monitoring          |   102 |                    795 |
 | Reinsurance                          |    36 |                    313 |
 | The tools in a browser               |    54 |                    293 |
-| Reports, charts, settings and other  |   154 |                    941 |
-| **In all**                           |   804 |                  5,586 |
+| Reports, charts, settings and other  |   155 |                    944 |
+| **In all**                           |   805 |                  5,589 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The

@@ -119,9 +119,14 @@ itself](https://www.gnu.org/licenses/gpl-3.0.html) is what counts.
   software without conditions, as long as copies are not passed to
   others.
 - **Who owns the results?** The licence does not claim the figures,
-  tables and conclusions a user produces. An HTML report also contains
-  NetSimR’s scripts and styles, which stay under GPL-3, and its fonts,
-  which are under the SIL Open Font License.
+  tables and conclusions a user produces.
+- **May we send the HTML reports to clients, auditors or regulators?**
+  Yes, freely. A report contains some of NetSimR’s scripts and styles,
+  and [the author’s
+  permission](https://github.com/NetSimAnalytics/NetSimR/blob/main/inst/COPYRIGHTS)
+  lets you share them in it without the conditions of the GPL, whichever
+  version wrote the report. Its fonts are under the SIL Open Font
+  License, which allows this too.
 - **When do conditions apply?** When a copy of NetSimR, or software
   based on it, is given to someone outside the company. It then has to
   be under GPL-3, with its source code available. Ask your legal team
