@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 42 comparisons of 1,605 figures, all within tolerance; 27 agree to better than one part in 100 million |
-| **Automated tests** | 805 tests with 5,589 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 818 tests with 5,633 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -108,13 +108,13 @@ their code, and explains the five cases where the packages differ.
 
 | Area | Compared | Against | Figures | Largest difference | Allowed |
 |:---|:---|:---|---:|---:|---:|
-| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 2e-15 | 1e-08 |
+| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 1e-15 | 1e-08 |
 | Reserving | Mack standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | One-year standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | Mack’s two tests, 17 triangles | ChainLadder | 68 | 0 | 1e-08 |
 | Reserving | Simple averages of the link ratios | ChainLadder | 21 | 1e-14 | 1e-08 |
 | Reserving | Regression through the origin | ChainLadder | 21 | 3e-15 | 1e-08 |
-| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 4e-15 | 1e-08 |
+| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 1e-15 | 1e-08 |
 | Reserving | A fitted exponential tail | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Two link ratios left out | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Munich chain ladder ultimates | ChainLadder | 14 | 8e-16 | 1e-08 |
@@ -186,8 +186,8 @@ properties that must hold.
 | Pricing and rate monitoring          |   102 |                    795 |
 | Reinsurance                          |    36 |                    313 |
 | The tools in a browser               |    54 |                    293 |
-| Reports, charts, settings and other  |   155 |                    944 |
-| **In all**                           |   805 |                  5,589 |
+| Reports, charts, settings and other  |   168 |                    988 |
+| **In all**                           |   818 |                  5,633 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -221,6 +221,8 @@ it is released):
 |:---|:---|
 | [`as_triangle()`](https://netsimr.netsimanalytics.com/reference/as_triangle.md), NetReserve | Origins were labels or dates as text, such as “Q1 2024” or “30/06/2021”: they were sorted as text, which scrambled the triangle. Also when a period had no rows, or amounts had thousands separators |
 | [`as_triangle()`](https://netsimr.netsimanalytics.com/reference/as_triangle.md) | A wide table of incremental amounts had an empty cell on its latest diagonal |
+| [`as_triangle()`](https://netsimr.netsimanalytics.com/reference/as_triangle.md), NetReserve | A table of incremental amounts had origins longer than its development periods, such as years developed by quarter: periods still to come were read as periods without claims, so reserves were too low |
+| [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md) | The same triangles: payments were restated from the wrong calendar periods |
 | [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md) | A fitted tail was asked for and the last two factors showed that development had stopped: the tail was above 1 |
 | [`actual_vs_expected()`](https://netsimr.netsimanalytics.com/reference/actual_vs_expected.md) | The triangle had more origins than development periods |
 | [`discount_reserves()`](https://netsimr.netsimanalytics.com/reference/discount_reserves.md) | A `tail` was given: it was left out |
@@ -283,7 +285,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
      Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
      Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
      Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
-     Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
+     Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
 
     All 10 checks passed.
 

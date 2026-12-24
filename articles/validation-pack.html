@@ -140,7 +140,7 @@ tables</strong></td>
 </tr>
 <tr class="even">
 <td align="left"><strong>Automated tests</strong></td>
-<td align="left">805 tests with 5,589 checks written in them, run on
+<td align="left">818 tests with 5,633 checks written in them, run on
 Windows, macOS and Linux when the code changes</td>
 </tr>
 <tr class="odd">
@@ -478,7 +478,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">Chain ladder ultimates, 17 triangles</td>
 <td align="left">ChainLadder</td>
 <td align="right">358</td>
-<td align="right">2e-15</td>
+<td align="right">1e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -526,7 +526,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">A tail factor of 1.05</td>
 <td align="left">ChainLadder</td>
 <td align="right">21</td>
-<td align="right">4e-15</td>
+<td align="right">1e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -977,13 +977,13 @@ copula; allocations add up</td>
 </tr>
 <tr class="odd">
 <td align="left">Reports, charts, settings and other</td>
-<td align="right">155</td>
-<td align="right">944</td>
+<td align="right">168</td>
+<td align="right">988</td>
 </tr>
 <tr class="even">
 <td align="left"><strong>In all</strong></td>
-<td align="right">805</td>
-<td align="right">5,589</td>
+<td align="right">818</td>
+<td align="right">5,633</td>
 </tr>
 </tbody>
 </table>
@@ -1039,6 +1039,19 @@ Also when a period had no rows, or amounts had thousands separators</td>
 <td align="left"><code><a href="../reference/as_triangle.html">as_triangle()</a></code></td>
 <td align="left">A wide table of incremental amounts had an empty cell
 on its latest diagonal</td>
+</tr>
+<tr class="odd">
+<td align="left">
+<code><a href="../reference/as_triangle.html">as_triangle()</a></code>, NetReserve</td>
+<td align="left">A table of incremental amounts had origins longer than
+its development periods, such as years developed by quarter: periods
+still to come were read as periods without claims, so reserves were too
+low</td>
+</tr>
+<tr class="even">
+<td align="left"><code><a href="../reference/inflation_adjusted_chain_ladder.html">inflation_adjusted_chain_ladder()</a></code></td>
+<td align="left">The same triangles: payments were restated from the
+wrong calendar periods</td>
 </tr>
 <tr class="odd">
 <td align="left"><code><a href="../reference/chain_ladder.html">chain_ladder()</a></code></td>
@@ -1238,7 +1251,7 @@ first</a>, then run:</p>
  Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
  Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
  Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
- Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
+ Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
 
 All 10 checks passed.</code></pre>
 </div>
