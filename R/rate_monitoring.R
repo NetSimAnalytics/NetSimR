@@ -53,11 +53,19 @@ rate_change_covers <- function(terms, classes) {
   stats::setNames(lapply(classes, function(class) rate_change_cover(terms[[class]], class)), classes)
 }
 
+# A column of classes as a factor in the order of its values, with a name for the policies without one.
+rate_change_class <- function(x) {
+  text <- as.character(x)
+  none <- is.na(text) | !nzchar(text)
+  droplevels(factor(ifelse(none, "(no class)", text), levels = unique(c(as.character(sort(unique(x[!none]))), "(no class)"))))
+}
+
 # The sums of a rate_change() at each value of the factor `by`: `p` its policies.
 rate_change_sums <- function(p, by) {
   renewed <- p$status == "renewed"
   assessed <- !is.na(p$rate_change)
-  priced <- p$status %in% c("renewed", "new") & !is.na(p$adequacy)
+  charged <- p$status %in% c("renewed", "new")
+  priced <- charged & !is.na(p$adequacy)
   add <- function(v, keep) {
     out <- tapply(ifelse(keep, v, 0), by, sum)
     as.numeric(ifelse(is.na(out), 0, out))
@@ -77,6 +85,10 @@ rate_change_sums <- function(p, by) {
   out$new_premium <- add(p$renewing_premium, p$status == "new")
   out$priced_premium <- add(p$renewing_premium, priced)
   out$technical_premium <- add(p$technical_premium, priced)
+  # (the new business among those priced, and the policies that are not)
+  out$priced_new_premium <- add(p$renewing_premium, priced & p$status == "new")
+  out$unpriced <- add(1, charged & !priced)
+  out$unpriced_premium <- add(p$renewing_premium, charged & !priced)
   out$adequacy <- out$priced_premium / out$technical_premium
   out$share_below <- add(p$renewing_premium, priced & p$adequacy < 1 - 1e-9) / out$priced_premium
   number <- vapply(out, is.numeric, logical(1))
@@ -133,7 +145,8 @@ rate_change_by <- function(p, x, name) {
 #'     change.}
 #'   \item{total}{one row with the counts, the premiums, the amounts of each step, the
 #'     premium change, the rate change, the retention, and the price adequacy with the share of
-#'     the premium written below the technical premium.}
+#'     the premium written below the technical premium and the policies without one
+#'     (\code{unpriced}).}
 #'   \item{by}{the same for each value of the columns of \code{by}.}
 #'   \item{problems}{the reasons policies have no rate change, with their number and premium.}
 #'   \item{terms}{how each class was valued.}
@@ -194,8 +207,7 @@ rate_change <- function(renewals, terms = NULL, by = NULL) {
   if (!is.null(by) && (!is.character(by) || !all(by %in% names(renewals)))) stop("by must name columns of renewals.", call. = FALSE)
   if (any(v$other_change <= -1, na.rm = TRUE)) stop("other_change must be above -1 (-100%).", call. = FALSE)
 
-  class <- if (is.null(renewals[["class"]])) rep("All policies", n) else as.character(renewals[["class"]])
-  class[is.na(class) | !nzchar(class)] <- "(no class)"
+  class <- if (is.null(renewals[["class"]])) rep("All policies", n) else as.character(rate_change_class(renewals[["class"]]))
   covers <- rate_change_covers(terms, unique(class))
 
   # what became of each policy
@@ -276,7 +288,9 @@ rate_change <- function(renewals, terms = NULL, by = NULL) {
   sums$technical_premium <- technical
 
   total <- rate_change_sums(sums, factor(rep("Total", n)))
-  tables <- if (length(by)) do.call(rbind, lapply(by, function(name) rate_change_by(sums, renewals[[name]], name)))
+  tables <- if (length(by)) do.call(rbind, lapply(by, function(name) {
+    rate_change_by(sums, if (name == "class") rate_change_class(renewals[[name]]) else renewals[[name]], name)
+  }))
   why <- problem[!is.na(problem)]
   reasons <- unique(why)
   problems <- data.frame(problem = reasons, policies = vapply(reasons, function(r) sum(why == r), numeric(1)),

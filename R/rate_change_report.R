@@ -4,7 +4,8 @@
 
 # Writes the rate change tool's report. `rates` is NULL or a list with the result of rate_change(),
 # the `source` of the renewals, the tables by `segments` (named by what they are by) and the
-# `columns` read; `plan` NULL or a list with the result of plan_against_actual() and its `source`;
+# `columns` read; `plan` NULL or a list with the result of plan_against_actual(), its `source` and a `note`
+# on its units, if any;
 # `parts` the results of netsimr_report_part(), of which those left out are listed.
 write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = list(), generated = Sys.time(), sign_off = NULL) {
   most <- 30
@@ -16,17 +17,20 @@ write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = li
     result <- rates$result
     total <- result$total
     policies <- result$policies
+    # (a book without a rate change, such as one of new business only, can have a price adequacy)
+    changed <- total$assessed > 0
     sections$key <- list(id = "key-results", title = "Key results", content = tagList(
-      tags$p(class = "section-intro", paste0(netsimr_count(nrow(policies)), " policies of ", rates$source, ".")),
-      netsimr_report_figures(rch_figures(result))))
-    sections$steps <- list(id = "what-changed", title = "What changed", content = tagList(
+      tags$p(class = "section-intro", paste0(netsimr_count(nrow(policies)), " policies of ", rates$source, ": ", netsimr_count(total$renewed), " renewed, ",
+                                             netsimr_count(total$new), " new and ", netsimr_count(total$lapsed), " lapsed.")),
+      if (changed) netsimr_report_figures(rch_figures(result))))
+    sections$steps <- if (changed) list(id = "what-changed", title = "What changed", content = tagList(
       netsimr_report_chart(function(dark) rch_steps_chart(total, dark), "The steps from the expiring to the renewing premium",
                            title = "From the expiring to the renewing premium",
                            note = "Each step as a share of the expiring premium, of the policies renewed with a rate change."),
       netsimr_report_table(rch_steps_cells(total), title = "The steps in amounts"),
       netsimr_report_chart(function(dark) rch_spread_chart(policies, dark), "The policies by their rate change", title = "The spread of the rate changes",
                            note = "The number of policies in each band; those beyond 40% are in the end bands.", height = 3.6)))
-    sections$segments <- if (length(rates$segments)) list(id = "rate-change", title = "Rate change by segment", content = lapply(names(rates$segments), function(name) {
+    sections$segments <- if (changed && length(rates$segments)) list(id = "rate-change", title = "Rate change by segment", content = lapply(names(rates$segments), function(name) {
       table <- rates$segments[[name]]
       shown <- shorten(table, table$expiring_premium)
       tagList(
@@ -52,6 +56,7 @@ write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = li
     sections$plan <- list(id = "plan-against-actual", title = "Plan against actual", content = tagList(
       tags$p(class = "section-intro", paste0(plan$source, ", with a claims trend of ", netsimr_percent(result$trend), " a year and a rate change of ",
                                              netsimr_signed_percent(result$next_rate_change), " planned for ", result$next_year, ".")),
+      if (!is.null(plan$note)) div(class = "callout", tags$p(plan$note)),
       netsimr_report_figures(rch_plan_figures(result)),
       netsimr_report_chart(function(dark) rch_plan_chart(years, dark), "The planned and actual loss ratios by year", title = "Loss ratios"),
       netsimr_report_table(rch_plan_year_cells(years), title = if (nrow(result$by_class) > 1) "By year, all classes" else "By year", note = rch_plan_note),

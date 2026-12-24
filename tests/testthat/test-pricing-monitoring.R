@@ -50,3 +50,11 @@ test_that("Buhlmann-Straub credibility matches the actuar package", {
   expect_equal(flat$by_group$estimate, rep(1.5, 3))
   expect_error(buhlmann_straub(1:3, 1:3, rep("a", 3)), "two groups")
 })
+
+test_that("a group without a name has its credibility too", {
+  value <- c(0.5, 0.7, 0.9, 0.6)
+  named <- buhlmann_straub(value, c(1, 2, 3, 4), c("a", "a", "b", "b"))
+  blank <- buhlmann_straub(value, c(1, 2, 3, 4), c("", "", "b", "b"))
+  expect_identical(blank$by_group$group, c("", "b"))
+  expect_equal(blank$by_group$estimate, named$by_group$estimate)
+})
