@@ -380,6 +380,12 @@ test_that("the More methods tab gives the actual vs expected, Clark's curve and 
     expect_chart(output$clark_plot)
     session$setInputs(clark_curve = "weibull", clark_truncation = 20)
     expect_equal(clark()$total, clark_growth(raa_triangle, "weibull", truncation = 20)$total)
+    yearly <- tail_options()$tail
+    session$setInputs(clark_origins = "underwriting")
+    expect_equal(clark()$total, clark_growth(raa_triangle, "weibull", truncation = 20, origins = "underwriting")$total)
+    expect_match(ui_text(output$clark_table), "still to happen on the policies written")
+    expect_false(isTRUE(all.equal(tail_options()$tail[6], yearly[6])))
+    session$setInputs(clark_origins = "accident")
     session$setInputs(clark_method = "cape cod")
     expect_error(clark(), "needs every origin's premium")
     #inflation of 5% in the past and 8% in the future

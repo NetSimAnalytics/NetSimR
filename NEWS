@@ -510,6 +510,9 @@ Changes in Version 0.4.1
     in its first development periods, when an origin is longer than a period,
     as in Clark's paper. Its reserves of years developed by quarter now agree
     with those of the same claims by year.
+  o clark_growth() has origins = "underwriting" for underwriting years, whose
+    claims happen over two years, with the formulas of Clark's paper for policy
+    years. NetReserve has the same choice under More methods.
   o New data set simulated_quarterly_claims: accident years developed by
     quarter, with paid and incurred claims, claim counts and premiums, whose
     true reserve is known. It is an example of NetReserve, which now says when

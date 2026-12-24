@@ -396,9 +396,9 @@ rsv_server_development <- function(input, output, session, tool) {
              reserving_tail_curve(fit$factors, "inverse power", from, tail_periods())$tail),
       option(paste0("Bondy curve, from factor ", from), reserving_tail_curve(fit$factors, "bondy", from, tail_periods())$tail),
       option(paste0("Clark log-logistic", if (is.finite(truncation)) paste0(", truncated at ", truncation)),
-             1 / clark_growth(triangle(), "loglogistic", truncation = truncation)$growth(n)),
+             1 / clark_growth(triangle(), "loglogistic", truncation = truncation, origins = or_default(input$clark_origins, "accident"))$growth(n)),
       option(paste0("Clark Weibull", if (is.finite(truncation)) paste0(", truncated at ", truncation)),
-             1 / clark_growth(triangle(), "weibull", truncation = truncation)$growth(n))
+             1 / clark_growth(triangle(), "weibull", truncation = truncation, origins = or_default(input$clark_origins, "accident"))$growth(n))
     )
   })
 
@@ -949,7 +949,8 @@ rsv_server_more_methods <- function(input, output, session, tool) {
     truncation <- input$clark_truncation
     truncation <- if (is.numeric(truncation) && length(truncation) == 1 && is.finite(truncation)) truncation else Inf
     checked(clark_growth(triangle(), curve = or_default(input$clark_curve, "loglogistic"),
-                         premium = if (has_premium) premium, method = method, truncation = truncation))
+                         premium = if (has_premium) premium, method = method, truncation = truncation,
+                         origins = or_default(input$clark_origins, "accident")))
   })
 
   inflation <- reactive({
@@ -1022,6 +1023,7 @@ rsv_server_more_methods <- function(input, output, session, tool) {
                        if ("loss_ratio" %in% names(p)) paste0(", loss ratio ", netsimr_percent(p[["loss_ratio"]])),
                        ", scale sigma^2 ", netsimr_fmt(p[["sigma2"]], 4), "."),
                 "The standard error has a process part (over-dispersed Poisson) and a parameter part (the curve and the ultimates).",
+                if (k$origins == "underwriting") "The ultimates and the IBNR include the claims still to happen on the policies written.",
                 k$notes))
   })
 
@@ -1580,6 +1582,7 @@ rsv_server_report <- function(input, output, session, tool) {
                        `Cape Cod loss ratio` = netsimr_percent(attr(r, "cape_cod_loss_ratio"))),
       # the choices behind the More methods, Uncertainty and IFRS figures
       `More methods` = list(`Clark curve` = c(loglogistic = "Log-logistic", weibull = "Weibull")[[or_default(input$clark_curve, "loglogistic")]],
+                            `Clark origins` = if (identical(input$clark_origins, "underwriting")) "Underwriting years" else "Accident years",
                             `Clark truncation` = if (is_number(input$clark_truncation)) format(input$clark_truncation) else "None",
                             `Past claims inflation` = percent_input(input$inflation_past),
                             `Future claims inflation` = percent_input(input$inflation_future),

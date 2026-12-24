@@ -694,7 +694,7 @@ rsv_settings_inputs <- c(
   sii_segment = "select",
   sigma = "radio", prior_loss_ratio = "numeric", decay = "slider", method_all = "select",
   boot_n = "numeric", boot_process = "radio", boot_tail = "switch", boot_factors = "switch", boot_seed = "numeric",
-  clark_curve = "select", clark_method = "radio", clark_truncation = "numeric",
+  clark_curve = "select", clark_method = "radio", clark_origins = "radio", clark_truncation = "numeric",
   inflation_past = "numeric", inflation_future = "numeric", cost_method = "radio",
   large_threshold = "numeric", large_method = "select", large_alpha = "numeric", large_severity_cap = "numeric", large_layers = "textarea",
   roll_source = "radio", roll_back = "numeric"

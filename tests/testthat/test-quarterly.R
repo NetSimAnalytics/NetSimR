@@ -94,6 +94,50 @@ test_that("Clark's curves allow for the part of a year that has passed", {
   expect_equal(x$total[["ibnr"]], clark_growth_fit(paid[-4, ], "weibull", NULL, "ldf", Inf, 0.5, step = 4)$total[["ibnr"]])
 })
 
+test_that("Clark's exposure is that of policies written over a year, by numerical integration", {
+  #a year's policies written evenly, each with its claims spread evenly over a year: the share of the
+  #claims that have happened by u years, and the time since their average date
+  happened <- function(u) stats::integrate(function(w) pmin(pmax(u - w, 0), 1), 0, 1, subdivisions = 1000)$value
+  for (u in c(0.25, 0.5, 1, 1.25, 1.75, 2, 3)) {
+    claims_at <- function(v) ifelse(v < 1, v, 2 - v)
+    age <- stats::integrate(function(v) (u - v) * claims_at(v), 0, min(u, 2), subdivisions = 1000)$value / happened(u)
+    x <- clark_exposure(4 * u, 4, 0.5, "underwriting")
+    expect_equal(x$share, happened(u), tolerance = 1e-4, label = paste("share at", u))
+    expect_equal(x$age, 4 * age, tolerance = 1e-4, label = paste("age at", u))
+  }
+  #accident years: t / 12 and t / 2 in the first twelve months, then all of it and t - 6
+  x <- clark_exposure(c(3, 9, 12, 30), 12, 0.5, "accident")
+  expect_equal(x$share, c(0.25, 0.75, 1, 1))
+  expect_equal(x$age, c(1.5, 4.5, 6, 24))
+  expect_identical(clark_exposure(0:2, 1, 0, "accident"), list(share = c(0, 1, 1), age = c(0, 1, 2)))
+})
+
+test_that("Clark's curves are exact for underwriting years, by year and by quarter", {
+  share <- list(weibull = function(age) 1 - exp(-(age / 1.75)^1.4), loglogistic = function(age) age^1.4 / (age^1.4 + 1.75^1.4))
+  for (step in c(1, 4)) for (curve in names(share)) {
+    period <- seq_len(8 * step)
+    x <- clark_exposure(period, step, 0.5, "underwriting")
+    developed <- x$share * share[[curve]](x$age / step)
+    reached <- step * (8:1)
+    triangle <- outer(ultimate, developed)
+    triangle[col(triangle) > reached] <- NA
+    needed <- ultimate * (1 - developed[reached])
+    for (method in c("ldf", "cape cod")) {
+      fit <- clark_growth(triangle, curve, premium = ultimate / 0.7, method = method, origins = "underwriting")
+      expect_equal(unname(fit$parameters[c("omega", "theta")]), c(1.4, 1.75 * step), tolerance = 1e-4)
+      expect_equal(fit$by_origin$ibnr, needed, tolerance = 1e-4)
+      expect_equal(fit$growth(period), developed, tolerance = 1e-4)
+    }
+  }
+  expect_match(fit$method, "underwriting periods")
+  expect_error(clark_growth(raa_triangle, origins = "underwriting", offset = 0.5), "leave it out")
+  #an origin without claims keeps the kind of the origins
+  empty <- raa_triangle
+  empty[10, 1] <- 0
+  expect_equal(clark_growth(empty, origins = "underwriting")$total[["ibnr"]],
+               clark_growth(raa_triangle[1:9, ], origins = "underwriting")$total[["ibnr"]])
+})
+
 test_that("the errors, tests and comparisons follow the calendar", {
   paid <- quarterly_example("paid")
   incurred <- quarterly_example("incurred")

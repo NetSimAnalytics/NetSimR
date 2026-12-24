@@ -132,6 +132,15 @@ actual_vs_expected <- function(triangle, ...) {
 #'   over a year of four quarters, \eqn{(t / 4) G(t / 2)} up to the fourth quarter and
 #'   \eqn{G(t - 2)} after it.
 #'
+#'   The claims of an underwriting year happen over two years, as its policies are written
+#'   over the year and each lasts a year. With \code{origins = "underwriting"}, Clark's
+#'   formulas for policy years are used: with \eqn{u} the time in years, the share of the
+#'   exposure that has passed is \eqn{u^2 / 2} in the first year and
+#'   \eqn{1 - (2 - u)^2 / 2} in the second, and the ages are measured from the average
+#'   date of the claims of that part, one year after the start once all has passed. The
+#'   ultimate, and so the reserve, is then of all the policies of the origin, with the claims
+#'   that are still to happen on them, and so is the premium.
+#'
 #'   The reserve of an origin is \eqn{U_i (G(T - o) - G(a_i - o))}, from its latest
 #'   age \eqn{a_i} to the truncation age \eqn{T} (infinite by default; the growth
 #'   curves can have long tails, so a finite truncation is often used with the LDF
@@ -150,7 +159,10 @@ actual_vs_expected <- function(triangle, ...) {
 #'   number of development periods, or \code{Inf} (the default) for none.
 #' @param offset The average date of the claims in an origin period, as a share of
 #'   the origin period from its start: 0.5 (the default) for claims spread evenly over it,
-#'   0 to measure ages from the start.
+#'   0 to measure ages from the start. Not used for underwriting years.
+#' @param origins What the origins are: \code{"accident"} (the default) for periods in which
+#'   the claims happen, or \code{"underwriting"} for periods in which the policies are written,
+#'   evenly over the period and each as long as it: yearly policies by underwriting year.
 #' @return An object of class \code{netsimr_reserve}: a list with \code{by_origin},
 #'   a data frame with each origin's latest claims, share developed, ultimate, IBNR,
 #'   standard error, coefficient of variation and its process and parameter parts
@@ -173,14 +185,40 @@ actual_vs_expected <- function(triangle, ...) {
 #' # the Cape Cod method with a Weibull curve
 #' premium <- c(50000, 52000, 54000, 56000, 58000, 60000, 62000, 64000, 66000, 68000)
 #' clark_growth(raa_triangle, curve = "weibull", premium = premium, method = "cape cod")$total
+#'
+#' # the same figures read as underwriting years, whose claims happen over two years
+#' clark_growth(raa_triangle, curve = "weibull", premium = premium, method = "cape cod",
+#'              origins = "underwriting")$total
 clark_growth <- function(triangle, curve = c("loglogistic", "weibull"), premium = NULL, method = c("ldf", "cape cod"),
-                         truncation = Inf, offset = 0.5) {
-  clark_growth_fit(triangle, match.arg(curve), premium, match.arg(method), truncation, offset)
+                         truncation = Inf, offset = 0.5, origins = c("accident", "underwriting")) {
+  origins <- match.arg(origins)
+  if (origins == "underwriting" && !missing(offset)) {
+    stop("offset is for accident periods: leave it out with origins = \"underwriting\".", call. = FALSE)
+  }
+  clark_growth_fit(triangle, match.arg(curve), premium, match.arg(method), truncation, offset, origins)
+}
+
+# The exposure of an origin at the end of development period `period` (Clark's Appendix B), with
+# `step` development periods in an origin period: `share`, the part of the origin's claims that have
+# happened by then, and `age`, the time since their average date, in development periods.
+clark_exposure <- function(period, step, offset, origins) {
+  if (origins == "underwriting") {
+    u <- pmax(period, 0) / step
+    to_come <- pmax(2 - u, 0)
+    share <- ifelse(u <= 1, u^2 / 2, 1 - to_come^2 / 2)
+    age <- ifelse(u <= 1, u / 3, (u - 1 + to_come^3 / 6) / share)
+    return(list(share = share, age = age * step))
+  }
+  # the claims of accident periods are spread evenly over `spread` periods from the start
+  spread <- step * min(1, 2 * offset)
+  if (spread == 0) return(list(share = as.numeric(period > 0), age = pmax(period, 0)))
+  list(share = pmin(pmax(period, 0) / spread, 1),
+       age = pmax(ifelse(period >= spread, period - offset * step, period * (1 - offset * step / spread)), 0))
 }
 
 # The fit of clark_growth(). `step` is the number of development periods in an origin period, found
 # from the triangle when it is NULL.
-clark_growth_fit <- function(triangle, curve, premium, method, truncation, offset, step = NULL) {
+clark_growth_fit <- function(triangle, curve, premium, method, truncation, offset, origins = "accident", step = NULL) {
   checked <- reserving_check_triangle(triangle)
   C <- checked$triangle
   latest <- checked$latest
@@ -203,7 +241,7 @@ clark_growth_fit <- function(triangle, curve, premium, method, truncation, offse
     zero <- which(apply(C, 1, function(r) all(r[!is.na(r)] == 0)))
     if (length(zero) == m) stop("Every origin's claims are 0: there is nothing to fit the growth curve to.", call. = FALSE)
     if (length(zero)) return(clark_add_zero_origins(
-      clark_growth_fit(C[-zero, , drop = FALSE], curve, if (!is.null(premium)) premium[-zero], method, truncation, offset, step),
+      clark_growth_fit(C[-zero, , drop = FALSE], curve, if (!is.null(premium)) premium[-zero], method, truncation, offset, origins, step),
       C, zero, latest, premium))
   }
   increments <- cbind(C[, 1], C[, -1, drop = FALSE] - C[, -n, drop = FALSE])
@@ -212,15 +250,10 @@ clark_growth_fit <- function(triangle, curve, premium, method, truncation, offse
   origin_of <- cells[, 1]
   period_of <- cells[, 2]
   value <- increments[cells]
-  # the age of the claims at the end of a development period, from their average date, and the share
-  # of the origin's claims that have happened by then: all of them, but in the first periods of an
-  # origin longer than a development period, whose claims are spread evenly over `spread` periods
-  spread <- step * min(1, 2 * offset)
-  happened <- function(period) if (spread > 0) pmin(pmax(period, 0) / spread, 1) else as.numeric(period > 0)
-  end_age <- function(period) ifelse(period >= spread, period - offset * step, period * (1 - offset * step / max(spread, 1e-9)))
   growth <- function(period, omega, theta) {
-    age <- pmax(end_age(period), 0)
-    happened(period) * switch(curve,
+    exposure <- clark_exposure(period, step, offset, origins)
+    age <- exposure$age
+    exposure$share * switch(curve,
       loglogistic = ifelse(age > 0, 1 / (1 + (theta / age)^omega), 0),
       weibull = -expm1(-(age / theta)^omega))
   }
@@ -298,7 +331,8 @@ clark_growth_fit <- function(triangle, curve, premium, method, truncation, offse
   }
   # the derivatives of the curve with respect to omega and theta, a column each
   growth_derivatives <- function(period, omega, theta) {
-    age <- pmax(end_age(period), 0)
+    exposure <- clark_exposure(period, step, offset, origins)
+    age <- exposure$age
     out <- matrix(0, length(age), 2)
     pos <- age > 0
     if (curve == "loglogistic") {
@@ -312,7 +346,7 @@ clark_growth_fit <- function(triangle, curve, premium, method, truncation, offse
       out[pos, 1] <- g * log(age[pos] / theta)
       out[pos, 2] <- -g * omega / theta
     }
-    out * happened(period)
+    out * exposure$share
   }
   # the derivatives of each cell's mean with respect to the parameters
   mean_derivatives <- function(b) {
@@ -378,19 +412,21 @@ clark_growth_fit <- function(triangle, curve, premium, method, truncation, offse
   notes <- character()
   if (omega < 0.1 || omega > 20 || theta < 0.01 * n || theta > 100 * n) {
     notes <- paste0("The fitted curve is at the edge of its range (omega ", netsimr_fmt(omega, 3), ", theta ", netsimr_fmt(theta, 3),
-                    "), so its ultimates are not reliable: check that the triangle is cumulative and the offset suits it.")
+                    "), so its ultimates are not reliable: check that the triangle is cumulative and that the offset and the kind of origins suit it.")
     warning(notes, call. = FALSE)
   }
   structure(list(
     method = paste0("Clark ", if (method == "ldf") "LDF" else "Cape Cod", " method, ",
-                    if (curve == "loglogistic") "log-logistic" else "Weibull", " curve"),
+                    if (curve == "loglogistic") "log-logistic" else "Weibull", " curve",
+                    if (origins == "underwriting") ", underwriting periods"),
     by_origin = by_origin, total = total,
     parameters = c(omega = omega, theta = theta, if (method == "cape cod") c(loss_ratio = s$elr), sigma2 = sigma2, df = df),
     # the share developed is 1 from the truncation age on, where the claims count as fully developed
     growth = function(age) pmin(growth(age, omega, theta) / growth_to(omega, theta), 1),
     notes = notes,
     fitted = fitted, residuals = residuals, covariance = covariance, triangle = C,
-    curve = curve, truncation = truncation, offset = offset
+    curve = curve, truncation = truncation,
+    offset = if (origins == "accident") offset, origins = origins
   ), class = "netsimr_reserve")
 }
 
