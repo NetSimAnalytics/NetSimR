@@ -549,6 +549,8 @@ LogNormal or Gamma bodies with a Pareto tail.
   : Paid and incurred triangles of the Munich chain ladder paper
 - [`simulated_motor_claims`](https://netsimr.netsimanalytics.com/reference/simulated_motor_claims.md)
   : Simulated motor claims with premiums
+- [`simulated_quarterly_claims`](https://netsimr.netsimanalytics.com/reference/simulated_quarterly_claims.md)
+  : Simulated claims of accident years developed by quarter
 - [`xl_large_losses`](https://netsimr.netsimanalytics.com/reference/xl_large_losses.md)
   : Simulated large losses of an excess of loss treaty
 - [`xl_premium`](https://netsimr.netsimanalytics.com/reference/xl_premium.md)

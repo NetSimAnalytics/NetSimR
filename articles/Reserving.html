@@ -195,11 +195,18 @@ developed by quarter, with each claim capped at 50,000:</p>
 <span><span class="co">## 2023 17322 60966  87301 171147 207687 227755 250660 258806</span></span>
 <span><span class="co">## 2024 16735 72069 144775 178249 188678 195537 210636 251731</span></span>
 <span><span class="co">## 2025 10389 23027  47463  80016     NA     NA     NA     NA</span></span></code></pre>
-<p>Its warning says that the payments after the valuation date are left
-out. With <code>values = "snapshots"</code> each row is a claim’s
-incurred as at its date instead, and <code>by</code> gives a triangle
-for each class of business. NetReserve does the same with its “A claims
-listing” layout.</p>
+<p>The origins here are four development periods long, which the
+reserving functions find from the triangle. The data set
+<code>simulated_quarterly_claims</code> is a longer example of the same
+form, whose true reserve is known. When you discount such a triangle,
+give the length of its development periods: <code>period = 0.25</code>
+for quarters.</p>
+<p>The warning of <code><a href="../reference/claims_triangle.html">claims_triangle()</a></code> says that the payments
+after the valuation date are left out. With
+<code>values = "snapshots"</code> each row is a claim’s incurred as at
+its date instead, and <code>by</code> gives a triangle for each class of
+business. NetReserve does the same with its “A claims listing”
+layout.</p>
 </div>
 <div class="section level2">
 <h2 id="the-chain-ladder-and-macks-standard-errors">3. The chain ladder and Mack’s standard errors<a class="anchor" aria-label="anchor" href="#the-chain-ladder-and-macks-standard-errors"></a>

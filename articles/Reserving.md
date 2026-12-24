@@ -98,9 +98,17 @@ quarterly[, 1:8]
     ## 2024 16735 72069 144775 178249 188678 195537 210636 251731
     ## 2025 10389 23027  47463  80016     NA     NA     NA     NA
 
-Its warning says that the payments after the valuation date are left
-out. With `values = "snapshots"` each row is a claim’s incurred as at
-its date instead, and `by` gives a triangle for each class of business.
+The origins here are four development periods long, which the reserving
+functions find from the triangle. The data set
+`simulated_quarterly_claims` is a longer example of the same form, whose
+true reserve is known. When you discount such a triangle, give the
+length of its development periods: `period = 0.25` for quarters.
+
+The warning of
+[`claims_triangle()`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md)
+says that the payments after the valuation date are left out. With
+`values = "snapshots"` each row is a claim’s incurred as at its date
+instead, and `by` gives a triangle for each class of business.
 NetReserve does the same with its “A claims listing” layout.
 
 ## 3. The chain ladder and Mack’s standard errors

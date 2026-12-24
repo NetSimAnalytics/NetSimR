@@ -140,7 +140,7 @@ tables</strong></td>
 </tr>
 <tr class="even">
 <td align="left"><strong>Automated tests</strong></td>
-<td align="left">818 tests with 5,633 checks written in them, run on
+<td align="left">827 tests with 5,682 checks written in them, run on
 Windows, macOS and Linux when the code changes</td>
 </tr>
 <tr class="odd">
@@ -478,7 +478,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">Chain ladder ultimates, 17 triangles</td>
 <td align="left">ChainLadder</td>
 <td align="right">358</td>
-<td align="right">1e-15</td>
+<td align="right">2e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -526,7 +526,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">A tail factor of 1.05</td>
 <td align="left">ChainLadder</td>
 <td align="right">21</td>
-<td align="right">1e-15</td>
+<td align="right">4e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -977,13 +977,13 @@ copula; allocations add up</td>
 </tr>
 <tr class="odd">
 <td align="left">Reports, charts, settings and other</td>
-<td align="right">168</td>
-<td align="right">988</td>
+<td align="right">177</td>
+<td align="right">1,037</td>
 </tr>
 <tr class="even">
 <td align="left"><strong>In all</strong></td>
-<td align="right">818</td>
-<td align="right">5,633</td>
+<td align="right">827</td>
+<td align="right">5,682</td>
 </tr>
 </tbody>
 </table>
@@ -1079,22 +1079,28 @@ development period: ultimates were missing</td>
 </tr>
 <tr class="even">
 <td align="left"><code><a href="../reference/clark_growth.html">clark_growth()</a></code></td>
+<td align="left">The origins were longer than the development periods,
+such as years developed by quarter: the first periods of an origin, when
+part of its claims are still to happen, were taken as full ones</td>
+</tr>
+<tr class="odd">
+<td align="left"><code><a href="../reference/clark_growth.html">clark_growth()</a></code></td>
 <td align="left">The truncation was before the last development period:
 the oldest origin had a negative reserve</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">
 <code><a href="../reference/simulate_portfolio.html">simulate_portfolio()</a></code>, NetCapital</td>
 <td align="left">A line had no losses in most years: its TVaR was its
 mean. Also when a named correlation matrix was in another order than the
 lines</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code><a href="../reference/sii_premium_reserve_risk.html">sii_premium_reserve_risk()</a></code></td>
 <td align="left">Geographical diversification was given for segments
 that can’t have it, or undertaking-specific parameters had no names</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">
 <code><a href="../reference/burning_cost.html">burning_cost()</a></code>,
 <code><a href="../reference/pareto_rating.html">pareto_rating()</a></code>
@@ -1102,17 +1108,17 @@ that can’t have it, or undertaking-specific parameters had no names</td>
 <td align="left">Values by year had no names, and the premium’s years
 were not in order</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code><a href="../reference/compare_reinsurance.html">compare_reinsurance()</a></code></td>
 <td align="left">Reinstatements were unlimited: they were not
 charged</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetReserve</td>
 <td align="left">The IFRS 17 tab discounted the chain ladder’s reserves
 even when other methods were selected</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetGLM</td>
 <td align="left">The rate table had variables in an interaction, which
 were shown at another base than the one stated</td>
@@ -1251,7 +1257,7 @@ first</a>, then run:</p>
  Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
  Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
  Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
- Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
+ Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
 
 All 10 checks passed.</code></pre>
 </div>

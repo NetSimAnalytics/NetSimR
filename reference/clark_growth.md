@@ -46,9 +46,9 @@ clark_growth(
 
 - offset:
 
-  The average date of the claims in an origin period, as a share of a
-  period from its start: 0.5 (the default) for claims spread evenly over
-  it, 0 to measure ages from the start.
+  The average date of the claims in an origin period, as a share of the
+  origin period from its start: 0.5 (the default) for claims spread
+  evenly over it, 0 to measure ages from the start.
 
 ## Value
 
@@ -79,6 +79,14 @@ ratio) has a closed form given \\\omega\\ and \\\theta\\, which are
 found numerically. The scale \\\sigma^2\\ is the sum of the squared
 Pearson residuals over the degrees of freedom (the cells less the
 parameters).
+
+When the origins are longer than the development periods, such as years
+developed by quarter, only part of an origin's claims have happened in
+its first periods. As in Clark's paper, \\G\\ is then multiplied by the
+share of the origin that has passed, and the age is measured from the
+average date of that part: for claims spread evenly over a year of four
+quarters, \\(t / 4) G(t / 2)\\ up to the fourth quarter and \\G(t - 2)\\
+after it.
 
 The reserve of an origin is \\U_i (G(T - o) - G(a_i - o))\\, from its
 latest age \\a_i\\ to the truncation age \\T\\ (infinite by default; the
