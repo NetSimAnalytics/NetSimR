@@ -89,6 +89,7 @@ rnw_sentence <- function(q) {
     x <- q[i, ]
     layer <- paste0(x$layer, " (", netsimr_amount(x$limit), " xs ", netsimr_amount(x$deductible), "): ")
     if (is.na(x$quoted)) return(paste0(layer, "no quote; the technical premium is ", netsimr_amount(x$technical), "."))
+    if (x$technical <= 0) return(paste0(layer, "quoted at ", netsimr_amount(x$quoted), "; the technical premium is 0, as the rating expects no loss to the layer."))
     paste0(layer, "quoted at ", netsimr_amount(x$quoted), ", ",
            switch(x$view, `in line` = "in line with", `above technical` = paste(netsimr_percent(x$difference_share), "above"), `below technical` = paste(netsimr_percent(-x$difference_share), "below")),
            " the technical premium of ", netsimr_amount(x$technical),
@@ -96,6 +97,9 @@ rnw_sentence <- function(q) {
            ". The reinsurer keeps ", netsimr_percent(x$margin), " of its expected premium after the expected loss.")
   }, character(1))
 }
+
+# The quotes together against the technical premiums, when there is one to set them against
+rnw_from_technical <- function(q) if (sum(q$technical) > 0) paste(netsimr_percent(sum(q$quoted) / sum(q$technical) - 1), "from technical")
 
 rnw_quote_table <- function(q) {
   or_dash <- function(shown, x) ifelse(is.na(x), netsimr_dash, shown)
@@ -112,7 +116,7 @@ rnw_quote_table <- function(q) {
   }
   list(header = c("Layer", "Terms", "Quoted", "Technical", "Difference", "Rate on line", "Technical rate on line", "Loss on line", "Payback", "Margin", "Change"),
        rows = rows, total = total,
-       note = paste0("Premiums are upfront. Technical: the layer's expected loss with a loading of ", netsimr_percent(attr(q, "loading"), 0), " of the premium. Loss on line: the expected loss over the limit. ",
+       note = paste0("Premiums are upfront. Technical: the layer's expected loss with a loading of ", netsimr_percent_typed(attr(q, "loading")), " of the premium. Loss on line: the expected loss over the limit. ",
                      "Margin: the share of the expected premium, with reinstatements, left after the expected loss. Change: on the expiring premium."))
 }
 
@@ -217,7 +221,7 @@ xlp_server_renewal <- function(input, output, session, tool) {
     div(class = "dft-stats",
         netsimr_stat_tile("Technical premium", netsimr_amount(sum(q$technical)), icon_name = "tags", accent = TRUE, note = paste(nrow(q), if (nrow(q) == 1) "layer," else "layers,", "upfront")),
         netsimr_stat_tile("Quoted", if (all(known)) netsimr_amount(sum(q$quoted)) else netsimr_dash, icon_name = "handshake",
-                          note = if (all(known)) paste(netsimr_percent(sum(q$quoted) / sum(q$technical) - 1), "from technical") else paste(sum(known), "of", nrow(q), "layers quoted")),
+                          note = if (all(known)) rnw_from_technical(q) else paste(sum(known), "of", nrow(q), "layers quoted")),
         netsimr_stat_tile("Expected loss", netsimr_amount(sum(q$expected_loss)), icon_name = "coins", note = "Of the layers; reinstatement premiums pay part"),
         netsimr_stat_tile("Above technical", sum(q$view == "above technical"), icon_name = "arrow-up", note = "Layers quoted more than 5% above"))
   })
@@ -245,7 +249,7 @@ xlp_server_renewal <- function(input, output, session, tool) {
   rnw_basis <- function() {
     m <- lapply(layers(), tool$method_rates_for)
     r <- tool$rating()
-    list(Pricing = list(`Rating year` = format(r$year), `Subject premium` = netsimr_amount(r$premium), Loading = netsimr_percent(r$loading, 0),
+    list(Pricing = list(`Rating year` = format(r$year), `Subject premium` = netsimr_amount(r$premium), Loading = netsimr_percent_typed(r$loading),
                         `Experience rate` = m[[1]]$experience,
                         `Weight of the experience` = rnw_weights_text(vapply(m, function(x) x$weight, numeric(1))),
                         `Claims inflation` = paste0(format(number(input$inflation)), "% a year")))
@@ -269,7 +273,7 @@ write_renewal_pack <- function(file, quotes, history, rating, text = "", basis =
     list(id = "recommendation", title = "Recommendation", content = tagList(
       if (any(nzchar(paragraphs))) div(class = "callout", lapply(paragraphs[nzchar(paragraphs)], tags$p)),
       netsimr_report_tiles(c(list(`Technical premium` = list(value = netsimr_amount(sum(quotes$technical)), note = "Upfront, all layers")),
-                             if (all(known)) list(`Quoted premium` = list(value = netsimr_amount(sum(quotes$quoted)), note = paste(netsimr_percent(sum(quotes$quoted) / sum(quotes$technical) - 1), "from technical"))),
+                             if (all(known)) list(`Quoted premium` = list(value = netsimr_amount(sum(quotes$quoted)), note = rnw_from_technical(quotes))),
                              list(`Expected loss` = list(value = netsimr_amount(sum(quotes$expected_loss)), note = paste("Rating year", rating$year))))),
       tags$ul(lapply(rnw_sentence(quotes), tags$li)))),
     list(id = "quotes", title = "Quotes against technical prices", content = tagList(

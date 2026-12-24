@@ -594,7 +594,7 @@ burning_cost <- function(losses, premium, deductible, limit, aggregate_deductibl
   rate <- if (weights == "premium") sum(used$aggregate_losses) / sum(used$onlevel_premium) else mean(used$burning_cost)
   if (!is.null(threshold)) {
     pricing_check_number(threshold, "threshold", min = 0)
-    short <- ex$years[threshold * ex$index > deductible]
+    short <- ex$years[ex$included & threshold * ex$index > deductible]
     if (length(short) > 0) {
       warning("The reporting threshold, indexed to ", ex$rating_year, ", is above the deductible in ",
               paste(short, collapse = ", "), ": losses below the threshold could reach the layer and are missing.",
