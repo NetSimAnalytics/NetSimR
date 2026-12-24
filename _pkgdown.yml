@@ -239,6 +239,8 @@ articles:
   - PureIBNR
   - articles/validation
   - articles/validation-pack
+  - articles/excel-guide
+  - articles/python-guide
 - title: Regulatory asks in 20 lines of R
   navbar: Regulatory asks in 20 lines
   desc: Six questions from regulators, standards and auditors, each answered with at most 20 lines of code.
@@ -259,3 +261,5 @@ articles:
   navbar: Custom tools
   contents:
   - articles/custom-tools
+  - articles/beside-your-software
+  - articles/own-server-dora
