@@ -228,3 +228,25 @@ test_that("the settings and the sign-off keep the rate impact, and an earlier wo
     expect_identical(impact_column("impact_current"), "current_premium")
   })
 })
+
+test_that("a model fitted since with other weights or offset has its exposure chosen again", {
+  skip_server_on_cran()
+  shiny::testServer(GLMFittingToolServer, {
+    fit_costs(session)
+    session$setInputs(impact_example = 1)
+    with_offset <- impact()$total$median
+    expect_identical(impact_column("impact_exposure"), "None")
+    session$setInputs(offset = "None", weights = "exposure", fit_model = 2)
+    expect_identical(impact_column("impact_exposure"), "exposure")
+    policies <- glm_impact_example()
+    predicted <- unname(stats::predict(fitted_model(), policies, type = "response")) * policies$exposure
+    expect_equal(impact()$policies, rate_impact(policies$current_premium, predicted, overall = 0)$policies)
+    #and back, with the select reporting what it shows
+    session$setInputs(impact_exposure = "exposure", offset = "exposure", weights = "None", fit_model = 3)
+    expect_identical(impact_column("impact_exposure"), "None")
+    expect_equal(impact()$total$median, with_offset)
+    #a choice of the user stays while the model's weights do
+    session$setInputs(impact_exposure = "vehicle_value", formula = "region", fit_model = 4)
+    expect_identical(impact_column("impact_exposure"), "vehicle_value")
+  })
+})

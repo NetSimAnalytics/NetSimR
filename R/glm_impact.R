@@ -110,6 +110,8 @@ glm_server_impact <- function(input, output, session, tool) {
   inforce <- reactiveVal(NULL)
   # the columns chosen for them by the tab or a settings file, until the browser reports its own
   picked <- reactiveVal(list())
+  # the exposure a model of these weights and offset is likely to need, when the select was last set for it
+  likely_for <- reactiveVal(NULL)
 
   # the model shown, or NULL before one is fitted (fit_result() stops until then)
   shown_model <- function() tryCatch(fitted_model(), error = function(e) NULL)
@@ -137,6 +139,13 @@ glm_server_impact <- function(input, output, session, tool) {
     }, ignoreInit = TRUE)
   })
 
+  # predictions per unit of the model's weights (its exposure) are multiplied by them
+  likely_exposure <- function() {
+    spec <- shown_spec()
+    df <- inforce()$data
+    if (!is.null(spec) && identical(spec$offset, "None") && spec$weights %in% names(df) && is.numeric(df[[spec$weights]])) spec$weights else "None"
+  }
+
   # selects the columns of the file in use: those wanted (a settings file's), else those the
   # selects have, else the likely ones
   choose_columns <- function(wanted = list()) {
@@ -148,9 +157,9 @@ glm_server_impact <- function(input, output, session, tool) {
     numbers <- names(df)[vapply(df, is.numeric, logical(1))]
     current <- glm_impact_guess(df)
     proposed <- glm_impact_guess(df, proposed = TRUE)
-    # predictions per unit of the model's weights (its exposure) are multiplied by them
-    spec <- shown_spec()
-    exposure <- if (!is.null(spec) && identical(spec$offset, "None") && spec$weights %in% numbers) spec$weights else "None"
+    exposure <- likely_exposure()
+    # (a settings file's exposure is of the model it is about to be fitted with)
+    likely_for(if (is.null(wanted$impact_exposure)) exposure)
     segments <- glm_impact_segments(df, model_columns(), c(current, proposed))
     choices <- list(impact_current = numbers, impact_proposed = numbers, impact_exposure = c("None", numbers), impact_segment = segments)
     likely <- list(impact_current = current, impact_proposed = proposed, impact_exposure = exposure,
@@ -167,6 +176,17 @@ glm_server_impact <- function(input, output, session, tool) {
     }
     invisible(NULL)
   }
+
+  # a model fitted since with other weights or offset needs another exposure, or none
+  observeEvent(fit_result(), {
+    if (is.null(inforce()) || is.null(shown_model())) return(NULL)
+    exposure <- likely_exposure()
+    if (!is.null(likely_for()) && !identical(likely_for(), exposure)) {
+      picked(utils::modifyList(picked(), list(impact_exposure = if (!identical(input$impact_exposure, exposure)) exposure)))
+      updateSelectInput(session, "impact_exposure", selected = exposure)
+    }
+    likely_for(exposure)
+  })
 
   use_policies <- function(df, name, fingerprint) {
     wanted <- picked()

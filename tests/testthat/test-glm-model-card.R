@@ -102,3 +102,78 @@ test_that("the tab checks the rates on new experience and by group, and the repo
     expect_error(experience_total(), "has no column 'claim_count'", fixed = TRUE)
   })
 })
+
+test_that("the same model on another base is unchanged with an interaction, and codes are matched as they are", {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  saved <- function(rates) {
+    utils::write.csv(csv_safe(glm_rate_table_long(rates)), path, row.names = FALSE)
+    glm_read_rate_table(path)
+  }
+  d <- motor_policies
+  other <- d[order(d$region != "East", d$age)[1:3000], ]
+  for (terms in c("region * vehicle", "age * region + vehicle", "region * cut(age, c(0, 30, 60, 99))")) {
+    m <- stats::glm(stats::as.formula(paste("claim_count ~ offset(log(exposure)) +", terms)), stats::poisson(), d)
+    before <- glm_rate_table(m, d)
+    now <- glm_rate_table(m, other)
+    expect_false(identical(before$base$region, now$base$region))
+    c1 <- glm_compare_previous(now, saved(before))
+    expect_equal(c1$table$change, rep(0, nrow(c1$table)), tolerance = 1e-8)
+    expect_equal(c1$base[["previous"]], c1$base[["now"]], tolerance = 1e-8)
+  }
+  #a new territory has no previous relativity, and one no longer there is listed
+  d$territory <- match(d$region, c("East", "North", "South", "West"))
+  rates_of <- function(rows) glm_rate_table(stats::glm(claim_count ~ offset(log(exposure)) + factor(territory), stats::poisson(), rows), rows)
+  three <- rates_of(d[d$territory != 3, ])
+  four <- rates_of(d)
+  added <- glm_compare_previous(four, saved(three))$table
+  expect_true(is.na(added$previous[added$level == "3"]))
+  gone <- glm_compare_previous(three, saved(four))$table
+  expect_equal(gone$previous[gone$level == "3"], four$factors$territory$relativity[3])
+  expect_true(is.na(gone$now[gone$level == "3"]))
+})
+
+test_that("bands compare with the rate table of an earlier version, by value, and with other bands", {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  d <- motor_policies
+  rates_of <- function(breaks, ...) {
+    m <- stats::glm(stats::as.formula(paste0("claim_count ~ offset(log(exposure)) + cut(vehicle_value, c(-Inf, ", breaks, ", Inf))")), stats::poisson(), d)
+    glm_rate_table(m, d, ...)
+  }
+  saved <- function(rates) {
+    utils::write.csv(csv_safe(glm_rate_table_long(rates)), path, row.names = FALSE)
+    glm_read_rate_table(path)
+  }
+  now <- rates_of("15200, 23500")
+  by_value <- rates_of("15200, 23500", points = "vehicle_value")
+  expect_identical(glm_compare_summary(glm_compare_previous(now, saved(by_value)))$status, "Unchanged")
+  expect_identical(glm_compare_summary(glm_compare_previous(by_value, saved(now)))$status, "Unchanged")
+  two <- rates_of("23500")
+  against <- glm_compare_previous(now, saved(two))$table
+  expect_equal(against$previous, c(1, 1, two$factors$vehicle_value$relativity[2]))
+})
+
+test_that("a text column of many values is no group of customers, and a settings file that names one says so", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file))
+  write_settings_file(list(card_group = "policy_id"), file, glm_settings_tool, glm_settings_version)
+  shiny::testServer(GLMFittingToolServer, {
+    sent <- list()
+    notes <- character(0)
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$sendNotification <- function(type, message) notes <<- c(notes, as.character(message$html))
+    #before the data and after it
+    session$setInputs(load_config = list(datapath = file, name = "settings.txt"))
+    session$setInputs(data_source = "Example", submit = 1)
+    expect_identical(sent$card_group$value, "None")
+    expect_match(paste(notes, collapse = " "), "'policy_id', has 10,000 different values", fixed = TRUE)
+    notes <- character(0)
+    session$setInputs(load_config = list(datapath = file, name = "again.txt"))
+    expect_match(paste(notes, collapse = " "), "'policy_id', has 10,000 different values", fixed = TRUE)
+    session$setInputs(glm_distribution = "poisson", link_function = "log", response_variable = "claim_count", offset = "exposure", offset_log = TRUE,
+                      weights = "None", formula = "region", holdout_share = "0", refinements = "", card_group = "policy_id", fit_model = 1)
+    expect_error(group_table(), "too many different values")
+  })
+})

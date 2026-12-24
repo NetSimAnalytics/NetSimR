@@ -45,13 +45,24 @@ glm_predict_all <- function(model, data) {
     return(rest)
   }
   known <- glm_known_levels(model, data)
-  predicted <- unname(stats::predict(model, newdata = known$data, type = "response", na.action = stats::na.pass))
-  list(predicted = as.numeric(predicted), unseen = sum(known$unseen))
+  predicted <- glm_predict_complete(model, known$data, function(rows) stats::predict(model, newdata = rows, type = "response"))
+  list(predicted = predicted, unseen = sum(known$unseen))
+}
+
+# What predict_rows gives for the rows of data with every column the model needs, NA for the others: a spline
+# or poly() of a column that is blank in every row is an error
+glm_predict_complete <- function(model, data, predict_rows) {
+  needed <- intersect(all.vars(stats::delete.response(stats::terms(model))), names(data))
+  complete <- if (length(needed)) stats::complete.cases(data[needed]) else rep(TRUE, nrow(data))
+  out <- rep(NA_real_, nrow(data))
+  if (any(complete)) out[complete] <- as.numeric(predict_rows(data[complete, , drop = FALSE]))
+  out
 }
 
 # The data with a missing value in place of each value of a factor that the model has not seen,
 # and which rows those are
 glm_known_levels <- function(model, data) {
+  data <- glm_match_types(model, data)
   newdata <- data
   unseen <- rep(FALSE, nrow(data))
   for (variable in names(model$xlevels)) {
@@ -72,6 +83,30 @@ glm_known_levels <- function(model, data) {
   list(data = newdata, unseen = unseen)
 }
 
+# The columns that each variable of a model's frame (named as its terms write it) is made of
+glm_class_columns <- function(classes, columns) {
+  lapply(names(classes), function(x) {
+    # (a column name that is not syntactic, such as "vehicle type", does not parse)
+    if (x %in% columns) x else intersect(tryCatch(all.vars(str2lang(x)), error = function(e) NULL), columns)
+  })
+}
+
+# The data with its columns of the types the model was fitted with, where a file has read them as another:
+# the codes of a text column as text when they are all numbers, and a blank column as one of its type
+glm_match_types <- function(model, data) {
+  classes <- attr(stats::terms(model), "dataClasses")
+  for (variable in unique(unlist(glm_class_columns(classes, names(data))))) {
+    x <- data[[variable]]
+    class <- if (variable %in% names(classes)) classes[[variable]] else ""
+    if (class %in% c("character", "factor") && !is.character(x) && !is.factor(x)) {
+      data[[variable]] <- glm_level_text(x)
+    } else if (is.logical(x) && length(x) && all(is.na(x)) && class != "logical") {
+      data[[variable]] <- as.numeric(x)
+    }
+  }
+  data
+}
+
 # The words of the validation charts: what the rows are sorted by (the predicted rate, per unit
 # of exposure, or the prediction when there is no exposure) and what their bands share (the
 # exposure, the weight, or the number of rows), as glm_lift_table() and glm_gini_curve() count them.
@@ -90,6 +125,9 @@ glm_unit_deviance <- function(family, actual, predicted, weight = 1) {
   sum(family$dev.resids(actual[ok], predicted[ok], weight[ok])) / sum(weight[ok])
 }
 
+# Rates that are the same but for the rounding of a prediction over its exposure, made equal
+glm_tied <- function(rate) signif(rate, 10)
+
 # The Lorenz curve of a model and its Gini coefficient. The rows are sorted from the lowest
 # predicted rate (prediction per unit of exposure) to the highest; the curve runs through
 # the cumulative shares of the exposure (x) and of the actual response (y), each row
@@ -103,7 +141,7 @@ glm_gini_curve <- function(actual, predicted, exposure = 1, weight = 1) {
   weight <- rep_len(weight, n)
   ok <- is.finite(actual) & is.finite(predicted) & is.finite(exposure) & is.finite(weight) & exposure > 0 & weight > 0
   if (sum(ok) < 2) return(NULL)
-  rate <- predicted[ok] / exposure[ok]
+  rate <- glm_tied(predicted[ok] / exposure[ok])
   o <- order(rate)
   e <- (weight * exposure)[ok][o]
   a <- (weight * actual)[ok][o]
@@ -131,7 +169,8 @@ glm_thin_curve <- function(curve, points = 400) {
 # A lift table: the rows sorted by sort_by and cut into `bands` bands of about the same
 # exposure (each row counted with its weight), with each band's exposure and its actual
 # and predicted rates per unit of exposure; others is a named list of further predictions
-# (a second model, for a double lift), whose rates are added as columns of those names.
+# (a second model, for a double lift), whose rates are added as columns of those names. Rows with
+# the same sort_by count at their average rates, so the order of the file does not matter.
 glm_lift_table <- function(actual, predicted, sort_by, exposure = 1, weight = 1, bands = 10, others = list()) {
   n <- length(actual)
   exposure <- rep_len(exposure, n)
@@ -140,17 +179,20 @@ glm_lift_table <- function(actual, predicted, sort_by, exposure = 1, weight = 1,
     exposure > 0 & weight > 0
   for (other in others) ok <- ok & is.finite(other)
   if (!any(ok)) return(NULL)
-  o <- order(sort_by[ok])
+  sort_by <- glm_tied(sort_by[ok])
+  o <- order(sort_by, (weight * exposure)[ok])
   e <- (weight * exposure)[ok][o]
   share <- (cumsum(e) - e / 2) / sum(e)
   band <- pmin(bands, floor(share * bands) + 1)
   w <- weight[ok][o]
+  tie <- cumsum(c(TRUE, diff(sort_by[o]) != 0))
+  tied <- as.numeric(rowsum(e, tie, reorder = FALSE))
   total <- function(x) as.numeric(tapply(x, factor(band, levels = seq_len(bands)), sum))
+  spread <- function(x) total(e * (as.numeric(rowsum(w * x[ok][o], tie, reorder = FALSE)) / tied)[tie])
   denominator <- total(e)
   table <- data.frame(band = seq_len(bands), exposure = denominator,
-                      actual = total(w * actual[ok][o]) / denominator,
-                      predicted = total(w * predicted[ok][o]) / denominator)
-  for (name in names(others)) table[[name]] <- total(w * others[[name]][ok][o]) / denominator
+                      actual = spread(actual) / denominator, predicted = spread(predicted) / denominator)
+  for (name in names(others)) table[[name]] <- spread(others[[name]]) / denominator
   table <- table[is.finite(table$exposure) & table$exposure > 0, , drop = FALSE]
   # with fewer rows than bands some bands are empty: the rest are numbered 1, 2, 3, ...
   table$band <- seq_len(nrow(table))
@@ -169,9 +211,8 @@ glm_lift_table <- function(actual, predicted, sort_by, exposure = 1, weight = 1,
 glm_stepwise <- function(model, data, candidates, criterion = c("AIC", "BIC"), test = NULL) {
   criterion <- match.arg(criterion)
   if (!is.finite(stats::AIC(model))) {
-    stop("stepwise selection compares the ", criterion, ", which a ", model$family$family,
-         " model does not have (its likelihood has no closed form); compare models by their deviance ",
-         "on the rows held out, on the Validation tab")
+    stop("stepwise selection compares the ", criterion, ", which this model does not have: ", glm_no_aic_reason(model),
+         ". Compare models by their deviance on the rows held out, on the Validation tab")
   }
   call <- model$call
   # the call refers to the data and the family as model_data and family_object (see glm_fit_model())
@@ -234,6 +275,14 @@ glm_stepwise <- function(model, data, candidates, criterion = c("AIC", "BIC"), t
     left_out = sum(!complete),
     warnings = unique(warnings)
   )
+}
+
+# Why a model has no AIC (or an infinite one, which compares nothing)
+glm_no_aic_reason <- function(model) {
+  if (identical(model$family$family, "Tweedie")) return("the likelihood of a Tweedie model has no closed form")
+  if (!model$family$family %in% c("poisson", "binomial")) return("its likelihood is not a finite number")
+  paste0("the likelihood of a ", model$family$family, " model is of whole numbers, and its response has others",
+         if (identical(model$family$family, "poisson")) " (model the count, with the exposure as the offset, to have one)")
 }
 
 # The columns a selection may add: every column except the response, offset and weights
@@ -336,7 +385,8 @@ glm_penalised <- function(model, data, candidates, penalty = c("lasso", "elastic
     if (is.null(test) || nrow(test) == 0) return(NA_real_)
     test_rows <- test[stats::complete.cases(test[used]), , drop = FALSE]
     if (nrow(test_rows) == 0) return(NA_real_)
-    test_frame <- stats::model.frame(full, test_rows)
+    # (the training frame's terms keep the knots of a spline and the scaling of poly())
+    test_frame <- stats::model.frame(stats::terms(frame), test_rows)
     # a level the training rows did not have has no column: those rows are left out
     for (f in factors) test_frame[[f]] <- factor(test_frame[[f]], levels = levels(frame[[f]]))
     seen <- stats::complete.cases(test_frame)

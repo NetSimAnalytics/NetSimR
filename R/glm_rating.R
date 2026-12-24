@@ -5,7 +5,8 @@
 # The values a rating table shows for a variable of the data: each level of a factor (or
 # text, or TRUE/FALSE), and for a number each of its values when it has at most `max_values`
 # of them (100 by default), otherwise `max_values` quantiles from the smallest to the largest, rounded to
-# three significant digits. `exact` says whether the values are all the data's.
+# three significant digits, or to as many as keep them apart (a latitude, or a date as a number, has
+# its range within its fourth digit). `exact` says whether the values are all the data's.
 glm_rating_values <- function(x, max_values = 100, levels = NULL) {
   if (!is.null(levels)) return(list(values = levels, exact = TRUE))
   if (is.logical(x)) return(list(values = c(FALSE, TRUE), exact = TRUE))
@@ -14,7 +15,10 @@ glm_rating_values <- function(x, max_values = 100, levels = NULL) {
   }
   present <- sort(unique(x[is.finite(x)]))
   if (length(present) <= max_values) return(list(values = present, exact = TRUE))
-  grid <- unique(signif(stats::quantile(x, seq(0, 1, length.out = max_values), na.rm = TRUE, names = FALSE), 3))
+  quantiles <- unique(stats::quantile(x, seq(0, 1, length.out = max_values), na.rm = TRUE, names = FALSE))
+  digits <- 3
+  while (digits < 15 && anyDuplicated(signif(quantiles, digits))) digits <- digits + 1
+  grid <- unique(signif(quantiles, digits))
   # rounding can step past the range of the data, where a spline is extrapolated
   grid <- pmin(pmax(grid, present[1]), present[length(present)])
   list(values = unique(grid), exact = FALSE)
@@ -30,6 +34,84 @@ glm_rating_base <- function(x, values) {
   values[which.max(counts)]
 }
 
+# The bands of a number that a model uses only through cut() with the breaks given: the breaks, which end of
+# a band is in it, `typical`, a middle value of the data in each band, named by the band's text, and
+# `base`, that of the median's band. NULL for a number used in any other way, whose effect is a curve or a line.
+glm_bands_of <- function(model, variable, x) {
+  if (!is.numeric(x)) return(NULL)
+  env <- environment(stats::formula(model))
+  cuts <- list()
+  only <- TRUE
+  walk <- function(e) {
+    if (is.name(e)) {
+      if (identical(as.character(e), variable)) only <<- FALSE
+    } else if (is.call(e) && identical(e[[1]], quote(cut)) && variable %in% all.vars(e)) {
+      cuts[[length(cuts) + 1]] <<- as.list(match.call(cut.default, e))[-1]
+    } else if (is.call(e)) {
+      for (part in as.list(e)[-1]) walk(part)
+    }
+  }
+  for (label in attr(stats::terms(model), "term.labels")) walk(str2lang(label))
+  if (!only || !length(cuts)) return(NULL)
+  read <- function(cut) {
+    if (!identical(cut$x, as.name(variable))) return(NULL)
+    value <- function(name, empty) if (is.null(cut[[name]])) empty else eval(cut[[name]], env)
+    list(breaks = sort(as.numeric(value("breaks", NULL))), right = isTRUE(value("right", TRUE)), lowest = isTRUE(value("include.lowest", FALSE)))
+  }
+  cuts <- lapply(cuts, function(cut) tryCatch(read(cut), error = function(e) NULL))
+  first <- cuts[[1]]
+  # (cuts of the same range, which take the same end of a band, are bands between the breaks of them all)
+  alike <- vapply(cuts, function(b) length(b$breaks) > 1 && identical(b[c("right", "lowest")], first[c("right", "lowest")]) &&
+                    identical(range(b$breaks), range(first$breaks)), logical(1))
+  if (!all(alike)) return(NULL)
+  bands <- list(breaks = sort(unique(unlist(lapply(cuts, `[[`, "breaks")))), right = first$right, lowest = first$lowest)
+  at <- factor(glm_band_text(bands, x), levels = glm_bands_text(bands$breaks, bands$right, bands$lowest, ""))
+  typical <- vapply(split(x, droplevels(at)), function(v) as.numeric(sort(v)[ceiling(length(v) / 2)]), numeric(1))
+  # (a band whose only rows were left out of the fit has no rate)
+  known <- !glm_known_levels(model, stats::setNames(data.frame(unname(typical)), variable))$unseen
+  bands$typical <- typical[known]
+  if (!any(known)) return(NULL)
+  within <- x[as.character(at) %in% names(bands$typical)]
+  bands$base <- bands$typical[[glm_band_text(bands, within[which.min(abs(within - stats::median(within)))])]]
+  bands
+}
+
+# The band each number is in, as text: NA for one in none
+glm_band_text <- function(bands, x) {
+  at <- as.integer(cut(x, bands$breaks, right = bands$right, include.lowest = bands$lowest))
+  glm_bands_text(bands$breaks, bands$right, bands$lowest, "")[at]
+}
+
+# The bands between breaks in words: "Up to 15,200", "Over 15,200 to 23,500", "Over 30,700" (each takes its
+# upper limit, or its lower one when `right` is FALSE: "15,200 to under 23,500"; with `lowest` the band at the
+# end takes both)
+glm_bands_text <- function(breaks, right = TRUE, lowest = FALSE, big.mark = ",") {
+  text <- vapply(breaks, function(b) format(b, digits = 15, big.mark = big.mark, scientific = FALSE, trim = TRUE), character(1))
+  n <- length(breaks)
+  from <- text[-n]
+  to <- text[-1]
+  out <- if (right) paste("Over", from, "to", to) else paste(from, "to under", to)
+  if (lowest) out[if (right) 1 else n - 1] <- if (right) paste(from[1], "to", to[1]) else paste(from[n - 1], "to", to[n - 1])
+  if (breaks[n] == Inf) out[n - 1] <- if (right) paste("Over", from[n - 1]) else paste(from[n - 1], "or over")
+  if (breaks[1] == -Inf) out[1] <- if (right) paste("Up to", to[1]) else paste("Under", to[1])
+  out
+}
+
+# The limits of bands written by glm_bands_text() without thousands separators, a row per text, or NULL
+# when a text is not a band's
+glm_band_limits <- function(text) {
+  number <- "(-?[0-9.]+)"
+  shapes <- c(paste0("Over ", number, " to ", number), paste0(number, " to under ", number), paste0(number, " to ", number),
+              paste0("Up to ", number), paste0("Under ", number), paste0("Over ", number), paste0(number, " or over"))
+  kind <- vapply(text, function(x) match(TRUE, vapply(paste0("^", shapes, "$"), grepl, logical(1), x = x)), integer(1), USE.NAMES = FALSE)
+  if (!length(kind) || anyNA(kind)) return(NULL)
+  found <- regmatches(text, gregexpr("-?[0-9.]+", text))
+  first <- as.numeric(vapply(found, `[`, character(1), 1))
+  second <- as.numeric(vapply(found, function(x) x[length(x)], character(1)))
+  data.frame(band = text, from = ifelse(kind %in% 4:5, -Inf, first), to = ifelse(kind %in% 6:7, Inf, second),
+             from_included = kind %in% c(2, 3, 7), to_included = kind %in% c(1, 3, 4), stringsAsFactors = FALSE)
+}
+
 # The rating table of a fitted GLM: its terms grouped by the columns of the data they use
 # (age and I(age^2), or ns(age, 4), make one factor; age:region another), the effect of each
 # group on the linear predictor at each value of its columns, and the base rate. The
@@ -40,6 +122,10 @@ glm_rating_base <- function(x, values) {
 # shows. With the logit link exp(effect) is an odds ratio; with other links the effects
 # add up on the scale of the link and there is no relativity.
 #
+# A number the model uses only in bands (cut() with its breaks) has a row per band, not per value: `bands`
+# has the bands of each such number (glm_bands_of()). `points` names those to show at their values
+# all the same, as a curve through the bands needs them. `codes` names the numbers made levels by factor().
+#
 # model is a fit of the tool, data the rows it was fitted to. Returns a list: `factors`,
 # one data frame per rating factor (a column per variable, then effect, relativity, base and
 # rows, the number of rows of the data at that value, NA for a number shown at quantiles);
@@ -49,7 +135,7 @@ glm_rating_base <- function(x, values) {
 # `constant`, the base linear predictor; `link` and `relativity`, the name of exp(effect)
 # ("relativity", "odds ratio" or NA); and `exact`, whether every number's values are all the
 # data's (then the table reproduces every prediction).
-glm_rate_table <- function(model, data, max_values = 100) {
+glm_rate_table <- function(model, data, max_values = 100, points = character(0)) {
   tt <- stats::terms(model)
   labels <- attr(tt, "term.labels")
   offsets <- attr(tt, "offset")
@@ -82,6 +168,11 @@ glm_rate_table <- function(model, data, max_values = 100) {
   }, numeric(1))
   groups <- closure[order(position, lengths(strsplit(closure, "\r", fixed = TRUE)))]
   variables <- unique(unlist(term_vars))
+  taken <- intersect(variables, glm_table_columns)
+  if (length(taken)) {
+    stop("the column '", taken[1], "' has the name of a column of the table itself: rename it in the file (", taken[1], "_1, say) and fit the model again",
+         call. = FALSE)
+  }
   used <- intersect(c(variables, offset_vars), columns)
   complete <- data[stats::complete.cases(data[used]), , drop = FALSE]
   if (nrow(complete) == 0) stop("no row has every column the model uses")
@@ -106,9 +197,16 @@ glm_rate_table <- function(model, data, max_values = 100) {
     }
     if (is.logical(complete[[v]])) as.logical(known) else known
   }
+  bands <- lapply(stats::setNames(nm = setdiff(variables, points)), function(v) glm_bands_of(model, v, complete[[v]]))
+  bands <- Filter(Negate(is.null), bands)
   by_level <- vapply(stats::setNames(variables, variables), function(v) !is.null(levels_of(v)), logical(1))
-  shown <- lapply(stats::setNames(variables, variables), function(v) glm_rating_values(complete[[v]], max_values, levels_of(v)))
-  base <- lapply(stats::setNames(variables, variables), function(v) glm_rating_base(complete[[v]], shown[[v]]$values))
+  # (a band is at its typical value until the effects are found, and then has its text)
+  shown <- lapply(stats::setNames(variables, variables), function(v) {
+    glm_rating_values(complete[[v]], max_values, if (is.null(bands[[v]])) levels_of(v) else unname(bands[[v]]$typical))
+  })
+  base <- lapply(stats::setNames(variables, variables), function(v) {
+    if (is.null(bands[[v]])) glm_rating_base(complete[[v]], shown[[v]]$values) else bands[[v]]$base
+  })
   # a row of the data at the base values, whose other columns (the offset) do not matter:
   # the effects of the terms leave out the offset
   reference <- complete[1, , drop = FALSE]
@@ -123,7 +221,12 @@ glm_rate_table <- function(model, data, max_values = 100) {
     rows
   }
   term_effects <- function(rows) {
-    p <- suppressWarnings(stats::predict(model, newdata = rows, type = "terms"))
+    p <- tryCatch(suppressWarnings(stats::predict(model, newdata = rows, type = "terms")), error = function(e) {
+      new <- regmatches(conditionMessage(e), regexec("^factor (.*) has new levels? (.*)$", conditionMessage(e)))[[1]]
+      if (!length(new)) stop(e)
+      stop("no row the model was fitted to is at ", new[3], " of ", new[2], ", so it has no rate there. Group its levels or bands",
+           if (grepl("^interaction\\(", new[2])) ", or write the interaction with *", call. = FALSE)
+    })
     list(effects = p, constant = attr(p, "constant"))
   }
   base_terms <- term_effects(at(data.frame(row.names = 1)[1, , drop = FALSE]))
@@ -151,7 +254,7 @@ glm_rate_table <- function(model, data, max_values = 100) {
     # number made a factor, whose every level has its own coefficient)
     values <- lapply(stats::setNames(vars, vars), function(v) {
       s <- shown[[v]]
-      if (length(vars) > 1 && !by_level[[v]] && is.numeric(s$values) && length(s$values) > 12) {
+      if (length(vars) > 1 && !by_level[[v]] && is.null(bands[[v]]) && is.numeric(s$values) && length(s$values) > 12) {
         s <- glm_rating_values(complete[[v]], 12)
       }
       s$values
@@ -162,10 +265,12 @@ glm_rate_table <- function(model, data, max_values = 100) {
       if (is.numeric(grid[[v]])) grid[[v]] == base[[v]] else as.character(grid[[v]]) == as.character(base[[v]])
     }))
     effect[abs(effect) < 1e-12] <- 0
-    exact <- all(vapply(vars, function(v) !is.numeric(grid[[v]]) || length(values[[v]]) == length(unique(complete[[v]])),
+    exact <- all(vapply(vars, function(v) !is.numeric(grid[[v]]) || !is.null(bands[[v]]) || length(values[[v]]) == length(unique(complete[[v]])),
                         logical(1)))
+    for (v in intersect(vars, names(bands))) grid[[v]] <- glm_band_text(bands[[v]], grid[[v]])
     rows <- if (exact) {
-      key_of <- function(d) do.call(paste, c(lapply(vars, function(v) as.character(d[[v]])), sep = "\r"))
+      as_shown <- function(v, x) if (is.numeric(x) && !is.null(bands[[v]])) glm_band_text(bands[[v]], x) else as.character(x)
+      key_of <- function(d) do.call(paste, c(lapply(vars, function(v) as_shown(v, d[[v]])), sep = "\r"))
       as.numeric(table(factor(key_of(complete), levels = key_of(grid))))
     } else NA_real_
     out <- grid
@@ -182,14 +287,17 @@ glm_rate_table <- function(model, data, max_values = 100) {
     out
   })
   names(factors) <- vapply(groups, function(key) paste(strsplit(key, "\r", fixed = TRUE)[[1]], collapse = " \u00d7 "), character(1))
-  list(factors = factors, base = base, constant = constant, base_rate = model$family$linkinv(constant),
+  for (v in names(bands)) base[[v]] <- glm_band_text(bands[[v]], base[[v]])
+  list(factors = factors, base = base, bands = bands, codes = variables[by_level & vapply(variables, function(v) is.numeric(complete[[v]]), logical(1))],
+       constant = constant, base_rate = model$family$linkinv(constant),
        base_odds = if (link == "logit") exp(constant),
        link = link, relativity = relativity_name, offset = offset_vars,
        exact = all(vapply(factors, function(f) isTRUE(attr(f, "exact")), logical(1))))
 }
 
 # The variables of a rating factor's table: its columns but the effects and what goes with them.
-glm_factor_variables <- function(f) setdiff(names(f), c("effect", "relativity", "base", "rows"))
+glm_table_columns <- c("effect", "relativity", "base", "rows")
+glm_factor_variables <- function(f) setdiff(names(f), glm_table_columns)
 
 # The values of a rating factor as text, a number written out in full (100000, never 1e+05),
 # each on its own so that a rating engine can join on them
@@ -235,6 +343,16 @@ glm_score <- function(model, data, response = NULL, column = "prediction") {
   missing <- setdiff(needed, names(data))
   if (length(missing) > 0) {
     stop("the file has no column ", paste0("'", missing, "'", collapse = ", "), ", which the model needs", call. = FALSE)
+  }
+  # a column of text where the model has numbers (a file with "n/a" for a missing age)
+  fitted <- glm_match_types(if (inherits(model, "netsimr_tariff")) model$original else model, data[needed])
+  classes <- attr(tt, "dataClasses")
+  columns <- glm_class_columns(classes, needed)
+  for (v in needed[vapply(fitted, is.character, logical(1))]) {
+    uses <- vapply(columns, function(x) v %in% x, logical(1))
+    kind <- classes[uses]
+    has <- if (any(!kind %in% c("character", "factor", "logical") | grepl("^cut\\(", names(kind)))) "numbers" else if ("logical" %in% kind) "TRUE and FALSE"
+    if (!is.null(has)) stop("the file's column '", v, "' has text, such as '", stats::na.omit(fitted[[v]])[1], "', where the model has ", has, call. = FALSE)
   }
   predicted <- glm_predict_all(model, data)
   out <- data

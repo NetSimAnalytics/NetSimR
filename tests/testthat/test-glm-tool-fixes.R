@@ -560,3 +560,14 @@ test_that("GLM fitting tool's rating factors give each level's relativity, its b
     expect_error(output$download_relativities, "fitted to data imported before", class = "shiny.silent.error")
   })
 })
+
+test_that("the GLM fitting tool's example clears the refinements and the rows held out of the work before", {
+  skip_server_on_cran()
+  shiny::testServer(GLMFittingToolServer, {
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    session$setInputs(refinements = "region: max 1.05", holdout_share = "0.2", try_example = 1)
+    expect_identical(sent$refinements$value, "")
+    expect_identical(spec_value("holdout_share"), "0")
+  })
+})

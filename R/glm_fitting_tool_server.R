@@ -210,8 +210,13 @@ glm_server_columns <- function(input, output, session, tool) {
     updateSelectInput(session, "offset", choices = c("None", columns), selected = choices$offset)
     updateSelectInput(session, "weights", choices = c("None", columns), selected = choices$weights)
     updateSelectInput(session, "visualize_variable", choices = c("None", columns), selected = choices$visualize_variable)
+    # (a text column of many values, such as a policy number, is no group of customers)
+    groups <- columns[!vapply(selected_data(), glm_too_many_groups, logical(1))]
     group <- or_default(pending$card_group, or_default(input$card_group, "None"))
-    updateSelectInput(session, "card_group", choices = c("None", columns), selected = if (group %in% columns) group else "None")
+    if (!is.null(pending$card_group) && group %in% setdiff(columns, groups)) {
+      showNotification(glm_group_refused(group, selected_data()[[group]]), type = "warning", duration = 10)
+    }
+    updateSelectInput(session, "card_group", choices = c("None", groups), selected = if (group %in% groups) group else "None")
     pending_columns(list())
   })
 
@@ -376,6 +381,9 @@ glm_server_model <- function(input, output, session, tool) {
     model_predictions(result)
   })
 
+  # what a binomial model predicts the probability of, in words, or NULL
+  outcome_words <- reactive(glm_outcome_words(fit_result()$spec, fit_result()$data))
+
   fitted_model <- reactive({
     if (!isTruthy(input$fit_model)) return(NULL)
     fit_result()$model
@@ -426,6 +434,7 @@ glm_server_model <- function(input, output, session, tool) {
     pearson <- if (fixed && model$df.residual > 0) sum(stats::residuals(model, type = "pearson")^2, na.rm = TRUE) / model$df.residual else NA_real_
     tagList(
       if (model_outdated()) outdated_note("Click Fit model to fit it to the new data."),
+      if (!is.null(outcome_words())) netsimr_help(paste0("The model predicts ", outcome_words(), ".")),
       div(
         class = "dft-stats",
         netsimr_stat_tile("Observations", format(facts$n, big.mark = ",", scientific = FALSE), icon_name = "hashtag",
@@ -435,8 +444,9 @@ glm_server_model <- function(input, output, session, tool) {
                       ), collapse = "; ")),
         netsimr_stat_tile("Parameters", facts$parameters, icon_name = "list-ol"),
         netsimr_stat_tile("AIC", netsimr_fmt(facts$aic, 7), icon_name = "scale-balanced", accent = TRUE,
-                      note = if (!is.finite(facts$aic) && identical(model$family$family, "Tweedie")) {
-                        "None for a Tweedie model: compare the test deviance of models with the same power"
+                      note = if (!is.finite(facts$aic)) {
+                        if (identical(model$family$family, "Tweedie")) "None for a Tweedie model: compare the test deviance of models with the same power" else
+                          paste0("None: ", glm_no_aic_reason(model))
                       }),
         netsimr_stat_tile("Deviance explained", if (is.finite(facts$deviance_explained)) paste0(netsimr_fmt(100 * facts$deviance_explained, 3), "%") else netsimr_dash,
                       icon_name = "chart-pie"),
@@ -481,6 +491,7 @@ glm_server_model <- function(input, output, session, tool) {
       note = paste0(
         "Significance: *** 0.001, ** 0.01, * 0.05, . 0.1.",
         if (!is.null(relativity_label)) paste0(" ", relativity_label, " = exp(estimate)."),
+        if (!is.null(outcome_words())) paste0(" The model predicts ", outcome_words(), "."),
         if (anyNA(estimates)) " A dash marks a term that is aliased with others and was not estimated." else ""
       )
     )
@@ -488,7 +499,7 @@ glm_server_model <- function(input, output, session, tool) {
 
   list(current_spec = current_spec, fit_result = fit_result, has_holdout = has_holdout,
        model_predictions = model_predictions, model_actuals = model_actuals, model_exposure = model_exposure,
-       model_weights = model_weights, shown_predictions = shown_predictions, fitted_model = fitted_model,
+       model_weights = model_weights, outcome_words = outcome_words, shown_predictions = shown_predictions, fitted_model = fitted_model,
        model_outdated = model_outdated, outdated_note = outdated_note, model_facts = model_facts)
 }
 
@@ -1071,7 +1082,8 @@ glm_server_rates <- function(input, output, session, tool) {
       class = "dft-stats",
       if (identical(rates$link, "logit")) {
         netsimr_stat_tile("Base odds", netsimr_fmt(rates$base_odds, 5), icon_name = "tag", accent = TRUE,
-                          note = paste0("A probability of ", netsimr_fmt(rates$base_rate, 4), ", at the base value of every factor"))
+                          note = paste0("A probability of ", netsimr_fmt(rates$base_rate, 4), ", at the base value of every factor",
+                                        if (!is.null(tool$outcome_words())) paste0(", of ", sub("^the probability ", "", tool$outcome_words()))))
       } else {
         netsimr_stat_tile(if (is.na(rates$relativity)) "Base prediction" else "Base rate", netsimr_fmt(rates$base_rate, 5),
                           icon_name = "tag", accent = TRUE,
@@ -1108,9 +1120,9 @@ glm_server_rates <- function(input, output, session, tool) {
              paste(vapply(vars, function(v) paste0(v, " = ", if (is.numeric(rates$base[[v]])) netsimr_fmt(rates$base[[v]], 6) else as.character(rates$base[[v]])), character(1)), collapse = ", "), "."),
       if (has_relativity && rates$relativity == "relativity") {
         paste0("A policy's prediction is the base rate times its relativity in every rating factor",
-               if (fit_result()$spec$offset != "None") " (times its exposure)" else "", ".")
+               glm_times_exposure(fit_result()$spec), ".")
       } else if (has_relativity) {
-        "The odds of a policy are the base odds times its odds ratio in every rating factor."
+        paste0("The odds of a policy are the base odds times its odds ratio in every rating factor", glm_times_exposure(fit_result()$spec), ".")
       } else {
         "With this link the effects add up: the prediction is the inverse link of the base linear predictor plus every effect."
       },
@@ -1231,6 +1243,8 @@ glm_server_rates <- function(input, output, session, tool) {
       v <- validation_rows()
       training <- validation_measures(v, !v$test)
       test <- if (any(v$test)) validation_measures(v, v$test)
+      # (the report says so when the refinements cannot be applied, as the Rates tab does)
+      applied <- tryCatch(list(tariff = tariff(), measures = tool$tariff_measures()), error = function(e) list(tariff = e))
       rows <- if (any(v$test)) v$test else !v$test
       lift <- glm_lift_table(v$actual[rows], v$predicted[rows], v$predicted[rows] / v$exposure[rows], v$exposure[rows],
                              v$weight[rows], bands = validation_bands())
@@ -1240,7 +1254,7 @@ glm_server_rates <- function(input, output, session, tool) {
         lorenz = glm_gini_curve(v$actual[rows], v$predicted[rows], v$exposure[rows], v$weight[rows]),
         used = if (any(v$test)) "test rows" else "training rows", y_title = validation_y_title(v),
         bar_name = validation_bar_name(v), words = validation_words(v), response = result$spec$response,
-        impact = tool$impact_for_report(), tariff = tariff(), tariff_measures = tool$tariff_measures(),
+        impact = tool$impact_for_report(), tariff = applied$tariff, tariff_measures = applied$measures, outcome = tool$outcome_words(),
         card = tool$card$report()
       ), sign_off = {
         # the settings the model was fitted with, and those of the tables and charts, and the
@@ -1294,11 +1308,14 @@ glm_server_selection <- function(input, output, session, tool) {
     training <- result$data[!result$test, , drop = FALSE]
     tryCatch(
       shiny::withProgress(message = "Selecting terms", value = 0.3, {
-        if (method %in% c("AIC", "BIC")) {
+        found <- if (method %in% c("AIC", "BIC")) {
           c(glm_stepwise(result$model, training, candidates, method, test), kind = "stepwise")
         } else {
           c(glm_penalised(result$model, training, candidates, method, test, seed = spec$seed), kind = "penalised")
         }
+        # an offset() written in the formula was in every fit, and stays in the terms
+        found$terms <- paste(c(found$terms, glm_typed_offsets(spec$formula)), collapse = " + ")
+        found
       }),
       error = function(e) list(error = paste("The selection failed:", conditionMessage(e)))
     )
@@ -1390,6 +1407,7 @@ glm_server_settings <- function(input, output, session, tool) {
   chosen_family <- tool$chosen_family
   chosen_link <- tool$chosen_link
   data_columns <- tool$data_columns
+  selected_data <- tool$selected_data
   hold_spec_input <- tool$hold_spec_input
   import_failed <- tool$import_failed
   imported <- tool$imported
@@ -1570,7 +1588,9 @@ glm_server_settings <- function(input, output, session, tool) {
         optional = updateNumericInput(session, id, value = if (is.na(value)) NA else value),
         inforce = NULL,
         select = updateSelectInput(session, id, selected = value),
-        column = if (!is.null(columns) && value %in% c("None", columns)) {
+        column = if (id == "card_group" && value %in% columns && glm_too_many_groups(selected_data()[[value]])) {
+          showNotification(glm_group_refused(value, selected_data()[[value]]), type = "warning", duration = 10)
+        } else if (!is.null(columns) && value %in% c("None", columns)) {
           hold_spec_input(id, value)
           updateSelectInput(session, id, selected = value)
         } else {
@@ -1589,7 +1609,9 @@ glm_server_settings <- function(input, output, session, tool) {
   observeEvent(input$try_example, {
     apply_settings(list(data_source = "Example", glm_distribution = "poisson", link_function = "log",
                         response_variable = "claim_count", offset = "exposure", offset_log = TRUE, weights = "None",
-                        formula = "ns(age, df = 4) + region + vehicle + log(vehicle_value)", visualize_variable = "age"))
+                        formula = "ns(age, df = 4) + region + vehicle + log(vehicle_value)", visualize_variable = "age",
+                        # (not the rows held out, or the refinements, of the work before)
+                        holdout_share = "0", refinements = "", refine_refit = TRUE))
     import_failed(FALSE)
     imported(list(data = NetSimR::motor_policies, source = "Example: motor policies", id = next_import()))
     bslib::nav_select("main_navbar", "model", session = session)
