@@ -1611,7 +1611,7 @@ body {
           </div>
         </div>
         <h1>Reserving Report</h1>
-        <p class="report-date">Generated 24 December 2026, 11:17</p>
+        <p class="report-date">Generated 24 December 2026, 15:00</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -2738,6 +2738,44 @@ body {
             </div>
           </div>
         </div>
+        <div class="table-card">
+          <h3>Confidence level of the risk adjustment by horizon</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Horizon</th>
+                <th>Distribution</th>
+                <th class="num">Standard error</th>
+                <th class="num">CV</th>
+                <th class="num">Confidence level</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>One year</td>
+                <td>Lognormal</td>
+                <td class="num">689,347</td>
+                <td class="num">4.9%</td>
+                <td class="num">80.3%</td>
+              </tr>
+              <tr>
+                <td>Until ultimate</td>
+                <td>Lognormal</td>
+                <td class="num">907,865</td>
+                <td class="num">6.4%</td>
+                <td class="num">74.5%</td>
+              </tr>
+              <tr>
+                <td>Until ultimate</td>
+                <td>Bootstrap</td>
+                <td class="num">869,843</td>
+                <td class="num">6.2%</td>
+                <td class="num">75.0%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">The same risk adjustment covers more of what can happen in one year than of what can happen until the claims are paid, so a confidence level needs its horizon beside it. Compare the rows of the same distribution: the one-year standard error is Merz and Wüthrich's and the other Mack's, both of the volume-weighted chain ladder without a tail.</p>
+        </div>
       </section>
       <section id="more">
         <h2>More methods</h2>
@@ -3152,7 +3190,7 @@ body {
         <h2>Settings file</h2>
         <p class="section-intro">The settings this report was made with. Loaded in the tool they give this work again.</p>
         <p>
-          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Reserving%20tool%0ASettingsVersion%3A%201%0Adata_source%3A%20%22example%22%0Aexample%3A%20%22motor%22%0Aaverage%3A%20%22volume%22%0Atail_method%3A%20%22none%22%0Atail_from%3A%20%221%22%0Atail_periods%3A%20100%0Ayield_curve%3A%20%223.0%2C%203.1%2C%203.2%2C%203.3%2C%203.4%22%0Aperiod_length%3A%20%221%22%0Apayment_timing%3A%20%220.5%22%0Ara_method%3A%20%22percentile%22%0Ara_level%3A%2075%0Acoc_rate%3A%206%0Ara_capital%3A%20%22sii%22%0Asii_segment%3A%20%221%22%0Asigma%3A%20%22log-linear%22%0Aprior_loss_ratio%3A%2070%0Adecay%3A%201%0Aboot_n%3A%205000%0Aboot_process%3A%20%22gamma%22%0Aboot_tail%3A%20TRUE%0Aboot_seed%3A%201%0Aorigin_labels%3A%20c%28%222014%22%2C%20%222015%22%2C%20%222016%22%2C%20%222017%22%2C%20%222018%22%2C%20%222019%22%2C%20%222020%22%2C%20%222021%22%2C%20%222022%22%2C%20%222023%22%2C%20%222024%22%2C%20%222025%22%29%0Aorigin_premium%3A%20c%288150000%2C%208329000%2C%208856000%2C%209349000%2C%209464000%2C%209686000%2C%2010244000%2C%2010502000%2C%2010836000%2C%2011629000%2C%2011702000%2C%2011684000%29%0Aorigin_prior%3A%20c%2870%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%29%0Aorigin_method%3A%20c%28%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%29%0Avaluation_saved%3A%20%222026-12-24%22%0Avaluation_origins%3A%20c%28%222014%22%2C%20%222015%22%2C%20%222016%22%2C%20%222017%22%2C%20%222018%22%2C%20%222019%22%2C%20%222020%22%2C%20%222021%22%2C%20%222022%22%2C%20%222023%22%2C%20%222024%22%2C%20%222025%22%29%0Avaluation_ages%3A%2012%3A1%0Avaluation_latest%3A%20c%285322407%2C%205743751%2C%206457627%2C%206930336%2C%205865110%2C%206621118%2C%205908704%2C%207639503%2C%205615887%2C%205290187%2C%205479114%2C%202420850%29%0Avaluation_ultimate%3A%20c%285322407%2C%205752005.5017738305%2C%206473957.1454894701%2C%207026956.4772183495%2C%206013065.445242648%2C%206903429.2941381885%2C%206332838.6313776365%2C%208604126.5306244157%2C%206801772.0966975661%2C%207311556.0955103105%2C%209692084.651220277%2C%208078938.7429762296%29%0Avaluation_method%3A%20c%28%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%29%0Avaluation_premium%3A%20c%288150000%2C%208329000%2C%208856000%2C%209349000%2C%209464000%2C%209686000%2C%2010244000%2C%2010502000%2C%2010836000%2C%2011629000%2C%2011702000%2C%2011684000%29%0Avaluation_loss_ratio%3A%20c%280.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%29%0Avaluation_decay%3A%201%0Avaluation_periods%3A%20c%28%221%22%2C%20%222%22%2C%20%223%22%2C%20%224%22%2C%20%225%22%2C%20%226%22%2C%20%227%22%2C%20%228%22%2C%20%229%22%2C%20%2210%22%2C%20%2211%22%2C%20%2212%22%29%0Avaluation_factors%3A%20c%281.8865988809090011%2C%201.279876513800777%2C%201.1411298784992729%2C%201.0753801926484834%2C%201.0508373368514796%2C%201.0279515228461151%2C%201.0169832131907359%2C%201.011129534579686%2C%201.0113840694097445%2C%201.0010901212132952%2C%201.0014371273709168%29%0Avaluation_tail%3A%201%0Avaluation_sigma%3A%20c%28167.39116040316853%2C%20102.67439639973919%2C%2040.142360058596829%2C%2037.231494834532398%2C%2022.463904059296066%2C%2023.864534624485653%2C%209.5120957073590908%2C%209.0915439883489917%2C%2022.563320690851704%2C%202.3889499860225714%2C%203.2185495700798397%29%0Avaluation_factor_se%3A%20c%280.035022796197895806%2C%200.016740456307668947%2C%200.0061319610242544301%2C%200.0056588402024099664%2C%200.0036011963536401277%2C%200.0040349466498087799%2C%200.0017561623713556517%2C%200.0018569400536394879%2C%200.0054236432521116203%2C%200.0007187786052539869%2C%200.0013961047530504961%29%0Avaluation_average%3A%20%22volume%22%0Avaluation_tail_choice%3A%201%0Avaluation_tail_from%3A%201L%0Avaluation_tail_periods%3A%20100%0Avaluation_sigma_rule%3A%20%22log-linear%22" download="reserving_settings.txt">Save as reserving_settings.txt</a>
+          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Reserving%20tool%0ASettingsVersion%3A%201%0Adata_source%3A%20%22example%22%0Aexample%3A%20%22motor%22%0Aaverage%3A%20%22volume%22%0Atail_method%3A%20%22none%22%0Atail_from%3A%20%221%22%0Atail_periods%3A%20100%0Ayield_curve%3A%20%223.0%2C%203.1%2C%203.2%2C%203.3%2C%203.4%22%0Aperiod_length%3A%20%221%22%0Apayment_timing%3A%20%220.5%22%0Ara_method%3A%20%22percentile%22%0Ara_level%3A%2075%0Acoc_rate%3A%206%0Ara_capital%3A%20%22sii%22%0Asii_segment%3A%20%221%22%0Asigma%3A%20%22log-linear%22%0Aprior_loss_ratio%3A%2070%0Adecay%3A%201%0Aboot_n%3A%205000%0Aboot_process%3A%20%22gamma%22%0Aboot_tail%3A%20TRUE%0Aboot_seed%3A%201%0Aorigin_labels%3A%20c%28%222014%22%2C%20%222015%22%2C%20%222016%22%2C%20%222017%22%2C%20%222018%22%2C%20%222019%22%2C%20%222020%22%2C%20%222021%22%2C%20%222022%22%2C%20%222023%22%2C%20%222024%22%2C%20%222025%22%29%0Aorigin_premium%3A%20c%288150000%2C%208329000%2C%208856000%2C%209349000%2C%209464000%2C%209686000%2C%2010244000%2C%2010502000%2C%2010836000%2C%2011629000%2C%2011702000%2C%2011684000%29%0Aorigin_prior%3A%20c%2870%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%2C%2070%29%0Aorigin_method%3A%20c%28%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%2C%20%22cl%22%29%0Avaluation_saved%3A%20%222026-12-24%22%0Avaluation_origins%3A%20c%28%222014%22%2C%20%222015%22%2C%20%222016%22%2C%20%222017%22%2C%20%222018%22%2C%20%222019%22%2C%20%222020%22%2C%20%222021%22%2C%20%222022%22%2C%20%222023%22%2C%20%222024%22%2C%20%222025%22%29%0Avaluation_ages%3A%2012%3A1%0Avaluation_latest%3A%20c%285322407%2C%205743751%2C%206457627%2C%206930336%2C%205865110%2C%206621118%2C%205908704%2C%207639503%2C%205615887%2C%205290187%2C%205479114%2C%202420850%29%0Avaluation_ultimate%3A%20c%285322407%2C%205752005.5017738305%2C%206473957.1454894701%2C%207026956.4772183495%2C%206013065.445242648%2C%206903429.2941381885%2C%206332838.6313776365%2C%208604126.5306244157%2C%206801772.0966975661%2C%207311556.0955103105%2C%209692084.651220277%2C%208078938.7429762296%29%0Avaluation_method%3A%20c%28%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%2C%20%22chain%20ladder%22%29%0Avaluation_premium%3A%20c%288150000%2C%208329000%2C%208856000%2C%209349000%2C%209464000%2C%209686000%2C%2010244000%2C%2010502000%2C%2010836000%2C%2011629000%2C%2011702000%2C%2011684000%29%0Avaluation_loss_ratio%3A%20c%280.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%2C%200.7%29%0Avaluation_decay%3A%201%0Avaluation_periods%3A%20c%28%221%22%2C%20%222%22%2C%20%223%22%2C%20%224%22%2C%20%225%22%2C%20%226%22%2C%20%227%22%2C%20%228%22%2C%20%229%22%2C%20%2210%22%2C%20%2211%22%2C%20%2212%22%29%0Avaluation_factors%3A%20c%281.8865988809090011%2C%201.279876513800777%2C%201.1411298784992729%2C%201.0753801926484834%2C%201.0508373368514796%2C%201.0279515228461151%2C%201.0169832131907359%2C%201.011129534579686%2C%201.0113840694097445%2C%201.0010901212132952%2C%201.0014371273709168%29%0Avaluation_tail%3A%201%0Avaluation_sigma%3A%20c%28167.39116040316853%2C%20102.67439639973919%2C%2040.142360058596829%2C%2037.231494834532398%2C%2022.463904059296066%2C%2023.864534624485653%2C%209.5120957073590908%2C%209.0915439883489917%2C%2022.563320690851704%2C%202.3889499860225714%2C%203.2185495700798397%29%0Avaluation_factor_se%3A%20c%280.035022796197895806%2C%200.016740456307668947%2C%200.0061319610242544301%2C%200.0056588402024099664%2C%200.0036011963536401277%2C%200.0040349466498087799%2C%200.0017561623713556517%2C%200.0018569400536394879%2C%200.0054236432521116203%2C%200.0007187786052539869%2C%200.0013961047530504961%29%0Avaluation_average%3A%20%22volume%22%0Avaluation_tail_choice%3A%201%0Avaluation_tail_from%3A%201L%0Avaluation_tail_periods%3A%20100%0Avaluation_sigma_rule%3A%20%22log-linear%22%0Asign_results%3A%20c%28%22Claims%20to%20date%22%20%3D%2069294594%2C%20Ultimate%20%3D%2084313137.612268925%2C%20IBNR%20%3D%2015018543.612268921%2C%20%22Ultimate%20loss%20ratio%20%25%22%20%3D%200.70009497232663453%2C%20%22Chain%20ladder%20IBNR%22%20%3D%2015018543.612268921%2C%20%22Mack%20standard%20error%22%20%3D%20967469.75468175625%2C%20%22Bootstrap%2075th%20percentile%22%20%3D%2015652033.383773703%2C%20%22Bootstrap%2099.5th%20percentile%22%20%3D%2017456495.661127564%2C%20%22Discounted%20best%20estimate%22%20%3D%2014093273.860615453%2C%20%22Risk%20adjustment%22%20%3D%20581359.4876204005%29" download="reserving_settings.txt">Save as reserving_settings.txt</a>
         </p>
         <pre class="settings-text">NetSimRSettings: Reserving tool
 SettingsVersion: 1
@@ -3199,12 +3237,13 @@ valuation_average: "volume"
 valuation_tail_choice: 1
 valuation_tail_from: 1L
 valuation_tail_periods: 100
-valuation_sigma_rule: "log-linear"</pre>
+valuation_sigma_rule: "log-linear"
+sign_results: c("Claims to date" = 69294594, Ultimate = 84313137.612268925, IBNR = 15018543.612268921, "Ultimate loss ratio %" = 0.70009497232663453, "Chain ladder IBNR" = 15018543.612268921, "Mack standard error" = 967469.75468175625, "Bootstrap 75th percentile" = 15652033.383773703, "Bootstrap 99.5th percentile" = 17456495.661127564, "Discounted best estimate" = 14093273.860615453, "Risk adjustment" = 581359.4876204005)</pre>
       </section>
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 24 December 2026, 11:17
+         · 24 December 2026, 15:00
       </footer>
     </main>
   </div>

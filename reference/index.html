@@ -128,7 +128,7 @@
       </dl></div><div class="section level2">
       <h2 id="claims-simulation-and-reinsurance">Claims simulation and reinsurance<a class="anchor" aria-label="anchor" href="#claims-simulation-and-reinsurance"></a></h2>
 
-      <div class="section-desc"><p>Frequency-severity simulation with Pareto tails, caps and layers, and portfolios of lines joined by a copula.</p></div>
+      <div class="section-desc"><p>Frequency-severity simulation with Pareto tails, caps and layers, and portfolios of lines joined by a copula, and the exact distribution of the annual loss to a layer.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -158,6 +158,20 @@
 
         <dt>
 
+          <code><a href="copula_tail_dependence.html">copula_tail_dependence()</a></code>
+
+        </dt>
+        <dd>Tail dependence of a copula</dd>
+
+        <dt>
+
+          <code><a href="compare_copulas.html">compare_copulas()</a></code>
+
+        </dt>
+        <dd>The capital of a portfolio under different copulas</dd>
+
+        <dt>
+
           <code><a href="apply_deductible_limit.html">apply_deductible_limit()</a></code>
 
         </dt>
@@ -176,10 +190,31 @@
 
         </dt>
         <dd>Compare reinsurance programmes</dd>
+
+        <dt>
+
+          <code><a href="aggregate_distribution.html">aggregate_distribution()</a></code>
+
+        </dt>
+        <dd>The distribution of the total claims of a year, without simulation</dd>
+
+        <dt>
+
+          <code><a href="quantile.netsimr_aggregate.html">quantile(<i>&lt;netsimr_aggregate&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Percentiles of the total claims of a year</dd>
+
+        <dt>
+
+          <code><a href="aggregate_tvar.html">aggregate_tvar()</a></code>
+
+        </dt>
+        <dd>The tail value at risk of the total claims of a year</dd>
       </dl></div><div class="section level2">
       <h2 id="claims-reserving">Claims reserving<a class="anchor" aria-label="anchor" href="#claims-reserving"></a></h2>
 
-      <div class="section-desc"><p>Chain ladder with Mack’s standard errors and tests, back-tests of the factor choices, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, case outstanding development, Berquist-Sherman adjustments, Clark’s growth curves, inflation, actual vs expected and the roll-forward from the previous valuation.</p></div>
+      <div class="section-desc"><p>Chain ladder with Mack’s standard errors and tests, back-tests of the factor choices, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, case outstanding development, Berquist-Sherman adjustments, Clark’s growth curves, inflation, actual vs expected, the roll-forward from the previous valuation, average costs, large losses net of reinsurance, and simulated claim histories whose true reserve is known.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -304,6 +339,41 @@
 
         </dt>
         <dd>Build claims triangles from a dated claims listing</dd>
+
+        <dt>
+
+          <code><a href="average_cost_reserve.html">average_cost_reserve()</a></code>
+
+        </dt>
+        <dd>Reserves from claim counts and average costs</dd>
+
+        <dt>
+
+          <code><a href="large_losses.html">large_losses()</a></code>
+
+        </dt>
+        <dd>Large losses and the rest of a claims listing</dd>
+
+        <dt>
+
+          <code><a href="gross_to_net_reserve.html">gross_to_net_reserve()</a></code>
+
+        </dt>
+        <dd>Reserves gross and net of reinsurance, with large losses on their own</dd>
+
+        <dt>
+
+          <code><a href="simulate_claim_histories.html">simulate_claim_histories()</a></code>
+
+        </dt>
+        <dd>Simulate claims from their loss to their last payment</dd>
+
+        <dt>
+
+          <code><a href="compare_reserving_methods.html">compare_reserving_methods()</a></code>
+
+        </dt>
+        <dd>How well each reserving method finds a known reserve</dd>
       </dl></div><div class="section level2">
       <h2 id="ifrs-and-solvency-ii">IFRS 17 and Solvency II<a class="anchor" aria-label="anchor" href="#ifrs-and-solvency-ii"></a></h2>
 
@@ -327,6 +397,13 @@
 
         </dt>
         <dd>Risk adjustment for non-financial risk</dd>
+
+        <dt>
+
+          <code><a href="risk_adjustment_horizons.html">risk_adjustment_horizons()</a></code>
+
+        </dt>
+        <dd>The confidence level of a risk adjustment over one year and until ultimate</dd>
 
         <dt>
 
@@ -416,14 +493,51 @@
 
         <dt>
 
+          <code><a href="compare_quotes.html">compare_quotes()</a></code>
+
+        </dt>
+        <dd>Compare reinsurance quotes with technical prices</dd>
+
+        <dt>
+
           <code><a href="credibility_weight.html">credibility_weight()</a></code>
 
         </dt>
         <dd>Credibility of the loss experience</dd>
       </dl></div><div class="section level2">
+      <h2 id="catastrophe-model-output">Catastrophe model output<a class="anchor" aria-label="anchor" href="#catastrophe-model-output"></a></h2>
+
+      <div class="section-desc"><p>A catastrophe model’s event or year loss table (ELT or YLT), its exceedance curves, and an occurrence layer priced on it.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="cat_loss_table.html">cat_loss_table()</a></code>
+
+        </dt>
+        <dd>Read a catastrophe model's loss table</dd>
+
+        <dt>
+
+          <code><a href="cat_exceedance.html">cat_exceedance()</a></code>
+
+        </dt>
+        <dd>Exceedance curves of a catastrophe model</dd>
+
+        <dt>
+
+          <code><a href="cat_layer.html">cat_layer()</a></code>
+
+        </dt>
+        <dd>Price an occurrence layer on a catastrophe model's losses</dd>
+      </dl></div><div class="section level2">
       <h2 id="pricing-models-and-rate-reviews">Pricing models and rate reviews<a class="anchor" aria-label="anchor" href="#pricing-models-and-rate-reviews"></a></h2>
 
-      <div class="section-desc"><p>A Tweedie family for generalised linear models of the loss cost, on-level premiums, the indicated rate change, its impact on each policy, Buhlmann-Straub credibility, and the monitoring of the rate changes achieved, the price adequacy and the plan.</p></div>
+      <div class="section-desc"><p>A Tweedie family for generalised linear models of the loss cost, on-level premiums, the indicated rate change, relativities refined into a tariff, the impact of new rates on each policy, Buhlmann-Straub credibility, and the monitoring of the rate changes achieved, the price adequacy and the plan.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -450,6 +564,20 @@
 
         </dt>
         <dd>The indicated rate change: the loss ratio method</dd>
+
+        <dt>
+
+          <code><a href="refine_relativities.html">refine_relativities()</a></code>
+
+        </dt>
+        <dd>Refine the relativities of a fitted model into a tariff</dd>
+
+        <dt>
+
+          <code><a href="suggest_bands.html">suggest_bands()</a></code>
+
+        </dt>
+        <dd>Suggest the bands of a number for a tariff</dd>
 
         <dt>
 

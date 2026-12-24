@@ -4,7 +4,8 @@ Opens NetSimulator, a Shiny app for running the frequency-severity model
 of
 [`simulate_function`](https://netsimr.netsimanalytics.com/reference/simulate_function.md)
 from a form, with charts, a report and saved settings, without writing
-any code.
+any code. It also simulates claims from their loss to their last
+payment, for triangles whose true reserve is known.
 
 ## Usage
 

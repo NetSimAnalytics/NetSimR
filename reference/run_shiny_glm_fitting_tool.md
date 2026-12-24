@@ -5,7 +5,12 @@ database query, fits generalised linear models to it, compares the AIC
 of stored models, suggests terms by stepwise AIC or BIC, charts actual
 against predicted values, validates the model on rows held out for
 testing (deviance per row, Gini coefficient, lift and double lift
-charts) and downloads the model and its predictions.
+charts), gives its rate table, refines the relativities into a tariff
+([`refine_relativities`](https://netsimr.netsimanalytics.com/reference/refine_relativities.md)),
+shows the impact of the new rates on the policies in force
+([`rate_impact`](https://netsimr.netsimanalytics.com/reference/rate_impact.md)),
+keeps a model card, and downloads the model, its predictions, its rates
+and a report.
 
 ## Usage
 

@@ -1563,6 +1563,9 @@ body {
           <a href="#capital">TVaR allocated by line</a>
         </li>
         <li>
+          <a href="#dependence">Dependence in the bad years</a>
+        </li>
+        <li>
           <a href="#standard-formula">Standard formula</a>
         </li>
         <li>
@@ -1599,7 +1602,7 @@ body {
           </div>
         </div>
         <h1>Portfolio Capital Report</h1>
-        <p class="report-date">Generated 24 December 2026, 11:17</p>
+        <p class="report-date">Generated 24 December 2026, 15:00</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1779,6 +1782,51 @@ body {
           </div>
         </div>
       </section>
+      <section id="dependence">
+        <h2>Dependence in the bad years</h2>
+        <div class="table-card">
+          <h3>How often the lines' worst years come together</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Pair</th>
+                <th class="num">Correlation</th>
+                <th class="num">Kendall's tau</th>
+                <th class="num">Tail dependence</th>
+                <th class="num">Worst 5% shared</th>
+                <th class="num">Worst 1% shared</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Motor and Property</td>
+                <td class="num">0.25</td>
+                <td class="num">0.161</td>
+                <td class="num">0.0%</td>
+                <td class="num">11.2%</td>
+                <td class="num">5.0%</td>
+              </tr>
+              <tr>
+                <td>Motor and Liability</td>
+                <td class="num">0.25</td>
+                <td class="num">0.161</td>
+                <td class="num">0.0%</td>
+                <td class="num">11.0%</td>
+                <td class="num">5.0%</td>
+              </tr>
+              <tr>
+                <td>Property and Liability</td>
+                <td class="num">0.25</td>
+                <td class="num">0.161</td>
+                <td class="num">0.0%</td>
+                <td class="num">11.8%</td>
+                <td class="num">0.5%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Worst 5% shared: of the years in the worst 5% of one line, the share that are in the other's worst 5% too, in this run (5% if the lines were independent). The tail dependence is what that share tends to at ever rarer levels: 0 for the Gaussian copula.</p>
+        </div>
+      </section>
       <section id="standard-formula">
         <h2>Standard formula</h2>
         <div class="kpi-grid">
@@ -1924,7 +1972,7 @@ body {
         <h2>Settings file</h2>
         <p class="section-intro">The settings this report was made with. Loaded in the tool they give this work again.</p>
         <p>
-          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Portfolio%20capital%20tool%0ASettingsVersion%3A%201%0Aline_source%3A%20%22model%22%0An_lines%3A%203%0Acopula%3A%20%22gaussian%22%0Acopula_df%3A%204%0Acorr_mode%3A%20%22all%22%0Acorr_all%3A%200.25%0An_sims%3A%2020000%0Alevel%3A%20%220.995%22%0Aseed%3A%201%0Aline_name%3A%20c%28%22Motor%22%2C%20%22Property%22%2C%20%22Liability%22%29%0Aline_frequency%3A%20c%28%22Poisson%22%2C%20%22Poisson%22%2C%20%22Negative%20Binomial%22%29%0Aline_f1%3A%20c%2850%2C%205%2C%204%29%0Aline_f2%3A%20c%28NA%2C%20NA%2C%202%29%0Aline_severity%3A%20c%28%22LogNormal%22%2C%20%22Pareto%22%2C%20%22LogNormal%22%29%0Aline_s1%3A%20c%288%2C%201.8%2C%209%29%0Aline_s2%3A%20c%281%2C%2020000%2C%201.5%29%0Acorr_matrix%3A%20c%280.25%2C%200.25%2C%200.25%29%0Asf_premium%3A%20c%284e%2B07%2C%202.5e%2B07%2C%200%2C%203e%2B07%2C%201e%2B07%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%29%0Asf_reserve%3A%20c%286e%2B07%2C%201e%2B07%2C%200%2C%202e%2B07%2C%201.5e%2B07%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%29%0Asf_div%3A%20c%281%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%29%0Asf_np%3A%20c%28FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%29" download="portfolio_settings.txt">Save as portfolio_settings.txt</a>
+          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Portfolio%20capital%20tool%0ASettingsVersion%3A%201%0Aline_source%3A%20%22model%22%0An_lines%3A%203%0Acopula%3A%20%22gaussian%22%0Acopula_df%3A%204%0Acorr_mode%3A%20%22all%22%0Acorr_all%3A%200.25%0An_sims%3A%2020000%0Alevel%3A%20%220.995%22%0Aseed%3A%201%0Aline_name%3A%20c%28%22Motor%22%2C%20%22Property%22%2C%20%22Liability%22%29%0Aline_frequency%3A%20c%28%22Poisson%22%2C%20%22Poisson%22%2C%20%22Negative%20Binomial%22%29%0Aline_f1%3A%20c%2850%2C%205%2C%204%29%0Aline_f2%3A%20c%28NA%2C%20NA%2C%202%29%0Aline_severity%3A%20c%28%22LogNormal%22%2C%20%22Pareto%22%2C%20%22LogNormal%22%29%0Aline_s1%3A%20c%288%2C%201.8%2C%209%29%0Aline_s2%3A%20c%281%2C%2020000%2C%201.5%29%0Acorr_matrix%3A%20c%280.25%2C%200.25%2C%200.25%29%0Asf_premium%3A%20c%284e%2B07%2C%202.5e%2B07%2C%200%2C%203e%2B07%2C%201e%2B07%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%29%0Asf_reserve%3A%20c%286e%2B07%2C%201e%2B07%2C%200%2C%202e%2B07%2C%201.5e%2B07%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%2C%200%29%0Asf_div%3A%20c%281%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%29%0Asf_np%3A%20c%28FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%2C%20FALSE%29%0Asign_results%3A%20c%28%22Mean%20total%20loss%22%20%3D%20671257.19519511925%2C%20%22VaR%2099.5%25%22%20%3D%202264892.3333440521%2C%20%22TVaR%2099.5%25%22%20%3D%203313282.4919175017%2C%20Diversification%20%3D%20682891.55701104971%2C%20%22Standard%20formula%20capital%22%20%3D%2038567357.749050543%29" download="portfolio_settings.txt">Save as portfolio_settings.txt</a>
         </p>
         <pre class="settings-text">NetSimRSettings: Portfolio capital tool
 SettingsVersion: 1
@@ -1948,12 +1996,13 @@ corr_matrix: c(0.25, 0.25, 0.25)
 sf_premium: c(4e+07, 2.5e+07, 0, 3e+07, 1e+07, 0, 0, 0, 0, 0, 0, 0)
 sf_reserve: c(6e+07, 1e+07, 0, 2e+07, 1.5e+07, 0, 0, 0, 0, 0, 0, 0)
 sf_div: c(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
-sf_np: c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE)</pre>
+sf_np: c(FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE)
+sign_results: c("Mean total loss" = 671257.19519511925, "VaR 99.5%" = 2264892.3333440521, "TVaR 99.5%" = 3313282.4919175017, Diversification = 682891.55701104971, "Standard formula capital" = 38567357.749050543)</pre>
       </section>
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 24 December 2026, 11:17
+         · 24 December 2026, 15:00
       </footer>
     </main>
   </div>

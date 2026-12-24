@@ -3,11 +3,12 @@
 Opens NetCapital, a shiny application for the capital of a portfolio of
 several lines of business: each line's annual losses are simulated from
 a frequency and a severity, or uploaded (simulated by the claims
-simulator or another model), and joined by a Gaussian or t copula with a
-correlation for every pair of lines or a matrix. It gives the value at
-risk and tail value at risk of each line and of the total, the
-diversification benefit, each line's share of the capital (co-TVaR),
-charts and a report.
+simulator or another model), a catastrophe model's losses can be a line
+of their own, and they are joined by a Gaussian, t, Gumbel or survival
+Clayton copula with a correlation for every pair of lines or a matrix.
+It gives the value at risk and tail value at risk of each line and of
+the total, the diversification benefit, each line's share of the capital
+(co-TVaR), charts and a report.
 
 ## Usage
 

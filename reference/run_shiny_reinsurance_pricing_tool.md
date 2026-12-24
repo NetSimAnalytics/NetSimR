@@ -6,7 +6,9 @@ and a Pareto model of the large losses, and on its exposure, with a risk
 profile and an MBBEFD exposure curve (property) or a claim size
 distribution (casualty), blends the two with a credibility weight, and
 gives the technical premium, with reinstatements, rate on line and
-payback.
+payback. It also compares reinsurance programmes, prices an occurrence
+layer on a catastrophe model's losses, and sets the premiums quoted at a
+renewal against the technical ones.
 
 ## Usage
 

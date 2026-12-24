@@ -1,10 +1,10 @@
 # Simulate a portfolio of dependent lines
 
 Simulates the annual losses of several lines of business, each with its
-own frequency and severity, and joins them with a Gaussian or t copula,
-for the capital of the portfolio: its value at risk and tail value at
-risk, the diversification between the lines, and each line's share of
-the capital.
+own frequency and severity, and joins them with a Gaussian, t, Gumbel or
+survival Clayton copula, for the capital of the portfolio: its value at
+risk and tail value at risk, the diversification between the lines, and
+each line's share of the capital.
 
 ## Usage
 
@@ -12,7 +12,7 @@ the capital.
 simulate_portfolio(
   lines,
   correlation = 0,
-  copula = c("gaussian", "t"),
+  copula = c("gaussian", "t", "gumbel", "survival clayton"),
   df = 4,
   n = 10000,
   level = 0.995,
@@ -39,7 +39,7 @@ simulate_portfolio(
 
 - copula:
 
-  `"gaussian"` (the default) or `"t"`.
+  `"gaussian"` (the default), `"t"`, `"gumbel"` or `"survival clayton"`.
 
 - df:
 
@@ -68,7 +68,10 @@ frame with a column per line and the `total`, one row per simulation;
 `summary`, a data frame with the mean, standard deviation, VaR and TVaR
 of each line and of the total, each line's capital (co-TVaR) and its
 share; `diversification`, the benefit in amount and as a share of the
-lines' VaR; and the copula settings.
+lines' VaR; `dependence`, a data frame with a row for each pair of
+lines: the correlation, Kendall's tau, the copula's tail dependence and
+the share of one line's worst 5% and 1% of years that are the other's
+too; and the copula settings.
 
 ## Details
 
@@ -82,9 +85,18 @@ with, and the ranks of the lines follow the copula: with the Gaussian
 copula, normal draws with the given correlation matrix; with the t
 copula, the same divided by a shared \\\sqrt{W / \nu}\\, \\W\\
 chi-squared with \\\nu\\ degrees of freedom, which makes large losses in
-several lines at once more likely (tail dependence). This is the
-reordering used in capital models (the method of Iman and Conover with
-the copula's ranks).
+several lines at once more likely (tail dependence). The Gumbel copula
+and the Clayton copula turned round (survival) are dependent in the
+upper tail, where the large losses are, and less so among the good
+years; they have one strength for every pair of lines, that with the
+Kendall's tau \\(2 / \pi) \arcsin r\\ of the correlation \\r\\, which is
+at least 0. The result's `dependence` shows how often the worst years of
+each pair fall together
+([`copula_tail_dependence`](https://netsimr.netsimanalytics.com/reference/copula_tail_dependence.md),
+[`compare_copulas`](https://netsimr.netsimanalytics.com/reference/compare_copulas.md)).
+
+This is the reordering used in capital models (the method of Iman and
+Conover with the copula's ranks).
 
 The value at risk at level \\p\\ is the \\p\\ quantile, and the tail
 value at risk the mean of the worst \\1 - p\\ of the simulations (the

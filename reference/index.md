@@ -22,7 +22,8 @@ Applications that run the package’s models without writing code.
 ## Claims simulation and reinsurance
 
 Frequency-severity simulation with Pareto tails, caps and layers, and
-portfolios of lines joined by a copula.
+portfolios of lines joined by a copula, and the exact distribution of
+the annual loss to a layer.
 
 - [`simulate_claims()`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md)
   : Simulate claims with a frequency-severity model
@@ -30,20 +31,32 @@ portfolios of lines joined by a copula.
   : Simulate insurance claims with reinsurance structures
 - [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md)
   : Simulate a portfolio of dependent lines
+- [`copula_tail_dependence()`](https://netsimr.netsimanalytics.com/reference/copula_tail_dependence.md)
+  : Tail dependence of a copula
+- [`compare_copulas()`](https://netsimr.netsimanalytics.com/reference/compare_copulas.md)
+  : The capital of a portfolio under different copulas
 - [`apply_deductible_limit()`](https://netsimr.netsimanalytics.com/reference/apply_deductible_limit.md)
   : Apply a deductible and limit to claims
 - [`reinstatement_premium()`](https://netsimr.netsimanalytics.com/reference/reinstatement_premium.md)
   : Reinstatement premiums of an excess of loss layer
 - [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md)
   : Compare reinsurance programmes
+- [`aggregate_distribution()`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md)
+  : The distribution of the total claims of a year, without simulation
+- [`quantile(`*`<netsimr_aggregate>`*`)`](https://netsimr.netsimanalytics.com/reference/quantile.netsimr_aggregate.md)
+  : Percentiles of the total claims of a year
+- [`aggregate_tvar()`](https://netsimr.netsimanalytics.com/reference/aggregate_tvar.md)
+  : The tail value at risk of the total claims of a year
 
 ## Claims reserving
 
 Chain ladder with Mack’s standard errors and tests, back-tests of the
 factor choices, methods with premiums, the bootstrap, the one-year view,
 the Munich chain ladder, case outstanding development, Berquist-Sherman
-adjustments, Clark’s growth curves, inflation, actual vs expected and
-the roll-forward from the previous valuation.
+adjustments, Clark’s growth curves, inflation, actual vs expected, the
+roll-forward from the previous valuation, average costs, large losses
+net of reinsurance, and simulated claim histories whose true reserve is
+known.
 
 - [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
   : Chain ladder reserves with Mack's standard errors
@@ -85,6 +98,17 @@ the roll-forward from the previous valuation.
   : Build a claims triangle from a table
 - [`claims_triangle()`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md)
   : Build claims triangles from a dated claims listing
+- [`average_cost_reserve()`](https://netsimr.netsimanalytics.com/reference/average_cost_reserve.md)
+  : Reserves from claim counts and average costs
+- [`large_losses()`](https://netsimr.netsimanalytics.com/reference/large_losses.md)
+  : Large losses and the rest of a claims listing
+- [`gross_to_net_reserve()`](https://netsimr.netsimanalytics.com/reference/gross_to_net_reserve.md)
+  : Reserves gross and net of reinsurance, with large losses on their
+  own
+- [`simulate_claim_histories()`](https://netsimr.netsimanalytics.com/reference/simulate_claim_histories.md)
+  : Simulate claims from their loss to their last payment
+- [`compare_reserving_methods()`](https://netsimr.netsimanalytics.com/reference/compare_reserving_methods.md)
+  : How well each reserving method finds a known reserve
 
 ## IFRS 17 and Solvency II
 
@@ -97,6 +121,9 @@ premium and reserve risk.
   : Discounted reserves from the chain ladder's payment pattern
 - [`risk_adjustment()`](https://netsimr.netsimanalytics.com/reference/risk_adjustment.md)
   : Risk adjustment for non-financial risk
+- [`risk_adjustment_horizons()`](https://netsimr.netsimanalytics.com/reference/risk_adjustment_horizons.md)
+  : The confidence level of a risk adjustment over one year and until
+  ultimate
 - [`cost_of_capital_regimes`](https://netsimr.netsimanalytics.com/reference/cost_of_capital_regimes.md)
   : Cost of capital regimes
 - [`claims_development()`](https://netsimr.netsimanalytics.com/reference/claims_development.md)
@@ -132,15 +159,30 @@ distribution, and the technical premium.
   : Simulate destruction rates
 - [`technical_premium()`](https://netsimr.netsimanalytics.com/reference/technical_premium.md)
   : Technical premium of an excess of loss layer
+- [`compare_quotes()`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md)
+  : Compare reinsurance quotes with technical prices
 - [`credibility_weight()`](https://netsimr.netsimanalytics.com/reference/credibility_weight.md)
   : Credibility of the loss experience
+
+## Catastrophe model output
+
+A catastrophe model’s event or year loss table (ELT or YLT), its
+exceedance curves, and an occurrence layer priced on it.
+
+- [`cat_loss_table()`](https://netsimr.netsimanalytics.com/reference/cat_loss_table.md)
+  : Read a catastrophe model's loss table
+- [`cat_exceedance()`](https://netsimr.netsimanalytics.com/reference/cat_exceedance.md)
+  : Exceedance curves of a catastrophe model
+- [`cat_layer()`](https://netsimr.netsimanalytics.com/reference/cat_layer.md)
+  : Price an occurrence layer on a catastrophe model's losses
 
 ## Pricing models and rate reviews
 
 A Tweedie family for generalised linear models of the loss cost,
-on-level premiums, the indicated rate change, its impact on each policy,
-Buhlmann-Straub credibility, and the monitoring of the rate changes
-achieved, the price adequacy and the plan.
+on-level premiums, the indicated rate change, relativities refined into
+a tariff, the impact of new rates on each policy, Buhlmann-Straub
+credibility, and the monitoring of the rate changes achieved, the price
+adequacy and the plan.
 
 - [`tweedie_family()`](https://netsimr.netsimanalytics.com/reference/tweedie_family.md)
   : Tweedie family for generalised linear models
@@ -148,6 +190,10 @@ achieved, the price adequacy and the plan.
   : Premiums at today's rates: the parallelogram method
 - [`indicated_rate_change()`](https://netsimr.netsimanalytics.com/reference/indicated_rate_change.md)
   : The indicated rate change: the loss ratio method
+- [`refine_relativities()`](https://netsimr.netsimanalytics.com/reference/refine_relativities.md)
+  : Refine the relativities of a fitted model into a tariff
+- [`suggest_bands()`](https://netsimr.netsimanalytics.com/reference/suggest_bands.md)
+  : Suggest the bands of a number for a tariff
 - [`rate_impact()`](https://netsimr.netsimanalytics.com/reference/rate_impact.md)
   [`print(`*`<netsimr_rate_impact>`*`)`](https://netsimr.netsimanalytics.com/reference/rate_impact.md)
   : The impact of new rates on a portfolio

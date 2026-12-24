@@ -1602,7 +1602,7 @@ body {
           </div>
         </div>
         <h1>Reinsurance Pricing Report</h1>
-        <p class="report-date">Generated 24 December 2026, 11:17</p>
+        <p class="report-date">Generated 24 December 2026, 15:00</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -2233,6 +2233,58 @@ body {
           </table>
           <p class="table-note">Reinsurance premium: the premiums paid less any ceding commission, with the expected reinstatement premiums. Margin: that premium less the expected recoveries. Capital: the mean net result less the result of the 1-in-200 bad year (its 0.5% quantile). Value: 10% of the capital relief less the margin, positive when the capital saved is worth more than the reinsurance costs.</p>
         </div>
+        <div class="table-card">
+          <h3>The layer priced, without simulation</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Return period</th>
+                <th class="num">Percentile</th>
+                <th class="num">Loss to the layer (VaR)</th>
+                <th class="num">Mean beyond it (TVaR)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1 in 5</td>
+                <td class="num">80%</td>
+                <td class="num">8,000,000</td>
+                <td class="num">8,000,000</td>
+              </tr>
+              <tr>
+                <td>1 in 10</td>
+                <td class="num">90%</td>
+                <td class="num">8,000,000</td>
+                <td class="num">8,000,000</td>
+              </tr>
+              <tr>
+                <td>1 in 20</td>
+                <td class="num">95%</td>
+                <td class="num">8,000,000</td>
+                <td class="num">8,000,000</td>
+              </tr>
+              <tr>
+                <td>1 in 100</td>
+                <td class="num">99%</td>
+                <td class="num">8,000,000</td>
+                <td class="num">8,000,000</td>
+              </tr>
+              <tr>
+                <td>1 in 200</td>
+                <td class="num">99.5%</td>
+                <td class="num">8,000,000</td>
+                <td class="num">8,000,000</td>
+              </tr>
+              <tr>
+                <td>1 in 1,000</td>
+                <td class="num">99.9%</td>
+                <td class="num">8,000,000</td>
+                <td class="num">8,000,000</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">The layer of 4,000,000 xs 1,000,000 of the Layer tab, with its annual terms, on the claim count and claim size of the gross portfolio beside: worked out with a Fourier transform, so the figures have no seed and no simulation error.</p>
+        </div>
         <div class="chart-card">
           <h3>Capital and margin</h3>
           <div class="ichart" role="group" aria-label="The capital each programme needs and the margin it pays to the reinsurers">
@@ -2307,7 +2359,7 @@ body {
         <h2>Settings file</h2>
         <p class="section-intro">The settings this report was made with. Loaded in the tool they give this work again.</p>
         <p>
-          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Reinsurance%20pricing%20tool%0ASettingsVersion%3A%201%0Adeductible%3A%201e%2B06%0Alimit%3A%204e%2B06%0Areinstatements%3A%201%0Areinstatement_rate%3A%20100%0Aaggregate_deductible%3A%200%0Arating_year%3A%202025%0Arating_premium%3A%206e%2B07%0Aloading%3A%2025%0Aloss_source%3A%20%22example%22%0Afirst_year%3A%20NA%0Alast_year%3A%20NA%0Ainflation%3A%204%0Athreshold%3A%205e%2B05%0Aweights%3A%20%22premium%22%0Apareto_threshold%3A%20750000%0Apareto_alpha%3A%20NA%0Aprofile_source%3A%20%22example%22%0Aprofile_example%3A%20%22property%22%0Aloss_ratio%3A%2055%0Acurve%3A%20%22Y3%22%0Aseverity%3A%20%22LogNormal%22%0Aseverity_p1%3A%2010%0Aseverity_p2%3A%202%0Aexperience_method%3A%20%22burning_cost%22%0Aexperience_weight%3A%2050%0Afull_credibility%3A%201082%0Aprog_frequency%3A%20%22Poisson%22%0Aprog_severity%3A%20%22LogNormal%22%0Aprog_f1%3A%20200%0Aprog_s1%3A%2011%0Aprog_s2%3A%201.5%0Aprog_n%3A%2020000%0Aprog_level%3A%20%220.995%22%0Aprog_loading%3A%2025%0Aprog_coc%3A%2010%0Aprog_seed%3A%201%0Ayear_labels%3A%202015%3A2024%0Ayear_premium%3A%20c%2841200000%2C%2042500000%2C%2043100000%2C%2044800000%2C%204.6e%2B07%2C%2047900000%2C%2050600000%2C%2053200000%2C%2055800000%2C%2058400000%29%0Ayear_index%3A%20c%280.94%2C%200.96%2C%200.99%2C%201.02%2C%201.05%2C%201.06%2C%201.04%2C%201.03%2C%201.01%2C%201%29%0Ayear_development%3A%20c%281%2C%201%2C%201%2C%201.01%2C%201.02%2C%201.04%2C%201.08%2C%201.15%2C%201.3%2C%201.65%29%0Ayear_include%3A%20c%28TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%29%0Aprog_names%3A%20c%28%22Quota%20share%2030%25%22%2C%20%22Layer%204m%20xs%201m%22%2C%20%22Stop%20loss%22%2C%20%22Quota%20share%2020%25%20and%20layer%204m%20xs%201m%22%2C%20%22Surplus%204%20lines%22%29%0Aprog_surplus_retentions%3A%20c%28NA%2C%20NA%2C%20NA%2C%20NA%2C%201e%2B06%29%0Aprog_surplus_liness%3A%20c%28NA%2C%20NA%2C%20NA%2C%20NA%2C%204%29%0Aprog_qss%3A%20c%2830%2C%20NA%2C%20NA%2C%2020%2C%20NA%29%0Aprog_commissions%3A%20c%2825%2C%20NA%2C%20NA%2C%2025%2C%2030%29%0Aprog_xl_deductibles%3A%20c%28NA%2C%201e%2B06%2C%20NA%2C%201e%2B06%2C%20NA%29%0Aprog_xl_limits%3A%20c%28NA%2C%204e%2B06%2C%20NA%2C%204e%2B06%2C%20NA%29%0Aprog_xl_reinstatementss%3A%20c%28NA%2C%201%2C%20NA%2C%201%2C%20NA%29%0Aprog_xl_premiums%3A%20c%28NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%29%0Aprog_sl_attachments%3A%20c%28NA%2C%20NA%2C%204.5e%2B07%2C%20NA%2C%20NA%29%0Aprog_sl_limits%3A%20c%28NA%2C%20NA%2C%203e%2B07%2C%20NA%2C%20NA%29%0Aprog_sl_premiums%3A%20c%28NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%29" download="reinsurance_pricing_settings.txt">Save as reinsurance_pricing_settings.txt</a>
+          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Reinsurance%20pricing%20tool%0ASettingsVersion%3A%201%0Adeductible%3A%201e%2B06%0Alimit%3A%204e%2B06%0Areinstatements%3A%201%0Areinstatement_rate%3A%20100%0Aaggregate_deductible%3A%200%0Arating_year%3A%202025%0Arating_premium%3A%206e%2B07%0Aloading%3A%2025%0Aloss_source%3A%20%22example%22%0Afirst_year%3A%20NA%0Alast_year%3A%20NA%0Ainflation%3A%204%0Athreshold%3A%205e%2B05%0Aweights%3A%20%22premium%22%0Apareto_threshold%3A%20750000%0Apareto_alpha%3A%20NA%0Aprofile_source%3A%20%22example%22%0Aprofile_example%3A%20%22property%22%0Aloss_ratio%3A%2055%0Acurve%3A%20%22Y3%22%0Aseverity%3A%20%22LogNormal%22%0Aseverity_p1%3A%2010%0Aseverity_p2%3A%202%0Aexperience_method%3A%20%22burning_cost%22%0Aexperience_weight%3A%2050%0Afull_credibility%3A%201082%0Aprog_frequency%3A%20%22Poisson%22%0Aprog_severity%3A%20%22LogNormal%22%0Aprog_f1%3A%20200%0Aprog_s1%3A%2011%0Aprog_s2%3A%201.5%0Aprog_n%3A%2020000%0Aprog_level%3A%20%220.995%22%0Aprog_loading%3A%2025%0Aprog_coc%3A%2010%0Aprog_seed%3A%201%0Ayear_labels%3A%202015%3A2024%0Ayear_premium%3A%20c%2841200000%2C%2042500000%2C%2043100000%2C%2044800000%2C%204.6e%2B07%2C%2047900000%2C%2050600000%2C%2053200000%2C%2055800000%2C%2058400000%29%0Ayear_index%3A%20c%280.94%2C%200.96%2C%200.99%2C%201.02%2C%201.05%2C%201.06%2C%201.04%2C%201.03%2C%201.01%2C%201%29%0Ayear_development%3A%20c%281%2C%201%2C%201%2C%201.01%2C%201.02%2C%201.04%2C%201.08%2C%201.15%2C%201.3%2C%201.65%29%0Ayear_include%3A%20c%28TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%2C%20TRUE%29%0Aprog_names%3A%20c%28%22Quota%20share%2030%25%22%2C%20%22Layer%204m%20xs%201m%22%2C%20%22Stop%20loss%22%2C%20%22Quota%20share%2020%25%20and%20layer%204m%20xs%201m%22%2C%20%22Surplus%204%20lines%22%29%0Aprog_surplus_retentions%3A%20c%28NA%2C%20NA%2C%20NA%2C%20NA%2C%201e%2B06%29%0Aprog_surplus_liness%3A%20c%28NA%2C%20NA%2C%20NA%2C%20NA%2C%204%29%0Aprog_qss%3A%20c%2830%2C%20NA%2C%20NA%2C%2020%2C%20NA%29%0Aprog_commissions%3A%20c%2825%2C%20NA%2C%20NA%2C%2025%2C%2030%29%0Aprog_xl_deductibles%3A%20c%28NA%2C%201e%2B06%2C%20NA%2C%201e%2B06%2C%20NA%29%0Aprog_xl_limits%3A%20c%28NA%2C%204e%2B06%2C%20NA%2C%204e%2B06%2C%20NA%29%0Aprog_xl_reinstatementss%3A%20c%28NA%2C%201%2C%20NA%2C%201%2C%20NA%29%0Aprog_xl_premiums%3A%20c%28NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%29%0Aprog_sl_attachments%3A%20c%28NA%2C%20NA%2C%204.5e%2B07%2C%20NA%2C%20NA%29%0Aprog_sl_limits%3A%20c%28NA%2C%20NA%2C%203e%2B07%2C%20NA%2C%20NA%29%0Aprog_sl_premiums%3A%20c%28NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%29%0Arnw_names%3A%20c%28%22First%20layer%22%2C%20%22Second%20layer%22%2C%20%22%22%2C%20%22%22%2C%20%22%22%29%0Arnw_deductibles%3A%20c%281e%2B06%2C%205e%2B06%2C%20NA%2C%20NA%2C%20NA%29%0Arnw_limits%3A%20c%284e%2B06%2C%205e%2B06%2C%20NA%2C%20NA%2C%20NA%29%0Arnw_reinstatements%3A%20c%281%2C%201%2C%20NA%2C%20NA%2C%20NA%29%0Arnw_quoted%3A%20c%28NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%29%0Arnw_expiring%3A%20c%28NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%2C%20NA_real_%29%0Asign_results%3A%20c%28%22Expected%20layer%20loss%22%20%3D%203434321.4796805792%2C%20%22Technical%20premium%22%20%3D%202997755.3522767737%2C%20%22Rate%20on%20line%20%25%22%20%3D%200.74943883806919342%2C%20%22Burning%20cost%20%25%22%20%3D%200.04971937309570558%2C%20%22Pareto%20rate%20%25%22%20%3D%200.051145864512815151%2C%20%22Exposure%20rate%20%25%22%20%3D%200.064758009560313731%29" download="reinsurance_pricing_settings.txt">Save as reinsurance_pricing_settings.txt</a>
         </p>
         <pre class="settings-text">NetSimRSettings: Reinsurance pricing tool
 SettingsVersion: 1
@@ -2363,12 +2415,19 @@ prog_xl_reinstatementss: c(NA, 1, NA, 1, NA)
 prog_xl_premiums: c(NA_real_, NA_real_, NA_real_, NA_real_, NA_real_)
 prog_sl_attachments: c(NA, NA, 4.5e+07, NA, NA)
 prog_sl_limits: c(NA, NA, 3e+07, NA, NA)
-prog_sl_premiums: c(NA_real_, NA_real_, NA_real_, NA_real_, NA_real_)</pre>
+prog_sl_premiums: c(NA_real_, NA_real_, NA_real_, NA_real_, NA_real_)
+rnw_names: c("First layer", "Second layer", "", "", "")
+rnw_deductibles: c(1e+06, 5e+06, NA, NA, NA)
+rnw_limits: c(4e+06, 5e+06, NA, NA, NA)
+rnw_reinstatements: c(1, 1, NA, NA, NA)
+rnw_quoted: c(NA_real_, NA_real_, NA_real_, NA_real_, NA_real_)
+rnw_expiring: c(NA_real_, NA_real_, NA_real_, NA_real_, NA_real_)
+sign_results: c("Expected layer loss" = 3434321.4796805792, "Technical premium" = 2997755.3522767737, "Rate on line %" = 0.74943883806919342, "Burning cost %" = 0.04971937309570558, "Pareto rate %" = 0.051145864512815151, "Exposure rate %" = 0.064758009560313731)</pre>
       </section>
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 24 December 2026, 11:17
+         · 24 December 2026, 15:00
       </footer>
     </main>
   </div>

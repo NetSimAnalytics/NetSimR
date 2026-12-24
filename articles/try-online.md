@@ -70,9 +70,9 @@ with a report.
 
 ### NetCapital Portfolio capital
 
-Join lines of business with a Gaussian or t copula: VaR, TVaR,
-diversification and each line's capital, beside the Solvency II standard
-formula.
+Join lines of business with a Gaussian, t, Gumbel or survival Clayton
+copula: VaR, TVaR, diversification and each line's capital, beside the
+Solvency II standard formula.
 
 [Open NetCapital](https://netsimr.netsimanalytics.com/apps/portfolio/)
 

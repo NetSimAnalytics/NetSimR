@@ -57,8 +57,8 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   slices, a severity cap, each-and-every-loss layers with reinstatements
   and their premiums, aggregate layers, and each period’s largest claim
   (OEP), run in parallel when that is faster; portfolios of several
-  lines joined by a Gaussian or t copula, with VaR, TVaR,
-  diversification and capital allocation.
+  lines joined by a Gaussian, t, Gumbel or survival Clayton copula, with
+  VaR, TVaR, diversification and capital allocation.
 - **Claims reserving**: the chain ladder with Mack’s standard errors and
   tail factors, Bornhuetter-Ferguson, Benktander and Cape Cod, a
   bootstrap of the reserves’ distribution, the one-year view
