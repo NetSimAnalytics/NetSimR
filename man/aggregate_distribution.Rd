@@ -62,7 +62,8 @@ Each claim's size, after the each-and-every-loss layer, is put on a grid of
   million, and larger claims are counted at the end of the grid. The result says how far
   its mean is from the exact mean (\code{check}), which can be infinite for a heavy tail;
   more \code{points}, or a smaller
-  \code{upper}, make the steps finer.
+  \code{upper}, make the steps finer. More than 50,000 claims a year in the layer are
+  refused, as the steps would be too coarse for them.
 }
 \examples{
 layer <- aggregate_distribution("Poisson", 3, "LogNormal", c(8, 1.5), deductible = 20000,

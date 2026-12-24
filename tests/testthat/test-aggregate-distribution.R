@@ -54,3 +54,48 @@ test_that("a heavy tail is reported in the check, and wrong inputs are refused",
   expect_error(aggregate_tvar(1), "aggregate_distribution")
   expect_output(print(heavy), "Years without a loss")
 })
+
+test_that("a layer that few claims reach keeps its busy years", {
+  #the exact mean and standard deviation of a Poisson year: the count times the first two moments of
+  #what a claim costs the layer
+  first <- function(d, l) lnorm_capped_mean(d + l, 9, 1.2) - lnorm_capped_mean(d, 9, 1.2)
+  second <- function(d, l) stats::integrate(function(y) 2 * y * plnorm(d + y, 9, 1.2, lower.tail = FALSE), 0, l, rel.tol = 1e-9)$value
+  for (claims in c(20, 1000, 20000)) for (d in c(2e4, 1e5, 3e5)) {
+    x <- aggregate_distribution("Poisson", claims, "LogNormal", c(9, 1.2), deductible = d, limit = 4e5)
+    expect_equal(x$mean, claims * first(d, 4e5), tolerance = 1e-3, label = paste("the mean of", claims, "claims above", d))
+    expect_equal(x$sd, sqrt(claims * second(d, 4e5)), tolerance = 5e-3, label = paste("the sd of", claims, "claims above", d))
+    expect_equal(unname(x$check[["mean"]] / x$check[["exact"]]), 1, tolerance = 1e-4)
+  }
+  #a deductible that no limit follows has the same range
+  x <- aggregate_distribution("Poisson", 1000, "Pareto", c(3, 1e4), deductible = 5e4)
+  expect_equal(x$mean, 1000 * (1e4 / 5e4)^3 * 5e4 / 2, tolerance = 5e-3)
+})
+
+test_that("the percentiles of a high layer agree with a simulation, with its reinstatements", {
+  set.seed(1)
+  years <- 1e5
+  for (severity in list(list("LogNormal", c(11, 1.5)), list("Pareto", c(2, 1e5)))) {
+    number <- rpois(years, 200)
+    claims <- if (severity[[1]] == "LogNormal") rlnorm(sum(number), 11, 1.5) else 1e5 * runif(sum(number))^(-1 / 2)
+    year <- rep(seq_len(years), number)
+    in_layer <- pmin(pmax(claims - 5e6, 0), 5e6)
+    total <- numeric(years)
+    sums <- rowsum(in_layer[in_layer > 0], year[in_layer > 0])
+    total[as.integer(rownames(sums))] <- sums
+    total <- pmin(total, 2 * 5e6)
+    x <- aggregate_distribution("Poisson", 200, severity[[1]], severity[[2]], deductible = 5e6, limit = 5e6, reinstatements = 1)
+    expect_equal(x$mean, mean(total), tolerance = 0.02, label = severity[[1]])
+    #(as the years beyond an amount, which do not jump where the losses do)
+    for (amount in c(1e6, 4e6, 6e6, 8e6)) {
+      exact <- sum(x$distribution$probability[x$distribution$amount > amount])
+      expect_lt(abs(exact - mean(total > amount)), 4 * sqrt(exact / years) + 1e-4)
+    }
+  }
+})
+
+test_that("more claims than the grid can hold are refused in words", {
+  expect_error(aggregate_distribution("Poisson", 1e9, "LogNormal", c(9, 1.2), deductible = 1e5, limit = 4e5), "claims a year reach the layer")
+  expect_error(aggregate_distribution("Negative Binomial", c(1e6, 2), "LogNormal", c(9, 1.2)), "50,000")
+  #the claims that count are those in the layer
+  expect_silent(aggregate_distribution("Poisson", 1e6, "Pareto", c(2, 1e4), deductible = 1e6, limit = 1e6))
+})
