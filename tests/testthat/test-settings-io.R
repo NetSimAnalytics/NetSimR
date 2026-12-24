@@ -49,6 +49,33 @@ test_that("only the slices in use are restored, and the later slice fields are c
   expect_true(all(vapply(none[none_ids %in% slice_ids], function(e) is.na(e$value), logical(1))))
 })
 
+test_that("a number saved blank empties its field", {
+  skip_server_on_cran()
+  #the page used to keep its own value, which the next run then used
+  blank <- c("lamda", "numberOfSimulations", "seedValue", "sev_cap_amount", "slice_pareto_param_2", "reinsurance_structure_al_deductible_amount")
+  inputs <- list(freqDistr = "Poisson", seedSetBinary = TRUE, sevCapBinary = TRUE, pareto_slice_times = 1, slice_pareto_param_1 = 1.5,
+                 reinsuranceStructureAL = "Unlimited Layer")
+  inputs[blank] <- NA
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file), add = TRUE)
+  sim_settings_write(inputs, file)
+  read <- sim_settings_read(file)
+  expect_true(sim_settings_validate(read$inputs, read$version))
+  plan <- sim_settings_plan(read$inputs)
+  planned <- stats::setNames(lapply(plan, `[[`, "value"), vapply(plan, `[[`, character(1), "id"))
+  for (id in blank) expect_identical(planned[[id]], NA_real_, info = id)
+  #a number that the file does not hold is left as it is, and a work signed off before still compares as unchanged
+  expect_false("lamda" %in% names(sim_settings_used(list(freqDistr = "Poisson"))))
+  expect_identical(netsimr_settings_fingerprint(sim_settings_used(list(freqDistr = "Poisson", lamda = NA))),
+                   netsimr_settings_fingerprint(sim_settings_used(list(freqDistr = "Poisson"))))
+  shiny::testServer(shiny_simulator_server, {
+    session$setInputs(freqDistr = "Poisson", lamda = 3, seedSetBinary = FALSE, sevDistr = "Gamma", sevCapBinary = FALSE,
+                      reinsuranceStructureEEL = "No Reinsurance Structure", reinsuranceStructureAL = "No Reinsurance Structure")
+    session$setInputs(settingsIO_load = list(datapath = file, name = "blank.txt"))
+    expect_true(is.na(last_typed("lamda")))
+  })
+})
+
 test_that("the truncation switch is restored once, and switched off by settings without it", {
   skip_server_on_cran()
   entries <- sim_settings_plan(sim_settings_collect(sim_settings_examples[["Simple: truncated Normal"]]))

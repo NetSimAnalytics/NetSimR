@@ -219,7 +219,8 @@ sim_settings_apply_update <- function(session, id, kind, value) {
 #' @param inputs The named list of saved input values.
 #' @return A list of entries with \code{id}, \code{kind}, \code{value} and, for the
 #' fields applied later, a \code{gate} function of the input object that returns TRUE
-#' once the field can be set. Saved values that the chosen options do not use are left out,
+#' once the field can be set. A number saved blank empties its field, which would otherwise
+#' keep the value on the page. Saved values that the chosen options do not use are left out,
 #' except two that stay in the page and would otherwise keep the values of earlier settings:
 #' the truncation switch is set to the file's value (FALSE when the file has none, e.g. for
 #' another severity), and the slice fields beyond the loaded number of slices are cleared.
@@ -231,7 +232,10 @@ sim_settings_plan <- function(inputs) {
   entries <- list()
   add <- function(id, kind, gate = NULL, value = inputs[[id]]) {
     if (is.null(value) || length(value) == 0) return(invisible(NULL))
-    if (length(value) == 1 && is.na(value)) return(invisible(NULL))
+    if (length(value) == 1 && is.na(value)) {
+      if (kind != "numeric") return(invisible(NULL))
+      value <- NA_real_
+    }
     entries[[length(entries) + 1]] <<- list(id = id, kind = kind, value = value, gate = gate)
     invisible(NULL)
   }

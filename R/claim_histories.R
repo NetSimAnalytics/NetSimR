@@ -280,7 +280,8 @@ print.netsimr_claim_histories <- function(x, ...) {
 #' @return A list of class \code{netsimr_method_comparison}: \code{summary}, a data frame
 #'   with a row for each method: the mean reserve, its bias (the mean error over the mean
 #'   reserve needed), its error (the root mean squared error over the same), the share of
-#'   the portfolios in which it was too low, and those it could not reserve;
+#'   the portfolios in which it was too low, and those it could not reserve (the bias and
+#'   the error are \code{NA} when no portfolio needs a reserve);
 #'   \code{reserves}, the reserves of each portfolio and the one needed; and
 #'   \code{needed}, the mean reserve needed.
 #' @seealso \code{\link{simulate_claim_histories}}, \code{\link{backtest_development}}.
@@ -324,6 +325,8 @@ compare_reserving_methods <- function(n = 100, ..., methods = c("chain ladder pa
     t <- claim_history_triangles(claim_history_draw(s), s)
     out[i, 1] <- sum(t$by_origin$ultimate - t$by_origin$paid)
     for (method in methods) out[i, method] <- suppressWarnings(tryCatch(reserve(method, t), error = function(e) NA_real_))
+    # (what the sums of a fully paid portfolio leave is rounding, not a reserve)
+    out[i, which(abs(out[i, ]) < 1e-9 * sum(t$by_origin$ultimate))] <- 0
     if (!is.null(progress)) progress(i / n)
   }
   needed <- out[, 1]
@@ -331,6 +334,7 @@ compare_reserving_methods <- function(n = 100, ..., methods = c("chain ladder pa
     ok <- is.finite(out[, method])
     error <- out[ok, method] - needed[ok]
     base <- mean(needed[ok])
+    if (!isTRUE(base > 0)) base <- NA_real_
     data.frame(method = method, reserve = mean(out[ok, method]), bias = mean(error) / base, error = sqrt(mean(error^2)) / base,
                too_low = mean(error < 0), failed = sum(!ok), stringsAsFactors = FALSE)
   })

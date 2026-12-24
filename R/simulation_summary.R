@@ -58,17 +58,35 @@ sim_fmt_amount <- function(x, digits = 2) {
   out
 }
 
+#' How the simulator's report and its Compare tab write the amounts of the settings
+#'
+#' As they were entered, so that a run can be repeated from what is written: a limit of 1.125
+#' (in millions) is 1.125 and not 1.12. With up to \code{digits} decimals (more for a smaller
+#' amount, fewer for one too large for a double to hold them), without the zeros at their end.
+#' Vectorised.
+#' @noRd
+sim_fmt_entered <- function(x, digits = 6) {
+  vapply(as.numeric(x), function(v) {
+    held <- if (is.finite(v) && v != 0) max(0, 14 - floor(log10(abs(v)))) else digits
+    text <- trimws(sim_fmt_amount(v, min(max(digits, display_digits(v)), held)))
+    sub("\\.0+$", "", sub("(\\.[0-9]*[1-9])0+$", "\\1", text))
+  }, character(1))
+}
+
 #' How the simulator's report and its Compare tab write shares as percentages
 #'
 #' As \code{sim_fmt_amount()}: from 1e15 per cent in scientific notation (a loss on line of a
 #' huge expected loss on a small limit), infinite shares as Inf or -Inf and undefined ones as
-#' a dash. Vectorised.
+#' a dash. A share below the last decimal, such as the chance that a remote layer is hit, is
+#' written with two significant digits, as it would read as zero. Vectorised.
 #' @noRd
 sim_fmt_percent <- function(x, digits = 1) {
   dash <- intToUtf8(8212)
   if (is.null(x) || length(x) == 0) return(dash)
   x <- as.numeric(x)
   out <- paste0(formatC(100 * x, format = "f", digits = digits), "%")
+  tiny <- is.finite(x) & x != 0 & abs(100 * x) < 10^-digits
+  out[tiny] <- paste0(netsimr_fmt(100 * x[tiny], 2), "%")
   huge <- is.finite(x) & abs(100 * x) >= 1e15
   out[huge] <- paste0(formatC(100 * x[huge], format = "e", digits = 3), "%")
   out[is.infinite(x)] <- ifelse(x[is.infinite(x)] > 0, "Inf", "-Inf")
