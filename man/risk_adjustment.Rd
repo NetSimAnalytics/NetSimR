@@ -92,8 +92,10 @@ capital <- boot$total[["p99.5"]] - boot$total[["ibnr"]]
 ra <- risk_adjustment("cost of capital", boot = boot, discounted = be, capital = capital)
 c(ra$risk_adjustment, ra$confidence_level)
 # the Solvency II rules from 30 January 2027, and Solvency UK's
-sapply(c("solvency_ii", "solvency_ii_2027", "solvency_uk"), function(r)
-  risk_adjustment("cost of capital", discounted = be, capital = capital, regime = r)$risk_adjustment)
+sapply(c("solvency_ii", "solvency_ii_2027", "solvency_uk"), function(r) {
+  risk_adjustment("cost of capital", discounted = be, capital = capital,
+                  regime = r)$risk_adjustment
+})
 }
 \seealso{
 \code{\link{discount_reserves}}, \code{\link{bootstrap_chain_ladder}}.

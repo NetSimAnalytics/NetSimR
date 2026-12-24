@@ -204,8 +204,10 @@ reserving_latest_rows <- function(latest, n) {
 #' @export
 #' @examples
 #' # a small example: settlement sped up and case reserves strengthened lately
-#' paid <- rbind(c(1000, 2500, 3500, 4000), c(1200, 3200, 4500, NA), c(1600, 4000, NA, NA), c(1900, NA, NA, NA))
-#' incurred <- rbind(c(2800, 3800, 4200, 4300), c(3300, 4600, 5100, NA), c(4200, 5600, NA, NA), c(4800, NA, NA, NA))
+#' paid <- rbind(c(1000, 2500, 3500, 4000), c(1200, 3200, 4500, NA),
+#'               c(1600, 4000, NA, NA), c(1900, NA, NA, NA))
+#' incurred <- rbind(c(2800, 3800, 4200, 4300), c(3300, 4600, 5100, NA),
+#'                   c(4200, 5600, NA, NA), c(4800, NA, NA, NA))
 #' reported <- rbind(c(60, 80, 84, 85), c(62, 82, 86, NA), c(64, 84, NA, NA), c(66, NA, NA, NA))
 #' settled <- rbind(c(20, 50, 70, 80), c(24, 56, 76, NA), c(30, 62, NA, NA), c(34, NA, NA, NA))
 #' bs <- berquist_sherman(paid, incurred, reported, settled, trend = 0.05)

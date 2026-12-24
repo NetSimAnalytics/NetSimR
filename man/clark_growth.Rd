@@ -10,7 +10,8 @@ clark_growth(
   premium = NULL,
   method = c("ldf", "cape cod"),
   truncation = Inf,
-  offset = 0.5
+  offset = 0.5,
+  origins = c("accident", "underwriting")
 )
 }
 \arguments{
@@ -29,7 +30,11 @@ number of development periods, or \code{Inf} (the default) for none.}
 
 \item{offset}{The average date of the claims in an origin period, as a share of
 the origin period from its start: 0.5 (the default) for claims spread evenly over it,
-0 to measure ages from the start.}
+0 to measure ages from the start. Not used for underwriting years.}
+
+\item{origins}{What the origins are: \code{"accident"} (the default) for periods in which
+the claims happen, or \code{"underwriting"} for periods in which the policies are written,
+evenly over the period and each as long as it: yearly policies by underwriting year.}
 }
 \value{
 An object of class \code{netsimr_reserve}: a list with \code{by_origin},
@@ -71,6 +76,15 @@ The share of an origin's ultimate developed by age \eqn{x} is a growth
   over a year of four quarters, \eqn{(t / 4) G(t / 2)} up to the fourth quarter and
   \eqn{G(t - 2)} after it.
 
+  The claims of an underwriting year happen over two years, as its policies are written
+  over the year and each lasts a year. With \code{origins = "underwriting"}, Clark's
+  formulas for policy years are used: with \eqn{u} the time in years, the share of the
+  exposure that has passed is \eqn{u^2 / 2} in the first year and
+  \eqn{1 - (2 - u)^2 / 2} in the second, and the ages are measured from the average
+  date of the claims of that part, one year after the start once all has passed. The
+  ultimate, and so the reserve, is then of all the policies of the origin, with the claims
+  that are still to happen on them, and so is the premium.
+
   The reserve of an origin is \eqn{U_i (G(T - o) - G(a_i - o))}, from its latest
   age \eqn{a_i} to the truncation age \eqn{T} (infinite by default; the growth
   curves can have long tails, so a finite truncation is often used with the LDF
@@ -88,6 +102,10 @@ clark$parameters
 # the Cape Cod method with a Weibull curve
 premium <- c(50000, 52000, 54000, 56000, 58000, 60000, 62000, 64000, 66000, 68000)
 clark_growth(raa_triangle, curve = "weibull", premium = premium, method = "cape cod")$total
+
+# the same figures read as underwriting years, whose claims happen over two years
+clark_growth(raa_triangle, curve = "weibull", premium = premium, method = "cape cod",
+             origins = "underwriting")$total
 }
 \references{
 Clark, D. R. (2003). LDF curve-fitting and stochastic reserving: a

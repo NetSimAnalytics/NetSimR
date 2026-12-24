@@ -211,8 +211,10 @@ print.netsimr_discounted <- function(x, ...) {
 #' ra <- risk_adjustment("cost of capital", boot = boot, discounted = be, capital = capital)
 #' c(ra$risk_adjustment, ra$confidence_level)
 #' # the Solvency II rules from 30 January 2027, and Solvency UK's
-#' sapply(c("solvency_ii", "solvency_ii_2027", "solvency_uk"), function(r)
-#'   risk_adjustment("cost of capital", discounted = be, capital = capital, regime = r)$risk_adjustment)
+#' sapply(c("solvency_ii", "solvency_ii_2027", "solvency_uk"), function(r) {
+#'   risk_adjustment("cost of capital", discounted = be, capital = capital,
+#'                   regime = r)$risk_adjustment
+#' })
 risk_adjustment <- function(method = c("percentile", "cost of capital"), boot = NULL, level = 0.75, discounted = NULL,
                             capital = NULL, coc_rate = NULL, regime = "solvency_ii", taper = NULL, taper_floor = NULL) {
   method <- match.arg(method)
