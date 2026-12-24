@@ -234,8 +234,7 @@ rsv_server_development <- function(input, output, session, tool) {
     last_triangle <<- tri
     generation(isolate(generation()) + 1)
     ratios <- reserving_link_ratios(tri)
-    available <- which(!is.na(ratios), arr.ind = TRUE)
-    diagonals <- length(unique(available[, 1] + available[, 2]))
+    diagonals <- reserving_ratio_diagonals(ratios, rowSums(!is.na(tri)))
     recent <- seq_len(max(diagonals - 1, 0))
     period_choices <- c("All" = "all", stats::setNames(recent, paste("Latest", recent)))
     tail_choices <- stats::setNames(seq_len(ncol(ratios)), colnames(ratios))
@@ -334,7 +333,7 @@ rsv_server_development <- function(input, output, session, tool) {
     f <- averages()
     entered_start()
     typed <- isolate(entered())
-    head <- function(x, class = NULL) div(class = paste(c("rsv-origin-head", class), collapse = " "), x)
+    head <- function(x, class = NULL) div(class = paste(c("dft-grid-head", class), collapse = " "), x)
     cell <- function(input, ...) netsimr_paste_cell(netsimr_hidden_label(input), ...)
     cells <- lapply(seq_along(f), function(j) {
       name <- names(f)[j]
@@ -632,7 +631,7 @@ rsv_server_ultimates <- function(input, output, session, tool) {
     latest <- tri[cbind(seq_len(nrow(tri)), known$latest)]
     generation()
     defaults <- isolate(typed_or_default(origin_defaults(tri, data_premium(), input$prior_loss_ratio, or_default(input$method_all, "cl"))))
-    head <- function(x) div(class = "rsv-origin-head", x)
+    head <- function(x) div(class = "dft-grid-head", x)
     cell <- function(input, ...) netsimr_paste_cell(netsimr_hidden_label(input), ...)
     cells <- lapply(seq_len(nrow(tri)), function(i) {
       o <- rownames(tri)[i]
@@ -650,7 +649,7 @@ rsv_server_ultimates <- function(input, output, session, tool) {
     netsimr_paste_grid(
       div(class = "rsv-origin-wrap",
           div(class = "rsv-origin-grid",
-              head("Origin"), div(class = "rsv-origin-head rsv-origin-latest", "Latest"), head("Premium"), head("A priori LR (%)"),
+              head("Origin"), div(class = "dft-grid-head rsv-origin-latest", "Latest"), head("Premium"), head("A priori LR (%)"),
               head("Method"), cells)),
       "origin", "origins", paste("To paste from Excel, copy one or more columns, click the box of the first origin and press Ctrl+V.",
                                  "With the origins in the first column, the values go to the origins they are for."))
@@ -886,8 +885,7 @@ rsv_server_roll_forward <- function(input, output, session, tool) {
   output$roll_walk_table <- renderUI({
     r <- rolled()
     cells <- rsv_roll_walk_cells(r)
-    rows <- lapply(seq_len(nrow(cells)), function(i) as.list(unname(unlist(cells[i, ]))))
-    netsimr_table(names(cells), rows[-length(rows)], rows[[length(rows)]],
+    netsimr_cells_table(cells, total = TRUE,
                   note = paste(c("Claims and IBNR make the ultimate on every line, and the lines add up to this valuation. The steps are taken in",
                                  "this order: another order would split the change differently.", r$notes), collapse = " "))
   })
@@ -1068,6 +1066,8 @@ rsv_server_one_year <- function(input, output, session, tool) {
   triangle <- tool$triangle
 
   one_year <- reactive(checked(merz_wuthrich(triangle(), sigma = or_default(input$sigma, "log-linear"))))
+  # whether what the formulas call a year is a shorter period, as in years developed by quarter
+  by_period <- reactive(reserving_origin_step(rowSums(!is.na(triangle())), ncol(triangle())) > 1)
 
   output$one_year_table <- renderUI({
     mw <- one_year()
@@ -1083,7 +1083,8 @@ rsv_server_one_year <- function(input, output, session, tool) {
               paste("How much the ultimate can move over the next year, as its claims emerge and the factors are",
                     "estimated again: the reserve risk over one year that Solvency II measures, against Mack's standard",
                     "error until the claims are all paid. Merz and W\u00fcthrich's formulas use the volume-weighted chain",
-                    "ladder of every link ratio without a tail, whatever the Development tab's choices."))
+                    "ladder of every link ratio without a tail, whatever the Development tab's choices.",
+                    if (by_period()) "This triangle's development periods are shorter than its origins': here the next year is the next development period."))
   })
 
   list(one_year = one_year)
@@ -1115,8 +1116,7 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
     n <- input$boot_n
     validate(need(is.numeric(n) && isTRUE(n >= 100 && n <= 1e5 && n == round(n)),
                   "The number of simulations must be a whole number from 100 to 100,000."))
-    seed <- input$boot_seed
-    seed <- if (is.numeric(seed) && length(seed) == 1 && is.finite(seed)) round(seed) else NULL
+    seed <- netsimr_input_seed(input$boot_seed)
     tri <- triangle()
     tail <- if (isTRUE(input$boot_tail)) cl()$tail else 1
     process <- or_default(input$boot_process, "gamma")
@@ -1177,7 +1177,7 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
 
   output$bootstrap_download <- renderUI({
     current_boot()
-    downloadButton("download_bootstrap", "Simulated IBNR (CSV)", class = "btn-outline-rsv")
+    downloadButton("download_bootstrap", "Simulated IBNR (CSV)", class = "btn-outline-dft")
   })
   output$download_bootstrap <- downloadHandler(
     filename = function() "bootstrap_ibnr.csv",
@@ -1366,7 +1366,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     ra()
     cells <- rsv_horizon_cells(horizons())
     tagList(div(class = "sim-section-label mt-3", "Its confidence level by horizon"),
-            netsimr_table(names(cells), lapply(seq_len(nrow(cells)), function(i) as.list(unname(cells[i, ]))), note = rsv_horizon_note))
+            netsimr_cells_table(cells, rsv_horizon_note))
   })
 
   # the claims development table: the methods of the Ultimates tab applied to the triangle as it
@@ -1390,15 +1390,12 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
   output$claims_dev_table <- renderUI({
     cd <- claims_dev()
     text <- rsv_claims_development_cells(cd)
-    rows <- lapply(seq_len(nrow(text)), function(i) as.list(unname(text[i, ])))
-    n <- length(rows)
     reconciliation <- rsv_claims_reconciliation_cells(cd)
-    parts <- lapply(seq_len(nrow(reconciliation)), function(i) as.list(unname(reconciliation[i, ])))
     tagList(
-      netsimr_table(c("Estimate of the ultimate", colnames(text)[-1]), rows[-n], rows[[n]],
-                    note = paste(c(rsv_claims_development_note, cd$notes), collapse = " ")),
-      if (length(parts) > 1) netsimr_table(c("Reconciliation", "Amount"), parts[-length(parts)], parts[[length(parts)]]),
-      div(class = "rsv-downloads", downloadButton("download_claims_dev", "Claims development (CSV)", class = "btn-outline-rsv"))
+      netsimr_cells_table(text, paste(c(rsv_claims_development_note, cd$notes), collapse = " "), total = TRUE,
+                          header = c("Estimate of the ultimate", colnames(text)[-1])),
+      if (nrow(reconciliation) > 1) netsimr_cells_table(reconciliation, total = TRUE, header = c("Reconciliation", "Amount")),
+      div(class = "rsv-downloads", downloadButton("download_claims_dev", "Claims development (CSV)", class = "btn-outline-dft"))
     )
   })
   output$download_claims_dev <- downloadHandler(
@@ -1511,7 +1508,7 @@ rsv_server_paid_incurred <- function(input, output, session, tool) {
   # the CSV's button only when there is a Paid & incurred result to download
   output$munich_download <- renderUI({
     if (inherits(try(munich(), silent = TRUE), "try-error")) return(NULL)
-    div(class = "rsv-downloads", downloadButton("download_munich", "Paid & incurred (CSV)", class = "btn-outline-rsv"))
+    div(class = "rsv-downloads", downloadButton("download_munich", "Paid & incurred (CSV)", class = "btn-outline-dft"))
   })
   output$download_munich <- downloadHandler(
     filename = function() "paid_incurred.csv",

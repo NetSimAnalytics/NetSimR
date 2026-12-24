@@ -5,10 +5,9 @@
 # The triangle as at `h` calendar diagonals before its latest: the later cells removed,
 # with the origins and development periods left with no values.
 reserving_cut_triangle <- function(C, h) {
-  diagonal <- row(C) + col(C) - 1
-  newest <- max(diagonal[!is.na(C)])
+  calendar <- reserving_calendar(rowSums(!is.na(C)), ncol(C))
   X <- C
-  X[diagonal > newest - h] <- NA
+  X[calendar$cell > calendar$newest - h] <- NA
   rows <- rowSums(!is.na(X)) > 0
   reserving_trim_triangle(X[rows, , drop = FALSE])
 }
@@ -141,9 +140,11 @@ backtest_development <- function(triangle, diagonals = 3, average = c("volume", 
     stop("Without its latest ", diagonals, " diagonal", if (diagonals > 1) "s", " the triangle has too few values to fit a ",
          "chain ladder: predict fewer diagonals.", call. = FALSE)
   }
+  # (the origins are as far apart in a cut triangle as in the whole one)
+  step <- reserving_origin_step(rowSums(!is.na(C)), ncol(C))
   # the calendar periods of link ratios of the smallest cut triangle
   smallest_ratios <- reserving_link_ratios(smallest)
-  ratio_diagonals <- length(unique((row(smallest_ratios) + col(smallest_ratios))[!is.na(smallest_ratios)]))
+  ratio_diagonals <- reserving_ratio_diagonals(smallest_ratios, rowSums(!is.na(smallest)), step)
   periods <- unique(periods)
   periods <- periods[is.na(periods) | periods < ratio_diagonals]
   if (!any(is.na(periods))) periods <- c(NA, periods)
@@ -185,8 +186,8 @@ backtest_development <- function(triangle, diagonals = 3, average = c("volume", 
       f <- fits[[h + 1]]
       later <- fits[[h]]
       latest <- rowSums(!is.na(X))
-      on_diagonal <- seq_len(nrow(X)) + latest - 1 == max(seq_len(nrow(X)) + latest - 1)
-      rows <- which(on_diagonal & latest < ncol(X))
+      calendar <- reserving_calendar(latest, ncol(X), step)
+      rows <- which(calendar$reached == calendar$newest & latest < ncol(X))
       if (length(rows)) {
         k <- latest[rows]
         from <- X[cbind(rows, k)]

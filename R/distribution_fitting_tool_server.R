@@ -1224,11 +1224,8 @@ dft_server_exposure <- function(input, output, session, tool) {
     rates <- exposure_input()
     boot <- input$ec_boot
     boot <- if (is.numeric(boot) && length(boot) == 1 && is.finite(boot)) min(max(round(boot), 0), 1000) else 200
-    fit <- tryCatch(suppressWarnings(fit_mbbefd(rates$x, truncation = rates$truncation, censored = rates$censored, boot = boot,
-                                                seed = 1)),
-                    error = function(e) e)
-    validate(need(!inherits(fit, "error"), if (inherits(fit, "error")) paste("The curve cannot be fitted:", conditionMessage(fit))))
-    fit
+    netsimr_checked(suppressWarnings(fit_mbbefd(rates$x, truncation = rates$truncation, censored = rates$censored, boot = boot, seed = 1)),
+                    "The curve cannot be fitted: ")
   })
   # the log likelihood of each reference curve at the data
   reference_fits <- reactive({

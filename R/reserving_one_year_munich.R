@@ -17,6 +17,9 @@
 #'   origins. The results match the ChainLadder package's \code{CDR()} (for the
 #'   Taylor and Ashe triangle a total one-year standard error of 1,778,968), and the
 #'   example of Merz and Wuthrich's paper, a 9-year triangle of its own.
+#'
+#'   The next year is the next development period: in a triangle of years developed by
+#'   quarter the result is that of the next quarter, not of the next year.
 #' @inheritParams chain_ladder
 #' @return An object of class \code{netsimr_reserve}: a list with \code{by_origin}, a
 #'   data frame with each origin's latest claims, ultimate, IBNR, the standard error

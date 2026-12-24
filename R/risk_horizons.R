@@ -83,10 +83,9 @@ risk_adjustment_horizons <- function(risk_adjustment, one_year, boot = NULL, dis
 #' @export
 #' @keywords internal
 print.netsimr_risk_horizons <- function(x, ...) {
-  money <- function(v) format(round(v), big.mark = ",", scientific = FALSE, trim = TRUE)
-  cat("A risk adjustment of", money(x$risk_adjustment), "on a reserve of", money(x$reserve), "\n\n")
+  cat("A risk adjustment of", print_amount(x$risk_adjustment), "on a reserve of", print_amount(x$reserve), "\n\n")
   h <- x$horizons
-  print(data.frame(Horizon = h$horizon, Basis = h$basis, `Standard error` = money(h$se), `Confidence level` = paste0(format(round(100 * h$confidence_level, 1), nsmall = 1), "%"),
+  print(data.frame(Horizon = h$horizon, Basis = h$basis, `Standard error` = print_amount(h$se), `Confidence level` = paste0(format(round(100 * h$confidence_level, 1), nsmall = 1), "%"),
                    check.names = FALSE), row.names = FALSE)
   invisible(x)
 }

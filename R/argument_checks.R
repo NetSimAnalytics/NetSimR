@@ -126,6 +126,38 @@ sliced_n <- function(n) {
   floor(n)
 }
 
+# A probability strictly between 0 and 1, such as the level of a VaR.
+check_probability <- function(x, name) {
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x <= 0 || x >= 1) stop(name, " must be a probability between 0 and 1.", call. = FALSE)
+  invisible(x)
+}
+
+# The seed of a simulation: a whole number that set.seed() takes, or NULL for none.
+check_seed <- function(seed) {
+  if (is.null(seed)) return(invisible(NULL))
+  if (!is.numeric(seed) || length(seed) != 1 || !is.finite(seed) || seed != round(seed) || abs(seed) > .Machine$integer.max) {
+    largest <- format(.Machine$integer.max, big.mark = ",", scientific = FALSE)
+    stop("seed must be a whole number from -", largest, " to ", largest, ", or NULL.", call. = FALSE)
+  }
+  invisible(seed)
+}
+
+# The number of reinstatements of a layer: Inf for no limit.
+check_reinstatements <- function(x) {
+  if (!is.numeric(x) || length(x) != 1 || is.na(x) || x < 0 || (is.finite(x) && x != round(x))) {
+    stop("reinstatements must be a whole number of at least 0, or Inf.", call. = FALSE)
+  }
+  invisible(x)
+}
+
+# The number of latest calendar periods an average of a triangle uses, NULL for all.
+check_periods <- function(periods) {
+  if (!is.null(periods) && (!is.numeric(periods) || length(periods) != 1 || !is.finite(periods) || periods < 1 || periods != round(periods))) {
+    stop("periods must be a whole number of at least 1, or NULL for all.", call. = FALSE)
+  }
+  invisible(periods)
+}
+
 # Each argument must be TRUE or FALSE, as lower.tail, log.p and log are in base R.
 check_flag <- function(..., .call = sys.call(-1)) {
   args <- list(...)

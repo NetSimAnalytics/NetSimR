@@ -94,9 +94,7 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
   if (!is.numeric(n) || length(n) != 1 || !is.finite(n) || n < 2 || n != round(n)) {
     stop("n must be a whole number of at least 2.", call. = FALSE)
   }
-  if (!is.numeric(level) || length(level) != 1 || !is.finite(level) || level <= 0 || level >= 1) {
-    stop("level must be a probability between 0 and 1.", call. = FALSE)
-  }
+  check_probability(level, "level")
   if (copula == "t" && (!is.numeric(df) || length(df) != 1 || !is.finite(df) || df <= 0)) {
     stop("df must be a positive number.", call. = FALSE)
   }
@@ -109,10 +107,7 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
   }
 
   if (!is.null(seed)) {
-    if (!is.numeric(seed) || length(seed) != 1 || !is.finite(seed) || seed != round(seed) || abs(seed) > .Machine$integer.max) {
-      largest <- format(.Machine$integer.max, big.mark = ",", scientific = FALSE)
-      stop("seed must be a whole number from -", largest, " to ", largest, ", or NULL.", call. = FALSE)
-    }
+    check_seed(seed)
     netsimr_local_seed(seed)
   }
 
@@ -227,14 +222,13 @@ print.netsimr_portfolio <- function(x, ...) {
       switch(x$copula, t = paste0("t copula (", format(x$df), " degrees of freedom)"), gumbel = "Gumbel copula",
              `survival clayton` = "survival Clayton copula", "Gaussian copula"), "\n\n", sep = "")
   s <- x$summary
-  amount <- function(v) formatC(v, format = "f", digits = 0, big.mark = ",")
-  shown <- data.frame(line = s$line, mean = amount(s$mean), sd = amount(s$sd), amount(s$var), amount(s$tvar),
-                      capital = amount(s$capital), share = formatC(s$capital_share, format = "f", digits = 3),
+  shown <- data.frame(line = s$line, mean = print_amount(s$mean), sd = print_amount(s$sd), print_amount(s$var), print_amount(s$tvar),
+                      capital = print_amount(s$capital), share = formatC(s$capital_share, format = "f", digits = 3),
                       check.names = FALSE, stringsAsFactors = FALSE)
   names(shown)[4:5] <- paste0(c("VaR ", "TVaR "), format(100 * x$level), "%")
   print(shown, row.names = FALSE, right = TRUE)
   d <- x$diversification
-  cat("\nDiversification benefit: ", amount(d[["benefit"]]), " (", formatC(100 * d[["benefit_share"]], format = "f", digits = 1),
-      "% of the lines' VaR of ", amount(d[["stand_alone_var"]]), ")\n", sep = "")
+  cat("\nDiversification benefit: ", print_amount(d[["benefit"]]), " (", formatC(100 * d[["benefit_share"]], format = "f", digits = 1),
+      "% of the lines' VaR of ", print_amount(d[["stand_alone_var"]]), ")\n", sep = "")
   invisible(x)
 }

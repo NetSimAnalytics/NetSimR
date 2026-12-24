@@ -71,7 +71,7 @@ cat_loss_table <- function(data, type = c("ylt", "elt"), loss, year = NULL, year
   if (type == "ylt") {
     y <- column(year, "year")
     if (any(y != round(y)) || any(y < 1)) stop("The simulated years must be whole numbers from 1.", call. = FALSE)
-    years <- if (is.null(years)) max(y) else whole(years, "years")
+    years <- if (is.null(years)) whole(max(y), "The largest simulated year") else whole(years, "years")
     if (max(y) > years) stop("The table has year ", format(max(y), scientific = FALSE), ", beyond the ", format(years, scientific = FALSE), " years given.", call. = FALSE)
     when <- if (is.null(order)) seq_along(y) else {
       if (!(order %in% names(data))) stop("order must be the name of a column of data.", call. = FALSE)
@@ -100,7 +100,7 @@ cat_loss_table <- function(data, type = c("ylt", "elt"), loss, year = NULL, year
       }
     }
     if (!is.null(seed)) {
-      if (!is.numeric(seed) || length(seed) != 1 || !is.finite(seed)) stop("seed must be a whole number, or NULL.", call. = FALSE)
+      check_seed(seed)
       netsimr_local_seed(seed)
     }
     number <- stats::rpois(years, sum(rates))
@@ -169,7 +169,7 @@ cat_exceedance <- function(ylt, return_periods = c(2, 5, 10, 25, 50, 100, 200, 2
 #' @export
 #' @keywords internal
 print.netsimr_exceedance <- function(x, ...) {
-  money <- function(v) ifelse(is.na(v), "", format(round(v), big.mark = ",", scientific = FALSE, trim = TRUE))
+  money <- function(v) print_amount(v, missing = "")
   cat("Average annual loss ", money(x$aal[["mean"]]), " (standard deviation ", money(x$aal[["sd"]]), ") over ", money(x$years), " years\n\n", sep = "")
   print(data.frame(`Return period` = format(x$curve$return_period), OEP = money(x$curve$oep), AEP = money(x$curve$aep), `OEP TVaR` = money(x$curve$oep_tvar),
                    `AEP TVaR` = money(x$curve$aep_tvar), check.names = FALSE), row.names = FALSE)
@@ -220,9 +220,7 @@ cat_layer <- function(ylt, retention, limit, reinstatements = 1, reinstatement_r
                       level = 0.995, expenses = 0) {
   if (!inherits(ylt, "netsimr_ylt")) stop("ylt must be a cat_loss_table() result.", call. = FALSE)
   pricing_check_layer(retention, limit)
-  if (!is.numeric(reinstatements) || length(reinstatements) != 1 || is.na(reinstatements) || reinstatements < 0 || (is.finite(reinstatements) && reinstatements != round(reinstatements))) {
-    stop("reinstatements must be a whole number of at least 0, or Inf.", call. = FALSE)
-  }
+  check_reinstatements(reinstatements)
   share <- function(x, name, below = Inf) {
     if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x < 0 || x >= below) stop(name, " must be at least 0", if (is.finite(below)) paste(" and below", below), ".", call. = FALSE)
     x
@@ -231,7 +229,7 @@ cat_layer <- function(ylt, retention, limit, reinstatements = 1, reinstatement_r
   share(sd_load, "sd_load")
   share(expenses, "expenses", 1)
   if (!is.null(coc_rate)) share(coc_rate, "coc_rate")
-  if (!is.numeric(level) || length(level) != 1 || !is.finite(level) || level <= 0 || level >= 1) stop("level must be a probability between 0 and 1.", call. = FALSE)
+  check_probability(level, "level")
   n <- ylt$years
   e <- ylt$events
   each <- pmin(pmax(e$loss - retention, 0), limit)
@@ -266,13 +264,11 @@ cat_layer <- function(ylt, retention, limit, reinstatements = 1, reinstatement_r
 #' @export
 #' @keywords internal
 print.netsimr_cat_layer <- function(x, ...) {
-  money <- function(v) format(round(v), big.mark = ",", scientific = FALSE, trim = TRUE)
   s <- x$summary
-  percent <- function(v) paste0(sprintf("%.2f", 100 * v), "%")
-  cat("Layer ", money(x$limit), " xs ", money(x$retention), ", ", if (is.finite(x$reinstatements)) x$reinstatements else "unlimited", " reinstatement", if (!identical(as.numeric(x$reinstatements), 1)) "s", "\n\n", sep = "")
+  cat("Layer ", print_amount(x$limit), " xs ", print_amount(x$retention), ", ", if (is.finite(x$reinstatements)) x$reinstatements else "unlimited", " reinstatement", if (!identical(as.numeric(x$reinstatements), 1)) "s", "\n\n", sep = "")
   print(data.frame(Measure = c("Expected recovery", "Standard deviation", "Upfront premium", "Expected reinstatement premium", "Rate on line", "Loss on line",
                                "Years the layer is reached", "Years it is all used"),
-                   Value = c(money(s[c("expected_recovery", "sd", "upfront_premium", "reinstatement_premium")]), percent(s[c("rate_on_line", "loss_on_line", "attachment", "exhaustion")]))),
+                   Value = c(print_amount(s[c("expected_recovery", "sd", "upfront_premium", "reinstatement_premium")]), netsimr_percent(s[c("rate_on_line", "loss_on_line", "attachment", "exhaustion")], 2))),
         row.names = FALSE, right = FALSE)
   invisible(x)
 }

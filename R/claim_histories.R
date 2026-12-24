@@ -67,18 +67,19 @@ simulate_claim_histories <- function(first_year = 2016, years = 10, claims = 200
   settings <- claim_history_settings(first_year, years, claims, severity, severity_params, severity_cap, report_delay, settlement_delay, payments,
                                      size_effect, inflation, settlement_speed, case_adequacy, case_error, loss_ratio)
   if (!is.null(seed)) {
-    if (!is.numeric(seed) || length(seed) != 1 || !is.finite(seed)) stop("seed must be a whole number, or NULL.", call. = FALSE)
+    check_seed(seed)
     netsimr_local_seed(seed)
   }
   h <- claim_history_draw(settings)
   first <- settings$first_year
   last <- first + settings$years - 1
   valuation <- as.Date(paste0(last, "-12-31"))
-  # (a time of 2020.25 is a quarter through 2020, and the end of a year is still in it)
+  # (a time of 2020.25 is a quarter through 2020, and the end of a year is still in it; the days
+  # are counted, as a claim that takes thousands of years to settle has a year no text gives)
+  year_start <- function(year) 365 * (year - 1970) + (year - 1969) %/% 4 - (year - 1901) %/% 100 + (year - 1601) %/% 400
   as_date <- function(t) {
     year <- floor(t)
-    start <- as.Date(paste0(year, "-01-01"))
-    start + floor((t - year) * as.numeric(as.Date(paste0(year + 1, "-01-01")) - start))
+    as.Date(year_start(year) + floor((t - year) * (year_start(year + 1) - year_start(year))), origin = "1970-01-01")
   }
   c <- h$claims
   id <- sprintf(paste0("C%0", max(4, nchar(nrow(c))), "d"), seq_len(nrow(c)))
@@ -253,11 +254,10 @@ claim_history_mean_size <- function(s) {
 #' @keywords internal
 print.netsimr_claim_histories <- function(x, ...) {
   b <- x$by_origin
-  money <- function(v) format(round(v), big.mark = ",", scientific = FALSE, trim = TRUE)
-  cat(money(nrow(x$claims)), "simulated claims, known as at", format(x$valuation_date), "\n\n")
+  cat(print_amount(nrow(x$claims)), "simulated claims, known as at", format(x$valuation_date), "\n\n")
   shown <- data.frame(origin = c(b$origin, "Total"), claims = c(b$claims, sum(b$claims)), reported = c(b$reported, sum(b$reported)),
                       paid = c(b$paid, sum(b$paid)), incurred = c(b$incurred, sum(b$incurred)), ultimate = c(b$ultimate, sum(b$ultimate)))
-  shown[-1] <- lapply(shown[-1], money)
+  shown[-1] <- lapply(shown[-1], print_amount)
   names(shown)[6] <- "true ultimate"
   print(shown, row.names = FALSE)
   invisible(x)
@@ -302,7 +302,7 @@ compare_reserving_methods <- function(n = 100, ..., methods = c("chain ladder pa
   defaults[names(given)] <- given
   s <- do.call(claim_history_settings, defaults[setdiff(names(defaults), "seed")])
   if (!is.null(seed)) {
-    if (!is.numeric(seed) || length(seed) != 1 || !is.finite(seed)) stop("seed must be a whole number, or NULL.", call. = FALSE)
+    check_seed(seed)
     netsimr_local_seed(seed)
   }
   # the inflation between the calendar years, and that of the years to come
@@ -342,9 +342,8 @@ compare_reserving_methods <- function(n = 100, ..., methods = c("chain ladder pa
 #' @keywords internal
 print.netsimr_method_comparison <- function(x, ...) {
   s <- x$summary
-  percent <- function(v) paste0(sprintf("%.1f", 100 * v), "%")
-  cat(x$n, "simulated portfolios; the mean reserve needed is", format(round(x$needed), big.mark = ",", scientific = FALSE), "\n\n")
-  print(data.frame(Method = s$method, Reserve = format(round(s$reserve), big.mark = ",", scientific = FALSE), Bias = percent(s$bias), Error = percent(s$error),
-                   `Too low` = percent(s$too_low), check.names = FALSE), row.names = FALSE)
+  cat(x$n, "simulated portfolios; the mean reserve needed is", print_amount(x$needed), "\n\n")
+  print(data.frame(Method = s$method, Reserve = print_amount(s$reserve), Bias = netsimr_percent(s$bias), Error = netsimr_percent(s$error),
+                   `Too low` = netsimr_percent(s$too_low), check.names = FALSE), row.names = FALSE)
   invisible(x)
 }

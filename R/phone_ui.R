@@ -47,9 +47,7 @@ netsimr_phone_css <- "
   .dft-table th,
   .dft-badge,
   .sim-run-id,
-  .pfo-head,
-  .xlp-year-head,
-  .rsv-origin-head {
+  .dft-grid-head {
     font-size: 0.75rem;
   }
 
@@ -159,7 +157,7 @@ netsimr_phone_css <- "
     min-width: 0 !important;
   }
 
-  .xlp-prog-grid > .xlp-year-head {
+  .xlp-prog-grid > .dft-grid-head {
     display: none;
   }
 

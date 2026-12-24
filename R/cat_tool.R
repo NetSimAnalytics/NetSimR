@@ -70,7 +70,7 @@ cat_table_inputs <- function(years = TRUE) {
 # `years` simulated years when it is made from events. `saved_column` gives the column a loaded settings
 # file named for an input, or NULL; `scale` makes the example the size of the tool's other examples.
 cat_table_server <- function(input, output, session, saved_column = function(id) NULL, scale = 1) {
-  number <- function(x) if (length(x) == 1 && is.numeric(x)) as.numeric(x) else NA_real_
+  number <- netsimr_input_number
   used <- reactive(or_default(input$cat_source, "none") %in% c("example", "upload"))
   uploading <- reactive(identical(input$cat_source, "upload"))
   upload <- reactive(netsimr_read_upload(input, input$cat_file, list(header = "cat_header", sep = "cat_sep", dec = "cat_dec"),
@@ -103,8 +103,7 @@ cat_table_server <- function(input, output, session, saved_column = function(id)
     if (is.null(x) || !nzchar(x) || identical(x, "none")) NULL else x
   }
   table <- function(years) {
-    seed <- number(input$cat_seed)
-    seed <- if (is.finite(seed)) round(seed)
+    seed <- netsimr_input_seed(input$cat_seed)
     if (!isTRUE(uploading())) {
       return(cat_loss_table(cat_example_table(scale), "elt", loss = "mean_loss", rate = "rate", sd = "sd", exposure = "exposure", event = "event", years = years, seed = seed))
     }
@@ -118,14 +117,14 @@ cat_table_server <- function(input, output, session, saved_column = function(id)
     if (identical(input$cat_type, "ylt")) {
       validate(need(!is.null(choice("cat_year_col")), "Choose the column of the simulated year."))
       model_years <- number(input$cat_model_years)
-      netsimr_checked(tryCatch(cat_loss_table(df, "ylt", loss = choice("cat_loss_col"), year = choice("cat_year_col"), order = choice("cat_order_col"),
-                                              event = choice("cat_event_col"), years = if (is.finite(model_years)) model_years), error = function(e) e))
+      netsimr_checked(cat_loss_table(df, "ylt", loss = choice("cat_loss_col"), year = choice("cat_year_col"), order = choice("cat_order_col"),
+                                     event = choice("cat_event_col"), years = if (is.finite(model_years)) model_years))
     } else {
       validate(need(!is.null(choice("cat_rate_col")), "Choose the column of the annual rates."))
       sd <- c(choice("cat_sd_col"), choice("cat_sd2_col"))
       validate(need(is.null(sd) || !is.null(choice("cat_exposure_col")), "Choose the exposed value's column: the events' standard deviations need it. Or set the standard deviations to None."))
-      netsimr_checked(tryCatch(cat_loss_table(df, "elt", loss = choice("cat_loss_col"), rate = choice("cat_rate_col"), sd = sd, exposure = if (!is.null(sd)) choice("cat_exposure_col"),
-                                              event = choice("cat_event_col"), years = years, seed = seed), error = function(e) e))
+      netsimr_checked(cat_loss_table(df, "elt", loss = choice("cat_loss_col"), rate = choice("cat_rate_col"), sd = sd, exposure = if (!is.null(sd)) choice("cat_exposure_col"),
+                                     event = choice("cat_event_col"), years = years, seed = seed))
     }
   }
   list(used = used, uploading = uploading, table = table,

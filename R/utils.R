@@ -11,6 +11,14 @@ quiet <- function(expr) tryCatch(expr, error = function(e) NULL)
 # Whether x is a single number that is not missing.
 is_number <- function(x) is.numeric(x) && length(x) == 1 && !is.na(x)
 
+# Amounts as the print methods write them: whole, with thousands separators, and `missing` for
+# those that are not there.
+print_amount <- function(x, missing = "NA") {
+  out <- formatC(round(x) + 0, format = "f", digits = 0, big.mark = ",")
+  out[is.na(x)] <- missing
+  out
+}
+
 # Sets the seed of the random numbers of the function that calls it, and restores the caller's
 # random numbers (their seed and generators) when that function exits, so that a function
 # given a seed gives the same results each time without changing the random numbers of its

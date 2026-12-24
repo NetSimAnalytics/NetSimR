@@ -164,21 +164,7 @@
 }
 
 /* ---------- Buttons ---------- */
-.btn-outline-glm {
-  border: 1px solid var(--sim-border-strong);
-  background: var(--sim-input-bg);
-  color: var(--sim-label);
-  font-size: 0.85rem;
-  padding: 0.4rem 0.75rem;
-}
-
-.btn-outline-glm:hover, .btn-outline-glm:focus {
-  border-color: var(--dft-accent);
-  background: var(--sim-accent-soft);
-  color: var(--sim-accent-text);
-}
-
-.btn-outline-glm.disabled, .btn-outline-glm:disabled {
+.btn-outline-dft.disabled, .btn-outline-dft:disabled {
   opacity: 0.55;
 }
 

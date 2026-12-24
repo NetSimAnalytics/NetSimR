@@ -43,7 +43,7 @@ reinsurance_pricing_tool_UI <- function(request) {
     theme = netsimr_bs_theme("#be123c"),
 
     header = tagList(
-      netsimr_tool_head("netsimr-reinsurance-theme", netsimr_css(c("tools", "analysis", "reinsurance")),
+      netsimr_tool_head("netsimr-reinsurance-theme", netsimr_css(c("tools", "results", "analysis", "reinsurance")),
                         netsimr_paste_script()),
       #tells the server which theme is showing, so the charts are drawn in matching colours
       netsimr_busy_indicators("#fda4af", "#e11d48")
@@ -149,7 +149,7 @@ reinsurance_pricing_tool_UI <- function(request) {
           ),
           netsimr_settings_card(
             "floppy-disk", "Settings file", "Keep this session's choices and restore them later.",
-            downloadButton("save_settings", "Save settings", class = "btn-outline-xlp"),
+            downloadButton("save_settings", "Save settings", class = "btn-outline-dft"),
             fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
             netsimr_help("The file keeps the layer, the options of each tab and each year's premium and factors. Uploaded",
                      "files are not kept: upload them again, and their columns are chosen as they were.")
@@ -221,8 +221,8 @@ reinsurance_pricing_tool_UI <- function(request) {
           bslib::card_body(
             uiOutput("burning_cost_table"),
             div(class = "xlp-downloads",
-                downloadButton("download_burning_cost", "Burning cost by year (CSV)", class = "btn-outline-xlp"),
-                downloadButton("download_losses", "Indexed losses (CSV)", class = "btn-outline-xlp"))
+                downloadButton("download_burning_cost", "Burning cost by year (CSV)", class = "btn-outline-dft"),
+                downloadButton("download_losses", "Indexed losses (CSV)", class = "btn-outline-dft"))
           )
         ),
         netsimr_result_tabs(
@@ -312,7 +312,7 @@ reinsurance_pricing_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "By band", "Each band's expected loss and the layer's share of it."),
           bslib::card_body(
             uiOutput("exposure_table"),
-            div(class = "xlp-downloads", downloadButton("download_exposure", "Exposure rating (CSV)", class = "btn-outline-xlp"))
+            div(class = "xlp-downloads", downloadButton("download_exposure", "Exposure rating (CSV)", class = "btn-outline-dft"))
           )
         ),
         netsimr_result_tabs(
@@ -339,7 +339,7 @@ reinsurance_pricing_tool_UI <- function(request) {
           sliderInput("experience_weight", "Weight of the experience (%)", min = 0, max = 100, value = 50, step = 1),
           tags$hr(class = "sim-divider"),
           numericInput("full_credibility", "Losses for full credibility", value = 1082, min = 1, step = 1),
-          actionButton("use_credibility", "Use the credibility weight", icon = icon("scale-balanced"), class = "btn-outline-xlp"),
+          actionButton("use_credibility", "Use the credibility weight", icon = icon("scale-balanced"), class = "btn-outline-dft"),
           netsimr_help("Limited fluctuation credibility: the square root of the losses in the layer (or above the Pareto",
                    "threshold) over the number for full credibility, at most 100%.")
         ),
@@ -348,9 +348,9 @@ reinsurance_pricing_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "Methods", "Each method's rate, expected loss and technical premium."),
           bslib::card_body(
             uiOutput("pricing_table"),
-            div(class = "xlp-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-xlp"),
-                downloadButton("download_pricing", "Pricing (CSV)", class = "btn-outline-xlp"),
-                netsimr_excel_button("download_excel", class = "btn-outline-xlp"))
+            div(class = "xlp-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
+                downloadButton("download_pricing", "Pricing (CSV)", class = "btn-outline-dft"),
+                netsimr_excel_button("download_excel", class = "btn-outline-dft"))
           )
         ),
         netsimr_result_tabs(
@@ -413,7 +413,7 @@ reinsurance_pricing_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "Comparison", "Each programme's cost, net result and capital."),
           bslib::card_body(
             uiOutput("programme_table"),
-            div(class = "xlp-downloads", downloadButton("download_programmes", "Comparison (CSV)", class = "btn-outline-xlp"))
+            div(class = "xlp-downloads", downloadButton("download_programmes", "Comparison (CSV)", class = "btn-outline-dft"))
           )
         ),
         netsimr_result_tabs(
@@ -468,8 +468,8 @@ reinsurance_pricing_tool_UI <- function(request) {
           netsimr_card_header("tags", "The layer", "Its expected recovery, load and technical premium."),
           bslib::card_body(
             uiOutput("cat_layer_table"),
-            div(class = "xlp-downloads", downloadButton("download_cat_years", "Annual losses (CSV)", class = "btn-outline-xlp"),
-                downloadButton("download_cat_curve", "Exceedance curves (CSV)", class = "btn-outline-xlp"))
+            div(class = "xlp-downloads", downloadButton("download_cat_years", "Annual losses (CSV)", class = "btn-outline-dft"),
+                downloadButton("download_cat_curve", "Exceedance curves (CSV)", class = "btn-outline-dft"))
           )
         ),
         netsimr_result_tabs(
@@ -492,8 +492,8 @@ reinsurance_pricing_tool_UI <- function(request) {
         netsimr_settings_card(
           "file-signature", "Renewal pack", "A page for the person who decides.",
           textAreaInput("rnw_text", "Your recommendation", rows = 6, width = "100%", placeholder = "What you recommend for each layer, and why."),
-          downloadButton("download_renewal", "Renewal pack (HTML)", class = "btn-outline-xlp"),
-          downloadButton("download_renewal_csv", "Quotes (CSV)", class = "btn-outline-xlp"),
+          downloadButton("download_renewal", "Renewal pack (HTML)", class = "btn-outline-dft"),
+          downloadButton("download_renewal_csv", "Quotes (CSV)", class = "btn-outline-dft"),
           netsimr_help("The pack opens with your recommendation, then a sentence on each layer from its figures, the quotes against the",
                        "technical prices and each layer's history."),
           netsimr_help("Each layer is priced as the Pricing tab prices the Layer tab's: the same losses, profile, blend and loading.")

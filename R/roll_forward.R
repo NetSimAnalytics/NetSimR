@@ -130,10 +130,9 @@ reserving_later_factors <- function(cl, periods = 40) {
 #' @export
 print.netsimr_valuation <- function(x, ...) {
   cat("Reserving valuation:", nrow(x$by_origin), "origins,", x$by_origin$origin[1], "to", x$by_origin$origin[nrow(x$by_origin)], "\n\n")
-  amount <- function(v) formatC(v, format = "f", digits = 0, big.mark = ",")
   b <- x$by_origin
-  shown <- data.frame(origin = c(b$origin, "Total"), latest = amount(c(b$latest, x$total[["latest"]])),
-                      ultimate = amount(c(b$ultimate, x$total[["ultimate"]])), ibnr = amount(c(b$ibnr, x$total[["ibnr"]])),
+  shown <- data.frame(origin = c(b$origin, "Total"), latest = print_amount(c(b$latest, x$total[["latest"]])),
+                      ultimate = print_amount(c(b$ultimate, x$total[["ultimate"]])), ibnr = print_amount(c(b$ibnr, x$total[["ibnr"]])),
                       method = c(b$method, ""), stringsAsFactors = FALSE)
   print(shown, row.names = FALSE, right = TRUE)
   invisible(x)
@@ -144,22 +143,17 @@ print.netsimr_valuation <- function(x, ...) {
 # still developing are the same number of periods apart.
 reserving_cut_periods <- function(C, h) {
   latest <- unname(rowSums(!is.na(C)))
-  step <- max(1, if (length(latest) > 1) -diff(latest))
-  calendar <- step * (row(C) - 1) + col(C)
-  reached <- step * (seq_along(latest) - 1) + latest
-  newest <- max(reached)
-  short <- which(reached < newest & latest < ncol(C))
+  calendar <- reserving_calendar(latest, ncol(C))
+  short <- which(calendar$reached < calendar$newest & latest < ncol(C))
   if (length(short)) {
     stop("The triangle cannot be taken back to an earlier date: origin ", rownames(C)[short[1]],
          " stops before the latest claims of the others.", call. = FALSE)
   }
-  X <- C
-  X[calendar > newest - h] <- NA
-  rows <- rowSums(!is.na(X)) > 0
-  if (sum(rows) < 2 || sum(colSums(!is.na(X)) > 0) < 2) {
+  kept <- calendar$cell <= calendar$newest - h & !is.na(C)
+  if (sum(rowSums(kept) > 0) < 2 || sum(colSums(kept) > 0) < 2) {
     stop("The triangle is too small to take back ", h, " period", if (h > 1) "s", ".", call. = FALSE)
   }
-  reserving_trim_triangle(X[rows, , drop = FALSE])
+  reserving_cut_triangle(C, h)
 }
 
 # The valuation as it would have been `h` periods before `current`, by the same choices, with

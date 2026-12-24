@@ -46,20 +46,6 @@
   --tool-eyebrow: #f0abfc;
 }
 
-.btn-outline-rch {
-  border: 1px solid var(--sim-border-strong);
-  background: var(--sim-input-bg);
-  color: var(--sim-label);
-  font-size: 0.85rem;
-  padding: 0.4rem 0.75rem;
-}
-
-.btn-outline-rch:hover, .btn-outline-rch:focus {
-  border-color: var(--dft-accent);
-  background: var(--sim-accent-soft);
-  color: var(--sim-accent-text);
-}
-
 .rch-downloads {
   display: flex;
   flex-wrap: wrap;
@@ -84,15 +70,6 @@
 .rch-grid-wrap {
   overflow-x: auto;
   position: relative;
-}
-
-.rch-line-grid {
-  display: grid;
-  grid-template-columns: minmax(8rem, 1.3fr) minmax(11rem, 1fr) minmax(5.5rem, 0.7fr) minmax(5.5rem, 0.7fr)
-                         minmax(8rem, 1fr) minmax(5.5rem, 0.7fr) minmax(6rem, 0.8fr);
-  gap: 0.45rem 0.6rem;
-  align-items: center;
-  min-width: 800px;
 }
 
 /* ---------- The grids of classes and of underwriting years ---------- */
@@ -137,14 +114,6 @@
   font-size: 0.88rem;
 }
 
-.rch-head {
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--sim-muted);
-}
-
 .rch-name {
   font-weight: 700;
   color: var(--sim-heading);
@@ -162,8 +131,3 @@
   gap: 0 0.6rem;
 }
 
-.dft-table tr.rsv-total td {
-  font-weight: 800;
-  border-top: 1px solid var(--sim-border-strong);
-  background: var(--sim-accent-soft);
-}

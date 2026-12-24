@@ -257,6 +257,28 @@ netsimr_data_preview <- function(df, max_rows = 100, max_cols = 50) {
   ))
 }
 
+# The lines of a box of text that have something in them.
+netsimr_text_lines <- function(text) {
+  lines <- trimws(strsplit(or_default(text, ""), "\n", fixed = TRUE)[[1]])
+  lines[nzchar(lines)]
+}
+
+# The columns of a data set that put its rows in groups: more than one value, but not a value for
+# each row or nearly.
+netsimr_grouping_columns <- function(df) {
+  usable <- vapply(df, function(x) {
+    (is.numeric(x) || is.character(x) || is.factor(x) || is.logical(x)) && !glm_id_like(x) && !glm_many_values(x) &&
+      length(unique(x[!is.na(x)])) > 1
+  }, logical(1))
+  names(df)[usable]
+}
+
+# A user's data with the tool's columns after it, renamed where the data has one of the name.
+netsimr_add_columns <- function(data, added) {
+  names(added) <- make.unique(c(names(data), names(added)))[ncol(data) + seq_along(added)]
+  cbind(data, added)
+}
+
 # The column a pattern names first among `columns`, or NULL.
 netsimr_guess_column <- function(columns, pattern, exclude = NULL) {
   hits <- setdiff(columns[grepl(pattern, columns, ignore.case = TRUE)], exclude)

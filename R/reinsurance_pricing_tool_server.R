@@ -15,7 +15,7 @@
 reinsurance_pricing_tool_Server <- function(input, output, session) {
 
   # a single number from an input, NA when it is empty or not a number
-  number <- function(x) if (length(x) == 1 && is.numeric(x)) as.numeric(x) else NA_real_
+  number <- netsimr_input_number
 
   # each chart is drawn for a theme (netsimr_chart()), on the page and in the report
   chart_set <- netsimr_chart_set(output)
@@ -247,7 +247,7 @@ xlp_server_experience <- function(input, output, session, tool) {
   output$year_inputs <- renderUI({
     ys <- years()
     defaults <- isolate(year_defaults(ys))
-    head <- function(x) div(class = "xlp-year-head", x)
+    head <- function(x) div(class = "dft-grid-head", x)
     cells <- lapply(seq_along(ys), function(i) {
       y <- ys[i]
       cell <- function(input, col, kind, name) netsimr_paste_cell(netsimr_hidden_label(input), i, col, kind, name, y)
@@ -397,7 +397,7 @@ xlp_server_experience <- function(input, output, session, tool) {
           tags$table(class = "dft-table",
                      tags$thead(tags$tr(lapply(t$header, tags$th))),
                      tags$tbody(lapply(seq_along(t$rows), function(i) row(t$rows[[i]], if (t$excluded[i]) "xlp-excluded")),
-                                row(t$total, "xlp-total")))),
+                                row(t$total, "dft-total")))),
       p(class = "dft-table-note", paste(t$note, collapse = " "))
     )
   })
@@ -422,8 +422,7 @@ xlp_server_experience <- function(input, output, session, tool) {
   add_chart("layer_losses_plot", losses_chart, alt = "Indexed large losses of each year against the layer")
 
   add_chart("pareto_plot", function(in_dark) {
-    p <- pareto()
-    validate(need(!inherits(p, "error"), if (inherits(p, "error")) conditionMessage(p)))
+    p <- netsimr_checked(pareto())
     validate(need(nrow(p$losses) > 0, "No losses above the Pareto threshold."))
     xlp_pareto_chart(p$losses$indexed[p$losses$year %in% p$by_year$year[p$by_year$included]], p$threshold, p$alpha, in_dark)
   }, alt = "Share of the large losses above each size, observed and fitted by the Pareto")
@@ -919,7 +918,7 @@ xlp_server_programmes <- function(input, output, session, tool) {
   }
 
   output$programme_inputs <- renderUI({
-    head <- function(x) div(class = "xlp-year-head", x)
+    head <- function(x) div(class = "dft-grid-head", x)
     columns <- c("Programme", "Surplus retention", "Lines", "QS %", "Comm. %", "Layer deductible", "Layer limit", "Reinst.",
                  "Layer premium", "Stop loss attachment", "Stop loss limit", "Stop loss premium")
     cells <- isolate(lapply(prog_rows, function(i) {
@@ -1105,14 +1104,13 @@ xlp_server_programmes <- function(input, output, session, tool) {
     validate(need(is.finite(n) && n >= 1000 && n <= 2e5, "The simulated years must be from 1,000 to 200,000."))
     loading <- number(input$prog_loading)
     coc <- number(input$prog_coc)
-    seed <- number(input$prog_seed)
     validate(need(is.finite(loading) && loading >= 0 && loading < 100, "The loading must be from 0% to below 100%."),
              need(is.finite(coc) && coc >= 0, "Enter the cost of capital, at least 0%."))
     withProgress(message = "Simulating the programmes", value = 0.3, {
       cmp <- netsimr_checked(attempt(compare_reinsurance(
         frequency$name, fp, severity$name, sp, programme_list(), premium = rating()$premium, n = round(n),
         level = as.numeric(or_default(input$prog_level, "0.995")), loading = loading / 100, coc_rate = coc / 100,
-        seed = if (is.finite(seed)) round(seed), pareto_thresholds = tail$threshold, pareto_alphas = tail$alpha
+        seed = netsimr_input_seed(input$prog_seed), pareto_thresholds = tail$threshold, pareto_alphas = tail$alpha
       )))
       # the gross portfolio of the run, for the report
       cmp$portfolio <- list(

@@ -17,7 +17,7 @@ sim_histories_tab_ui <- function(id) {
     title = "Claim histories",
     value = "histories",
     icon = icon("timeline"),
-    shiny::singleton(tags$head(tags$style(HTML(netsimr_css("simulator-histories"))))),
+    shiny::singleton(tags$head(tags$style(HTML(netsimr_css(c("results", "simulator-histories")))))),
     netsimr_page_intro("Claim histories", "Claims followed from loss to last payment: triangles whose true reserve is known."),
     div(class = "sim-histories", netsimr_layout(
       div(class = "sim-histories-stack",
@@ -101,7 +101,7 @@ sim_history_triangle <- function(x, amounts = TRUE) {
 
 sim_histories_tab_server <- function(id) {
   moduleServer(id, function(input, output, session) {
-    number <- function(x) if (length(x) == 1 && is.numeric(x)) as.numeric(x) else NA_real_
+    number <- netsimr_input_number
 
     observeEvent(input$severity, {
       s <- sim_history_severities[[input$severity]]
@@ -136,15 +136,12 @@ sim_histories_tab_server <- function(id) {
            size_effect = if (isTRUE(input$size_effect)) 0.15 else 0, inflation = v("inflation") / 100, settlement_speed = if (change == "speed") by_year else 1,
            case_adequacy = if (change == "case") by_year else 1, loss_ratio = v("loss_ratio") / 100)
     })
-    seed <- reactive({
-      s <- number(input$seed)
-      if (is.finite(s)) round(s)
-    })
+    seed <- reactive(netsimr_input_seed(input$seed))
 
     run <- eventReactive(input$run, {
       a <- arguments()
       withProgress(message = "Simulating the claims", value = 0.4, {
-        h <- netsimr_checked(tryCatch(do.call(simulate_claim_histories, c(a, list(seed = seed()))), error = function(e) e))
+        h <- netsimr_checked(do.call(simulate_claim_histories, c(a, list(seed = seed()))))
       })
       list(histories = h, arguments = a, seed = seed())
     })
@@ -191,7 +188,7 @@ sim_histories_tab_server <- function(id) {
       validate(need(is.finite(n) && n >= 10 && n <= 500 && n == round(n), "The portfolios must be a whole number from 10 to 500."),
                need(n * a$claims * a$years <= 5e6, "That is too many claims to simulate: use fewer portfolios or claims."))
       withProgress(message = "Simulating and reserving the portfolios", value = 0, {
-        x <- netsimr_checked(tryCatch(do.call(compare_reserving_methods, c(list(n = n), a, list(seed = seed(), progress = function(done) setProgress(done)))), error = function(e) e))
+        x <- netsimr_checked(do.call(compare_reserving_methods, c(list(n = n), a, list(seed = seed(), progress = function(done) setProgress(done)))))
       })
       list(result = x, arguments = a)
     })

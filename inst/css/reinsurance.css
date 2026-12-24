@@ -47,20 +47,6 @@
   --tool-eyebrow: #fda4af;
 }
 
-.btn-outline-xlp {
-  border: 1px solid var(--sim-border-strong);
-  background: var(--sim-input-bg);
-  color: var(--sim-label);
-  font-size: 0.85rem;
-  padding: 0.4rem 0.75rem;
-}
-
-.btn-outline-xlp:hover, .btn-outline-xlp:focus {
-  border-color: var(--dft-accent);
-  background: var(--sim-accent-soft);
-  color: var(--sim-accent-text);
-}
-
 .xlp-downloads {
   display: flex;
   flex-wrap: wrap;
@@ -105,14 +91,6 @@
   margin-bottom: 0;
 }
 
-.xlp-year-head {
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--sim-muted);
-}
-
 .xlp-year-name {
   font-weight: 700;
   color: var(--sim-heading);
@@ -127,12 +105,6 @@
   padding-top: 0.3rem;
   padding-bottom: 0.3rem;
   font-size: 0.88rem;
-}
-
-.dft-table tr.xlp-total td {
-  font-weight: 800;
-  border-top: 1px solid var(--sim-border-strong);
-  background: var(--sim-accent-soft);
 }
 
 .dft-table tr.xlp-excluded td {

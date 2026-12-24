@@ -84,7 +84,7 @@ mack_tests <- function(triangle, calendar_level = 0.95, correlation_level = 0.5)
     middle <- stats::median(r, na.rm = TRUE)
     side[, j] <- ifelse(is.na(r), NA, ifelse(r < middle, "S", ifelse(r > middle, "L", "*")))
   }
-  diagonal <- row(ratios) + col(ratios)
+  diagonal <- reserving_calendar(rowSums(!is.na(C)), ncol(C))$cell[, -1, drop = FALSE]
   diagonals <- sort(unique(diagonal[!is.na(ratios)]))
   diagonals <- diagonals[diagonals > min(diagonals)]
   calendar <- do.call(rbind, lapply(diagonals, function(d) {
@@ -368,10 +368,7 @@ case_outstanding <- function(paid, incurred, average = c("volume", "simple"), pe
   I <- I$triangle
   m <- nrow(P)
   n <- ncol(P)
-  if (!is.null(periods) && (!is.numeric(periods) || length(periods) != 1 || !is.finite(periods) || periods < 1 ||
-                            periods != round(periods))) {
-    stop("periods must be a whole number of at least 1, or NULL for all.", call. = FALSE)
-  }
+  check_periods(periods)
   case <- I - P
   payments <- P[, -1, drop = FALSE] - P[, -n, drop = FALSE]
   before <- case[, -n, drop = FALSE]

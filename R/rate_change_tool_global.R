@@ -46,6 +46,12 @@ rch_plan_columns <- data.frame(
   stringsAsFactors = FALSE
 )
 
+# For each column the tool uses, the first of a file's `names` that is its own name or, from `fits`,
+# is one it could be; "" when there is none. `text` has the names in plain letters.
+rch_first_fits <- function(wanted, names, text, fits) {
+  vapply(wanted, function(name) c(names[text == name], names[fits[[name]]], "")[1], character(1))
+}
+
 # The column of a file that looks like each of the tool's, "" when none does: a name that is the
 # tool's own first, then one whose words fit.
 rch_guess_columns <- function(names) {
@@ -64,10 +70,7 @@ rch_guess_columns <- function(names) {
     technical_premium = technical, expiring_exposure = exposure & old, renewing_exposure = exposure & new,
     expiring_limit = limit & old, renewing_limit = limit & new, expiring_deductible = deductible & old,
     renewing_deductible = deductible & new, other_change = is("other_change|terms_and_cond|coverage_change|breadth|t_c"))
-  vapply(rch_columns$name, function(name) {
-    found <- c(names[text == name], names[fits[[name]]])
-    if (length(found)) found[[1]] else ""
-  }, character(1))
+  rch_first_fits(rch_columns$name, names, text, fits)
 }
 rch_guess_plan_columns <- function(names) {
   text <- tolower(gsub("[^A-Za-z0-9]+", "_", names))
@@ -78,10 +81,7 @@ rch_guess_plan_columns <- function(names) {
   fits <- list(year = is("year|(^|_)uwy|(^|_)yoa"), class = is("class|(^|_)lob(_|$)|line_of_business|product"),
                premium = is("premium|gwp|income"), plan_loss_ratio = ratio & plan, actual_loss_ratio = ratio & !plan,
                plan_rate_change = rate & plan & !ratio, actual_rate_change = rate & !plan & !ratio)
-  vapply(rch_plan_columns$name, function(name) {
-    found <- c(names[text == name], names[fits[[name]]])
-    if (length(found)) found[[1]] else ""
-  }, character(1))
+  rch_first_fits(rch_plan_columns$name, names, text, fits)
 }
 
 # A column of a file as numbers, NA where it is empty or says so ("n/a", "none", "-"). Text that
@@ -165,11 +165,7 @@ rch_term_entry <- function(v, class) {
 rch_segments <- function(df, columns) {
   taken <- unname(columns[setdiff(names(columns), "class")])
   first <- unname(columns["class"])
-  usable <- vapply(df, function(x) {
-    (is.numeric(x) || is.character(x) || is.factor(x) || is.logical(x)) && !glm_id_like(x) && !glm_many_values(x) &&
-      length(unique(x[!is.na(x)])) > 1
-  }, logical(1))
-  names <- setdiff(names(df)[usable], taken)
+  names <- setdiff(netsimr_grouping_columns(df), taken)
   c(intersect(first, names), setdiff(names, first))
 }
 
@@ -188,7 +184,7 @@ rch_month_choice <- c("Renewal month" = "(month)")
 
 # A difference of loss ratios in points: "+2.8 pts".
 rch_points <- function(x) {
-  out <- glm_signed_percent(x)
+  out <- netsimr_signed_percent(x)
   sub("%$", " pts", out)
 }
 
@@ -301,8 +297,6 @@ rch_difference_chart <- function(years, dark = FALSE) {
 
 # ---- Tables, shared by the page and the report ----
 
-rch_count <- function(x) format(round(x), big.mark = ",", scientific = FALSE, trim = TRUE)
-
 # A total of rate_change() with the name of its row, below the rows of a table by a column.
 rch_with_total <- function(table, total, name) {
   shown <- table[setdiff(names(table), "by")]
@@ -311,11 +305,11 @@ rch_with_total <- function(table, total, name) {
 
 rch_rate_cells <- function(table, total, name) {
   t <- rch_with_total(table, total, "Total")
-  effect <- function(x) glm_signed_percent(x / t$expiring_premium)
-  out <- data.frame(level = t$level, assessed = rch_count(t$assessed), expiring = netsimr_amount(t$expiring_premium),
-                    renewing = netsimr_amount(t$renewing_premium), change = glm_signed_percent(t$premium_change),
+  effect <- function(x) netsimr_signed_percent(x / t$expiring_premium)
+  out <- data.frame(level = t$level, assessed = netsimr_count(t$assessed), expiring = netsimr_amount(t$expiring_premium),
+                    renewing = netsimr_amount(t$renewing_premium), change = netsimr_signed_percent(t$premium_change),
                     exposure = effect(t$exposure_effect), terms = effect(t$limit_effect + t$deductible_effect + t$other_effect),
-                    rate = glm_signed_percent(t$rate_change), retention = netsimr_percent(t$retention), stringsAsFactors = FALSE)
+                    rate = netsimr_signed_percent(t$rate_change), retention = netsimr_percent(t$retention), stringsAsFactors = FALSE)
   names(out) <- c(name, "Policies", "Expiring", "Renewing", "Change", "Exposure", "Terms", "Rate change", "Retention")
   out
 }
@@ -357,14 +351,14 @@ rch_figures <- function(result) {
   t <- result$total
   left <- sum(result$policies$status == "renewed") - t$assessed
   list(
-    list(label = "Risk-adjusted rate change", value = glm_signed_percent(t$rate_change), icon = "scale-balanced",
+    list(label = "Risk-adjusted rate change", value = netsimr_signed_percent(t$rate_change), icon = "scale-balanced",
          note = "The premium against last year's rate for this year's risk"),
-    list(label = "Premium change", value = glm_signed_percent(t$premium_change), icon = "arrow-trend-up",
+    list(label = "Premium change", value = netsimr_signed_percent(t$premium_change), icon = "arrow-trend-up",
          note = paste("From", netsimr_amount(t$expiring_premium), "to", netsimr_amount(t$renewing_premium))),
     list(label = "Retention", value = netsimr_percent(t$retention), icon = "rotate",
-         note = paste0("Of the expiring premium; ", rch_count(t$lapsed), " lapsed, ", rch_count(t$new), " new")),
-    list(label = "Policies compared", value = rch_count(t$assessed), icon = "file-contract",
-         note = if (left > 0) paste(rch_count(left), "renewed without a rate change: see Left out") else "All those renewed")
+         note = paste0("Of the expiring premium; ", netsimr_count(t$lapsed), " lapsed, ", netsimr_count(t$new), " new")),
+    list(label = "Policies compared", value = netsimr_count(t$assessed), icon = "file-contract",
+         note = if (left > 0) paste(netsimr_count(left), "renewed without a rate change: see Left out") else "All those renewed")
   )
 }
 
@@ -373,8 +367,7 @@ rch_figures <- function(result) {
 rch_export <- function(data, result) {
   added <- result$policies[c("status", "exposure_effect", "limit_effect", "deductible_effect", "other_effect", "as_if_premium",
                              "premium_change", "rate_change", "adequacy", "problem")]
-  names(added) <- make.unique(c(names(data), names(added)))[ncol(data) + seq_along(added)]
-  cbind(data, added)
+  netsimr_add_columns(data, added)
 }
 
 # The settings file of the tool (see write_settings_file()): the inputs it keeps with their kind. The
@@ -394,7 +387,7 @@ rch_steps_cells <- function(total) {
   s <- rate_change_steps(total)
   middle <- 2:6
   share <- rep("", 7)
-  share[middle] <- glm_signed_percent(s$amount[middle] / total$expiring_premium)
+  share[middle] <- netsimr_signed_percent(s$amount[middle] / total$expiring_premium)
   amount <- netsimr_amount(s$amount)
   amount[middle] <- ifelse(round(s$amount[middle]) > 0, paste0("+", amount[middle]), amount[middle])
   data.frame(Step = s$step, Amount = amount, `Share of the expiring premium` = share, check.names = FALSE, stringsAsFactors = FALSE)
@@ -410,8 +403,8 @@ rch_adequacy_figures <- function(result) {
     list(label = "Price adequacy", value = netsimr_percent(t$adequacy), icon = "bullseye",
          note = paste("Premium of", netsimr_amount(t$priced_premium), "against", netsimr_amount(t$technical_premium))),
     list(label = "Written below technical", value = netsimr_percent(t$share_below), icon = "arrow-down", note = "Of the premium with a technical premium"),
-    list(label = "Renewals", value = ratio(renewed), icon = "rotate", note = paste(rch_count(sum(renewed)), "policies")),
-    list(label = "New business", value = ratio(new), icon = "file-circle-plus", note = paste(rch_count(sum(new)), "policies"))
+    list(label = "Renewals", value = ratio(renewed), icon = "rotate", note = paste(netsimr_count(sum(renewed)), "policies")),
+    list(label = "New business", value = ratio(new), icon = "file-circle-plus", note = paste(netsimr_count(sum(new)), "policies"))
   )
 }
 

@@ -212,16 +212,15 @@ rate_impact <- function(current, proposed, segments = NULL, overall = NULL, cap 
 #' @export
 print.netsimr_rate_impact <- function(x, ...) {
   t <- x$total
-  amount <- function(v) formatC(v, format = "f", digits = 0, big.mark = ",")
-  cat("Rate impact on", amount(t$policies), "policies\n\n")
-  cat("Premium: ", amount(t$current), " now, ", amount(t$proposed), " proposed (", netsimr_percent(t$change), ")\n", sep = "")
+  cat("Rate impact on", print_amount(t$policies), "policies\n\n")
+  cat("Premium: ", print_amount(t$current), " now, ", print_amount(t$proposed), " proposed (", netsimr_percent(t$change), ")\n", sep = "")
   if (!is.null(x$cap) || !is.null(x$floor)) cat("Before the cap and floor: ", netsimr_percent(t$uncapped_change), "\n", sep = "")
   cat("Change of a policy: median ", netsimr_percent(t$median), ", 90% of them from ", netsimr_percent(t$p5), " to ",
       netsimr_percent(t$p95), "\n", sep = "")
   cat("Up by more than ", netsimr_percent(x$threshold), ": ", netsimr_percent(t$share_above), " of policies; down by more: ",
       netsimr_percent(t$share_below), "\n\n", sep = "")
   d <- x$distribution
-  print(data.frame(change = d$band, policies = amount(d$policies), share = netsimr_percent(d$share)), row.names = FALSE)
-  if (x$left_out > 0) cat("\n", amount(x$left_out), " policies without a current or proposed premium are left out.\n", sep = "")
+  print(data.frame(change = d$band, policies = print_amount(d$policies), share = netsimr_percent(d$share)), row.names = FALSE)
+  if (x$left_out > 0) cat("\n", print_amount(x$left_out), " policies without a current or proposed premium are left out.\n", sep = "")
   invisible(x)
 }
