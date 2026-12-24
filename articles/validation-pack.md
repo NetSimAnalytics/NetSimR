@@ -46,6 +46,38 @@ The guidance lists what is commonly done to verify a model (paragraph
 | Convergence | Simulations take a seed and a number of simulations | Whether your number is enough |
 | Reproduce the output with another model | [Section 4](#comparisons) | Repeating it on a sample of your own figures |
 
+### Where this fits in your governance
+
+**Solvency II.** These articles are of [Delegated Regulation (EU)
+2015/35](https://eur-lex.europa.eu/eli/reg_del/2015/35/oj/eng). In the
+United Kingdom they were revoked on 31 December 2024: use the PRA
+Rulebook there.
+
+| It asks for | What NetSimR can give | What stays with you |
+|:---|:---|:---|
+| Technical provisions validated at least once a year, above all against experience (Article 264) | [`actual_vs_expected()`](https://netsimr.netsimanalytics.com/reference/actual_vs_expected.md), [`backtest_development()`](https://netsimr.netsimanalytics.com/reference/backtest_development.md) and [`roll_forward()`](https://netsimr.netsimanalytics.com/reference/roll_forward.md) | The validation itself, of your data, assumptions and results |
+| Documentation of data, assumptions, methods and validation (Article 265) | Reports with the settings that made them, reasons for the choices, and a record of what changed | Why each choice is right for your business |
+| The actuarial function’s view on whether the IT systems support the methods well enough (Article 272(3)) | [Section 4](#comparisons) and the [installation check](#installation) | The conclusion |
+| Internal models: results tested against experience, their sensitivity and stability (Article 242) | Seeds, numbers of simulations, and copulas compared side by side | The model’s scope, tests and approval |
+| Limitations of external models and data watched (Article 247) | [Section 7](#limitations) | Whether they matter to your use |
+
+**SS1/23.** The Bank of England’s [model risk management
+principles](https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss)
+are for banks, and say that **insurers are not in scope**. Some insurers
+may still use them as a guide, or belong to a group that does:
+
+| Principle | What it expects | In this pack |
+|:---|:---|:---|
+| 1.2 Model inventory | Purpose, assumptions, limitations, validation and who is responsible | The entry in [section 3](#inventory), to complete |
+| 1.3 Model tiering | Models ranked by how much they matter | Yours to decide |
+| 2.6 Vendor models | The same standard of validation as your own models, and a test of your own use | Sections [4](#comparisons) and [8](#installation), then your own tests |
+| 3.5 Documentation | Enough for an independent expert to understand the model | The help pages with formulas and sources, and the code |
+| 4.1 and 4.2 Independent validation | A review by people who didn’t build it | **Not given.** The comparisons are the author’s own |
+| 4.4 Performance monitoring | Regular checks that it still works | [`backtest_development()`](https://netsimr.netsimanalytics.com/reference/backtest_development.md) and [`actual_vs_expected()`](https://netsimr.netsimanalytics.com/reference/actual_vs_expected.md), on your data |
+
+No table makes a model compliant. These show where each piece of
+evidence goes.
+
 ## 3. An entry for the model inventory
 
 To copy and complete:
@@ -76,13 +108,13 @@ their code, and explains the five cases where the packages differ.
 
 | Area | Compared | Against | Figures | Largest difference | Allowed |
 |:---|:---|:---|---:|---:|---:|
-| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 1e-15 | 1e-08 |
+| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 2e-15 | 1e-08 |
 | Reserving | Mack standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | One-year standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | Mack’s two tests, 17 triangles | ChainLadder | 68 | 0 | 1e-08 |
 | Reserving | Simple averages of the link ratios | ChainLadder | 21 | 1e-14 | 1e-08 |
 | Reserving | Regression through the origin | ChainLadder | 21 | 3e-15 | 1e-08 |
-| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 1e-15 | 1e-08 |
+| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 4e-15 | 1e-08 |
 | Reserving | A fitted exponential tail | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Two link ratios left out | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Munich chain ladder ultimates | ChainLadder | 14 | 8e-16 | 1e-08 |
@@ -251,7 +283,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
      Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
      Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
      Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
-     Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
+     Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
 
     All 10 checks passed.
 

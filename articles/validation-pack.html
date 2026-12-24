@@ -56,6 +56,8 @@
     <li><a class="dropdown-item" href="../articles/PureIBNR.html">Pure IBNR exposure from a reporting delay distribution</a></li>
     <li><a class="dropdown-item" href="../articles/validation.html">Validation: NetSimR against other packages and published results</a></li>
     <li><a class="dropdown-item" href="../articles/validation-pack.html">Validation evidence pack</a></li>
+    <li><a class="dropdown-item" href="../articles/excel-guide.html">Using NetSimR with Excel</a></li>
+    <li><a class="dropdown-item" href="../articles/python-guide.html">Using NetSimR from Python</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Regulatory asks in 20 lines</h6></li>
     <li><a class="dropdown-item" href="../articles/reserve-walk.html">What changed in the reserves since last year? In 20 lines of R</a></li>
@@ -72,6 +74,8 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Custom tools</h6></li>
     <li><a class="dropdown-item" href="../articles/custom-tools.html">Custom tools for insurers and reinsurers</a></li>
+    <li><a class="dropdown-item" href="../articles/beside-your-software.html">When a custom tool earns its place beside ResQ, Arius, Radar or Igloo</a></li>
+    <li><a class="dropdown-item" href="../articles/own-server-dora.html">Hosting an actuarial tool on your own server: what it changes under DORA</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../articles/custom-tools.html"><span class="fa fa-handshake"></span> Custom tools</a></li>
@@ -243,6 +247,124 @@ simulations</td>
 </tr>
 </tbody>
 </table>
+<div class="section level3">
+<h3 id="governance">Where this fits in your governance<a class="anchor" aria-label="anchor" href="#governance"></a>
+</h3>
+<p><strong>Solvency II.</strong> These articles are of <a href="https://eur-lex.europa.eu/eli/reg_del/2015/35/oj/eng" class="external-link">Delegated
+Regulation (EU) 2015/35</a>. In the United Kingdom they were revoked on
+31 December 2024: use the PRA Rulebook there.</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">It asks for</th>
+<th align="left">What NetSimR can give</th>
+<th align="left">What stays with you</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Technical provisions validated at least once a year,
+above all against experience (Article 264)</td>
+<td align="left">
+<code><a href="../reference/actual_vs_expected.html">actual_vs_expected()</a></code>,
+<code><a href="../reference/backtest_development.html">backtest_development()</a></code> and <code><a href="../reference/roll_forward.html">roll_forward()</a></code>
+</td>
+<td align="left">The validation itself, of your data, assumptions and
+results</td>
+</tr>
+<tr class="even">
+<td align="left">Documentation of data, assumptions, methods and
+validation (Article 265)</td>
+<td align="left">Reports with the settings that made them, reasons for
+the choices, and a record of what changed</td>
+<td align="left">Why each choice is right for your business</td>
+</tr>
+<tr class="odd">
+<td align="left">The actuarial function’s view on whether the IT systems
+support the methods well enough (Article 272(3))</td>
+<td align="left">
+<a href="#comparisons">Section 4</a> and the <a href="#installation">installation check</a>
+</td>
+<td align="left">The conclusion</td>
+</tr>
+<tr class="even">
+<td align="left">Internal models: results tested against experience,
+their sensitivity and stability (Article 242)</td>
+<td align="left">Seeds, numbers of simulations, and copulas compared
+side by side</td>
+<td align="left">The model’s scope, tests and approval</td>
+</tr>
+<tr class="odd">
+<td align="left">Limitations of external models and data watched
+(Article 247)</td>
+<td align="left"><a href="#limitations">Section 7</a></td>
+<td align="left">Whether they matter to your use</td>
+</tr>
+</tbody>
+</table>
+<p><strong>SS1/23.</strong> The Bank of England’s <a href="https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss" class="external-link">model
+risk management principles</a> are for banks, and say that
+<strong>insurers are not in scope</strong>. Some insurers may still use
+them as a guide, or belong to a group that does:</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Principle</th>
+<th align="left">What it expects</th>
+<th align="left">In this pack</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">1.2 Model inventory</td>
+<td align="left">Purpose, assumptions, limitations, validation and who
+is responsible</td>
+<td align="left">The entry in <a href="#inventory">section 3</a>, to
+complete</td>
+</tr>
+<tr class="even">
+<td align="left">1.3 Model tiering</td>
+<td align="left">Models ranked by how much they matter</td>
+<td align="left">Yours to decide</td>
+</tr>
+<tr class="odd">
+<td align="left">2.6 Vendor models</td>
+<td align="left">The same standard of validation as your own models, and
+a test of your own use</td>
+<td align="left">Sections <a href="#comparisons">4</a> and <a href="#installation">8</a>, then your own tests</td>
+</tr>
+<tr class="even">
+<td align="left">3.5 Documentation</td>
+<td align="left">Enough for an independent expert to understand the
+model</td>
+<td align="left">The help pages with formulas and sources, and the
+code</td>
+</tr>
+<tr class="odd">
+<td align="left">4.1 and 4.2 Independent validation</td>
+<td align="left">A review by people who didn’t build it</td>
+<td align="left">
+<strong>Not given.</strong> The comparisons are the
+author’s own</td>
+</tr>
+<tr class="even">
+<td align="left">4.4 Performance monitoring</td>
+<td align="left">Regular checks that it still works</td>
+<td align="left">
+<code><a href="../reference/backtest_development.html">backtest_development()</a></code> and
+<code><a href="../reference/actual_vs_expected.html">actual_vs_expected()</a></code>, on your data</td>
+</tr>
+</tbody>
+</table>
+<p>No table makes a model compliant. These show where each piece of
+evidence goes.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="inventory">3. An entry for the model inventory<a class="anchor" aria-label="anchor" href="#inventory"></a>
@@ -356,7 +478,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">Chain ladder ultimates, 17 triangles</td>
 <td align="left">ChainLadder</td>
 <td align="right">358</td>
-<td align="right">1e-15</td>
+<td align="right">2e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -404,7 +526,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">A tail factor of 1.05</td>
 <td align="left">ChainLadder</td>
 <td align="right">21</td>
-<td align="right">1e-15</td>
+<td align="right">4e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -1116,7 +1238,7 @@ first</a>, then run:</p>
  Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
  Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
  Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
- Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
+ Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
 
 All 10 checks passed.</code></pre>
 </div>

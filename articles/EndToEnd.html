@@ -56,6 +56,8 @@
     <li><a class="dropdown-item" href="../articles/PureIBNR.html">Pure IBNR exposure from a reporting delay distribution</a></li>
     <li><a class="dropdown-item" href="../articles/validation.html">Validation: NetSimR against other packages and published results</a></li>
     <li><a class="dropdown-item" href="../articles/validation-pack.html">Validation evidence pack</a></li>
+    <li><a class="dropdown-item" href="../articles/excel-guide.html">Using NetSimR with Excel</a></li>
+    <li><a class="dropdown-item" href="../articles/python-guide.html">Using NetSimR from Python</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Regulatory asks in 20 lines</h6></li>
     <li><a class="dropdown-item" href="../articles/reserve-walk.html">What changed in the reserves since last year? In 20 lines of R</a></li>
@@ -72,6 +74,8 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Custom tools</h6></li>
     <li><a class="dropdown-item" href="../articles/custom-tools.html">Custom tools for insurers and reinsurers</a></li>
+    <li><a class="dropdown-item" href="../articles/beside-your-software.html">When a custom tool earns its place beside ResQ, Arius, Radar or Igloo</a></li>
+    <li><a class="dropdown-item" href="../articles/own-server-dora.html">Hosting an actuarial tool on your own server: what it changes under DORA</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../articles/custom-tools.html"><span class="fa fa-handshake"></span> Custom tools</a></li>
@@ -214,10 +218,10 @@ last, and the predictions should follow it:</p>
 <span><span class="va">lift</span></span></code></pre></div>
 <pre><code><span><span class="co">##   band   actual predicted</span></span>
 <span><span class="co">## 1    1 220.7138  259.3523</span></span>
-<span><span class="co">## 2    2 335.8843  329.3009</span></span>
-<span><span class="co">## 3    3 554.8410  388.2823</span></span>
-<span><span class="co">## 4    4 409.4897  468.1290</span></span>
-<span><span class="co">## 5    5 537.9123  621.6170</span></span></code></pre>
+<span><span class="co">## 2    2 336.0445  329.2874</span></span>
+<span><span class="co">## 3    3 548.6996  388.2777</span></span>
+<span><span class="co">## 4    4 415.0526  468.1757</span></span>
+<span><span class="co">## 5    5 538.2759  621.6877</span></span></code></pre>
 <p>The GLM fitting tool does this on its Validation tab, with the Gini
 coefficient, the Lorenz curve and a double lift chart against another
 model, and suggests the terms by stepwise AIC or BIC or by the

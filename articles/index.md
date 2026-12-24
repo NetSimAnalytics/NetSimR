@@ -72,6 +72,18 @@
   checked against, how changes are controlled, which fixes changed
   results, its known limitations, and a check of your own installation.
 
+- [Using NetSimR with
+  Excel](https://netsimr.netsimanalytics.com/articles/excel-guide.md):
+
+  Three ways to use NetSimR’s methods with your workbooks: the browser
+  tools, a short R script, and formulas to check by hand.
+
+- [Using NetSimR from
+  Python](https://netsimr.netsimanalytics.com/articles/python-guide.md):
+
+  Call NetSimR’s actuarial methods from a Python script or notebook,
+  with two short files and no bridge between the languages.
+
 ### Regulatory asks in 20 lines of R
 
 Six questions from regulators, standards and auditors, each answered
@@ -147,3 +159,15 @@ with at most 20 lines of code.
 
   Pricing, reserving, reinsurance and capital tools built around your
   data, methods and governance.
+
+- [When a custom tool earns its place beside ResQ, Arius, Radar or
+  Igloo](https://netsimr.netsimanalytics.com/articles/beside-your-software.md):
+
+  The platforms do the core work well. Where a small tool of your own
+  helps beside them, and where it doesn’t.
+
+- [Hosting an actuarial tool on your own server: what it changes under
+  DORA](https://netsimr.netsimanalytics.com/articles/own-server-dora.md):
+
+  Running a tool on your own server doesn’t take it outside DORA. It
+  does make several of the questions easier to answer.
