@@ -420,6 +420,97 @@ reinsurance_pricing_tool_UI <- function(request) {
           id = "programme_tabs",
           bslib::nav_panel("Cost and capital", netsimr_plot_output("programme_plot")),
           bslib::nav_panel("Net result by return period", netsimr_plot_output("programme_return_plot"))
+        ),
+        bslib::card(
+          netsimr_card_header("wave-square", "The layer without simulation", "The Layer tab's layer on this gross portfolio, worked out exactly."),
+          bslib::card_body(uiOutput("exact_stats"), uiOutput("exact_table"))
+        )
+      )
+    ),
+
+    # ------------------------------------------------------------ Catastrophe
+    bslib::nav_panel(
+      title = "Catastrophe",
+      value = "catastrophe",
+      icon = icon("house-tsunami"),
+
+      netsimr_page_intro("Catastrophe", "An occurrence layer priced on a catastrophe model's event or year loss table."),
+
+      netsimr_layout(
+        div(class = "xlp-settings-stack",
+          netsimr_settings_card(
+            "table", "Loss table", "What the catastrophe model gives.",
+            cat_table_inputs(),
+            netsimr_help("From an event table, events are drawn at their annual rates, each with a loss of its mean and standard deviation, up",
+                         "to its exposed value. A year table is used as it is.")
+          ),
+          netsimr_settings_card(
+            "layer-group", "Occurrence layer", "Applied to each event, in the order they happen.",
+            netsimr_amount_input("cat_retention", "Retention", value = 1e7, min = 0),
+            netsimr_amount_input("cat_limit", "Limit", value = 2e7, min = 0),
+            numericInput("cat_reinstatements", "Reinstatements (empty for unlimited)", value = 1, min = 0, step = 1),
+            numericInput("cat_reinstatement_rate", "Reinstatement rate (%)", value = 100, min = 0, step = 5),
+            netsimr_amount_input("cat_aggregate_deductible", "Annual aggregate deductible", value = 0, min = 0),
+            tags$hr(class = "sim-divider"),
+            div(class = "sim-section-label", "Load"),
+            netsimr_pill_radio("cat_load", "Load", c("Standard deviation" = "sd", "Cost of capital" = "coc"), "sd"),
+            conditionalPanel(condition = "input.cat_load == 'sd'", numericInput("cat_sd_load", "Share of the standard deviation (%)", value = 30, min = 0, step = 5)),
+            conditionalPanel(
+              condition = "input.cat_load == 'coc'",
+              numericInput("cat_coc", "Cost of capital (%)", value = 8, min = 0, step = 1),
+              selectInput("cat_level", "Capital at", c("99.5% (1 in 200)" = "0.995", "99% (1 in 100)" = "0.99", "99.6% (1 in 250)" = "0.996"), selectize = FALSE)
+            ),
+            numericInput("cat_expenses", "Expenses and brokerage (% of premium)", value = 15, min = 0, max = 95, step = 1)
+          )
+        ),
+        uiOutput("cat_stats"),
+        bslib::card(
+          netsimr_card_header("tags", "The layer", "Its expected recovery, load and technical premium."),
+          bslib::card_body(
+            uiOutput("cat_layer_table"),
+            div(class = "xlp-downloads", downloadButton("download_cat_years", "Annual losses (CSV)", class = "btn-outline-xlp"),
+                downloadButton("download_cat_curve", "Exceedance curves (CSV)", class = "btn-outline-xlp"))
+          )
+        ),
+        netsimr_result_tabs(
+          id = "cat_tabs",
+          bslib::nav_panel("Loss by return period", netsimr_plot_output("cat_curve_plot")),
+          bslib::nav_panel("Exceedance curves", uiOutput("cat_curve_table"))
+        )
+      )
+    ),
+
+    # ---------------------------------------------------------------- Renewal
+    bslib::nav_panel(
+      title = "Renewal",
+      value = "renewal",
+      icon = icon("handshake"),
+
+      netsimr_page_intro("Renewal", "The premiums quoted for each layer against their technical price and history."),
+
+      netsimr_layout(
+        netsimr_settings_card(
+          "file-signature", "Renewal pack", "A page for the person who decides.",
+          textAreaInput("rnw_text", "Your recommendation", rows = 6, width = "100%", placeholder = "What you recommend for each layer, and why."),
+          downloadButton("download_renewal", "Renewal pack (HTML)", class = "btn-outline-xlp"),
+          downloadButton("download_renewal_csv", "Quotes (CSV)", class = "btn-outline-xlp"),
+          netsimr_help("The pack opens with your recommendation, then a sentence on each layer from its figures, the quotes against the",
+                       "technical prices and each layer's history."),
+          netsimr_help("Each layer is priced as the Pricing tab prices the Layer tab's: the same losses, profile, blend and loading.")
+        ),
+        uiOutput("renewal_stats"),
+        bslib::card(
+          netsimr_card_header("list-check", "Layers and quotes", "Up to five layers, with the premium quoted and the one that expires."),
+          bslib::card_body(uiOutput("renewal_inputs"))
+        ),
+        bslib::card(
+          netsimr_card_header("scale-balanced", "Quotes against technical prices", "What each quote pays for."),
+          bslib::card_body(uiOutput("renewal_table"))
+        ),
+        netsimr_result_tabs(
+          id = "renewal_tabs",
+          bslib::nav_panel("Premium by layer", netsimr_plot_output("renewal_plot")),
+          bslib::nav_panel("History", uiOutput("renewal_history"))
         )
       )
     ),

@@ -631,7 +631,22 @@ rch_server_settings <- function(input, output, session, tool) {
       if (!tool$using_example()) out["file"] <- list(input$file)
       if (tool$plan_source() == "upload") out["plan_file"] <- list(input$plan_file)
       out
-    }
+    },
+    results = function() {
+      t <- quiet(tool$assessed()$total)
+      plan <- quiet(tool$plan()$by_class)
+      plan <- plan[nrow(plan), ]
+      list(`Risk-adjusted rate change %` = t$rate_change, `Premium change %` = t$premium_change, `Retention %` = t$retention,
+           `Price adequacy %` = quiet(tool$priced()$total$adequacy), `Actual loss ratio %` = plan$actual_loss_ratio,
+           `Actual less plan %` = plan$difference, `Indicated loss ratio %` = plan$next_loss_ratio)
+    },
+    page = rate_change_tool_UI, items = c(term_ = "term_class"),
+    labels = list(columns = "Column of", plan_columns = "Plan column of", term_class = "Classes", term_method = "How the limit is valued",
+                  term_curve = "Exposure curve", term_doubling = "Percentage for each doubling", term_meanlog = "LogNormal meanlog",
+                  term_sdlog = "LogNormal sdlog", term_alpha = "Pareto alpha", term_minimum = "Pareto minimum",
+                  plan_typed_premium = "Plan, premium of year", plan_typed_plan_lr = "Plan, planned loss ratio of year",
+                  plan_typed_actual_lr = "Plan, actual loss ratio of year", plan_typed_plan_rate = "Plan, planned rate change of year",
+                  plan_typed_actual_rate = "Plan, achieved rate change of year")
   )
   output$save_settings <- downloadHandler(filename = function() "rate_change_settings.txt", content = function(file) sign_off$save(file))
 

@@ -1,0 +1,51 @@
+#Browser test of refining the rates and of the model card of the GLM fitting tool (helpers in helper-app.R)
+
+test_that("a refinement made with the form changes the rates, and the model card follows them", {
+  skip_if_no_app_browser()
+  app <- start_netsimr_app("glm", "glm-refine")
+  on.exit(app$stop(), add = TRUE)
+  app_click(app, "try_example")
+  app_wait_for_inputs(app, list(response_variable = "claim_count", offset = "exposure"), "the example's columns")
+  app_click(app, "fit_model")
+  app$wait_for_js("/AIC/.test((document.getElementById('model_stats') || {innerText: ''}).innerText)", timeout = 60 * 1000)
+  says <- function(id, text) {
+    app$wait_for_js(sprintf("(document.getElementById('%s') || {innerText: ''}).innerText.toLowerCase().indexOf('%s') >= 0", id, tolower(text)), timeout = 30 * 1000)
+  }
+  #bands go in the formula
+  app_set(app, bands_column = "vehicle_value", bands_count = 4)
+  app_click(app, "suggest_bands")
+  says("bands_result", "cut(vehicle_value")
+  app_click(app, "use_bands")
+  app_wait_for(function() grepl("cut(vehicle_value", app$get_value(input = "formula"), fixed = TRUE), "the bands in the formula")
+
+  #the form writes a line of the list, and the rates follow it
+  app_goto(app, "rates")
+  app_wait_for_inputs(app, list(rate_factor = "age"), "the rating factors")
+  app_set(app, refine_smooth = "2", refine_max = 1.5, refine_reason = "Too steep")
+  app_click(app, "refine_add")
+  app_wait_for_inputs(app, list(refinements = "age: smooth 2, max 1.5 | Too steep"), "the line on the list")
+  says("refine_result", "Tariff")
+  says("rate_table_ui", "As fitted")
+  app_wait_for_chart(app, "rate_plot")
+  json <- paste(readLines(app_download(app, "download_rates_json"), warn = FALSE), collapse = "")
+  expect_match(json, "age: smooth 2, max 1.5 | Too steep", fixed = TRUE)
+  rates <- app_download(app, "download_rate_table")
+  policies <- tempfile(fileext = ".csv")
+  utils::write.csv(utils::head(motor_policies, 2000), policies, row.names = FALSE)
+
+  #the card: its own rates are unchanged, and the new experience is priced
+  app_goto(app, "card")
+  app_upload(app, "previous_file", rates)
+  app_upload(app, "experience_file", policies)
+  app_set(app, card_reasons = "age: Claims fall with experience", card_group = "vehicle")
+  says("card_factors", "Claims fall with experience")
+  tab <- function(name) app$run_js(sprintf("document.querySelector('#card_tabs a[data-value=\"%s\"]').click()", name))
+  tab("Against the previous rates")
+  says("card_comparison", "Unchanged")
+  tab("New experience")
+  says("card_experience_note", "2,000 rows priced")
+  app_wait_for_chart(app, "card_experience_plot")
+  tab("Groups of customers")
+  says("card_group_table", "The rates use vehicle directly")
+  expect_app_logs_clean(app)
+})

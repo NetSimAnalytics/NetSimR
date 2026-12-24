@@ -7,7 +7,8 @@
 #'   left out, a tail factor or curve), compares the chain ladder,
 #'   Bornhuetter-Ferguson, Benktander and Cape Cod ultimates and loss ratios of
 #'   each origin, and measures the uncertainty of the reserves with Mack's
-#'   standard errors and a bootstrap.
+#'   standard errors and a bootstrap. From a claims listing it also reserves the
+#'   large claims on their own, gross and net of excess of loss reinsurance.
 #' @return A shiny app object. Printing it, as happens when the function is
 #'   called at the console, opens the application; it can also be passed to
 #'   \code{shiny::runApp()}.
@@ -32,7 +33,8 @@ rsv_examples <- c(
   "RAA: incurred claims, 1981 to 1990" = "raa",
   "Taylor and Ashe: paid claims" = "taylor_ashe",
   "Simulated motor: paid and incurred claims, premiums" = "motor",
-  "Quarg and Mack: paid and incurred claims" = "quarg_mack"
+  "Quarg and Mack: paid and incurred claims" = "quarg_mack",
+  "Simulated claims listing: payments, case estimates, claims" = "claims"
 )
 
 # The methods of the Ultimates tab, by label, and their colours in the charts (none
@@ -46,6 +48,7 @@ rsv_method_colours <- c("Chain ladder" = "#3b82f6", "Bornhuetter-Ferguson" = "#1
 # An example: its triangle, its premiums and incurred triangle (NULL when it has
 # none), its data as a table and a description.
 rsv_example_input <- function(id) {
+  if (identical(id, "claims")) return(rsv_claims_example())
   if (identical(id, "motor")) {
     data <- NetSimR::simulated_motor_claims
     triangle <- as_triangle(data, "accident_year", "development_year", "paid", cumulative = FALSE)
@@ -84,7 +87,7 @@ rsv_example_input <- function(id) {
 # numeric column a development period, in their order (no incurred triangle). The loss
 # ratios are returned in percent, as `prior`.
 rsv_upload_input <- function(df, layout, origin, development = NULL, value = NULL, premium = NULL, loss_ratio = NULL,
-                             cumulative = TRUE, dec = ".", incurred = NULL, listing = NULL) {
+                             cumulative = TRUE, dec = ".", incurred = NULL, listing = NULL, counts = NULL) {
   number <- function(column) netsimr_as_numeric(df[[column]], dec)
   has <- function(column) !is.null(column) && nzchar(column) && column %in% names(df)
   if (identical(layout, "listing")) return(rsv_listing_input(df, value, incurred, listing, dec))
@@ -93,12 +96,15 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
   prior_column <- if (has(loss_ratio)) loss_ratio
   incurred_triangle <- NULL
   incurred_problem <- NULL
+  counts_triangle <- NULL
+  counts_problem <- NULL
   if (identical(layout, "long")) {
     if (!has(development) || !has(value)) stop("Choose the development period and value columns.", call. = FALSE)
     incurred_column <- if (has(incurred)) incurred
-    chosen <- c(origin, development, value, incurred_column, premium_column, prior_column)
+    counts_column <- if (has(counts)) counts
+    chosen <- c(origin, development, value, incurred_column, premium_column, prior_column, counts_column)
     if (anyDuplicated(chosen)) {
-      stop("Choose a different column for each of the origin, development period, amounts, premium and loss ratio.", call. = FALSE)
+      stop("Choose a different column for each of the origin, development period, amounts, claim count, premium and loss ratio.", call. = FALSE)
     }
     triangle <- reserving_long_triangle(df[[origin]], df[[development]], df[[value]], cumulative, dec)
     # a problem with the (optional) incurred amounts leaves them out, with the reason, and
@@ -113,6 +119,19 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
         incurred_triangle
       }, error = function(e) {
         incurred_problem <<- paste0("The incurred column '", incurred_column, "' is left out. ", conditionMessage(e))
+        NULL
+      })
+    }
+    # (and so for the number of claims)
+    if (!is.null(counts_column)) {
+      counts_triangle <- tryCatch({
+        n <- reserving_long_triangle(df[[origin]], df[[development]], df[[counts_column]], cumulative, dec)
+        if (!identical(dimnames(n), dimnames(triangle)) || !identical(is.na(n), is.na(triangle))) {
+          stop("The claim counts must cover the same origins and development periods as the amounts.", call. = FALSE)
+        }
+        n
+      }, error = function(e) {
+        counts_problem <<- paste0("The claim count column '", counts_column, "' is left out. ", conditionMessage(e))
         NULL
       })
     }
@@ -141,7 +160,7 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
   list(triangle = triangle, incurred = incurred_triangle,
        premium = if (!is.null(premium_column)) by_origin(number(premium_column), "premium"),
        prior = if (!is.null(prior_column)) by_origin(rsv_percentages(df[[prior_column]], dec), "loss ratio"),
-       incurred_problem = incurred_problem)
+       incurred_problem = incurred_problem, counts = counts_triangle, counts_problem = counts_problem)
 }
 
 # The names of a column of a priori loss ratios.
@@ -219,9 +238,21 @@ rsv_listing_input <- function(df, value, incurred, listing, dec = ".") {
     ", developed by ", sub("s$", "", label_of(attr(tri, "development_period"))), ", as at ", format(attr(tri, "valuation_date")), ".",
     if (!is.null(large)) paste0(" Claims above ", netsimr_amount(large), if (identical(listing$large_losses, "exclude")) " left out." else " capped."),
     if (length(paid$notes)) paste0(" ", paste(paid$notes, collapse = " ")))
-  attributes(tri) <- attributes(tri)[c("dim", "dimnames")]
-  if (!is.null(incurred_triangle)) attributes(incurred_triangle) <- attributes(incurred_triangle)[c("dim", "dimnames")]
-  list(triangle = tri, incurred = incurred_triangle, premium = NULL, incurred_problem = incurred_problem, description = description)
+  # with each claim's identifier: the number of claims, and the listing itself for its large losses
+  # (its incurred amounts when it has them)
+  claims <- if (has(listing$claim)) {
+    list(data = df, origin_date = listing$origin, transaction_date = listing$date, value = if (!is.null(incurred_triangle)) incurred else value,
+         claim = listing$claim, origin_period = attr(tri, "origin_period"), development_period = attr(tri, "development_period"),
+         valuation_date = attr(tri, "valuation_date"), values = or_default(listing$values, "movements"), dec = dec)
+  }
+  plain <- function(x) {
+    attributes(x) <- attributes(x)[c("dim", "dimnames")]
+    x
+  }
+  counts_triangle <- if (!is.null(claims)) tryCatch(plain(rsv_listing_counts(claims)), error = function(e) NULL)
+  if (!identical(dimnames(counts_triangle), dimnames(tri))) counts_triangle <- NULL
+  list(triangle = plain(tri), incurred = if (!is.null(incurred_triangle)) plain(incurred_triangle), premium = NULL, incurred_problem = incurred_problem,
+       description = description, counts = counts_triangle, listing = claims)
 }
 
 # The columns of a file that hold dates (Date or date-time values, or text that reads as
@@ -629,7 +660,7 @@ rsv_settings_version <- 1L
 rsv_settings_inputs <- c(
   data_source = "radio", example = "select", data_includes_header = "switch", sep = "radio", dec = "radio",
   quote = "radio", layout = "radio", origin_col = "column", development_col = "column", value_col = "column",
-  incurred_col = "column", premium_col = "column", loss_ratio_col = "column", cumulative = "radio",
+  incurred_col = "column", counts_col = "column", premium_col = "column", loss_ratio_col = "column", cumulative = "radio",
   listing_origin_col = "column", listing_date_col = "column", listing_origin_period = "select", listing_development_period = "select",
   listing_valuation = "text", listing_values = "radio", listing_claim_col = "column", listing_large_loss = "numeric",
   listing_large_losses = "radio", listing_filter_col = "column", listing_filter_value = "column",
@@ -641,7 +672,8 @@ rsv_settings_inputs <- c(
   sigma = "radio", prior_loss_ratio = "numeric", decay = "slider", method_all = "select",
   boot_n = "numeric", boot_process = "radio", boot_tail = "switch", boot_factors = "switch", boot_seed = "numeric",
   clark_curve = "select", clark_method = "radio", clark_truncation = "numeric",
-  inflation_past = "numeric", inflation_future = "numeric",
+  inflation_past = "numeric", inflation_future = "numeric", cost_method = "radio",
+  large_threshold = "numeric", large_method = "select", large_alpha = "numeric", large_severity_cap = "numeric", large_layers = "textarea",
   roll_source = "radio", roll_back = "numeric"
 )
 

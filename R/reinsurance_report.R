@@ -27,7 +27,8 @@ write_reinsurance_report <- function(file, r, generated = Sys.time(), sign_off =
                       intro = "The past large losses, brought to the rating year and put through the layer."),
     exposure = list(title = "Exposure rating", intro = "The layer's share of each band's expected loss, from the risk profile."),
     programmes = list(title = "Programmes",
-                      intro = "Reinsurance programmes compared by what they cost and the capital they save, on simulated years.")
+                      intro = "Reinsurance programmes compared by what they cost and the capital they save, on simulated years."),
+    catastrophe = list(title = "Catastrophe", intro = "An occurrence layer priced on a catastrophe model's losses, event by event.")
   )
 
   key <- list(id = "key-results", title = "Key results", content = tagList(

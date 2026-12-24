@@ -1534,7 +1534,10 @@ dft_server_settings <- function(input, output, session, tool) {
   }
   sign_off$setup(
     dft_settings_tool, dft_settings_version, "distribution_fitting_settings.txt", settings_values,
-    files = function() if (!identical(input$data_source, "example")) list(file1 = input$file1) else list()
+    files = function() if (!identical(input$data_source, "example")) list(file1 = input$file1) else list(),
+    results = function() list(`Mean claim count` = quiet(tool$freq_moments()$mean), `Variance of the claim count` = quiet(tool$freq_moments()$variance),
+                              `Mean claim size` = quiet(mean(tool$sev_input()$claims))),
+    page = distribution_fitting_tool_UI, labels = list(slicing_points = "Slicing points", piecewise_thresholds = "Piecewise thresholds")
   )
   output$save_settings <- downloadHandler(filename = function() "distribution_fitting_settings.txt",
                                           content = function(file) sign_off$save(file))

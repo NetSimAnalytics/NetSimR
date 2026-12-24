@@ -14,7 +14,8 @@ A shiny app object (class \code{shiny.appobj}). Printing it, as happens when
 \description{
 Opens NetSimulator, a Shiny app for running the frequency-severity model of
 \code{\link{simulate_function}} from a form, with charts, a report and saved settings,
-without writing any code.
+without writing any code. It also simulates claims from their loss to their last
+payment, for triangles whose true reserve is known.
 }
 \details{
 A run with Multiprocessing on, or on "auto" when that is faster, starts parallel workers

@@ -44,6 +44,8 @@ reserving_tool_Server <- function(input, output, session) {
   tool <- c(tool, rsv_server_ultimates(input, output, session, tool))
   tool <- c(tool, rsv_server_roll_forward(input, output, session, tool))
   tool <- c(tool, rsv_server_more_methods(input, output, session, tool))
+  tool <- c(tool, rsv_server_average_cost(input, output, session, tool))
+  tool <- c(tool, rsv_server_large(input, output, session, tool))
   tool <- c(tool, rsv_server_one_year(input, output, session, tool))
   tool <- c(tool, rsv_server_uncertainty(input, output, session, tool))
   tool <- c(tool, rsv_server_ifrs17(input, output, session, tool))
@@ -108,6 +110,8 @@ rsv_server_data <- function(input, output, session, tool) {
     updateSelectizeInput(session, "loss_ratio_col", choices = c("None" = "none", columns),
                          selected = keep("loss_ratio_col", loss_ratio_guess))
     updateSelectizeInput(session, "incurred_col", choices = c("None" = "none", columns), selected = incurred)
+    counts_guess <- or_default(netsimr_guess_column(numbers, "count|number.?of|claims?_?(no|num)|^n_|_n$", c(origin, development, value, premium, incurred)), "none")
+    updateSelectizeInput(session, "counts_col", choices = c("None" = "none", columns), selected = keep("counts_col", counts_guess))
     # a claims listing: its date columns, the claim column and a column to keep rows by
     dates <- rsv_date_columns(df)
     date_guess <- function(pattern, avoid = NULL) or_default(netsimr_guess_column(dates, pattern, avoid), setdiff(dates, avoid)[1])
@@ -152,7 +156,8 @@ rsv_server_data <- function(input, output, session, tool) {
                        origin_period = input$listing_origin_period, development_period = input$listing_development_period,
                        valuation = input$listing_valuation, values = input$listing_values, claim = input$listing_claim_col,
                        large_loss = input$listing_large_loss, large_losses = input$listing_large_losses,
-                       filter = input$listing_filter_col, filter_value = input$listing_filter_value)
+                       filter = input$listing_filter_col, filter_value = input$listing_filter_value),
+        counts = if (!identical(input$counts_col, "none")) input$counts_col
       ))
       checked(reserving_check_triangle(result$triangle))
       c(result[setdiff(names(result), "description")], list(data = df, description = result$description, source = input$file1$name))
@@ -1354,6 +1359,16 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
                                                                        netsimr_percent(r$confidence_level), " quantile of the bootstrap.")))
   })
 
+  # the confidence level of the risk adjustment over one year and until ultimate
+  horizons <- reactive(checked(risk_adjustment_horizons(ra(), tool$one_year(), boot = tryCatch(current_boot(), error = function(e) NULL),
+                                                        discounted = discounted())))
+  output$ra_horizons_table <- renderUI({
+    ra()
+    cells <- rsv_horizon_cells(horizons())
+    tagList(div(class = "sim-section-label mt-3", "Its confidence level by horizon"),
+            netsimr_table(names(cells), lapply(seq_len(nrow(cells)), function(i) as.list(unname(cells[i, ]))), note = rsv_horizon_note))
+  })
+
   # the claims development table: the methods of the Ultimates tab applied to the triangle as it
   # stood at each earlier year-end, with the reserves discounted above
   claims_dev <- reactive({
@@ -1391,7 +1406,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     content = function(file) utils::write.csv(csv_safe(claims_dev()$table), file, row.names = FALSE, na = "")
   )
 
-  list(yield_curve = yield_curve, discounted = discounted, sii_reserve = sii_reserve, ra = ra, claims_dev = claims_dev)
+  list(yield_curve = yield_curve, discounted = discounted, sii_reserve = sii_reserve, ra = ra, horizons = horizons, claims_dev = claims_dev)
 }
 
 # The Paid and incurred tab of the reserving tool: its outputs and observers. `tool` holds what the
@@ -1569,7 +1584,14 @@ rsv_server_report <- function(input, output, session, tool) {
       `More methods` = list(`Clark curve` = c(loglogistic = "Log-logistic", weibull = "Weibull")[[or_default(input$clark_curve, "loglogistic")]],
                             `Clark truncation` = if (is_number(input$clark_truncation)) format(input$clark_truncation) else "None",
                             `Past claims inflation` = percent_input(input$inflation_past),
-                            `Future claims inflation` = percent_input(input$inflation_future)),
+                            `Future claims inflation` = percent_input(input$inflation_future),
+                            `Average cost` = quiet(tool$average_cost()$method)),
+      `Large losses` = quiet({
+        n <- tool$net()
+        list(Threshold = netsimr_amount(n$threshold), `Capped claims by` = n$capped_method,
+             `Pareto alpha` = if (is.finite(n$alpha)) paste0(netsimr_fmt(n$alpha, 3), if (n$alpha_fitted) ", fitted" else ", entered") else "None",
+             `Largest possible claim` = if (is.finite(n$severity_cap)) netsimr_amount(n$severity_cap) else "No limit", Layers = rsv_layer_text(n$layers))
+      }),
       Bootstrap = {
         b <- tryCatch(current_boot(), error = function(e) NULL)
         run <- attr(b, "run")
@@ -1611,6 +1633,8 @@ rsv_server_report <- function(input, output, session, tool) {
         discounted = netsimr_report_part(discounted()), risk_adjustment = netsimr_report_part(ra()),
         sii = netsimr_report_part(sii_reserve()), claims_development = netsimr_report_part(claims_dev()),
         averages_ibnr = averages_ibnr(), roll_forward = recorded_roll(),
+        average_cost = if (!is.null(data_input()$counts)) netsimr_report_part(tool$average_cost()),
+        net = if (!is.null(data_input()$listing)) netsimr_report_part(tool$net()), horizons = netsimr_report_part(tool$horizons()),
         exclusion_reason = trimws(or_default(input$exclusion_reason, "")), method_reason = trimws(or_default(input$method_reason, ""))
       ), sign_off = tool$sign_off$report())
     }
@@ -1635,6 +1659,12 @@ rsv_server_report <- function(input, output, session, tool) {
         `Actual vs expected` = quiet(ave()$by_origin),
         Clark = quiet(clark()$by_origin),
         `Claims inflation` = quiet(inflation()$by_origin),
+        `Average cost` = quiet(tool$average_cost()$by_origin),
+        `Gross to net` = quiet(tool$net()$by_origin),
+        `Large claims` = quiet({
+          n <- tool$net()
+          if (nrow(n$claims)) n$claims
+        }),
         `Tail factors` = quiet(tail_options()),
         `One-year view` = quiet({
           b <- one_year()$by_origin
@@ -1666,7 +1696,8 @@ rsv_server_report <- function(input, output, session, tool) {
                        taper_rate = r$taper, taper_floor = r$taper_floor,
                        risk_adjustment = r$risk_adjustment, confidence_level = r$confidence_level, check.names = FALSE)
           }
-        })
+        }),
+        `Risk adjustment horizons` = quiet(tool$horizons()$horizons)
       ), file)
     }
   )
@@ -1752,8 +1783,22 @@ rsv_server_settings <- function(input, output, session, tool) {
   sign_off$setup(
     rsv_settings_tool, rsv_settings_version, "reserving_settings.txt", settings_values, extra = valuation_values,
     # (what this valuation is compared with is not part of it: loading a file sets it)
-    compared = function(values) values[!names(values) %in% c("roll_source", "roll_back")],
-    files = function() if (identical(input$data_source, "upload")) list(file1 = input$file1) else list()
+    # and a setting added since that is not used changes nothing
+    compared = function(values) rsv_without_unused(values[!names(values) %in% c("roll_source", "roll_back")]),
+    files = function() if (identical(input$data_source, "upload")) list(file1 = input$file1) else list(),
+    results = function() {
+      r <- quiet(tool$results())
+      whole <- !is.null(r) && all(is.finite(r$ultimate))
+      list(`Claims to date` = if (whole) sum(r$latest), Ultimate = if (whole) sum(r$ultimate), IBNR = if (whole) sum(r$ibnr),
+           `Ultimate loss ratio %` = if (whole && all(is.finite(r$premium))) sum(r$ultimate) / sum(r$premium),
+           `Chain ladder IBNR` = quiet(tool$cl()$total[["ibnr"]]), `Mack standard error` = quiet(tool$cl()$total[["se"]]),
+           `Bootstrap 75th percentile` = quiet(tool$current_boot()$total[["p75"]]), `Bootstrap 99.5th percentile` = quiet(tool$current_boot()$total[["p99.5"]]),
+           `Discounted best estimate` = quiet(tool$discounted()$total[["discounted"]]), `Risk adjustment` = quiet(tool$ra()$risk_adjustment),
+           `Net IBNR` = quiet(if (nrow(tool$net()$layers)) tool$net()$total[["net_ibnr"]]))
+    },
+    page = reserving_tool_UI, items = c(origin_ = "origin_labels"), kept = "^(valuation|previous)_",
+    labels = list(origin_labels = "Origins", tail_method = "Tail", origin_premium = "Premium of origin", origin_prior = "Prior loss ratio of origin, %", origin_method = "Method of origin",
+                  excluded_ratios = "Link ratios left out", entered_factors = "Factor entered", factor_reasons = "Reason for the factor")
   )
   output$save_settings <- downloadHandler(filename = function() "reserving_settings.txt", content = function(file) sign_off$save(file))
 
@@ -1768,7 +1813,7 @@ rsv_server_settings <- function(input, output, session, tool) {
     # link ratios of the file; otherwise they are set on the triangle showing
     data_ids <- c("data_source", if (identical(v$data_source, "upload")) {
       c("data_includes_header", "sep", "dec", "quote", "layout", "origin_col", "development_col", "value_col",
-        "incurred_col", "premium_col", "loss_ratio_col", "cumulative", grep("^listing_", names(rsv_settings_inputs), value = TRUE))
+        "incurred_col", "counts_col", "premium_col", "loss_ratio_col", "cumulative", grep("^listing_", names(rsv_settings_inputs), value = TRUE))
     } else "example")
     changes <- vapply(data_ids, function(id) usable(id) && !identical(as.character(v[[id]]), as.character(input[[id]])), logical(1))
     new_triangle <- any(changes) || (identical(v$data_source, "upload") && is.null(input$file1))

@@ -1,0 +1,128 @@
+#Browser tests of the tools' newer parts: NetReserve's average costs and large losses, NetTreaty's catastrophe and
+#renewal tabs, NetCapital's copulas and catastrophe line, and NetSimulator's claim histories (helpers in helper-app.R)
+
+page_says <- function(app, id, text) {
+  app$wait_for_js(sprintf("(document.getElementById('%s') || {innerText: ''}).innerText.toLowerCase().indexOf('%s') >= 0", id, tolower(text)),
+                  timeout = 60 * 1000)
+}
+result_tab <- function(app, tabs, name) app$run_js(sprintf("document.querySelector('#%s a[data-value=\"%s\"]').click()", tabs, name))
+
+test_that("NetReserve reserves the simulated claims by average cost, and their large losses net of reinsurance", {
+  skip_if_no_app_browser()
+  app <- start_netsimr_app("reserving", "reserving-large")
+  on.exit(app$stop(), add = TRUE)
+  app_goto(app, "data")
+  app_set(app, example = "claims")
+  page_says(app, "data_overview", "2025")
+  app_goto(app, "large")
+  page_says(app, "large_stats", "No layers entered")
+  app_set(app, large_layers = "400,000 xs 100,000", large_threshold = 100000)
+  page_says(app, "large_table", "Net IBNR")
+  app$wait_for_js("/Ceded IBNR/i.test(document.getElementById('large_stats').innerText) && !/No layers entered/i.test(document.getElementById('large_stats').innerText)", timeout = 60 * 1000)
+  app_wait_for_chart(app, "large_plot")
+  expect_gt(nrow(utils::read.csv(app_download(app, "download_large"))), 5)
+  expect_app_logs_clean(app)
+})
+
+test_that("NetTreaty prices a catastrophe layer and compares renewal quotes", {
+  skip_if_no_app_browser()
+  app <- start_netsimr_app("reinsurance", "treaty-new")
+  on.exit(app$stop(), add = TRUE)
+  app_goto(app, "catastrophe")
+  app_set(app, cat_source = "example")
+  page_says(app, "cat_layer_table", "Technical premium")
+  app_wait_for_chart(app, "cat_curve_plot")
+  app_goto(app, "renewal")
+  page_says(app, "renewal_table", "Second layer")
+  app_set(app, rnw_quoted_1 = 2500000, rnw_expiring_1 = 2300000, rnw_quoted_2 = 1200000)
+  page_says(app, "renewal_table", "Programme")
+  app_wait_for_chart(app, "renewal_plot")
+  pack <- paste(readLines(app_download(app, "download_renewal"), warn = FALSE), collapse = " ")
+  expect_match(pack, "Quotes against technical prices", fixed = TRUE)
+  app_goto(app, "programmes")
+  page_says(app, "exact_table", "1 in 200")
+  expect_app_logs_clean(app)
+})
+
+test_that("NetCapital joins a catastrophe line by a Gumbel copula, and compares the copulas", {
+  skip_if_no_app_browser()
+  app <- start_netsimr_app("portfolio", "capital-new")
+  on.exit(app$stop(), add = TRUE)
+  app_goto(app, "lines")
+  app_set(app, cat_source = "example")
+  page_says(app, "lines_table", "Example event table")
+  app_goto(app, "dependence")
+  app_set(app, copula = "gumbel")
+  page_says(app, "dependence_stats", "Gumbel")
+  app_goto(app, "capital")
+  app_click(app, "run")
+  page_says(app, "capital_table", "Catastrophe")
+  result_tab(app, "capital_tabs", "Choice of copula")
+  app_click(app, "compare_copulas")
+  page_says(app, "copula_table", "Survival Clayton")
+  result_tab(app, "capital_tabs", "Dependence")
+  page_says(app, "dependence_table", "Worst 1% shared")
+  html <- paste(readLines(app_download(app, "download_report"), warn = FALSE), collapse = " ")
+  expect_match(html, "The capital under each copula", fixed = TRUE)
+  expect_app_logs_clean(app)
+})
+
+test_that("NetSimulator simulates claim histories and tests the reserving methods", {
+  skip_if_no_app_browser()
+  app <- start_netsimr_app("simulator", "histories")
+  on.exit(app$stop(), add = TRUE)
+  app_goto(app, "histories")
+  app_click(app, "histories-run")
+  page_says(app, "histories-by_year", "True cost")
+  app_set(app, `histories-portfolios` = 10)
+  app_click(app, "histories-test")
+  page_says(app, "histories-methods", "Cape Cod")
+  expect_gt(nrow(utils::read.csv(app_download(app, "histories-download_listing"))), 1000)
+  expect_app_logs_clean(app)
+})
+
+test_that("the settings on screen are compared with a saved file, and the change record is written", {
+  skip_if_no_app_browser()
+  app <- start_netsimr_app("reserving", "settings-compare")
+  on.exit(app$stop(), add = TRUE)
+  app_goto(app, "ultimates")
+  page_says(app, "ultimate_table", "Total")
+  app_goto(app, "data")
+  before <- app_download(app, "save_settings", file.path(tempdir(), "before.txt"))
+  app_goto(app, "development")
+  app_set(app, tail_method = "factor", tail_factor = 1.05)
+  app_goto(app, "data")
+  app_click(app, "compare_open")
+  app$wait_for_js("document.getElementById('compare_first') !== null", timeout = 30 * 1000)
+  app_upload(app, "compare_first", before)
+  page_says(app, "compare_result", "1.05")
+  page_says(app, "compare_result", "Effect on the results")
+  record <- paste(readLines(app_download(app, "download_change_record"), warn = FALSE), collapse = "\n")
+  expect_match(record, "1.05", fixed = TRUE)
+  expect_app_logs_clean(app)
+})
+
+test_that("the newer tabs do not scroll sideways at a phone's width", {
+  skip_if_no_app_browser()
+  tabs <- list(reserving = "large", reinsurance = c("catastrophe", "renewal"), simulator = "histories")
+  for (tool in names(tabs)) local({
+    app <- start_netsimr_app(tool, paste0(tool, "-new-narrow"), width = 360, height = 800)
+    on.exit(app$stop(), add = TRUE)
+    if (tool == "reserving") app_set(app, example = "claims")
+    for (tab in tabs[[tool]]) {
+      app_goto(app, tab)
+      if (tab == "large") page_says(app, "large_table", "Total")
+      if (tab == "catastrophe") {
+        app_set(app, cat_source = "example")
+        page_says(app, "cat_layer_table", "Technical premium")
+      }
+      if (tab == "renewal") page_says(app, "renewal_table", "Second layer")
+      if (tab == "histories") {
+        app_click(app, "histories-run")
+        page_says(app, "histories-by_year", "True cost")
+      }
+      expect_no_horizontal_scroll(app, paste0("The ", tab, " tab of the ", tool))
+    }
+    expect_app_logs_clean(app)
+  })
+})

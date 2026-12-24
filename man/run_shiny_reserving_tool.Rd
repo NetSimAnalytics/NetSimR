@@ -19,7 +19,8 @@ Opens NetReserve, a shiny application for claims reserving: it
   left out, a tail factor or curve), compares the chain ladder,
   Bornhuetter-Ferguson, Benktander and Cape Cod ultimates and loss ratios of
   each origin, and measures the uncertainty of the reserves with Mack's
-  standard errors and a bootstrap.
+  standard errors and a bootstrap. From a claims listing it also reserves the
+  large claims on their own, gross and net of excess of loss reinsurance.
 }
 \examples{
 if (interactive()) {

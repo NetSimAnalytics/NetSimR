@@ -16,8 +16,11 @@ Opens NetGLM, a Shiny application that imports data from a CSV
   file or a database query, fits generalised linear models to it, compares the AIC
   of stored models, suggests terms by stepwise AIC or BIC, charts actual
   against predicted values, validates the model on rows held out for testing
-  (deviance per row, Gini coefficient, lift and double lift charts) and
-  downloads the model and its predictions.
+  (deviance per row, Gini coefficient, lift and double lift charts), gives its
+  rate table, refines the relativities into a tariff (\code{\link{refine_relativities}}),
+  shows the impact of the new rates on the policies in force
+  (\code{\link{rate_impact}}), keeps a model card, and
+  downloads the model, its predictions, its rates and a report.
 }
 \details{
 The formula typed in the application, or read from one of its

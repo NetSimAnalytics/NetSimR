@@ -190,9 +190,9 @@ If you used one of these versions for the case described, work the figure out ag
 | IFRS 17 | One class at a time, and only the liability for incurred claims. Past estimates are rebuilt unless you supply those on record. There is no measurement of the liability for remaining coverage |
 | Solvency II | Premium and reserve risk of the standard formula only: no catastrophe, lapse, market or counterparty risk. The risk margin runs the capital off in proportion to the reserves |
 | Simulation | Claim numbers and sizes are independent. Results carry simulation error: compare several seeds before relying on a high percentile |
-| Portfolio capital | Gaussian and t copulas only, with one number of degrees of freedom for all lines |
+| Portfolio capital | Gaussian, t, Gumbel and survival Clayton copulas only. The t has one number of degrees of freedom, and the Gumbel and the survival Clayton one strength, for all lines |
 | Claim sizes | A good fit within the data says little beyond it. The tail is a judgement |
-| Reinsurance | Excess of loss layers priced from claims, Pareto or exposure curves. It doesn't read catastrophe model output |
+| Reinsurance | Excess of loss layers priced from claims, Pareto or exposure curves. Large losses are taken net claim by claim, without aggregate limits or events of several claims. An event or year loss table from a catastrophe model is taken as it is: the package has no catastrophe model of its own |
 | Pricing models | GLMs without automatic checks for fairness or proxy discrimination |
 | Rate change | The rate change depends on how each class's limits and deductibles are valued. The split of the rest between exposure, limit and deductible depends on the order of the steps |
 | The tools | No sign-in, and the names in a sign-off are as typed: nothing verifies them. Results aren't kept unless saved |

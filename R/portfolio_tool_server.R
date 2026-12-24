@@ -178,14 +178,44 @@ pfo_server_lines <- function(input, output, session, tool) {
   })
 
   uploading <- reactive(identical(input$line_source, "upload"))
+
+  # the catastrophe line: its name, and its losses for n simulated years, net of its layer if it has one
+  cat_table <- cat_table_server(input, output, session, function(id) loaded$cat_columns[[id]], scale = 0.05)
+  cat_name <- reactive({
+    if (!cat_table$used()) return(NULL)
+    name <- trimws(or_default(input$cat_name, "Catastrophe"))
+    others <- if (uploading()) names(upload_lines()) else names(model_lines())
+    validate(need(nzchar(name) && !(tolower(name) %in% c("total", tolower(others))), "Give the catastrophe line a name of its own."))
+    name
+  })
+  cat_years <- reactive({
+    n <- if (uploading()) length(upload_lines()[[1]]) else number(input$n_sims)
+    if (is.finite(n) && n >= 1000 && n <= 1e6) round(n) else 20000
+  })
+  cat_losses <- reactive({
+    req(cat_table$used())
+    ylt <- netsimr_checked(tryCatch(cat_table$table(cat_years()), error = function(e) if (inherits(e, "shiny.silent.error")) stop(e) else e))
+    retention <- number(input$cat_retention)
+    limit <- number(input$cat_limit)
+    reinstatements <- number(input$cat_reinstatements)
+    validate(need(is.na(retention) || (retention >= 0 && is.finite(limit) && limit > 0), "Enter the limit of the catastrophe reinsurance, above 0, or clear its retention."),
+             need(is.na(reinstatements) || (reinstatements >= 0 && reinstatements == round(reinstatements)), "The reinstatements of the catastrophe reinsurance must be a whole number of at least 0."))
+    annual <- if (is.na(retention)) ylt$annual else {
+      cat_layer(ylt, retention, limit, if (is.na(reinstatements)) Inf else reinstatements)$annual$net
+    }
+    list(losses = cat_years_spread(annual, cat_years()), gross_mean = mean(ylt$annual), years = ylt$years, source = cat_table$source(),
+         layer = if (!is.na(retention)) paste0("net of ", netsimr_amount(limit), " xs ", netsimr_amount(retention),
+                                               if (is.na(reinstatements)) ", unlimited reinstatements" else paste0(", ", reinstatements, " reinstatement", if (reinstatements != 1) "s")))
+  })
+
   # the lines' names, and their number
-  line_names <- reactive(if (uploading()) names(upload_lines()) else names(model_lines()))
+  line_names <- reactive(c(if (uploading()) names(upload_lines()) else names(model_lines()), cat_name()))
   # (slowed, so the correlation grid is not drawn again at each letter of a name)
   line_names_slow <- debounce(line_names, 700)
 
   output$lines_stats <- renderUI({
     if (uploading()) {
-      l <- upload_lines()
+      l <- c(upload_lines(), if (cat_table$used()) stats::setNames(list(cat_losses()$losses), cat_name()))
       means <- vapply(l, mean, numeric(1))
       return(div(class = "dft-stats",
                  netsimr_stat_tile("Lines", length(l), icon_name = "layer-group", note = "Uploaded simulated losses"),
@@ -194,18 +224,18 @@ pfo_server_lines <- function(input, output, session, tool) {
                  netsimr_stat_tile("Mean total loss", netsimr_amount(sum(means)), icon_name = "coins", accent = TRUE)))
     }
     l <- model_lines()
-    means <- vapply(l, function(x) line_means(x)[["loss"]], numeric(1))
+    means <- c(vapply(l, function(x) line_means(x)[["loss"]], numeric(1)), if (cat_table$used()) mean(cat_losses()$losses))
     div(class = "dft-stats",
-        netsimr_stat_tile("Lines", length(l), icon_name = "layer-group", note = "Frequency and severity"),
+        netsimr_stat_tile("Lines", length(means), icon_name = "layer-group", note = if (cat_table$used()) "Frequency and severity, and a catastrophe table" else "Frequency and severity"),
         netsimr_stat_tile("Expected claims", format(round(sum(vapply(l, function(x) line_means(x)[["count"]], numeric(1)))), big.mark = ",", scientific = FALSE),
-                      icon_name = "hashtag", note = "A year"),
+                      icon_name = "hashtag", note = if (cat_table$used()) "A year, without the catastrophes" else "A year"),
         netsimr_stat_tile("Expected total loss", if (all(is.finite(means))) netsimr_amount(sum(means)) else "Infinite", icon_name = "coins",
                       accent = TRUE, note = if (!all(is.finite(means))) "A Pareto with alpha of 1 or less has no mean"))
   })
 
   output$lines_table <- renderUI({
     if (uploading()) {
-      l <- upload_lines()
+      l <- c(upload_lines(), if (cat_table$used()) stats::setNames(list(cat_losses()$losses), cat_name()))
       rows <- lapply(names(l), function(name) {
         x <- l[[name]]
         list(name, netsimr_amount(mean(x)), netsimr_amount(stats::sd(x)), netsimr_amount(stats::quantile(x, 0.995, names = FALSE)))
@@ -215,7 +245,8 @@ pfo_server_lines <- function(input, output, session, tool) {
     }
     l <- model_lines()
     m <- lapply(l, line_means)
-    total <- sum(vapply(m, function(x) x[["loss"]], numeric(1)))
+    cat_line <- if (cat_table$used()) cat_losses()
+    total <- sum(vapply(m, function(x) x[["loss"]], numeric(1)), if (!is.null(cat_line)) mean(cat_line$losses))
     rows <- lapply(seq_along(l), function(i) {
       x <- l[[i]]
       list(x$name, paste0(x$frequency, ", mean ", netsimr_fmt(m[[i]][["count"]], 4)),
@@ -223,6 +254,11 @@ pfo_server_lines <- function(input, output, session, tool) {
            if (is.finite(m[[i]][["loss"]])) netsimr_amount(m[[i]][["loss"]]) else "Infinite",
            if (is.finite(total)) netsimr_percent(m[[i]][["loss"]] / total) else netsimr_dash)
     })
+    if (!is.null(cat_line)) {
+      mean <- mean(cat_line$losses)
+      rows <- c(rows, list(list(cat_name(), cat_line$source, or_default(cat_line$layer, "Gross"), netsimr_amount(mean),
+                                if (is.finite(total)) netsimr_percent(mean / total) else netsimr_dash)))
+    }
     netsimr_table(c("Line", "Claim count", "Claim size", "Expected loss", "Share"), rows,
               total = list("Total", "", "", if (is.finite(total)) netsimr_amount(total) else "Infinite", if (is.finite(total)) "100.0%" else netsimr_dash),
               note = "The expected loss of a line is its expected number of claims times its expected claim size.")
@@ -231,7 +267,8 @@ pfo_server_lines <- function(input, output, session, tool) {
   list(n_lines = n_lines, line_id = line_id, loaded_lines = loaded_lines, line_default = line_default,
        line_value = line_value, shown_distribution = shown_distribution, model_lines = model_lines,
        line_means = line_means, upload_data = upload_data, upload_lines = upload_lines,
-       uploading = uploading, line_names = line_names, line_names_slow = line_names_slow)
+       uploading = uploading, line_names = line_names, line_names_slow = line_names_slow, cat_table = cat_table,
+       cat_name = cat_name, cat_losses = cat_losses)
 }
 
 # The Dependence tab of the portfolio tool: its outputs and observers. `tool` holds what the
@@ -296,6 +333,12 @@ pfo_server_dependence <- function(input, output, session, tool) {
     copula <- or_default(input$copula, "gaussian")
     df <- number(input$copula_df)
     validate(need(copula != "t" || (is.finite(df) && df > 0), "Enter the degrees of freedom of the t copula, above 0."))
+    if (copula %in% c("gumbel", "survival clayton")) {
+      R <- correlation()
+      pairs <- if (length(R) == 1) R else R[upper.tri(R)]
+      validate(need(diff(range(pairs)) < 1e-9 && pairs[1] >= 0,
+                    paste("The", pfo_copula_label(copula), "copula has one strength for every pair of lines: choose one correlation for every pair, of at least 0.")))
+    }
     list(copula = copula, df = if (copula == "t") df else 4)
   })
 
@@ -310,12 +353,14 @@ pfo_server_dependence <- function(input, output, session, tool) {
     }, error = function(e) FALSE)
     cs <- copula_settings()
     div(class = "dft-stats",
-        netsimr_stat_tile("Copula", if (cs$copula == "t") paste0("t, ", format(cs$df), " df") else "Gaussian", icon_name = "link"),
+        netsimr_stat_tile("Copula", if (cs$copula == "t") paste0("t, ", format(cs$df), " df") else pfo_copula_label(cs$copula), icon_name = "link"),
         netsimr_stat_tile("Mean correlation", netsimr_fmt(mean(pairs), 3), icon_name = "arrows-left-right",
-                      # Kendall's tau of both copulas is 2 / pi * asin(r); Spearman's rho 6 / pi * asin(r / 2)
+                      # Kendall's tau of every copula here is 2 / pi * asin(r); Spearman's rho 6 / pi * asin(r / 2)
                       # is the Gaussian copula's only
                       note = paste0("Kendall's tau ", netsimr_fmt(mean(2 / pi * asin(pairs)), 3),
-                                    if (cs$copula != "t") paste0(", Spearman's rho ", netsimr_fmt(mean(6 / pi * asin(pairs / 2)), 3)))),
+                                    if (cs$copula == "gaussian") paste0(", Spearman's rho ", netsimr_fmt(mean(6 / pi * asin(pairs / 2)), 3)))),
+        netsimr_stat_tile("Tail dependence", netsimr_percent(mean(copula_tail_dependence(cs$copula, pairs, cs$df)$tail_dependence)), icon_name = "people-arrows",
+                      note = "The chance that a line's extreme year is another's too, in the limit"),
         netsimr_stat_tile("Matrix", if (valid) "Valid" else "Not valid", icon_name = if (valid) "circle-check" else "triangle-exclamation",
                       accent = !valid, note = if (valid) paste(k, "lines") else "Not positive definite: change a correlation"))
   })
@@ -342,6 +387,7 @@ pfo_server_capital <- function(input, output, session, tool) {
     seed <- number(input$seed)
     lines <- if (uploading()) upload_lines() else lapply(model_lines(), function(l) l[c("frequency", "frequency_params", "severity",
                                                                                          "severity_params")])
+    if (tool$cat_table$used()) lines <- c(lines, stats::setNames(list(tool$cat_losses()$losses), tool$cat_name()))
     n <- if (uploading()) length(lines[[1]]) else number(input$n_sims)
     validate(need(!uploading() || n >= 1000, paste0("The uploaded file has ", format(n, big.mark = ","),
                                                    " rows: the capital needs at least 1,000 simulations, one per row.")),
@@ -349,7 +395,8 @@ pfo_server_capital <- function(input, output, session, tool) {
     cs <- copula_settings()
     list(lines = lines, correlation = correlation(), copula = cs$copula, df = cs$df, n = n, level = level,
          seed = if (is.finite(seed)) round(seed) else NULL, source = if (uploading()) input$upload_file$name else "Frequency and severity",
-         described = if (uploading()) NULL else model_lines())
+         described = if (uploading()) NULL else model_lines(),
+         catastrophe = if (tool$cat_table$used()) c(list(name = tool$cat_name()), tool$cat_losses()[c("source", "layer", "gross_mean")]))
   })
 
   result <- eventReactive(input$run, {
@@ -399,7 +446,7 @@ pfo_server_capital <- function(input, output, session, tool) {
           netsimr_stat_tile("Diversification", netsimr_amount(d[["benefit"]]), icon_name = "scale-balanced",
                         note = paste0(netsimr_percent(d[["benefit_share"]]), " of the lines' VaR of ", netsimr_amount(d[["stand_alone_var"]]))),
           netsimr_stat_tile("Simulations", format(p$n, big.mark = ",", scientific = FALSE), icon_name = "hashtag",
-                        note = if (p$copula == "t") paste0("t copula, ", format(p$df), " df") else "Gaussian copula"))
+                        note = if (p$copula == "t") paste0("t copula, ", format(p$df), " df") else paste(pfo_copula_label(p$copula), "copula")))
     )
   })
 
@@ -440,6 +487,27 @@ pfo_server_capital <- function(input, output, session, tool) {
     pfo_rank_chart(p$losses[[x]], p$losses[[y]], x, y, dark)
   }, alt = "The ranks of two lines' simulated losses, one point per simulated year")
 
+  output$dependence_table <- renderUI(do.call(netsimr_table, pfo_dependence_table(current()$portfolio)))
+
+  # the lines of the run joined by each copula: of the run it was made from only
+  comparison <- reactiveVal(NULL)
+  observeEvent(input$compare_copulas, {
+    r <- current()
+    df <- number(input$copula_df)
+    x <- withProgress(message = "Joining the lines with each copula", value = 0.3, {
+      tryCatch(copula_comparison(r$portfolio, r$spec$correlation, df = if (identical(r$spec$copula, "t")) r$spec$df else if (is.finite(df) && df > 0) df else 4, seed = r$spec$seed),
+               error = function(e) e)
+    })
+    if (inherits(x, "error")) return(showNotification(paste("The copulas could not be compared:", conditionMessage(x)), type = "error", duration = 8))
+    comparison(list(of = r, result = x))
+  })
+  copulas_compared <- reactive({
+    x <- comparison()
+    validate(need(!is.null(x) && identical(x$of, current()), "Click Compare the copulas to join the lines of this run with each of them."))
+    x$result
+  })
+  output$copula_table <- renderUI(do.call(netsimr_table, pfo_copula_table(copulas_compared())))
+
   output$download_summary <- downloadHandler(
     filename = function() "portfolio_capital.csv",
     content = function(file) {
@@ -457,7 +525,7 @@ pfo_server_capital <- function(input, output, session, tool) {
                        row.names = FALSE)
     }
   )
-  list(run_spec = run_spec, result = result, current = current, stale = stale)
+  list(run_spec = run_spec, result = result, current = current, stale = stale, copulas_compared = copulas_compared)
 }
 
 # The Standard formula tab of the portfolio tool: its outputs and observers. `tool` holds what the
@@ -597,6 +665,9 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
         Summary = summary,
         Diversification = data.frame(measure = names(p$diversification), value = unname(p$diversification)),
         Correlation = data.frame(line = rownames(R), R, check.names = FALSE),
+        Dependence = p$dependence,
+        `Copulas compared` = quiet(tool$copulas_compared()$summary),
+        `Allocation by copula` = quiet(tool$copulas_compared()$allocation),
         `Standard formula` = if (!is.null(sf)) pfo_sf_download(sf),
         `Standard formula total` = if (!is.null(sf)) pfo_sf_totals(sf),
         `Simulated losses` = data.frame(simulation = seq_len(nrow(p$losses)), p$losses, check.names = FALSE)
@@ -612,7 +683,8 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
       current_values <- tool$sign_off$now()$settings
       standard <- grepl("^sf_", names(current_values))
       with$settings <- c(with$settings[!grepl("^sf_", names(with$settings))], current_values[standard])
-      write_portfolio_report(file, r$portfolio, r$spec, sf = quiet(sf_result()), sign_off = tool$sign_off$report(with))
+      write_portfolio_report(file, r$portfolio, r$spec, sf = quiet(sf_result()), sign_off = tool$sign_off$report(with),
+                             copulas = quiet(tool$copulas_compared()))
     }
   )
 
@@ -657,6 +729,7 @@ pfo_server_settings <- function(input, output, session, tool) {
       values$corr_matrix <- unlist(lapply(seq_len(k - 1), function(i) vapply((i + 1):k, function(j) number(corr_value(i, j)), numeric(1))))
     }
     if (length(input$upload_columns) > 0) values$upload_columns <- input$upload_columns
+    values$cat_years <- NULL
     # the standard formula's volumes of the 12 segments
     values$sf_premium <- vapply(1:12, function(s) number(sf_value("premium", s)), numeric(1))
     values$sf_reserve <- vapply(1:12, function(s) number(sf_value("reserve", s)), numeric(1))
@@ -666,7 +739,24 @@ pfo_server_settings <- function(input, output, session, tool) {
   }
   sign_off$setup(
     pfo_settings_tool, pfo_settings_version, "portfolio_settings.txt", settings_values,
-    files = function() if (identical(input$line_source, "upload")) list(upload_file = input$upload_file) else list()
+    # (a work without a catastrophe line is the work it was before the tool had one)
+    compared = function(values) settings_without_part(values, "cat_", !identical(or_default(values$cat_source, "none"), "none")),
+    files = function() c(if (identical(input$line_source, "upload")) list(upload_file = input$upload_file),
+                         if (identical(input$cat_source, "upload")) list(cat_file = input$cat_file)),
+    results = function() {
+      r <- if (!isTRUE(quiet(tool$stale()))) quiet(tool$current()$portfolio)
+      total <- r$summary[r$summary$line == "total", ]
+      at <- paste0(format(100 * or_default(r$level, 0)), "%")
+      c(if (!is.null(r)) c(list(`Mean total loss` = total$mean), stats::setNames(list(total$var, total$tvar), paste(c("VaR", "TVaR"), at)),
+                           list(Diversification = r$diversification[["benefit"]])),
+        list(`Standard formula capital` = quiet(tool$sf_result()$total[["capital"]])))
+    },
+    page = portfolio_tool_UI, items = c(line_ = "line_name"),
+    labels = list(line_name = "Lines", line_frequency = "Claim count distribution", line_severity = "Claim size distribution",
+                  line_f1 = "Claim count, first parameter", line_f2 = "Claim count, second parameter", line_s1 = "Claim size, first parameter",
+                  line_s2 = "Claim size, second parameter", corr_matrix = "Correlation of pair", upload_columns = "Columns of the lines",
+                  sf_premium = "Standard formula premium, segment", sf_reserve = "Standard formula reserve, segment",
+                  sf_div = "Geographical diversification, segment", sf_np = "Non-proportional factor, segment")
   )
   output$save_settings <- downloadHandler(filename = function() "portfolio_settings.txt", content = function(file) sign_off$save(file))
 
@@ -674,6 +764,9 @@ pfo_server_settings <- function(input, output, session, tool) {
     v <- load_settings_values(input$load_settings$datapath, pfo_settings_tool, pfo_settings_version, input$load_settings$name)
     if (is.null(v)) return()
     sign_off$load(v)
+    # (a file saved before the tool had a catastrophe line has none)
+    v$cat_source <- or_default(v$cat_source, "none")
+    loaded$cat_columns <- v[intersect(names(v), names(cat_settings_inputs)[cat_settings_inputs == "column"])]
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("portfolio", portfolio_tool_UI)
     usable <- function(id) setting_usable(v[[id]], pfo_settings_inputs[[id]], choices[[id]])
@@ -746,7 +839,8 @@ pfo_server_settings <- function(input, output, session, tool) {
       }
     }
     showNotification(paste0("Loaded the settings of ", input$load_settings$name,
-                            if (identical(v$line_source, "upload")) ". Upload the losses to apply their columns." else "."),
+                            if (identical(v$line_source, "upload")) ". Upload the losses to apply their columns." else ".",
+                            if (identical(v$cat_source, "upload")) " Upload the catastrophe table again."),
                      type = "message", duration = 6)
   })
 

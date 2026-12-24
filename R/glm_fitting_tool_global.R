@@ -4,8 +4,11 @@
 #'   file or a database query, fits generalised linear models to it, compares the AIC
 #'   of stored models, suggests terms by stepwise AIC or BIC, charts actual
 #'   against predicted values, validates the model on rows held out for testing
-#'   (deviance per row, Gini coefficient, lift and double lift charts) and
-#'   downloads the model and its predictions.
+#'   (deviance per row, Gini coefficient, lift and double lift charts), gives its
+#'   rate table, refines the relativities into a tariff (\code{\link{refine_relativities}}),
+#'   shows the impact of the new rates on the policies in force
+#'   (\code{\link{rate_impact}}), keeps a model card, and
+#'   downloads the model, its predictions, its rates and a report.
 #'
 #' @details The formula typed in the application, or read from one of its
 #'   settings files, is restricted to the columns of the imported data, numbers,
@@ -42,7 +45,9 @@ glm_settings_inputs <- data.frame(
          "holdout_share", "holdout_seed", "select_criterion", "tweedie_power",
          "rate_values", "validation_rows", "validation_bands",
          "impact_source", "impact_basis", "impact_overall", "impact_loss_ratio", "impact_cap", "impact_floor",
-         "impact_rebalance", "impact_threshold", "impact_current", "impact_proposed", "impact_exposure", "impact_segment"),
+         "impact_rebalance", "impact_threshold", "impact_current", "impact_proposed", "impact_exposure", "impact_segment",
+         "refinements", "refine_refit",
+         "card_purpose", "card_period", "card_limitations", "card_reasons", "card_group"),
   kind = c("radio", "switch", "radio", "radio", "radio",
            "select", "text", "text", "text", "switch", "text", "textarea",
            "select", "select", "switch", "textarea", "slider", "radio",
@@ -50,7 +55,9 @@ glm_settings_inputs <- data.frame(
            "radio", "numeric", "radio", "numeric",
            "numeric", "radio", "select",
            "radio", "radio", "numeric", "numeric", "optional", "optional",
-           "switch", "numeric", "inforce", "inforce", "inforce", "inforce"),
+           "switch", "numeric", "inforce", "inforce", "inforce", "inforce",
+           "textarea", "switch",
+           "textarea", "text", "textarea", "textarea", "column"),
   stringsAsFactors = FALSE
 )
 
@@ -65,7 +72,8 @@ glm_settings_shown_ids <- c("number_of_bands_input", "band_method", "visualize_v
                             "validation_rows", "validation_bands",
                             "impact_source", "impact_basis", "impact_overall", "impact_loss_ratio", "impact_cap", "impact_floor",
                             "impact_rebalance", "impact_threshold", "impact_current", "impact_proposed", "impact_exposure",
-                            "impact_segment")
+                            "impact_segment", "refinements", "refine_refit",
+                            "card_purpose", "card_period", "card_limitations", "card_reasons", "card_group")
 
 # The tool and version written in the settings file (see write_settings_file()).
 glm_settings_tool <- "GLM fitting tool"

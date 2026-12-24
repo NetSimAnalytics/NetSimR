@@ -12,14 +12,17 @@ glm_rate_label <- function(rates) {
 # The chart of a rating factor (a data frame of glm_rate_table()'s factors): a line for a
 # number, bars for a factor, and for an interaction a line per value of its second
 # variable, at most eight.
-glm_rate_chart <- function(f, rates, dark = FALSE) {
+glm_rate_chart <- function(f, rates, dark = FALSE, before = NULL) {
   vars <- setdiff(names(f), c("effect", "relativity", "base", "rows"))
   y <- if (is.na(rates$relativity)) f$effect else f$relativity
   y_title <- glm_rate_label(rates)
   if (length(vars) == 1 && is.numeric(f[[vars]])) {
-    netsimr_line_chart(list(list(x = f[[vars]], y = y, name = y_title, colour = netsimr_palette[1])), vars, y_title, dark)
+    netsimr_line_chart(c(if (!is.null(before)) list(list(x = before[[vars]], y = before$relativity, name = "As fitted", colour = "muted", lwd = 1.6)),
+                         list(list(x = f[[vars]], y = y, name = if (is.null(before)) y_title else "Tariff", colour = netsimr_palette[1]))),
+                       vars, y_title, dark)
   } else if (length(vars) == 1) {
-    netsimr_category_chart(as.character(f[[vars]]), bars = list(name = y_title, values = y, colour = netsimr_palette[1]),
+    netsimr_category_chart(as.character(f[[vars]]), bars = list(name = if (is.null(before)) y_title else "Tariff", values = y, colour = netsimr_palette[1]),
+                       lines = if (is.null(before)) list() else list(list(name = "As fitted", values = before$relativity, colour = netsimr_palette[2])),
                        x_title = vars, y_title = y_title, dark = dark)
   } else {
     second <- unique(f[[vars[2]]])
@@ -120,7 +123,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
                           if (!identical(spec$offset, "None")) " (times its exposure)" else "", ".")
                  } else
                    ": the effects add up on the scale of the link.")
-        })),
+        }, if (!is.null(r$tariff)) " These are the tariff's rates: the fitted model with the refinements below. The coefficients and the validation are the fitted model's.")),
       factor_cards
     ))
   }
@@ -163,7 +166,8 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   )))
 
   netsimr_write_report(file, "GLM Report", "NetGLM by NetSimR",
-                       list(key, settings, coefficient_section, rates_section, validation, glm_impact_section(r$impact), guide),
+                       list(key, glm_card_section(r$card), settings, coefficient_section, rates_section, glm_refine_section(r$tariff, r$tariff_measures), validation,
+                            glm_impact_section(r$impact), guide),
                        accent = c(glow = "rgba(45, 212, 191, 0.30)", dark = "#042f2e", middle = "#115e59", bright = "#0d9488",
                                   eyebrow = "#99f6e4"),
                        generated = generated, sign_off = sign_off)

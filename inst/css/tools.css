@@ -766,7 +766,7 @@ body {
   }
 
   /* the brand keeps its full width: where the links do not fit beside it, they move to a
-     second row (the reserving tool's eight tabs squeezed its name out of sight) */
+     second row (the reserving tool's many tabs squeezed its name out of sight) */
   .navbar > .container-fluid {
     flex-wrap: wrap;
   }
@@ -815,14 +815,23 @@ body {
   }
 }
 
-/* nine tabs (the reserving tool's) need smaller text, up to 1200 px, to stay within the page */
-@media (min-width: 992px) and (max-width: 1199.98px) {
+/* nine tabs or more (the reserving tool's ten) need smaller text, up to 1300 px, to stay
+   within the page */
+@media (min-width: 992px) and (max-width: 1299.98px) {
   .navbar .navbar-nav:has(> .nav-item:nth-child(9)) {
     gap: 0;
   }
 
   .navbar .navbar-nav:has(> .nav-item:nth-child(9)) .nav-link {
     font-size: 0.88rem;
+  }
+}
+
+/* and ten tabs smaller text still on the narrowest of these screens */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .navbar .navbar-nav:has(> .nav-item:nth-child(10)) .nav-link {
+    font-size: 0.82rem;
+    padding: 0.55rem 0.25rem !important;
   }
 }
 

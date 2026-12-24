@@ -2,7 +2,8 @@
 #'
 #' Opens NetSimulator, a Shiny app for running the frequency-severity model of
 #' \code{\link{simulate_function}} from a form, with charts, a report and saved settings,
-#' without writing any code.
+#' without writing any code. It also simulates claims from their loss to their last
+#' payment, for triangles whose true reserve is known.
 #'
 #' A run with Multiprocessing on, or on "auto" when that is faster, starts parallel workers
 #' for the session, one per available core: the \code{mc.cores} option when it is set,

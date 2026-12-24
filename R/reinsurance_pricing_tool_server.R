@@ -63,6 +63,8 @@ reinsurance_pricing_tool_Server <- function(input, output, session) {
   tool <- c(tool, xlp_server_exposure(input, output, session, tool))
   tool <- c(tool, xlp_server_pricing(input, output, session, tool))
   tool <- c(tool, xlp_server_programmes(input, output, session, tool))
+  tool <- c(tool, xlp_server_catastrophe(input, output, session, tool))
+  tool <- c(tool, xlp_server_renewal(input, output, session, tool))
   tool <- c(tool, xlp_server_report(input, output, session, tool))
   tool <- c(tool, xlp_server_settings(input, output, session, tool))
   # every reactive of the tabs under its own name here too, where tests of the server find it
@@ -308,9 +310,9 @@ xlp_server_experience <- function(input, output, session, tool) {
          development = names_by_year(v$development), exclude = v$year[!v$include], inflation = inflation / 100)
   })
 
-  bc <- reactive({
+  # (for any layer: the Layer tab's, and those of the Renewal tab)
+  bc_for <- function(lay) {
     ex <- experience()
-    lay <- layer()
     r <- rating()
     threshold <- number(input$threshold)
     validate(netsimr_need_amount(input, "threshold", "the reporting threshold"))
@@ -321,13 +323,13 @@ xlp_server_experience <- function(input, output, session, tool) {
       exclude = if (length(ex$exclude) > 0) ex$exclude, weights = or_default(input$weights, "premium"),
       rating_premium = r$premium
     )))
-  })
+  }
+  bc <- reactive(bc_for(layer()))
 
   # the Pareto rating, or the error that stops it (it needs a threshold of at most the
   # deductible and at least two losses above it)
-  pareto <- reactive({
+  pareto_for <- function(lay) {
     ex <- experience()
-    lay <- layer()
     r <- rating()
     threshold <- number(input$pareto_threshold)
     alpha <- number(input$pareto_alpha)
@@ -339,7 +341,8 @@ xlp_server_experience <- function(input, output, session, tool) {
       alpha = if (is.finite(alpha)) alpha, rating_premium = r$premium,
       reporting_threshold = if (is.finite(reporting) && reporting > 0) reporting
     ))
-  })
+  }
+  pareto <- reactive(pareto_for(layer()))
 
   output$experience_stats <- renderUI({
     b <- bc()
@@ -453,7 +456,7 @@ xlp_server_experience <- function(input, output, session, tool) {
     content = function(file) utils::write.csv(csv_safe(bc()$losses), file, row.names = FALSE)
   )
 
-  list(read_upload = read_upload, keep_column = keep_column, loss_upload = loss_upload, losses = losses,
+  list(bc_for = bc_for, pareto_for = pareto_for, read_upload = read_upload, keep_column = keep_column, loss_upload = loss_upload, losses = losses,
        years = years, generation = generation, year_id = year_id, year_defaults = year_defaults,
        year_values = year_values, experience = experience, bc = bc, pareto = pareto, bc_table = bc_table,
        losses_chart = losses_chart, pareto_text = pareto_text)
@@ -551,9 +554,8 @@ xlp_server_exposure <- function(input, output, session, tool) {
     list(id = id, params = params, tail = tail)
   })
 
-  exposure <- reactive({
+  exposure_for <- function(lay) {
     pr <- profile()
-    lay <- layer()
     lr <- number(input$loss_ratio)
     has_ratio <- "loss_ratio" %in% names(pr$profile)
     validate(need(has_ratio || (is.finite(lr) && lr >= 0), "Enter the expected loss ratio, at least 0%."))
@@ -565,7 +567,8 @@ xlp_server_exposure <- function(input, output, session, tool) {
     } else {
       netsimr_checked(attempt(property_exposure_rating(pr$profile, lay$deductible, lay$limit, curve(), loss_ratio = loss_ratio)))
     }
-  })
+  }
+  exposure <- reactive(exposure_for(layer()))
 
   output$exposure_stats <- renderUI({
     e <- exposure()
@@ -648,7 +651,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
   )
 
   list(profile_upload = profile_upload, profile = profile, curve = curve, severity = severity,
-       exposure = exposure, exposure_table = exposure_table)
+       exposure = exposure, exposure_for = exposure_for, exposure_table = exposure_table)
 }
 
 # The Pricing tab of the reinsurance pricing tool: its outputs and observers. `tool` holds what the
@@ -664,7 +667,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
   years <- tool$years
 
   # the rate of each method, NA (with the reason) when it cannot be found
-  method_rates <- reactive({
+  method_rates_for <- function(lay, bc = function() tool$bc_for(lay), pareto = function() tool$pareto_for(lay), exposure = function() tool$exposure_for(lay)) {
     rate_of <- function(expr) {
       result <- tryCatch(expr, error = function(e) e)
       if (inherits(result, "error")) list(rate = NA_real_, note = conditionMessage(result)) else result
@@ -697,19 +700,20 @@ xlp_server_pricing <- function(input, output, session, tool) {
     list(`Burning cost` = burning, Pareto = par, Exposure = expo, Blended = blended,
          experience = if (identical(method, "pareto")) "Pareto" else "Burning cost", weight = weight,
          experience_n = experience_rate$n)
-  })
+  }
+  method_rates <- reactive(method_rates_for(NULL, bc, pareto, exposure))
 
   # the past years' layer losses at the rating year's premium, from the burning cost, or NULL:
   # they give the reinstated cover each method can expect to use
-  past_years <- reactive({
-    b <- tryCatch(bc(), error = function(e) NULL)
+  past_years_of <- function(b) {
     if (is.null(b) || !(b$expected_loss > 0)) return(NULL)
     used <- b$by_year[b$by_year$included, ]
     # each year weighs as it does in the burning cost: by its on-level premium, or equally
     weights <- if (identical(b$weights, "premium")) used$onlevel_premium else rep(1, nrow(used))
     list(losses = used$at_rating_premium, weights = weights,
          expected_loss = stats::weighted.mean(used$at_rating_premium, weights))
-  })
+  }
+  past_years <- reactive(past_years_of(tryCatch(bc(), error = function(e) NULL)))
 
   # the expected reinstated cover as a share of the limit, for an expected loss: the past
   # years' layer losses scaled so that their (weighted) mean is that expected loss, each
@@ -873,7 +877,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
     )
   })
 
-  list(method_rates = method_rates, past_years = past_years, reinstated_share = reinstated_share,
+  list(method_rates = method_rates, method_rates_for = method_rates_for, past_years = past_years, past_years_of = past_years_of, reinstated_share = reinstated_share,
        pricing = pricing, pricing_rows = pricing_rows, pricing_notes = pricing_notes,
        pricing_table = pricing_table)
 }
@@ -1237,7 +1241,16 @@ xlp_server_report <- function(input, output, session, tool) {
           expected_loss = pr$expected_loss, check.names = FALSE),
         `Pareto by year` = if (!is.null(pr)) pr$by_year,
         `Exposure rating` = quiet(xlp_exposure_download(exposure())),
-        Programmes = if (!is.null(cmp)) cmp$summary
+        Programmes = if (!is.null(cmp)) cmp$summary,
+        `Layer without simulation` = if (!is.null(cmp)) quiet({
+          a <- tool$exact_layer()
+          levels <- c(0.8, 0.9, 0.95, 0.99, 0.995, 0.999)
+          data.frame(measure = c("Mean", "Standard deviation", "Years without a loss", paste("VaR", levels), paste("TVaR", levels)),
+                     value = c(a$mean, a$sd, a$p_zero, unname(stats::quantile(a, levels)), aggregate_tvar(a, levels)))
+        }),
+        `Exceedance curves` = if (tool$cat_table$used()) quiet(tool$cat_curve()$curve),
+        `Catastrophe layer` = if (tool$cat_table$used()) quiet(data.frame(measure = names(tool$cat_priced()$summary), value = unname(tool$cat_priced()$summary))),
+        `Renewal quotes` = if (isTRUE(quiet(tool$rnw_quoted()))) quiet(as.data.frame(unclass(tool$renewal()$quotes)))
       ), file)
     }
   )
@@ -1382,11 +1395,13 @@ xlp_server_report <- function(input, output, session, tool) {
                                                                              netsimr_amount(abs(best$value)), " a year net of its margin")),
                      `Its capital relief` = list(value = netsimr_amount(best$capital_relief), note = paste("For a margin of", netsimr_amount(best$margin))),
                      `Subject premium` = list(value = netsimr_amount(cmp$premium), note = paste(count(cmp$n), "simulated years"))),
-        tables = list(list(table = programme_table(), title = "Programmes")),
+        tables = c(list(list(table = programme_table(), title = "Programmes")),
+                   if (!is.null(quiet(tool$exact_layer()))) list(list(table = tool$exact_table(), title = "The layer priced, without simulation"))),
         charts = list(figure("programme_plot", "Capital and margin", wide = TRUE),
                       figure("programme_return_plot", "Net result by return period", wide = TRUE))
       )
     })
+    if (tool$cat_table$used()) r$catastrophe <- part("The catastrophe section", tool$cat_report(figure))
     r$omitted <- omitted
     r
   }
@@ -1443,12 +1458,37 @@ xlp_server_settings <- function(input, output, session, tool) {
         vapply(prog_rows, function(i) number(prog_value(field, i)), numeric(1))
       }
     }
+    # the renewal's layers, a vector per column
+    for (field in rnw_fields) {
+      cells <- lapply(seq_len(nrow(rnw_defaults)), function(i) tool$rnw_value(field, i))
+      values[[rnw_keys[[field]]]] <- if (field == "name") vapply(cells, function(x) as.character(or_default(x, "")), character(1)) else vapply(cells, number, numeric(1))
+    }
     values
   }
   sign_off$setup(
     xlp_settings_tool, xlp_settings_version, "reinsurance_pricing_settings.txt", settings_values,
+    # (a work that uses neither the Catastrophe nor the Renewal tab is the work it was before them)
+    compared = function(values) {
+      values <- settings_without_part(values, "cat_", !identical(or_default(values$cat_source, "none"), "none"))
+      as_given <- all(vapply(rnw_fields, function(field) settings_same(values[[rnw_keys[[field]]]], rnw_defaults[[field]]), logical(1))) || is.null(values$rnw_names)
+      settings_without_part(values, "rnw_", !as_given || nzchar(or_default(values$rnw_text, "")))
+    },
     files = function() c(if (identical(input$loss_source, "upload")) list(loss_file = input$loss_file),
-                         if (identical(input$profile_source, "upload")) list(profile_file = input$profile_file))
+                         if (identical(input$profile_source, "upload")) list(profile_file = input$profile_file),
+                         if (identical(input$cat_source, "upload")) list(cat_file = input$cat_file)),
+    results = function() {
+      p <- quiet(tool$pricing())
+      b <- p[p$method == "Blended", ]
+      list(`Expected layer loss` = b$expected_loss, `Technical premium` = b$upfront_premium, `Rate on line %` = b$rate_on_line,
+           `Burning cost %` = quiet(tool$bc()$rate), `Pareto rate %` = quiet(tool$pareto()$rate), `Exposure rate %` = quiet(tool$exposure()$rate),
+           `Catastrophe layer premium` = if (tool$cat_table$used()) quiet(tool$cat_priced()$summary[["upfront_premium"]]),
+           `Renewal premiums quoted` = if (isTRUE(quiet(tool$rnw_quoted()))) quiet(sum(tool$renewal()$quotes$quoted, na.rm = TRUE)))
+    },
+    page = reinsurance_pricing_tool_UI, items = c(year_ = "year_labels", prog_ = "prog_names", rnw_ = "rnw_names"),
+    labels = list(year_labels = "Years", year_premium = "Premium of year", year_index = "Index of year", year_development = "Development factor of year",
+                  year_include = "Year used", prog_names = "Programmes", prog_tail_thresholds = "Pareto tail, threshold", prog_tail_alphas = "Pareto tail, alpha",
+                  rnw_names = "Renewal layers", rnw_deductibles = "Renewal deductible", rnw_limits = "Renewal limit", rnw_reinstatements = "Renewal reinstatements",
+                  rnw_quoted = "Premium quoted", rnw_expiring = "Expiring premium")
   )
   output$save_settings <- downloadHandler(filename = function() "reinsurance_pricing_settings.txt",
                                           content = function(file) sign_off$save(file))
@@ -1457,6 +1497,19 @@ xlp_server_settings <- function(input, output, session, tool) {
     v <- load_settings_values(input$load_settings$datapath, xlp_settings_tool, xlp_settings_version, input$load_settings$name)
     if (is.null(v)) return()
     sign_off$load(v)
+    # (a file saved before the tool had these tabs uses neither)
+    v$cat_source <- or_default(v$cat_source, "none")
+    renewal <- lapply(stats::setNames(rnw_fields, rnw_fields), function(field) {
+      x <- v[[rnw_keys[[field]]]]
+      if (is.null(v$rnw_names) || length(x) != nrow(rnw_defaults)) return(rnw_defaults[[field]])
+      if (field == "name") ifelse(is.na(x), "", as.character(x)) else suppressWarnings(as.numeric(x))
+    })
+    tool$loaded_renewal(renewal)
+    for (field in rnw_fields) for (i in seq_len(nrow(rnw_defaults))) {
+      if (field == "name") updateTextInput(session, tool$rnw_id(field, i), value = renewal[[field]][i]) else
+        updateNumericInput(session, tool$rnw_id(field, i), value = renewal[[field]][i])
+    }
+    if (is.null(v$rnw_text)) v$rnw_text <- ""
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("reinsurance", reinsurance_pricing_tool_UI)
     usable <- function(id) setting_usable(v[[id]], xlp_settings_inputs[[id]], choices[[id]])
@@ -1519,7 +1572,8 @@ xlp_server_settings <- function(input, output, session, tool) {
           updateNumericInput(session, prog_id(field, i), value = grid[[field]][i])
       }
     }
-    uploads <- c(if (identical(v$loss_source, "upload")) "the losses", if (identical(v$profile_source, "upload")) "the risk profile")
+    uploads <- c(if (identical(v$loss_source, "upload")) "the losses", if (identical(v$profile_source, "upload")) "the risk profile",
+                 if (identical(v$cat_source, "upload")) "the catastrophe table")
     showNotification(paste0("Loaded the settings of ", input$load_settings$name,
                             if (length(uploads) > 0) paste0(". Upload ", paste(uploads, collapse = " and "),
                                                             " to apply their columns.") else "."),
@@ -1529,7 +1583,8 @@ xlp_server_settings <- function(input, output, session, tool) {
   # the summary tiles are hidden while empty, and shiny does not render hidden outputs,
   # so they must render even when hidden or they would never appear; the profile type
   # drives the curve settings, shown on another tab
-  for (id in c("layer_stats", "experience_stats", "exposure_stats", "pricing_stats", "profile_type", "programme_stats")) {
+  for (id in c("layer_stats", "experience_stats", "exposure_stats", "pricing_stats", "profile_type", "programme_stats", "cat_stats", "renewal_stats",
+               "exact_stats")) {
     outputOptions(output, id, suspendWhenHidden = FALSE)
   }
 

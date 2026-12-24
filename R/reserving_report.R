@@ -14,6 +14,7 @@
 # (case_outstanding()), mack (mack_tests()), backtest (backtest_development()), boot (bootstrap_chain_ladder()) and tails (the
 # tail comparison), claims_development (claims_development()), and averages_ibnr (the chain
 # ladder's IBNR without the factors entered) and roll_forward (roll_forward()), NULL or an error when missing;
+# average_cost (average_cost_reserve()), net (gross_to_net_reserve()) and horizons (risk_adjustment_horizons());
 # the report lists the parts that are errors, and why, in its section of what it leaves out.
 write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   ok <- function(x) !is.null(x) && !inherits(x, "error")
@@ -204,7 +205,7 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
 
   # ---------- more methods ----------
   more <- NULL
-  if (ok(r$ave) || ok(r$clark) || ok(r$inflation)) {
+  if (ok(r$ave) || ok(r$clark) || ok(r$inflation) || ok(r$average_cost)) {
     parts <- list()
     if (ok(r$ave)) {
       a <- r$ave
@@ -216,17 +217,24 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
         title = "Actual vs expected, latest period",
         note = "z beyond about 2 either way is worth a look.")
     }
-    if (ok(r$clark) || ok(r$inflation)) {
+    if (ok(r$clark) || ok(r$inflation) || ok(r$average_cost)) {
       rows <- list(c("Chain ladder", amount(cl$total[["ibnr"]]), amount(cl$total[["se"]])))
       if (ok(r$clark)) rows[[length(rows) + 1]] <- c(r$clark$method, amount(r$clark$total[["ibnr"]]),
                                                      amount(r$clark$total[["se"]]))
       if (ok(r$inflation)) rows[[length(rows) + 1]] <- c("Chain ladder with claims inflation", amount(r$inflation$total[["ibnr"]]),
                                                          netsimr_dash)
+      if (ok(r$average_cost)) rows[[length(rows) + 1]] <- c(r$average_cost$method, amount(r$average_cost$total[["ibnr"]]), netsimr_dash)
       m <- do.call(rbind, rows)
       parts$methods <- netsimr_report_table(frame(Method = m[, 1], IBNR = m[, 2], `Standard error` = m[, 3]),
                                             title = "Other methods")
     }
-    more <- list(id = "more", title = "More methods", content = div(class = "two-col", unname(parts)))
+    more <- list(id = "more", title = "More methods", content = tagList(
+      div(class = "two-col", unname(parts)),
+      if (ok(r$average_cost)) tagList(
+        netsimr_report_table(rsv_average_cost_cells(r$average_cost, cl), title = r$average_cost$method, note = paste(rsv_average_cost_note(r$average_cost), collapse = " ")),
+        netsimr_report_chart(function(dark) rsv_average_cost_chart(r$average_cost, dark), "Ultimate cost per claim and number of claims of each origin",
+                             title = "Number and cost of claims"))
+    ))
   }
 
   # ---------- paid and incurred ----------
@@ -292,6 +300,8 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
                                                  colour = rsv_method_colours[["Cape Cod"]])),
                                x_title = "Future calendar period", y_title = "Amount", dark = dark)
           }, "Future payments and their present value", title = "Cash flows", height = 4.2)),
+      if (ok(r$horizons)) netsimr_report_table(rsv_horizon_cells(r$horizons), text_cols = 1:2, title = "Confidence level of the risk adjustment by horizon",
+                                               note = rsv_horizon_note),
       if (ok(r$claims_development)) {
         cells <- as.data.frame(rsv_claims_development_cells(r$claims_development), stringsAsFactors = FALSE)
         names(cells)[1] <- "Estimate of the ultimate"
@@ -318,10 +328,11 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
     `Actual against expected` = r$ave, `Clark's growth curves` = r$clark, `Chain ladder with claims inflation` = r$inflation,
     `Munich chain ladder` = r$munich, `Case outstanding development` = r$case_outstanding,
     `Mack's tests` = r$mack, `Back-test of the factor choices` = r$backtest, `Discounted reserves` = r$discounted, `Risk adjustment` = r$risk_adjustment,
-    `Reserve risk (Solvency II)` = r$sii, `Claims development` = r$claims_development
+    `Reserve risk (Solvency II)` = r$sii, `Claims development` = r$claims_development,
+    `Average cost` = r$average_cost, `Large losses and net reserves` = r$net
   ))
   netsimr_write_report(file, "Reserving Report", "NetReserve by NetSimR",
-                       list(key, settings, development, ultimates, roll, uncertainty, ifrs, more, munich, omitted, guide),
+                       list(key, settings, development, ultimates, roll, uncertainty, ifrs, more, if (ok(r$net)) rsv_large_report_section(r$net), munich, omitted, guide),
                        accent = c(glow = "rgba(251, 146, 60, 0.35)", dark = "#431407", middle = "#7c2d12", bright = "#ea580c",
                                   eyebrow = "#fdba74"),
                        generated = generated, sign_off = sign_off)
