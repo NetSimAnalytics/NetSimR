@@ -163,3 +163,62 @@ test_that("the capital is named for what it is, thin tails are noted, and the do
     expect_true(all(c("Standard formula", "Standard formula total") %in% sheets))
   })
 })
+
+test_that("the correlations stay with their lines when the number of lines changes, the catastrophe line's too", {
+  skip_server_on_cran()
+  shiny::testServer(portfolio_tool_Server, {
+    session$setInputs(n_lines = 3, line_source = "model", cat_source = "example", cat_name = "Catastrophe", cat_seed = 1, cat_retention = NA,
+                      cat_limit = NA, cat_reinstatements = NA, n_sims = 1000, corr_mode = "matrix", corr_all = 0.25)
+    expect_identical(dim(correlation()), c(4L, 4L))
+    cat_box <- corr_id(2, 4, TRUE)
+    expect_match(as.character(output$corr_inputs$html), paste0("id=\"", cat_box, "\""), fixed = TRUE)
+    do.call(session$setInputs, stats::setNames(list(0.8, 0.4), c(cat_box, corr_id(1, 2))))
+    expect_equal(correlation()[2, 4], 0.8)
+    for (k in c(4, 2, 3)) {
+      session$setInputs(n_lines = k)
+      R <- correlation()
+      expect_equal(R[2, "Catastrophe"], 0.8)
+      expect_equal(R[1, 2], 0.4)
+      expect_equal(sum(R[upper.tri(R)] != 0.25), 2)
+    }
+  })
+})
+
+test_that("a settings file restores the lines and correlations whose boxes the page had before", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file))
+  names <- c("A", "B", "C", "Cyber", "E")
+  shiny::testServer(portfolio_tool_Server, {
+    session$setInputs(n_lines = 5, line_source = "model", cat_source = "none", n_sims = 1000, corr_mode = "matrix", corr_all = 0.25)
+    do.call(session$setInputs, stats::setNames(as.list(names), line_id("name", 1:5)))
+    do.call(session$setInputs, stats::setNames(list("LogNormal", 11, 1.2, 0.6), c(line_id("severity", 4), line_id("s1", 4), line_id("s2", 4), corr_id(3, 4))))
+    file.copy(output$save_settings, file, overwrite = TRUE)
+  })
+  shiny::testServer(portfolio_tool_Server, {
+    #the fourth line was on the page, with other values, and was taken off again
+    session$setInputs(n_lines = 4, line_source = "model", cat_source = "none", n_sims = 1000, corr_mode = "matrix", corr_all = 0.25)
+    do.call(session$setInputs, stats::setNames(list("Marine", "Pareto", 1.5, 1e4, 0.1), c(line_id(c("name", "severity", "s1", "s2"), 4), corr_id(3, 4))))
+    session$setInputs(n_lines = 3)
+    session$setInputs(load_settings = list(datapath = file, name = "five.txt"))
+    session$setInputs(n_lines = 5)
+    expect_identical(names(model_lines()), names)
+    expect_identical(model_lines()$Cyber$severity, "LogNormal")
+    expect_equal(model_lines()$Cyber$severity_params, c(11, 1.2))
+    expect_equal(correlation()[3, 4], 0.6)
+    #what is typed after that counts, also the value from before
+    do.call(session$setInputs, stats::setNames(list("Cyber"), line_id("name", 4)))
+    do.call(session$setInputs, stats::setNames(list("Marine"), line_id("name", 4)))
+    expect_identical(names(model_lines())[4], "Marine")
+  })
+})
+
+test_that("an unreadable retention of the catastrophe line is not taken as none", {
+  skip_server_on_cran()
+  shiny::testServer(portfolio_tool_Server, {
+    session$setInputs(n_lines = 2, line_source = "model", cat_source = "example", cat_seed = 1, cat_retention = NA, cat_limit = NA, cat_reinstatements = NA, n_sims = 1000)
+    expect_null(cat_losses()$layer)
+    session$setInputs(cat_retention_unread = TRUE)
+    expect_error(cat_losses(), "retention of the catastrophe reinsurance as a number")
+  })
+})

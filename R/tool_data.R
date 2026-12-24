@@ -7,8 +7,9 @@
 
 # Converts a data column to numbers. Text is trimmed; a currency symbol or code before or
 # after the number ("$1,200", "1.200 EUR") is dropped; thousands separators are
-# removed ("1,234.5", or "1.234,5" with a decimal comma) and a decimal comma
-# becomes a point. Anything else that is not a number becomes NA.
+# removed ("1,234.5", or "1.234,5" with a decimal comma; also spaces and apostrophes) and
+# a decimal comma becomes a point. Brackets are a negative, as in accounts. Anything else
+# that is not a number becomes NA: "0,653" with a decimal point is not 653.
 netsimr_as_numeric <- function(x, dec = ".") {
   if (is.numeric(x) || is.logical(x)) return(as.numeric(x))
   x <- as.character(x)
@@ -16,17 +17,22 @@ netsimr_as_numeric <- function(x, dec = ".") {
   # stop the text functions below (an error in an observer ends the session)
   x[!validUTF8(x)] <- NA
   x <- trimws(x)
+  x <- sub("^\\((.*[0-9].*)\\)$", "-\\1", x)
   # (the symbols written as escapes, to keep the code ASCII: pound, euro, yen)
   currency <- paste0("^([-+]?)\\s*(\\$|", intToUtf8(163), "|", intToUtf8(8364), "|", intToUtf8(165),
                      "|USD|EUR|GBP|CHF|JPY)\\s*|\\s*(\\$|", intToUtf8(163), "|", intToUtf8(8364), "|", intToUtf8(165),
                      "|USD|EUR|GBP|CHF|JPY)$")
   x <- gsub(currency, "\\1", x, perl = TRUE)
+  # (a space, a no-break or thin one, or an apostrophe between the thousands)
+  marks <- paste0("[ '", intToUtf8(c(160, 8201, 8239, 8217)), "]")
+  spaced <- grepl(paste0("^[-+]?[1-9][0-9]{0,2}(", marks, "[0-9]{3})+([.,][0-9]*)?$"), x)
+  x[spaced] <- gsub(marks, "", x[spaced])
   if (identical(dec, ",")) {
-    grouped <- grepl("^[-+]?[0-9]{1,3}([.][0-9]{3})+(,[0-9]*)?$", x)
+    grouped <- grepl("^[-+]?[1-9][0-9]{0,2}([.][0-9]{3})+(,[0-9]*)?$", x)
     x[grouped] <- gsub(".", "", x[grouped], fixed = TRUE)
     x <- sub(",", ".", x, fixed = TRUE)
   } else {
-    grouped <- grepl("^[-+]?[0-9]{1,3}(,[0-9]{3})+([.][0-9]*)?$", x)
+    grouped <- grepl("^[-+]?[1-9][0-9]{0,2}(,[0-9]{3})+([.][0-9]*)?$", x)
     x[grouped] <- gsub(",", "", x[grouped], fixed = TRUE)
   }
   suppressWarnings(as.numeric(x))
@@ -69,7 +75,10 @@ netsimr_read_excel <- function(path, header = TRUE) {
   # readxl's error on a damaged file names the file's path on the server, which a message
   # must not show: the condition has a class, so that the tools give it without advice on
   # separators, which do not apply to a workbook
-  df <- tryCatch(readxl::read_excel(path, sheet = 1, col_names = isTRUE(header), .name_repair = "minimal"),
+  df <- tryCatch(readxl::read_excel(path, sheet = 1, col_names = isTRUE(header), .name_repair = "minimal",
+                                    # (the type of a column is guessed from all its rows: one that is blank for the
+                                    # first thousand would be read as TRUE and FALSE)
+                                    guess_max = 1048576),
                  error = function(e) stop(structure(class = c("netsimr_excel_error", "error", "condition"), list(
                    message = "This Excel file could not be opened: it may be damaged or not a real workbook. Save it again from Excel, or as a CSV file.",
                    call = NULL))))

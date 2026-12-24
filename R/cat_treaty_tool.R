@@ -40,6 +40,7 @@ xlp_server_catastrophe <- function(input, output, session, tool) {
   cat_priced <- reactive({
     ylt <- cat_ylt()
     v <- function(id) number(input[[id]])
+    validate(netsimr_need_amount(input, "cat_aggregate_deductible", "the annual aggregate deductible"))
     validate(need(is.finite(v("cat_retention")) && v("cat_retention") >= 0, "Enter the retention of the layer, at least 0."),
              need(is.finite(v("cat_limit")) && v("cat_limit") > 0, "Enter the limit of the layer, above 0."),
              need(is.na(v("cat_reinstatements")) || (v("cat_reinstatements") >= 0 && v("cat_reinstatements") == round(v("cat_reinstatements"))), "The reinstatements must be a whole number of at least 0, or empty for unlimited."),

@@ -136,3 +136,27 @@ netsimr_need_amount <- function(input, id, what) {
   need(!netsimr_amount_unread(input, id), paste0("Enter ", what, " as a number, such as 500,000, or leave it empty: ",
                                                  "the tool cannot read what is typed."))
 }
+
+# The values of inputs that the server draws, after a settings file was loaded: an input whose box is
+# not on the page keeps the value it had, and the message that sets it finds no box. replace(ids) says
+# that a file has given new values for these inputs, and value(id) is then NULL, for the file's value to
+# be used, until the input reports another one.
+netsimr_replaced_inputs <- function(input) {
+  replaced <- reactiveVal(list())
+  observe({
+    old <- replaced()
+    still <- vapply(names(old), function(id) identical(input[[id]], old[[id]]), logical(1))
+    if (!all(still)) replaced(old[still])
+  })
+  list(
+    replace = function(ids) {
+      old <- isolate(replaced())
+      for (id in ids) old[[id]] <- isolate(input[[id]])
+      replaced(old)
+    },
+    value = function(id) {
+      x <- input[[id]]
+      if (!is.null(x) && identical(x, replaced()[[id]])) NULL else x
+    }
+  )
+}

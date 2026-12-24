@@ -132,8 +132,8 @@ settings_change_cells <- function(changes) {
 }
 settings_result_cells <- function(results) {
   amount <- function(x) vapply(x, function(v) if (is.finite(v)) netsimr_amount(v) else netsimr_dash, character(1))
-  # (a share is a percentage, and its change is in points)
-  share <- grepl("%$", results$result)
+  # (a share is a percentage, and its change is in points. Its name ends in " %": "VaR 99.5%" is an amount)
+  share <- grepl(" %$", results$result)
   value <- function(x) ifelse(share, ifelse(is.finite(x), netsimr_percent(x, 2), netsimr_dash), amount(x))
   data.frame(Result = sub(" %$", "", results$result), Before = value(results$before), After = value(results$after),
              Change = ifelse(share, ifelse(is.finite(results$difference), paste0(sprintf("%+.2f", 100 * results$difference), " points"), netsimr_dash),

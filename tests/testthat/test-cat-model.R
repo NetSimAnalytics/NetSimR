@@ -57,3 +57,29 @@ test_that("a catastrophe table's years are a line of a portfolio", {
                           0.2, n = 5000, seed = 1)
   expect_equal(p$summary$mean[1], mean(y$annual))
 })
+
+test_that("the columns of the models' tables are found by their names, and one not found is left to choose", {
+  ylt <- cat_guess_columns(c("Year", "EventID", "Day", "GrossLoss"), c("Year", "EventID", "Day", "GrossLoss"), "ylt")
+  expect_identical(ylt[c("cat_year_col", "cat_event_col", "cat_loss_col", "cat_rate_col")],
+                   list(cat_year_col = "Year", cat_event_col = "EventID", cat_loss_col = "GrossLoss", cat_rate_col = ""))
+  elt <- c("EventID", "Rate", "PerspValue", "StdDevI", "StdDevC", "ExpValue")
+  guess <- cat_guess_columns(elt, elt, "elt")
+  expect_identical(unlist(guess[c("cat_event_col", "cat_rate_col", "cat_loss_col", "cat_sd_col", "cat_sd2_col", "cat_exposure_col")], use.names = FALSE), elt)
+  expect_identical(guess$cat_year_col, "")
+  #no name says the year: it is not guessed from the day, nor the loss
+  odd <- cat_guess_columns(c("Yr", "Day", "Damage"), c("Yr", "Day", "Damage"), "ylt")
+  expect_identical(odd$cat_year_col, "")
+  expect_identical(odd$cat_loss_col, "")
+  expect_identical(cat_guess_columns(c("Year", "Damage"), c("Year", "Damage"), "ylt")$cat_loss_col, "Damage")
+})
+
+test_that("the order of a year's events changes no recovery, and text that is not a number is refused", {
+  d <- data.frame(year = c(1, 1, 1, 2), day = c(30, 200, 100, 5), loss = c(50, 400, 300, 120))
+  by_day <- cat_loss_table(d, "ylt", loss = "loss", year = "year", years = 3, order = "day")
+  by_row <- cat_loss_table(d, "ylt", loss = "loss", year = "year", years = 3)
+  expect_equal(cat_layer(by_day, 100, 150, 1)$annual, cat_layer(by_row, 100, 150, 1)$annual)
+  d$loss <- c("1,200", "400", "1234,5", "120")
+  expect_error(cat_loss_table(d, "ylt", loss = "loss", year = "year", years = 3), "not a number \\(row 3\\)")
+  d$loss[3] <- "300"
+  expect_equal(cat_loss_table(d, "ylt", loss = "loss", year = "year", years = 3)$annual, c(1900, 120, 0))
+})

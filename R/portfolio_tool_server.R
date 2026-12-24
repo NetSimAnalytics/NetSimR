@@ -25,7 +25,7 @@ portfolio_tool_Server <- function(input, output, session) {
   sign_off <- netsimr_sign_off_server(input, output, session)
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
-  tool <- list(number = number, loaded = loaded, sign_off = sign_off)
+  tool <- list(number = number, loaded = loaded, sign_off = sign_off, drawn = netsimr_replaced_inputs(input))
   tool <- c(tool, pfo_server_lines(input, output, session, tool))
   tool <- c(tool, pfo_server_dependence(input, output, session, tool))
   tool <- c(tool, pfo_server_capital(input, output, session, tool))
@@ -65,8 +65,7 @@ pfo_server_lines <- function(input, output, session, tool) {
     pfo_default_lines[[field]][i]
   }
   line_value <- function(i, field) {
-    x <- input[[line_id(field, i)]]
-    if (is.null(x)) line_default(i, field) else x
+    or_default(tool$drawn$value(line_id(field, i)), line_default(i, field))
   }
 
   output$line_inputs <- renderUI({
@@ -195,6 +194,8 @@ pfo_server_lines <- function(input, output, session, tool) {
   cat_losses <- reactive({
     req(cat_table$used())
     ylt <- netsimr_checked(cat_table$table(cat_years()))
+    # (one that cannot be read is not an empty one, which leaves the line gross)
+    validate(netsimr_need_amount(input, "cat_retention", "the retention of the catastrophe reinsurance"))
     retention <- number(input$cat_retention)
     limit <- number(input$cat_limit)
     reinstatements <- number(input$cat_reinstatements)
@@ -278,13 +279,23 @@ pfo_server_dependence <- function(input, output, session, tool) {
   line_names_slow <- tool$line_names_slow
   number <- tool$number
 
-  corr_id <- function(i, j) paste0("corr_", i, "_", j)
+  # the correlation of lines i and j. The catastrophe line is always the last one, whatever the number
+  # of the others, so its boxes have a name of their own: a line added before it doesn't take them
+  corr_id <- function(i, j, cat = FALSE) paste0("corr_", i, "_", if (cat) "cat" else j)
+  is_cat <- function(j) tool$cat_table$used() && j == length(line_names())
+  # a loaded settings file's matrix, and whether its last line is the catastrophe one
   loaded_corr <- reactiveVal(NULL)
   corr_value <- function(i, j) {
-    x <- input[[corr_id(i, j)]]
+    cat <- is_cat(j)
+    x <- tool$drawn$value(corr_id(i, j, cat))
     if (!is.null(x)) return(x)
     saved <- loaded_corr()
-    if (!is.null(saved) && i <= nrow(saved) && j <= ncol(saved)) return(saved[i, j])
+    if (!is.null(saved)) {
+      k <- ncol(saved$matrix)
+      own <- k - saved$cat
+      if (cat && saved$cat && i <= own) return(saved$matrix[i, k])
+      if (!cat && j <= own) return(saved$matrix[i, j])
+    }
     or_default(number(input$corr_all), 0.25)
   }
 
@@ -296,7 +307,7 @@ pfo_server_dependence <- function(input, output, session, tool) {
         lapply(seq_len(k), function(j) {
           if (j < i) div() else if (j == i) div(class = "pfo-corr-one", "1") else {
             netsimr_paste_cell(
-              netsimr_hidden_label(numericInput(corr_id(i, j), paste("Correlation of", names[i], "and", names[j]),
+              netsimr_hidden_label(numericInput(corr_id(i, j, is_cat(j)), paste("Correlation of", names[i], "and", names[j]),
                                                 value = corr_value(i, j), min = -0.99, max = 0.99, step = 0.05, width = "100%")),
               i, j, "ratio", names[j], names[i])
           }
@@ -603,7 +614,7 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
     simulated <- tryCatch({
       p <- current()$portfolio
       total <- p$summary[p$summary$line == "total", ]
-      list(value = total$var - total$mean, level = p$level)
+      list(value = total$var - total$mean, level = p$level, stale = tool$stale())
     }, error = function(e) NULL)
     div(class = "dft-stats",
         netsimr_stat_tile("Capital requirement", netsimr_amount(t[["capital"]]), icon_name = "building-columns", accent = TRUE,
@@ -614,7 +625,8 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
                       note = paste("Of", netsimr_amount(t[["standalone"]]), "for the segments on their own")),
         netsimr_stat_tile("Simulated capital", if (is.null(simulated)) netsimr_dash else netsimr_amount(simulated$value), icon_name = "cubes",
                       note = if (is.null(simulated)) "Run the Capital tab to compare" else
-                        paste0("VaR ", format(100 * simulated$level), "% less the mean, from the Capital tab")))
+                        paste0("VaR ", format(100 * simulated$level), "% less the mean, from the Capital tab",
+                               if (simulated$stale) ", run before the settings changed")))
   })
 
   output$sf_table <- renderUI({
@@ -783,6 +795,9 @@ pfo_server_settings <- function(input, output, session, tool) {
       lines$frequency[!lines$frequency %in% names(pfo_frequencies)] <- NA
       lines$severity[!lines$severity %in% names(pfo_severities)] <- NA
       loaded_lines(lines)
+      given <- expand.grid(field = names(lines), i = seq_len(k), stringsAsFactors = FALSE)
+      given <- given[!is.na(mapply(function(field, i) lines[[field]][i], given$field, given$i)), ]
+      tool$drawn$replace(line_id(given$field, given$i))
       for (i in seq_len(k)) {
         for (field in c("frequency", "severity")) {
           if (!is.na(lines[[field]][i])) {
@@ -810,8 +825,13 @@ pfo_server_settings <- function(input, output, session, tool) {
     k <- (1 + sqrt(1 + 8 * length(upper))) / 2
     if (length(upper) > 0 && !anyNA(upper) && k == round(k)) {
       R <- pfo_correlation_matrix(k, upper)
-      loaded_corr(R)
-      for (i in seq_len(k - 1)) for (j in (i + 1):k) updateNumericInput(session, corr_id(i, j), value = R[i, j])
+      cat <- !identical(v$cat_source, "none")
+      loaded_corr(list(matrix = R, cat = cat))
+      for (i in seq_len(k - 1)) for (j in (i + 1):k) {
+        id <- corr_id(i, j, cat && j == k)
+        tool$drawn$replace(id)
+        updateNumericInput(session, id, value = R[i, j])
+      }
     }
     if (is.character(v$upload_columns)) {
       loaded$columns <- v$upload_columns
