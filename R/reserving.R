@@ -72,6 +72,42 @@ reserving_origin_step <- function(latest, n) {
   if (empty[1] - empty[best] >= m - 1) best else 1
 }
 
+# The length of a triangle's development periods in years, 1/12, 1/4 or 1/2, when the labels of its
+# origins plainly say how long these are ("2024-01" or "Jan 2024", "2024 Q1", "2024 H1", each origin
+# following the one before) and its diagonals how many development periods that is; otherwise NULL.
+# The shape alone cannot say it: months by month have the staircase of years by year.
+reserving_label_period <- function(triangle) {
+  labels <- trimws(rownames(triangle))
+  latest <- rowSums(!is.na(triangle))
+  n <- ncol(triangle)
+  # the first month of each origin, from the year and the part of it in the labels
+  read <- function(pattern, year, part, months) {
+    found <- regmatches(labels, regexec(pattern, labels, ignore.case = TRUE))
+    if (!all(lengths(found) > 0)) return(NULL)
+    piece <- function(k) vapply(found, function(x) x[k + 1], character(1))
+    number <- piece(part)
+    number <- if (all(grepl("^[0-9]+$", number))) as.integer(number) else match(tolower(number), tolower(month.abb))
+    12 * as.integer(piece(year)) + months * (number - 1)
+  }
+  month_names <- paste0("^(", paste(month.abb, collapse = "|"), ")[a-z]*[ -]([0-9]{4})$")
+  start <- NULL
+  if (length(labels) > 1) {
+    start <- read("^([0-9]{4})[-/](0[1-9]|1[0-2])(-[0-9]{2})?$", 1, 2, 1)
+    if (is.null(start)) start <- read(month_names, 2, 1, 1)
+    if (is.null(start)) start <- read("^([0-9]{4})[ -]?Q([1-4])$", 1, 2, 3)
+    if (is.null(start)) start <- read("^Q([1-4])[ -]?([0-9]{4})$", 2, 1, 3)
+    if (is.null(start)) start <- read("^([0-9]{4})[ -]?H([12])$", 1, 2, 6)
+  }
+  # (accident years written "2010-11", "2011-12" are 13 months apart, so they are not months)
+  apart <- unique(diff(start))
+  if (length(apart) != 1) return(NULL)
+  calendar <- reserving_calendar(latest, n)
+  open <- latest < n
+  if (!any(open) || mean(calendar$reached[open] == calendar$newest) <= 0.5) return(NULL)
+  months <- apart / calendar$step
+  if (months %in% c(1, 3, 6)) months / 12
+}
+
 # The calendar periods of a triangle, in development periods from the start of its first origin:
 # `cell`, that of each cell; `reached`, that of each origin's latest value; and `newest`, the latest.
 # Everything that follows a triangle's diagonals takes them from here.

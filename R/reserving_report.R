@@ -32,6 +32,9 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
 
   # ---------- key results ----------
   boot <- if (ok(r$boot)) r$boot
+  # what the one-year figures are over: a year, or the next development period when it is shorter
+  period <- if (!is.null(r$next_period)) r$next_period else if (ok(r$one_year)) next_period_name(r$one_year) else "One year"
+  next_period <- if (period == "One year") "next year" else tolower(period)
   key <- list(id = "key-results", title = "Key results", content = tagList(
     tags$p(class = "section-intro", paste0(r$source, ": ", nrow(cl$triangle), " origins, ", ncol(cl$triangle),
                                            " development periods.")),
@@ -42,8 +45,8 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
            `Selected IBNR` = if (complete) amount(sum(res$ibnr)) else netsimr_dash,
            `Chain ladder IBNR` = list(value = amount(cl$total[["ibnr"]]),
                                       note = paste0("Mack standard error ", amount(cl$total[["se"]]), ", CV ", pct(cl$total[["cv"]])))),
-      if (ok(r$one_year)) list(`One-year standard error` = list(value = amount(r$one_year$total[["one_year_se"]]),
-                                                                note = "Merz-W\u00fcthrich, plain chain ladder")),
+      if (ok(r$one_year)) stats::setNames(list(list(value = amount(r$one_year$total[["one_year_se"]]),
+                                                    note = "Merz-W\u00fcthrich, plain chain ladder")), next_period_label(period, "standard error")),
       if (!is.null(boot)) list(`Bootstrap 99.5%` = list(value = amount(boot$total[["p99.5"]]),
                                                        note = paste("Mean", amount(boot$total[["ibnr"]]))))
     ), tail = "Bootstrap 99.5%")
@@ -168,12 +171,11 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
          amount(cl$total[["parameter_se"]])))
   one_year <- if (ok(r$one_year)) {
     mw <- r$one_year
-    netsimr_report_table(with_total(
-      frame(Origin = mw$by_origin$origin, `One-year standard error` = amount(mw$by_origin$one_year_se),
-            `Until ultimate` = amount(mw$by_origin$mack_se)),
-      list("Total", amount(mw$total[["one_year_se"]]), amount(mw$total[["mack_se"]]))),
-      title = "One-year view",
-      note = paste("Merz and W\u00fcthrich: how much the ultimate can move over the next year. Their formulas use the",
+    one_year_df <- frame(Origin = mw$by_origin$origin, se = amount(mw$by_origin$one_year_se), `Until ultimate` = amount(mw$by_origin$mack_se))
+    names(one_year_df)[2] <- next_period_label(period, "standard error")
+    netsimr_report_table(with_total(one_year_df, list("Total", amount(mw$total[["one_year_se"]]), amount(mw$total[["mack_se"]]))),
+      title = if (period == "One year") "One-year view" else period,
+      note = paste("Merz and W\u00fcthrich: how much the ultimate can move over the", paste0(next_period, "."), "Their formulas use the",
                    "volume-weighted chain ladder of every link ratio without a tail, whatever the Development tab's choices,",
                    "so the until-ultimate column can differ from Mack's standard errors above."))
   }
@@ -226,7 +228,7 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
       if (ok(r$average_cost)) rows[[length(rows) + 1]] <- c(r$average_cost$method, amount(r$average_cost$total[["ibnr"]]), netsimr_dash)
       m <- do.call(rbind, rows)
       parts$methods <- netsimr_report_table(frame(Method = m[, 1], IBNR = m[, 2], `Standard error` = m[, 3]),
-                                            title = "Other methods")
+                                            title = "Other methods", note = if (ok(r$inflation)) rsv_inflation_factor_note(cl))
     }
     more <- list(id = "more", title = "More methods", content = tagList(
       div(class = "two-col", unname(parts)),
@@ -291,7 +293,7 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
                             "The chain ladder's IBNR (not every origin has a selected ultimate), "
                           } else "The selected IBNR, ", "paid as the chain ladder pays it. Spot rates ", paste(formatC(100 * d$yield_curve, format = "f", digits = 2), collapse = ", "),
                           "% for 1, 2, 3, ... years; payments ", c("0" = "at the start", "0.5" = "mid-period", "1" = "at the end")[[
-                            as.character(d$timing)]], " of each period", if (isTRUE(d$period == 1)) " of a year." else paste0(" of ", format(d$period), " years."),
+                            as.character(d$timing)]], " of each period", " of a ", rsv_period_name(d$period), ".",
                           if (length(d$notes)) paste0(" ", d$notes))),
           netsimr_report_chart(function(dark) {
             cf <- d$cash_flows
@@ -319,7 +321,8 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
 
   guide <- list(id = "how-to-read", title = "How to read this report", content = div(class = "callout", tags$ul(
     tags$li("The IBNR is the ultimate less the latest claims: for paid claims it includes the case reserves."),
-    tags$li("Mack's standard error measures the uncertainty of the chain ladder until the claims are all paid; the one-year standard error, the part that can emerge over the next year."),
+    tags$li(paste0("Mack's standard error measures the uncertainty of the chain ladder until the claims are all paid; ",
+            if (period == "One year") "the one-year standard error" else paste0("the ", next_period, "'s"), ", the part that can emerge over the ", next_period, ".")),
     tags$li("The bootstrap simulates the reserves, so its percentiles, such as 99.5%, give the reserve risk directly."),
     tags$li("Figures follow the choices of the tool when the report was made: the factors, the tail and each origin's method.")
   )))

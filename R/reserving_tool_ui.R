@@ -475,7 +475,7 @@ reserving_tool_UI <- function(request) {
             textInput("yield_curve", "Spot rates for 1, 2, 3, ... years (%)", value = "3.0, 3.1, 3.2, 3.3, 3.4"),
             netsimr_help("One rate for a flat curve. Terms between them are interpolated, beyond the last the last rate is used."),
             selectInput("period_length", "Length of a development period", selectize = FALSE,
-                        c("A year" = "1", "Half a year" = "0.5", "A quarter" = "0.25", "A month" = "0.0833333333333333")),
+                        stats::setNames(rsv_period_lengths, c("A year", "Half a year", "A quarter", "A month"))),
             div(class = "sim-section-label", "Payments made"),
             div(class = "pill-radio",
                 netsimr_hidden_label(radioButtons("payment_timing", "Payments made", c("Mid-period" = "0.5", "At the start" = "0",
