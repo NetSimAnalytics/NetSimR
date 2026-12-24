@@ -14,7 +14,8 @@ clark_growth(
   premium = NULL,
   method = c("ldf", "cape cod"),
   truncation = Inf,
-  offset = 0.5
+  offset = 0.5,
+  origins = c("accident", "underwriting")
 )
 ```
 
@@ -48,7 +49,15 @@ clark_growth(
 
   The average date of the claims in an origin period, as a share of the
   origin period from its start: 0.5 (the default) for claims spread
-  evenly over it, 0 to measure ages from the start.
+  evenly over it, 0 to measure ages from the start. Not used for
+  underwriting years.
+
+- origins:
+
+  What the origins are: `"accident"` (the default) for periods in which
+  the claims happen, or `"underwriting"` for periods in which the
+  policies are written, evenly over the period and each as long as it:
+  yearly policies by underwriting year.
 
 ## Value
 
@@ -87,6 +96,16 @@ share of the origin that has passed, and the age is measured from the
 average date of that part: for claims spread evenly over a year of four
 quarters, \\(t / 4) G(t / 2)\\ up to the fourth quarter and \\G(t - 2)\\
 after it.
+
+The claims of an underwriting year happen over two years, as its
+policies are written over the year and each lasts a year. With
+`origins = "underwriting"`, Clark's formulas for policy years are used:
+with \\u\\ the time in years, the share of the exposure that has passed
+is \\u^2 / 2\\ in the first year and \\1 - (2 - u)^2 / 2\\ in the
+second, and the ages are measured from the average date of the claims of
+that part, one year after the start once all has passed. The ultimate,
+and so the reserve, is then of all the policies of the origin, with the
+claims that are still to happen on them, and so is the premium.
 
 The reserve of an origin is \\U_i (G(T - o) - G(a_i - o))\\, from its
 latest age \\a_i\\ to the truncation age \\T\\ (infinite by default; the
@@ -141,4 +160,14 @@ clark_growth(raa_triangle, curve = "weibull", premium = premium, method = "cape 
 #>        1.534206e+04        1.972550e-01        8.201597e+03        1.296582e+04 
 #>             premium ultimate_loss_ratio 
 #>        5.900000e+05        4.046860e-01 
+
+# the same figures read as underwriting years, whose claims happen over two years
+clark_growth(raa_triangle, curve = "weibull", premium = premium, method = "cape cod",
+             origins = "underwriting")$total
+#>              latest           developed            ultimate                ibnr 
+#>        1.609870e+05        6.092760e-01        2.642267e+05        1.032397e+05 
+#>                  se                  cv          process_se        parameter_se 
+#>        3.691612e+04        3.575768e-01        1.057204e+04        3.536993e+04 
+#>             premium ultimate_loss_ratio 
+#>        5.900000e+05        4.478419e-01 
 ```

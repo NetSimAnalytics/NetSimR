@@ -94,7 +94,8 @@
 <span>  premium <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ldf"</span>, <span class="st">"cape cod"</span><span class="op">)</span>,</span>
 <span>  truncation <span class="op">=</span> <span class="cn">Inf</span>,</span>
-<span>  offset <span class="op">=</span> <span class="fl">0.5</span></span>
+<span>  offset <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  origins <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"accident"</span>, <span class="st">"underwriting"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -128,7 +129,13 @@ number of development periods, or <code>Inf</code> (the default) for none.</p></
 <dt id="arg-offset">offset<a class="anchor" aria-label="anchor" href="#arg-offset"></a></dt>
 <dd><p>The average date of the claims in an origin period, as a share of
 the origin period from its start: 0.5 (the default) for claims spread evenly over it,
-0 to measure ages from the start.</p></dd>
+0 to measure ages from the start. Not used for underwriting years.</p></dd>
+
+
+<dt id="arg-origins">origins<a class="anchor" aria-label="anchor" href="#arg-origins"></a></dt>
+<dd><p>What the origins are: <code>"accident"</code> (the default) for periods in which
+the claims happen, or <code>"underwriting"</code> for periods in which the policies are written,
+evenly over the period and each as long as it: yearly policies by underwriting year.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -165,6 +172,14 @@ the origin period from its start: 0.5 (the default) for claims spread evenly ove
   and the age is measured from the average date of that part: for claims spread evenly
   over a year of four quarters, \((t / 4) G(t / 2)\) up to the fourth quarter and
   \(G(t - 2)\) after it.</p>
+<p>The claims of an underwriting year happen over two years, as its policies are written
+  over the year and each lasts a year. With <code>origins = "underwriting"</code>, Clark's
+  formulas for policy years are used: with \(u\) the time in years, the share of the
+  exposure that has passed is \(u^2 / 2\) in the first year and
+  \(1 - (2 - u)^2 / 2\) in the second, and the ages are measured from the average
+  date of the claims of that part, one year after the start once all has passed. The
+  ultimate, and so the reserve, is then of all the policies of the origin, with the claims
+  that are still to happen on them, and so is the premium.</p>
 <p>The reserve of an origin is \(U_i (G(T - o) - G(a_i - o))\), from its latest
   age \(a_i\) to the truncation age \(T\) (infinite by default; the growth
   curves can have long tails, so a finite truncation is often used with the LDF
@@ -216,6 +231,16 @@ the origin period from its start: 0.5 (the default) for claims spread evenly ove
 <span class="r-out co"><span class="r-pr">#&gt;</span>        1.534206e+04        1.972550e-01        8.201597e+03        1.296582e+04 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             premium ultimate_loss_ratio </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        5.900000e+05        4.046860e-01 </span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># the same figures read as underwriting years, whose claims happen over two years</span></span></span>
+<span class="r-in"><span><span class="fu">clark_growth</span><span class="op">(</span><span class="va">raa_triangle</span>, curve <span class="op">=</span> <span class="st">"weibull"</span>, premium <span class="op">=</span> <span class="va">premium</span>, method <span class="op">=</span> <span class="st">"cape cod"</span>,</span></span>
+<span class="r-in"><span>             origins <span class="op">=</span> <span class="st">"underwriting"</span><span class="op">)</span><span class="op">$</span><span class="va">total</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>              latest           developed            ultimate                ibnr </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        1.609870e+05        6.092760e-01        2.642267e+05        1.032397e+05 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                  se                  cv          process_se        parameter_se </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        3.691612e+04        3.575768e-01        1.057204e+04        3.536993e+04 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             premium ultimate_loss_ratio </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        5.900000e+05        4.478419e-01 </span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -130,8 +130,10 @@ ra <- risk_adjustment("cost of capital", boot = boot, discounted = be, capital =
 c(ra$risk_adjustment, ra$confidence_level)
 #> [1] 360810.7193      0.6615
 # the Solvency II rules from 30 January 2027, and Solvency UK's
-sapply(c("solvency_ii", "solvency_ii_2027", "solvency_uk"), function(r)
-  risk_adjustment("cost of capital", discounted = be, capital = capital, regime = r)$risk_adjustment)
+sapply(c("solvency_ii", "solvency_ii_2027", "solvency_uk"), function(r) {
+  risk_adjustment("cost of capital", discounted = be, capital = capital,
+                  regime = r)$risk_adjustment
+})
 #>      solvency_ii solvency_ii_2027      solvency_uk 
 #>         360810.7         270909.9         240540.5 
 ```
