@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 42 comparisons of 1,605 figures, all within tolerance; 27 agree to better than one part in 100 million |
-| **Automated tests** | 832 tests with 5,705 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 837 tests with 5,729 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -180,14 +180,14 @@ properties that must hold.
 
 | Area                                 | Tests | Checks written in them |
 |:-------------------------------------|------:|-----------------------:|
-| Reserving, IFRS 17 and Solvency II   |   112 |                    942 |
+| Reserving, IFRS 17 and Solvency II   |   114 |                    947 |
 | Claim sizes and distribution fitting |   156 |                  1,142 |
-| Simulation and capital               |   190 |                  1,163 |
+| Simulation and capital               |   190 |                  1,164 |
 | Pricing and rate monitoring          |   102 |                    795 |
-| Reinsurance                          |    36 |                    313 |
+| Reinsurance                          |    37 |                    321 |
 | The tools in a browser               |    54 |                    293 |
-| Reports, charts, settings and other  |   182 |                  1,057 |
-| **In all**                           |   832 |                  5,705 |
+| Reports, charts, settings and other  |   184 |                  1,067 |
+| **In all**                           |   837 |                  5,729 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -232,6 +232,7 @@ it is released):
 | [`clark_growth()`](https://netsimr.netsimanalytics.com/reference/clark_growth.md) | The truncation was before the last development period: the oldest origin had a negative reserve |
 | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md), NetCapital | A line had no losses in most years: its TVaR was its mean. Also when a named correlation matrix was in another order than the lines |
 | [`aggregate_distribution()`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md), NetTreaty’s layer without simulation | On the website or in a development version before 25 December 2026: only part of the claims reached the layer. Its expected loss and its percentiles were too low, more so for a high layer and for many claims |
+| [`risk_adjustment_horizons()`](https://netsimr.netsimanalytics.com/reference/risk_adjustment_horizons.md), NetReserve’s confidence level by horizon | On the website or in a development version before 25 December 2026, for years developed by quarter or by month: the row “One year” was over the next development period only, so its confidence level was too high for a year |
 | [`sii_premium_reserve_risk()`](https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.md) | Geographical diversification was given for segments that can’t have it, or undertaking-specific parameters had no names |
 | [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md), [`pareto_rating()`](https://netsimr.netsimanalytics.com/reference/pareto_rating.md) | Values by year had no names, and the premium’s years were not in order |
 | [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) | Reinstatements were unlimited: they were not charged |

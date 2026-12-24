@@ -76,6 +76,12 @@ distribution, as the bootstrap has another standard error. Discounting
 scales the reserve and its errors by the ratio of the discounted to the
 undiscounted reserve.
 
+The one-year error is over the triangle's next development period. When
+that is shorter than a year, as with years developed by quarter or a
+`discounted` with a `period` below 1, the row is named after the period,
+and its confidence level is higher than a one-year one: use a yearly
+triangle for that.
+
 ## See also
 
 [`risk_adjustment`](https://netsimr.netsimanalytics.com/reference/risk_adjustment.md),
