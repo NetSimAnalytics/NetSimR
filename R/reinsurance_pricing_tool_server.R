@@ -44,8 +44,8 @@ reinsurance_pricing_tool_Server <- function(input, output, session) {
   loaded$years <- NULL
   # each year's premium, rate index, development and inclusion from a loaded settings file
   loaded_by_year <- reactiveVal(NULL)
-  # each year's values typed in the By year card, by year, so that a change of the years keeps
-  # those of the years still shown
+  # each year's values typed in the By year card, by the source of the losses and the year, so that a
+  # change of the years keeps those of the years still shown
   typed_by_year <- new.env()
   # the distributions a loaded file sets (the claim sizes, and those of the gross portfolio),
   # whose defaults must then not overwrite the file's parameters
@@ -187,19 +187,21 @@ xlp_server_experience <- function(input, output, session, tool) {
   # the inputs of each year get new ids with each set of years, so values typed for other
   # years are never read for these; what was typed is kept by year (below) instead
   generation <- reactiveVal(0)
-  shown_years <- reactiveVal(NULL)
+  shown <- reactiveVal(NULL)
+  # the example's figures are not those of uploaded losses, so each source keeps its own
+  year_source <- function() if (identical(input$loss_source, "upload")) "upload" else "example"
   observeEvent(years(), {
-    shown_years(years())
+    shown(list(years = years(), source = year_source()))
     generation(isolate(generation()) + 1)
   })
   year_id <- function(kind, i) paste0("year_", kind, "_", generation(), "_", i)
 
-  # the defaults of each year's inputs: what was typed for the year, then those of a loaded
-  # settings file for a year it names, otherwise the example's (or no premium, and factors of 1)
-  year_defaults <- function(ys, typed = TRUE) {
+  # the defaults of each year's inputs: what was typed for the year, then those of a settings file
+  # loaded with the same source of losses, for a year it names, otherwise the example's (or no premium, and factors of 1)
+  year_defaults <- function(ys, typed = TRUE, source = year_source()) {
     n <- length(ys)
     defaults <- list(premium = rep(NA_real_, n), index = rep(1, n), development = rep(1, n), include = rep(TRUE, n))
-    if (!identical(input$loss_source, "upload")) {
+    if (source == "example") {
       example <- NetSimR::xl_premium
       at <- match(ys, example$year)
       known <- !is.na(at)
@@ -208,14 +210,14 @@ xlp_server_experience <- function(input, output, session, tool) {
       defaults$development[known] <- example$development[at[known]]
     }
     saved <- loaded_by_year()
-    if (!is.null(saved)) {
+    if (!is.null(saved) && identical(saved$source, source)) {
       at <- match(ys, saved$year)
       known <- !is.na(at)
       for (kind in names(defaults)) defaults[[kind]][known] <- saved[[kind]][at[known]]
     }
     if (typed) {
       for (kind in names(defaults)) for (i in seq_len(n)) {
-        key <- paste(kind, ys[i])
+        key <- paste(source, kind, ys[i])
         if (exists(key, envir = typed_by_year, inherits = FALSE)) defaults[[kind]][i] <- get(key, envir = typed_by_year)
       }
     }
@@ -225,13 +227,13 @@ xlp_server_experience <- function(input, output, session, tool) {
   # a value of the card that differs from its year's default is remembered by year (and
   # forgotten when it is set back to the default)
   observe({
-    ys <- shown_years()
+    ys <- shown()$years
     req(length(ys) > 0)
-    base <- isolate(year_defaults(ys, typed = FALSE))
+    base <- isolate(year_defaults(ys, typed = FALSE, source = shown()$source))
     for (kind in names(base)) for (i in seq_along(ys)) {
       x <- input[[year_id(kind, i)]]
       if (is.null(x)) next
-      key <- paste(kind, ys[i])
+      key <- paste(shown()$source, kind, ys[i])
       default <- base[[kind]][i]
       same <- if (is.logical(default)) identical(isTRUE(x), isTRUE(default)) else {
         (is.na(x) && is.na(default)) || isTRUE(all.equal(as.numeric(x), default))
@@ -423,7 +425,7 @@ xlp_server_experience <- function(input, output, session, tool) {
 
   add_chart("pareto_plot", function(in_dark) {
     p <- netsimr_checked(pareto())
-    validate(need(nrow(p$losses) > 0, "No losses above the Pareto threshold."))
+    validate(need(p$n > 0, "No losses above the Pareto threshold in the years included."))
     xlp_pareto_chart(p$losses$indexed[p$losses$year %in% p$by_year$year[p$by_year$included]], p$threshold, p$alpha, in_dark)
   }, alt = "Share of the large losses above each size, observed and fitted by the Pareto")
 
@@ -607,7 +609,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
     header <- c("Band", if (property) "Sum insured" else "Policy limit", "Premium", if (!one_ratio) "Loss ratio",
                 "Expected loss", if (property) "Layer, of sum insured", "Layer share", "Layer loss")
     note <- c(
-      if (one_ratio) paste0("Expected loss: the premium times the loss ratio of ", netsimr_percent(bands$loss_ratio[1]), "."),
+      if (one_ratio) paste0("Expected loss: the premium times the loss ratio of ", netsimr_percent_typed(bands$loss_ratio[1]), "."),
       if (property) {
         paste0("Layer, of sum insured: the layer's deductible and top as shares of the band's sum insured; the layer",
                " share is the exposure curve's increase between them (", e$curve$label, ").")
@@ -827,7 +829,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
     r <- rating()
     lay <- layer()
     reinstatement_note <- if (lay$reinstatements > 0) {
-      paste0("The reinstatement premium is the expected reinstated cover, at ", netsimr_percent(lay$reinstatement_rate, 0),
+      paste0("The reinstatement premium is the expected reinstated cover, at ", netsimr_percent_typed(lay$reinstatement_rate),
              " of the upfront premium; the cover each method expects to use is ",
              if (isTRUE(attr(p, "reinstated_from_years"))) {
                "that of the past years' layer losses at the rating year's premium, scaled to its expected loss."
@@ -839,7 +841,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
          rows = pricing_rows(p), note = c(
            paste0("Rates are shares of the subject premium of ", netsimr_amount(r$premium), ". The upfront and expected",
                   " reinstatement premiums add up to the expected loss over one minus the loading of ",
-                  netsimr_percent(r$loading, 0), "."),
+                  netsimr_percent_typed(r$loading), "."),
            reinstatement_note, pricing_notes(p)))
   }
 
@@ -881,7 +883,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
       class = "dft-stats",
       netsimr_stat_tile("Layer", xlp_layer_label(lay$deductible, lay$limit), icon_name = "layer-group", accent = TRUE),
       netsimr_stat_tile("Reinstatements", if (is.finite(lay$reinstatements)) format(lay$reinstatements) else "Unlimited",
-                    icon_name = "rotate", note = paste("At", netsimr_percent(lay$reinstatement_rate, 0))),
+                    icon_name = "rotate", note = paste("At", netsimr_percent_typed(lay$reinstatement_rate))),
       netsimr_stat_tile("Annual aggregate limit", if (is.finite(lay$aggregate_limit)) netsimr_amount(lay$aggregate_limit) else "None",
                     icon_name = "lock", note = if (lay$aggregate_deductible > 0) paste("Deductible", netsimr_amount(lay$aggregate_deductible))),
       netsimr_stat_tile("Rating year", format(r$year), icon_name = "calendar", note = paste("Premium", netsimr_amount(r$premium)))
@@ -979,7 +981,11 @@ xlp_server_programmes <- function(input, output, session, tool) {
       p <- list()
       # a layer or a stop loss needs its limit: its other figures alone are not left out unsaid
       given <- function(fields) any(vapply(fields, function(f) is.finite(v(f)), logical(1)))
-      validate(need(!given(c("xl_deductible", "xl_reinstatements", "xl_premium")) || (is.finite(v("xl_limit")) && v("xl_limit") > 0),
+      negative <- vapply(setdiff(prog_fields, "name"), function(f) is.finite(v(f)) && v(f) < 0, logical(1))
+      validate(need(!any(negative), paste0("The figures of '", name, "' must be at least 0.")),
+               need(!given("surplus_lines") || (is.finite(v("surplus_retention")) && v("surplus_retention") > 0),
+                    paste0("Enter the retention of the surplus treaty of '", name, "', above 0, or clear its lines.")),
+               need(!given(c("xl_deductible", "xl_reinstatements", "xl_premium")) || (is.finite(v("xl_limit")) && v("xl_limit") > 0),
                     paste0("Enter the limit of the layer of '", name, "', above 0, or clear its other figures.")),
                need(!given(c("sl_attachment", "sl_premium")) || (is.finite(v("sl_limit")) && v("sl_limit") > 0),
                     paste0("Enter the limit of the stop loss of '", name, "', above 0, or clear its other figures.")))
@@ -1051,7 +1057,7 @@ xlp_server_programmes <- function(input, output, session, tool) {
     for (j in seq_along(labels)) updateNumericInput(session, prog_param_id(what, j), label = labels[j], value = params[j])
   }
 
-  # the chosen distribution with its parameters, as compare_reinsurance() takes them
+  # the chosen distribution with its parameters, as compare_reinsurance() takes them, and in words
   prog_model <- function(what) {
     name <- or_default(input[[paste0("prog_", what)]], names(prog_models[[what]])[1])
     d <- prog_models[[what]][[name]]
@@ -1059,6 +1065,7 @@ xlp_server_programmes <- function(input, output, session, tool) {
     list(name = name, labels = d$params,
          params = vapply(seq_along(d$params), function(j) number(input[[prog_param_id(what, j)]]), numeric(1)))
   }
+  prog_model_text <- function(model) paste0(model$name, " (", paste(netsimr_fmt(model$params, 6), collapse = ", "), ")")
 
   # a fitted model: a settings file of NetDisFit's Export tab, or of the simulator
   observeEvent(input$prog_fit, {
@@ -1101,7 +1108,8 @@ xlp_server_programmes <- function(input, output, session, tool) {
              actionLink("prog_tail_remove", "Remove the tail"))
   })
 
-  programmes_run <- eventReactive(input$run_programmes, {
+  # everything a comparison is made with, to run it and to see whether it has changed since
+  programmes_spec <- reactive({
     frequency <- prog_model("frequency")
     severity <- prog_model("severity")
     fp <- frequency$params
@@ -1118,18 +1126,23 @@ xlp_server_programmes <- function(input, output, session, tool) {
     coc <- number(input$prog_coc)
     validate(need(is.finite(loading) && loading >= 0 && loading < 100, "The loading must be from 0% to below 100%."),
              need(is.finite(coc) && coc >= 0, "Enter the cost of capital, at least 0%."))
+    list(
+      arguments = list(
+        frequency = frequency$name, frequency_params = fp, severity = severity$name, severity_params = sp, programmes = programme_list(),
+        premium = rating()$premium, n = round(n), level = as.numeric(or_default(input$prog_level, "0.995")), loading = loading / 100,
+        coc_rate = coc / 100, seed = netsimr_input_seed(input$prog_seed), pareto_thresholds = tail$threshold, pareto_alphas = tail$alpha
+      ),
+      # the gross portfolio in words, for the report
+      portfolio = list(frequency = prog_model_text(frequency), severity = prog_model_text(severity), tail = prog_tail_text())
+    )
+  })
+
+  programmes_run <- eventReactive(input$run_programmes, {
+    spec <- programmes_spec()
     withProgress(message = "Simulating the programmes", value = 0.3, {
-      cmp <- netsimr_checked(attempt(compare_reinsurance(
-        frequency$name, fp, severity$name, sp, programme_list(), premium = rating()$premium, n = round(n),
-        level = as.numeric(or_default(input$prog_level, "0.995")), loading = loading / 100, coc_rate = coc / 100,
-        seed = netsimr_input_seed(input$prog_seed), pareto_thresholds = tail$threshold, pareto_alphas = tail$alpha
-      )))
-      # the gross portfolio of the run, for the report
-      cmp$portfolio <- list(
-        frequency = paste0(frequency$name, " (", paste(netsimr_fmt(fp, 6), collapse = ", "), ")"),
-        severity = paste0(severity$name, " (", paste(netsimr_fmt(sp, 6), collapse = ", "), ")"),
-        tail = prog_tail_text()
-      )
+      cmp <- netsimr_checked(attempt(do.call(compare_reinsurance, spec$arguments)))
+      cmp$portfolio <- spec$portfolio
+      cmp$spec <- spec
       cmp
     })
   })
@@ -1139,12 +1152,20 @@ xlp_server_programmes <- function(input, output, session, tool) {
     programmes_run()
   })
 
+  # whether the settings changed since the comparison shown
+  programmes_stale <- reactive({
+    cmp <- current_programmes()
+    !identical(tryCatch(programmes_spec(), error = function(e) NULL), cmp$spec)
+  })
+
   output$programme_stats <- renderUI({
     cmp <- current_programmes()
     s <- cmp$summary
     best <- s[-1, ][which.max(s$value[-1]), ]
     gross <- s[1, ]
-    div(class = "dft-stats",
+    tagList(
+      if (programmes_stale()) netsimr_help("The settings have changed since this comparison: click Compare to simulate them."),
+      div(class = "dft-stats",
         netsimr_stat_tile("Capital without reinsurance", netsimr_amount(gross$capital), icon_name = "triangle-exclamation",
                       note = paste0("Mean result ", netsimr_amount(gross$mean_result), " less the result of its 1-in-",
                                     format(round(1 / (1 - cmp$level))), " bad year")),
@@ -1153,7 +1174,7 @@ xlp_server_programmes <- function(input, output, session, tool) {
         netsimr_stat_tile("Its capital relief", netsimr_amount(best$capital_relief), icon_name = "shield-halved",
                       note = paste("For a margin of", netsimr_amount(best$margin))),
         netsimr_stat_tile("Subject premium", netsimr_amount(cmp$premium), icon_name = "coins",
-                      note = paste(format(cmp$n, big.mark = ",", scientific = FALSE), "simulated years")))
+                      note = paste(format(cmp$n, big.mark = ",", scientific = FALSE), "simulated years"))))
   })
 
   programme_table <- function() {
@@ -1169,7 +1190,7 @@ xlp_server_programmes <- function(input, output, session, tool) {
          note = paste0("Reinsurance premium: the premiums paid less any ceding commission, with the expected reinstatement premiums.",
                             " Margin: that premium less the expected recoveries. Capital: the mean net result less the result of ",
                             "the 1-in-", format(round(1 / (1 - cmp$level))), " bad year (its ", format(100 * (1 - cmp$level)),
-                            "% quantile). Value: ", netsimr_percent(cmp$coc_rate, 0),
+                            "% quantile). Value: ", netsimr_percent_typed(cmp$coc_rate),
                             " of the capital relief less the margin, positive when the capital saved is worth more than the",
                             " reinsurance costs."))
   }
@@ -1202,8 +1223,8 @@ xlp_server_programmes <- function(input, output, session, tool) {
   list(prog_defaults = prog_defaults, prog_fields = prog_fields, prog_rows = prog_rows, prog_id = prog_id,
        loaded_programmes = loaded_programmes, prog_value = prog_value, programme_list = programme_list,
        prog_models = prog_models, prog_param_id = prog_param_id, prog_slices = prog_slices,
-       set_prog_model = set_prog_model, prog_model = prog_model, prog_tail_text = prog_tail_text,
-       programmes_run = programmes_run, current_programmes = current_programmes,
+       set_prog_model = set_prog_model, prog_model = prog_model, prog_model_text = prog_model_text, prog_tail_text = prog_tail_text,
+       programmes_run = programmes_run, current_programmes = current_programmes, programmes_stale = programmes_stale,
        programme_table = programme_table)
 }
 
@@ -1256,7 +1277,8 @@ xlp_server_report <- function(input, output, session, tool) {
           a <- tool$exact_layer()
           levels <- c(0.8, 0.9, 0.95, 0.99, 0.995, 0.999)
           data.frame(measure = c("Mean", "Standard deviation", "Years without a loss", paste("VaR", levels), paste("TVaR", levels)),
-                     value = c(a$mean, a$sd, a$p_zero, unname(stats::quantile(a, levels)), aggregate_tvar(a, levels)))
+                     value = c(a$mean, a$sd, a$p_zero, unname(stats::quantile(a, levels)), aggregate_tvar(a, levels)),
+                     portfolio = tool$exact_portfolio())
         }),
         `Exceedance curves` = if (tool$cat_table$used()) quiet(tool$cat_curve()$curve),
         `Catastrophe layer` = if (tool$cat_table$used()) quiet(data.frame(measure = names(tool$cat_priced()$summary), value = unname(tool$cat_priced()$summary))),
@@ -1270,6 +1292,7 @@ xlp_server_report <- function(input, output, session, tool) {
   report_data <- function() {
     figure <- function(id, title, note = NULL, wide = FALSE) c(charts[[id]], list(title = title, note = note, wide = wide))
     count <- function(n) format(n, big.mark = ",", scientific = FALSE)
+    seed_text <- function(seed) if (is.null(seed)) "None" else format(seed, scientific = FALSE)
     lay <- layer()
     rt <- rating()
     # each part the report cannot have is listed in its section of what it leaves out, with why
@@ -1293,7 +1316,7 @@ xlp_server_report <- function(input, output, session, tool) {
     r$key <- c(
       list(Layer = list(value = xlp_layer_label(lay$deductible, lay$limit),
                         note = paste(reinstatements, if (identical(reinstatements, "1")) "reinstatement at" else "reinstatements at",
-                                     netsimr_percent(lay$reinstatement_rate, 0))),
+                                     netsimr_percent_typed(lay$reinstatement_rate))),
            `Technical premium` = list(value = if (ok) netsimr_amount(blended$upfront_premium) else netsimr_dash,
                                       note = if (ok && blended$reinstatement_premium > 0) {
                                         paste("Upfront; and", netsimr_amount(blended$reinstatement_premium), "expected from reinstatements")
@@ -1313,6 +1336,9 @@ xlp_server_report <- function(input, output, session, tool) {
       missing <- !is.finite(p$rate) & nzchar(p$note)
       if (any(missing)) paste0(p$method[missing], ": ", p$note[missing])
     } else "The layer cannot be priced: check the settings of the Experience and Exposure tabs."
+    if (!is.null(cmp) && tool$programmes_stale()) {
+      r$warnings <- c(r$warnings, "Programmes: the settings have changed since the comparison was run. It is of the settings stated under Programmes.")
+    }
 
     used <- if (!is.null(b)) b$by_year$year[b$by_year$included]
     threshold <- number(input$threshold)
@@ -1322,14 +1348,15 @@ xlp_server_report <- function(input, output, session, tool) {
       names(xlp_profile_examples)[match(or_default(input$profile_example, "property"), xlp_profile_examples)]
     r$settings <- list(
       Layer = list(Deductible = netsimr_amount(lay$deductible), Limit = netsimr_amount(lay$limit), Reinstatements = reinstatements,
-                   `Reinstatement rate` = netsimr_percent(lay$reinstatement_rate, 0),
+                   `Reinstatement rate` = netsimr_percent_typed(lay$reinstatement_rate),
                    `Annual aggregate deductible` = if (lay$aggregate_deductible > 0) netsimr_amount(lay$aggregate_deductible),
                    `Annual aggregate limit` = if (is.finite(lay$aggregate_limit)) netsimr_amount(lay$aggregate_limit)),
       `Rating year` = list(`Rating year` = format(rt$year), `Subject premium` = netsimr_amount(rt$premium),
-                           Loading = netsimr_percent(rt$loading, 0)),
+                           Loading = netsimr_percent_typed(rt$loading)),
       Experience = list(
         Losses = if (identical(input$loss_source, "upload")) or_default(input$loss_file$name, "An uploaded file") else "Example large losses",
         Years = if (length(used) > 0) paste(min(used), "to", max(used)),
+        `Years left out` = if (!is.null(b) && any(!b$by_year$included)) paste(b$by_year$year[!b$by_year$included], collapse = ", "),
         `Claims inflation` = if (is.finite(number(input$inflation))) paste0(format(number(input$inflation)), "% a year"),
         `Reporting threshold` = if (is.finite(threshold) && threshold > 0) netsimr_amount(threshold) else "None",
         Weights = if (identical(input$weights, "equal")) "Equal" else "By premium",
@@ -1354,8 +1381,12 @@ xlp_server_report <- function(input, output, session, tool) {
       Programmes = if (!is.null(cmp)) {
         list(`Claim counts` = cmp$portfolio$frequency, `Claim sizes` = cmp$portfolio$severity,
              `Pareto tail` = if (!is.null(cmp$portfolio$tail)) sub("^Pareto tail: ", "", cmp$portfolio$tail),
-             `Simulated years` = count(cmp$n), Level = paste0(format(100 * cmp$level), "%"),
-             `Cost of capital` = netsimr_percent(cmp$coc_rate, 0))
+             `Simulated years` = count(cmp$n), Seed = seed_text(cmp$spec$arguments$seed), Level = paste0(format(100 * cmp$level), "%"),
+             `Reinsurer's loading` = netsimr_percent_typed(cmp$loading), `Cost of capital` = netsimr_percent_typed(cmp$coc_rate))
+      },
+      Catastrophe = if (tool$cat_table$used()) {
+        list(Table = tool$cat_table$source(), `Simulated years` = if (!is.null(quiet(tool$cat_ylt()))) count(tool$cat_ylt()$years),
+             Seed = if (!tool$cat_given_years()) seed_text(netsimr_input_seed(input$cat_seed)))
       }
     )
 
@@ -1381,7 +1412,7 @@ xlp_server_report <- function(input, output, session, tool) {
       tables = list(list(table = bc_table(), title = "Burning cost by year")),
       charts = list(figure("burning_cost_plot", "Burning cost by year", wide = TRUE),
                     figure("losses_plot", "Large losses against the layer", wide = TRUE),
-                    if (!is.null(pa)) figure("pareto_plot", "Pareto fit", note = pareto_text(), wide = TRUE))
+                    if (!is.null(pa) && pa$n > 0) figure("pareto_plot", "Pareto fit", note = pareto_text(), wide = TRUE))
     ))
 
     if (!is.null(e)) r$exposure <- part("The exposure section", list(
@@ -1405,7 +1436,8 @@ xlp_server_report <- function(input, output, session, tool) {
                                                                              netsimr_amount(abs(best$value)), " a year net of its margin")),
                      `Its capital relief` = list(value = netsimr_amount(best$capital_relief), note = paste("For a margin of", netsimr_amount(best$margin))),
                      `Subject premium` = list(value = netsimr_amount(cmp$premium), note = paste(count(cmp$n), "simulated years"))),
-        tables = c(list(list(table = programme_table(), title = "Programmes")),
+        tables = c(list(list(table = programme_table(), title = "Programmes"),
+                        list(table = xlp_programme_terms_table(cmp), title = "Terms of the programmes")),
                    if (!is.null(quiet(tool$exact_layer()))) list(list(table = tool$exact_table(), title = "The layer priced, without simulation"))),
         charts = list(figure("programme_plot", "Capital and margin", wide = TRUE),
                       figure("programme_return_plot", "Net result by return period", wide = TRUE))
@@ -1551,14 +1583,17 @@ xlp_server_settings <- function(input, output, session, tool) {
         if (length(x) != length(labels)) return(rep(if (logical) TRUE else NA_real_, length(labels)))
         if (logical) as.logical(x) %in% TRUE else suppressWarnings(as.numeric(x))
       }
-      saved <- list(year = labels, premium = take(v$year_premium), index = take(v$year_index),
+      # (the values are those of the losses the file was saved with)
+      saved <- list(source = if (usable("loss_source")) v$loss_source else or_default(input$loss_source, "example"),
+                    year = labels, premium = take(v$year_premium), index = take(v$year_index),
                     development = take(v$year_development), include = take(v$year_include, logical = TRUE))
       # (a file's values replace those typed before)
       rm(list = ls(typed_by_year, all.names = TRUE), envir = typed_by_year)
       loaded_by_year(saved)
       if (!new_losses) {
-        # the years showing may be the file's: set their inputs now
-        ys <- isolate(years())
+        # the years showing may be the file's: set their inputs now (none show when the page's own
+        # first and last years are not valid, which the file's then replace)
+        ys <- quiet(isolate(years()))
         at <- match(ys, saved$year)
         for (i in which(!is.na(at))) {
           updateNumericInput(session, year_id("premium", i), value = saved$premium[at[i]])

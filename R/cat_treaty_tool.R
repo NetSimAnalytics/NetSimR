@@ -11,12 +11,14 @@ xlp_cat_curve_table <- function(e) {
        note = paste0("From ", format(e$years, big.mark = ",", scientific = FALSE), " simulated years. A return period longer than those years has no figure, and one near it rests on few of them."))
 }
 
-# The figures of the layer priced
-xlp_cat_layer_table <- function(l, load_text) {
+# The layer priced: its terms and its figures, with the expenses as a share of the premium
+xlp_cat_layer_table <- function(l, load_text, expenses) {
   s <- l$summary
   row <- function(name, value) list(name, value)
   list(header = c("Layer", paste(netsimr_amount(l$limit), "xs", netsimr_amount(l$retention))),
-       rows = list(row("Expected recovery", netsimr_amount(s[["expected_recovery"]])), row("Its standard deviation", netsimr_amount(s[["sd"]])),
+       rows = list(row("Reinstatements", xlp_reinstatement_text(l$reinstatements, l$reinstatement_rate)),
+                   row("Annual aggregate deductible", netsimr_amount(l$aggregate_deductible)), row("Expenses and brokerage, of the premium", netsimr_percent_typed(expenses)),
+                   row("Expected recovery", netsimr_amount(s[["expected_recovery"]])), row("Its standard deviation", netsimr_amount(s[["sd"]])),
                    row(paste0("Load (", load_text, ")"), netsimr_amount(s[["load"]])), row("Technical premium, upfront", netsimr_amount(s[["upfront_premium"]])),
                    row("Expected reinstatement premium", netsimr_amount(s[["reinstatement_premium"]])), row("Rate on line", netsimr_percent(s[["rate_on_line"]], 2)),
                    row("Loss on line", netsimr_percent(s[["loss_on_line"]], 2)), row("Years the layer is reached", netsimr_percent(s[["attachment"]], 2)),
@@ -27,10 +29,13 @@ xlp_cat_layer_table <- function(l, load_text) {
 xlp_server_catastrophe <- function(input, output, session, tool) {
   number <- tool$number
   cat_table <- cat_table_server(input, output, session, function(id) tool$loaded$columns[[id]])
+  cat_given_years <- reactive(cat_table$uploading() && identical(input$cat_type, "ylt"))
   cat_ylt <- reactive({
     validate(need(cat_table$used(), "Choose the example or upload a catastrophe model's table."))
     years <- number(input$cat_years)
-    validate(need(is.finite(years) && years >= 1000 && years <= 1e6 && years == round(years), "The years to simulate must be a whole number from 1,000 to 1,000,000."))
+    # (a year table has its own years, and the page then hides this input)
+    validate(need(cat_given_years() || (is.finite(years) && years >= 1000 && years <= 1e6 && years == round(years)),
+                  "The years to simulate must be a whole number from 1,000 to 1,000,000."))
     withProgress(message = "Reading the catastrophe table", value = 0.4,
                  netsimr_checked(cat_table$table(years)))
   })
@@ -67,7 +72,8 @@ xlp_server_catastrophe <- function(input, output, session, tool) {
   })
   quiet_text <- function(expr) or_default(quiet(expr), netsimr_dash)
   output$cat_curve_table <- renderUI(do.call(netsimr_table, xlp_cat_curve_table(cat_curve())))
-  output$cat_layer_table <- renderUI(do.call(netsimr_table, xlp_cat_layer_table(cat_priced(), cat_load_text())))
+  cat_layer_table <- function() xlp_cat_layer_table(cat_priced(), cat_load_text(), number(input$cat_expenses) / 100)
+  output$cat_layer_table <- renderUI(do.call(netsimr_table, cat_layer_table()))
 
   tool$add_chart("cat_curve_plot", function(in_dark) {
     a <- cat_annual(cat_ylt())
@@ -98,7 +104,7 @@ xlp_server_catastrophe <- function(input, output, session, tool) {
     list(tiles = list(Table = list(value = cat_table$source(), note = paste(format(e$years, big.mark = ",", scientific = FALSE), "years")),
                       `Average annual loss` = netsimr_amount(e$aal[["mean"]]), `Technical premium` = list(value = netsimr_amount(l$summary[["upfront_premium"]]), note = "Upfront, for the layer"),
                       `Rate on line` = netsimr_percent(l$summary[["rate_on_line"]], 2)),
-         tables = list(list(table = xlp_cat_layer_table(l, cat_load_text()), title = "The occurrence layer"), list(table = xlp_cat_curve_table(e), title = "Exceedance curves")),
+         tables = list(list(table = cat_layer_table(), title = "The occurrence layer"), list(table = xlp_cat_curve_table(e), title = "Exceedance curves")),
          charts = list(figure("cat_curve_plot", "Loss by return period", wide = TRUE)))
   }
 
@@ -114,6 +120,11 @@ xlp_server_catastrophe <- function(input, output, session, tool) {
     netsimr_checked(tool$attempt(aggregate_distribution(xlp_prog_frequencies[[f$name]]$id, f$params, xlp_prog_severities[[s$name]]$id, s$params, tail$threshold, tail$alpha,
                                                         deductible = lay$deductible, limit = lay$limit, reinstatements = lay$reinstatements, aggregate_deductible = lay$aggregate_deductible)))
   })
+  # (the report and the workbook have the comparison's portfolio too, which may be an earlier one)
+  exact_portfolio <- function() {
+    paste0("claim count ", tool$prog_model_text(tool$prog_model("frequency")), ", claim size ", tool$prog_model_text(tool$prog_model("severity")),
+           if (!is.null(tool$prog_tail_text())) paste0(", ", sub("^Pareto tail: (.*)[.]$", "Pareto tail \\1", tool$prog_tail_text())))
+  }
   exact_table <- function() {
     a <- exact_layer()
     levels <- c(0.8, 0.9, 0.95, 0.99, 0.995, 0.999)
@@ -121,7 +132,8 @@ xlp_server_catastrophe <- function(input, output, session, tool) {
     t <- aggregate_tvar(a, levels)
     list(header = c("Return period", "Percentile", "Loss to the layer (VaR)", "Mean beyond it (TVaR)"),
          rows = lapply(seq_along(levels), function(i) list(paste("1 in", format(round(1 / (1 - levels[i])), big.mark = ",")), paste0(format(100 * levels[i]), "%"), netsimr_amount(q[[i]]), netsimr_amount(t[i]))),
-         note = paste0("The layer of ", xlp_layer_label(a$deductible, a$limit), " of the Layer tab, with its annual terms, on the claim count and claim size of the gross portfolio beside: worked out with a ",
+         note = paste0("The layer of ", xlp_layer_label(a$deductible, a$limit), " of the Layer tab, with its annual terms, on the gross portfolio (", exact_portfolio(),
+                       "): worked out with a ",
                        "Fourier transform, so the figures have no seed and no simulation error."))
   }
   output$exact_stats <- renderUI({
@@ -132,7 +144,9 @@ xlp_server_catastrophe <- function(input, output, session, tool) {
         netsimr_stat_tile("Years without a loss", netsimr_percent(a$p_zero), icon_name = "calendar-check"),
         netsimr_stat_tile("Loss on line", netsimr_percent(a$mean / a$limit, 2), icon_name = "percent", note = "Expected loss over the limit"))
   })
-  output$exact_table <- renderUI(do.call(netsimr_table, exact_table()))
+  output$exact_table <- renderUI(tagList(do.call(netsimr_table, exact_table()),
+                                         netsimr_help("The report and the workbook have this table once the programmes are compared.")))
 
-  list(cat_table = cat_table, cat_ylt = cat_ylt, cat_curve = cat_curve, cat_priced = cat_priced, cat_report = cat_report, exact_layer = exact_layer, exact_table = exact_table)
+  list(cat_table = cat_table, cat_given_years = cat_given_years, exact_portfolio = exact_portfolio,
+       cat_ylt = cat_ylt, cat_curve = cat_curve, cat_priced = cat_priced, cat_report = cat_report, exact_layer = exact_layer, exact_table = exact_table)
 }

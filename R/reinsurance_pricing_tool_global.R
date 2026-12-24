@@ -286,6 +286,32 @@ xlp_settings_inputs <- c(
   cat_sd_load = "numeric", cat_coc = "numeric", cat_level = "select", cat_expenses = "numeric", rnw_text = "textarea"
 )
 
+# The terms of the programmes of a comparison, for the report: their names need not say them
+xlp_programme_terms_table <- function(cmp) {
+  premium <- function(x, otherwise) if (is.null(x$premium)) otherwise else paste(netsimr_amount(x$premium), "given")
+  rows <- lapply(names(cmp$programmes), function(name) {
+    p <- cmp$programmes[[name]]
+    s <- p$surplus
+    x <- p$xl
+    l <- p$stop_loss
+    paid <- function(commission) paste0(", commission ", netsimr_percent_typed(or_default(commission, 0)))
+    list(name,
+         if (is.null(s)) netsimr_dash else paste0(netsimr_fmt(s$lines), " lines above ", netsimr_amount(s$retention), paid(s$commission)),
+         if (is.null(p$quota_share)) netsimr_dash else paste0(netsimr_percent_typed(p$quota_share), paid(p$commission)),
+         if (is.null(x)) netsimr_dash else paste0(xlp_layer_label(x$deductible, x$limit), ", ", xlp_reinstatement_text(x$reinstatements, x$reinstatement_rate),
+                                                  ", premium ", premium(x, "priced")),
+         if (is.null(l)) netsimr_dash else paste0(xlp_layer_label(l$attachment, l$limit), ", premium ", premium(l, "priced")))
+  })
+  list(header = c("Programme", "Surplus treaty", "Quota share", "Layer", "Stop loss"), rows = rows,
+       note = paste0("In the order they apply. Priced: the expected loss with the reinsurer's loading of ", netsimr_percent_typed(cmp$loading), " of the premium."))
+}
+
+# The reinstatements of a layer in words: "1 reinstatement at 100%"
+xlp_reinstatement_text <- function(n, rate) {
+  if (n == 0) return("no reinstatements")
+  paste0(if (is.finite(n)) format(n) else "unlimited", " reinstatement", if (n != 1) "s", " at ", netsimr_percent_typed(rate))
+}
+
 # The claim size distribution of a casualty exposure rating with its parameters, as the
 # report and downloads state it: "Gamma (shape = 0.6, scale = 3e+05)".
 xlp_severity_text <- function(severity) {

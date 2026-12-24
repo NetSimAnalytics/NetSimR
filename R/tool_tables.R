@@ -60,6 +60,10 @@ netsimr_percent <- function(x, digits = 1) {
   out
 }
 
+# A percentage as it was typed, without trailing zeros: "22.5%", "100%". For a setting, whose rounded
+# value would not give the figures shown beside it.
+netsimr_percent_typed <- function(x) ifelse(is.finite(x), paste0(netsimr_fmt(100 * x, 10), "%"), netsimr_dash)
+
 # A change with its sign: "+4.2%", "-1.0%", "0.0%".
 netsimr_signed_percent <- function(x, digits = 1) {
   text <- netsimr_percent(x, digits)
