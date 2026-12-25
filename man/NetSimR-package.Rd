@@ -170,6 +170,7 @@ snake_case name, the same function, as the newer functions are named
 \code{\link{run_shiny_reinsurance_pricing_tool}}
 \code{\link{run_shiny_portfolio_tool}}
 \code{\link{run_shiny_rate_change_tool}}
+\code{\link{run_shiny_claims_inflation_tool}}
 }
 
 \seealso{

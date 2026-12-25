@@ -132,7 +132,7 @@ compare_reinsurance("Poisson", claim_count, "LogNormal", c(meanlog, sdlog), opti
                     premium = gross_premium, n = 5000, seed = 1)
 ```
 
-The value column sets 10% a year of the capital saved against the margin: positive when the capital relief is worth more than the reinsurance costs. The reinsurance pricing tool compares up to five programmes on its Programmes tab, a surplus treaty on its risk profile among them; `compare_reinsurance()` takes one too, with the sums insured of the risks.
+The value column sets 10% a year of the capital saved against the margin: positive when the capital relief is worth more than the reinsurance costs. The reinsurance pricing tool compares up to five programmes on its Programmes tab, a surplus treaty on its risk profile among them; `compare_reinsurance()` takes one too, with the sums insured of the risks. When the retention and the limit are still open, `optimise_reinsurance()` tries every combination of those you give on the same claims, within a capital or a budget if you have one, and says which others are as good as the best; the tool does this under Search for a layer, on the same tab.
 
 ## 5. Capital with a property line
 
@@ -244,3 +244,4 @@ Each step has a Shiny tool, which runs on the computer or in the browser on the 
 - `run_shiny_portfolio_tool()`: the portfolio of section 5, with a correlation matrix, charts and a report, and the standard formula of section 7.
 - `run_shiny_reserving_tool()`: the chain ladder, actual vs expected, Clark's curves and the claims inflation of section 6, and the discounting and risk adjustment of section 7, with a report.
 - `run_shiny_rate_change_tool()`: the year after, the risk-adjusted rate change of the renewals and the plan against actual (see the vignette on rate reviews), with a report.
+- `run_shiny_claims_inflation_tool()`: the trends that the pricing, the layer and the reserves rest on, from a listing of claims: the inflation apart from the mix of claims and the large losses, the frequency, and the claims cost to come, with a report.

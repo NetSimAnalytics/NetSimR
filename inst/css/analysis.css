@@ -370,3 +370,59 @@
   font-weight: 700;
   vertical-align: baseline;
 }
+
+/* ---------- A stack of settings cards, a pair of columns, a row of downloads and a grid of inputs ---------- */
+.netsimr-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.netsimr-settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.netsimr-settings-stack > .card {
+  margin-bottom: 0;
+}
+
+/* they scroll sideways on a narrow screen; positioned, so that the inputs' hidden labels
+   (absolutely positioned) scroll with them instead of widening the page */
+.netsimr-grid-wrap {
+  overflow-x: auto;
+  position: relative;
+}
+
+.netsimr-input-grid {
+  display: grid;
+  gap: 0.45rem 0.6rem;
+  align-items: end;
+}
+
+.netsimr-input-grid .shiny-input-container {
+  margin-bottom: 0 !important;
+  width: 100% !important;
+}
+
+.netsimr-input-grid .form-control, .netsimr-input-grid .form-select {
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+  font-size: 0.88rem;
+}
+
+.netsimr-input-name {
+  font-weight: 700;
+  color: var(--sim-heading);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.netsimr-column-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 0.6rem;
+}

@@ -67,6 +67,7 @@ reinsurance_pricing_tool_Server <- function(input, output, session) {
   tool <- c(tool, xlp_server_exposure(input, output, session, tool))
   tool <- c(tool, xlp_server_pricing(input, output, session, tool))
   tool <- c(tool, xlp_server_programmes(input, output, session, tool))
+  tool <- c(tool, xlp_server_search(input, output, session, tool))
   tool <- c(tool, xlp_server_catastrophe(input, output, session, tool))
   tool <- c(tool, xlp_server_renewal(input, output, session, tool))
   tool <- c(tool, xlp_server_report(input, output, session, tool))
@@ -1208,8 +1209,8 @@ xlp_server_programmes <- function(input, output, session, tool) {
              actionLink("prog_tail_remove", "Remove the tail"))
   })
 
-  # everything a comparison is made with, to run it and to see whether it has changed since
-  programmes_spec <- reactive({
+  # the gross portfolio with the simulation, the loading and the cost of capital, of a comparison and of a search
+  portfolio_spec <- reactive({
     frequency <- prog_model("frequency")
     severity <- prog_model("severity")
     fp <- frequency$params
@@ -1228,13 +1229,19 @@ xlp_server_programmes <- function(input, output, session, tool) {
              need(is.finite(coc) && coc >= 0, "Enter the cost of capital, at least 0%."))
     list(
       arguments = list(
-        frequency = frequency$name, frequency_params = fp, severity = severity$name, severity_params = sp, programmes = programme_list(),
+        frequency = frequency$name, frequency_params = fp, severity = severity$name, severity_params = sp,
         premium = rating()$premium, n = round(n), level = as.numeric(or_default(input$prog_level, "0.995")), loading = loading / 100,
         coc_rate = coc / 100, seed = netsimr_input_seed(input$prog_seed), pareto_thresholds = tail$threshold, pareto_alphas = tail$alpha
       ),
       # the gross portfolio in words, for the report
       portfolio = list(frequency = prog_model_text(frequency), severity = prog_model_text(severity), tail = prog_tail_text())
     )
+  })
+  # everything a comparison is made with, to run it and to see whether it has changed since
+  programmes_spec <- reactive({
+    spec <- portfolio_spec()
+    spec$arguments$programmes <- programme_list()
+    spec
   })
 
   programmes_run <- eventReactive(input$run_programmes, {
@@ -1328,7 +1335,7 @@ xlp_server_programmes <- function(input, output, session, tool) {
        prog_models = prog_models, prog_param_id = prog_param_id, prog_slices = prog_slices,
        set_prog_model = set_prog_model, prog_model = prog_model, prog_model_text = prog_model_text, prog_tail_text = prog_tail_text,
        programmes_run = programmes_run, current_programmes = current_programmes, programmes_stale = programmes_stale,
-       programme_table = programme_table)
+       programme_table = programme_table, portfolio_spec = portfolio_spec)
 }
 
 # The Report tab of the reinsurance pricing tool: its outputs and observers. `tool` holds what the
@@ -1338,6 +1345,7 @@ xlp_server_report <- function(input, output, session, tool) {
   bc_table <- tool$bc_table
   charts <- tool$charts
   current_programmes <- tool$current_programmes
+  current_search <- tool$current_search
   experience <- tool$experience
   exposure <- tool$exposure
   exposure_table <- tool$exposure_table
@@ -1382,6 +1390,7 @@ xlp_server_report <- function(input, output, session, tool) {
         `Exposure rating` = quiet(xlp_exposure_download(exposure())),
         Programmes = if (!is.null(cmp)) cmp$summary,
         `Treaties of the programmes` = if (!is.null(cmp)) cmp$treaties,
+        `Programmes tried` = quiet(tool$current_search()$programmes),
         `Layer without simulation` = if (!is.null(cmp)) quiet({
           a <- tool$exact_layer()
           levels <- c(0.8, 0.9, 0.95, 0.99, 0.995, 0.999)
@@ -1419,6 +1428,7 @@ xlp_server_report <- function(input, output, session, tool) {
     pa <- part("Pareto rating", pareto())
     e <- part("Exposure rating", exposure())
     cmp <- if (isTruthy(input$run_programmes)) part("Reinsurance programmes", current_programmes())
+    found <- if (isTruthy(input$run_search)) part("The search for a layer", current_search())
     reinstatements <- if (is.finite(lay$reinstatements)) format(lay$reinstatements) else "Unlimited"
 
     r <- list()
@@ -1448,6 +1458,7 @@ xlp_server_report <- function(input, output, session, tool) {
     if (!is.null(cmp) && tool$programmes_stale()) {
       r$warnings <- c(r$warnings, "Programmes: the settings have changed since the comparison was run. It is of the settings stated under Programmes.")
     }
+    if (!is.null(found) && tool$search_stale()) r$warnings <- c(r$warnings, "Programmes: the settings have changed since the search was run. It is of the settings it was run with.")
 
     used <- if (!is.null(b)) b$by_year$year[b$by_year$included]
     threshold <- number(input$threshold)
@@ -1552,6 +1563,18 @@ xlp_server_report <- function(input, output, session, tool) {
         charts = list(figure("programme_plot", "Capital and margin", wide = TRUE),
                       figure("programme_return_plot", "Net result by return period", wide = TRUE))
       )
+    })
+    if (!is.null(found)) r$programmes <- part("The search for a layer", {
+      so_far <- r$programmes
+      b <- if (!is.na(found$best)) found$programmes[found$best, ]
+      so_far$tiles <- c(so_far$tiles, list(`Best of the search` = list(value = if (is.null(b)) "None" else b$programme,
+                                                                      note = if (is.null(b)) xlp_search_none(found) else paste(nrow(found$programmes) - 1, "programmes tried")),
+                                           `Its value` = if (!is.null(b)) list(value = netsimr_amount(b$value), note = paste("Capital", netsimr_amount(b$capital)))))
+      so_far$tiles <- Filter(Negate(is.null), so_far$tiles)
+      so_far$tables <- c(so_far$tables, if (!is.null(xlp_search_grid(found))) list(list(table = xlp_search_grid(found), title = "Search: retentions and limits")),
+                         list(list(table = xlp_search_table(found), title = "Search: programmes that no other beats")))
+      so_far$charts <- c(so_far$charts, list(figure("search_plot", "Margin and capital of the programmes tried", wide = TRUE)))
+      so_far
     })
     if (tool$cat_table$used()) r$catastrophe <- part("The catastrophe section", tool$cat_report(figure))
     r$omitted <- omitted

@@ -144,6 +144,30 @@ compare_reinsurance <- function(frequency, frequency_params, severity, severity_
                                 level = 0.995, loading = 0.25, coc_rate = 0.1, seed = NULL, pareto_thresholds = NULL,
                                 pareto_alphas = NULL) {
   programmes_check(programmes)
+  model <- gross_model(frequency, frequency_params, severity, severity_params, premium, n, level, loading, pareto_thresholds, pareto_alphas)
+  if (!is.null(seed)) {
+    check_seed(seed)
+    netsimr_local_seed(seed)
+  }
+  claims <- gross_claims(model, n, surplus = any(vapply(programmes, function(p) !is.null(p$surplus), logical(1))),
+                         by_time = any(vapply(programmes, function(p) isTRUE(p$xl$reinstatement_time), logical(1))))
+  all <- c(list(`No reinsurance` = list()), programmes)
+  runs <- lapply(all, programme_result, claims = claims, premium = premium, loading = loading)
+  results <- vapply(runs, function(r) r$result, numeric(n))
+  colnames(results) <- names(all)
+  summary <- programmes_summary(names(all), results, vapply(runs, function(r) mean(r$ceded), numeric(1)),
+                                vapply(runs, function(r) mean(r$paid), numeric(1)), level, coc_rate)
+  treaties <- do.call(rbind, lapply(names(runs), function(name) {
+    if (length(runs[[name]]$treaties)) data.frame(programme = name, do.call(rbind, runs[[name]]$treaties), stringsAsFactors = FALSE, row.names = NULL)
+  }))
+  structure(list(summary = summary, results = results, treaties = treaties, gross = claims$gross, premium = premium, level = level, loading = loading,
+                 coc_rate = coc_rate, n = n, programmes = programmes),
+            class = "netsimr_programmes")
+}
+
+# The gross portfolio of compare_reinsurance() and optimise_reinsurance(), with what they both take checked:
+# the ids of its distributions, their parameters and the Pareto slices.
+gross_model <- function(frequency, frequency_params, severity, severity_params, premium, n, level, loading, pareto_thresholds, pareto_alphas) {
   if (!is.numeric(premium) || length(premium) != 1 || !is.finite(premium) || premium < 0) {
     stop("premium must be the subject premium, at least 0.", call. = FALSE)
   }
@@ -170,18 +194,20 @@ compare_reinsurance <- function(frequency, frequency_params, severity, severity_
       stop("pareto_alphas must be above 0.", call. = FALSE)
     }
   }
+  list(frequency = frequency_id, frequency_params = fp, severity = severity_id, severity_params = sp, thresholds = pareto_thresholds,
+       alphas = pareto_alphas)
+}
 
-  if (!is.null(seed)) {
-    check_seed(seed)
-    netsimr_local_seed(seed)
-  }
+# The claims of n years of a gross_model(), as programme_result() takes them: with the risks they fall on for a
+# `surplus` treaty and when they happen for reinstatements paid `by_time`.
+gross_claims <- function(model, n, surplus = FALSE, by_time = FALSE) {
   # the claims of every year, once for all the programmes, drawn as the simulator draws them
-  counts <- freq_dist_options[[frequency_id]]@simulate_func(n, fp)
+  counts <- freq_dist_options[[model$frequency]]@simulate_func(n, model$frequency_params)
   total <- sum(counts)
-  sizes <- sev_dist_options[[severity_id]]@simulate_func(total, sp)
+  sizes <- sev_dist_options[[model$severity]]@simulate_func(total, model$severity_params)
   # Pareto slices: the claims above the first threshold are redrawn from the spliced tail
-  if (n_slices > 0) {
-    slices <- pareto_splice(severity_model(sev_dist_options[[severity_id]], sp), pareto_thresholds, pareto_alphas)
+  if (length(model$thresholds) > 0) {
+    slices <- pareto_splice(severity_model(sev_dist_options[[model$severity]], model$severity_params), model$thresholds, model$alphas)
     above <- sizes > slices$first_threshold
     if (any(above)) sizes[above] <- slices$draw_above_first(sum(above))
   }
@@ -191,11 +217,9 @@ compare_reinsurance <- function(frequency, frequency_params, severity, severity_
   gross <- by_year(sizes)
   # where each claim falls among the risks of a surplus treaty, drawn after the claims (the
   # claims of a seed are the same with or without a surplus treaty)
-  has_surplus <- any(vapply(programmes, function(p) !is.null(p$surplus), logical(1)))
-  place <- if (has_surplus) stats::runif(total) else NULL
+  place <- if (surplus) stats::runif(total) else NULL
   # when in the year each claim happens, for the reinstatements paid by time. (The sizes of a year are in no
   # order, so they are taken to be in that of the times.)
-  by_time <- any(vapply(programmes, function(p) isTRUE(p$xl$reinstatement_time), logical(1)))
   when <- if (by_time) {
     u <- stats::runif(total)
     u[order(rep(seq_len(n), counts), u)]
@@ -206,18 +230,15 @@ compare_reinsurance <- function(frequency, frequency_params, severity, severity_
     running[seq_along(x)] - rep(running[c(0, ends)[seq_len(n)] + 1], counts)
   }
 
-  claims <- list(n = n, sizes = sizes, place = place, by_year = by_year, gross = gross, when = when, before = before)
-  all <- c(list(`No reinsurance` = list()), programmes)
-  runs <- lapply(all, programme_result, claims = claims, premium = premium, loading = loading)
-  results <- vapply(runs, function(r) r$result, numeric(n))
-  colnames(results) <- names(all)
-  capital_of <- function(x) mean(x) - stats::quantile(x, 1 - level, names = FALSE)
-  capital <- vapply(runs, function(r) capital_of(r$result), numeric(1))
-  ceded <- vapply(runs, function(r) mean(r$ceded), numeric(1))
-  paid <- vapply(runs, function(r) mean(r$paid), numeric(1))
-  relief <- capital[1] - capital
-  summary <- data.frame(
-    programme = names(all),
+  list(n = n, counts = counts, sizes = sizes, place = place, by_year = by_year, gross = gross, when = when, before = before)
+}
+
+# The figures of programmes from the net result of each year (a column each) and their mean ceded losses and
+# reinsurance premiums; the first is the one without reinsurance.
+programmes_summary <- function(names, results, ceded, paid, level, coc_rate) {
+  capital <- apply(results, 2, programme_capital, level = level)
+  data.frame(
+    programme = names,
     expected_ceded = ceded,
     reinsurance_premium = paid,
     margin = paid - ceded,
@@ -226,17 +247,12 @@ compare_reinsurance <- function(frequency, frequency_params, severity, severity_
     p_loss = colMeans(results < 0),
     var_result = apply(results, 2, stats::quantile, probs = 1 - level, names = FALSE),
     capital = capital,
-    capital_relief = relief,
-    value = coc_rate * relief - (paid - ceded),
+    capital_relief = capital[1] - capital,
+    value = coc_rate * (capital[1] - capital) - (paid - ceded),
     stringsAsFactors = FALSE, row.names = NULL
   )
-  treaties <- do.call(rbind, lapply(names(runs), function(name) {
-    if (length(runs[[name]]$treaties)) data.frame(programme = name, do.call(rbind, runs[[name]]$treaties), stringsAsFactors = FALSE, row.names = NULL)
-  }))
-  structure(list(summary = summary, results = results, treaties = treaties, gross = gross, premium = premium, level = level, loading = loading,
-                 coc_rate = coc_rate, n = n, programmes = programmes),
-            class = "netsimr_programmes")
 }
+programme_capital <- function(result, level) mean(result) - stats::quantile(result, 1 - level, names = FALSE)
 
 # Stops with a message unless `programmes` is a named list of programmes, as compare_reinsurance()
 # takes them, each with valid treaties.
@@ -354,13 +370,16 @@ programmes_check <- function(programmes) {
 # One programme `p` of compare_reinsurance() on the simulated `claims` (their number of years n,
 # the claim sizes, where each falls among a surplus treaty's risks, by_year() that sums claims
 # by year, and the gross losses of each year): each year's result, ceded losses and
-# reinsurance premium.
-programme_result <- function(p, claims, premium, loading) {
+# reinsurance premium. `claims$small` are each year's claims that are too small for any layer, when they were
+# left out of the sizes. A layer without a premium is priced at its expected loss and `sd_loading` of its
+# standard deviation, over 1 - loading, and at least at `minimum_rate` of its limit.
+programme_result <- function(p, claims, premium, loading, sd_loading = 0, minimum_rate = 0) {
   n <- claims$n
   sizes <- claims$sizes
   place <- claims$place
   by_year <- claims$by_year
   gross <- claims$gross
+  small <- or_default(claims$small, 0)
   after_surplus <- sizes
   surplus_premium <- 0
   treaties <- list()
@@ -377,7 +396,7 @@ programme_result <- function(p, claims, premium, loading) {
   q <- if (is.null(p$quota_share)) 0 else p$quota_share
   retained_claims <- (1 - q) * after_surplus
   qs_premium <- q * max(premium - surplus_premium, 0)
-  if (!is.null(p$quota_share)) treaties$quota_share <- proportional_treaty(p, qs_premium, by_year(q * after_surplus))
+  if (!is.null(p$quota_share)) treaties$quota_share <- proportional_treaty(p, qs_premium, by_year(q * after_surplus) + q * small)
   commission <- Reduce(`+`, lapply(treaties, `[[`, "commission"), 0)
   # (what a loss corridor or cap leaves with the cedant)
   returned <- Reduce(`+`, lapply(treaties, `[[`, "returned"), 0)
@@ -408,10 +427,13 @@ programme_result <- function(p, claims, premium, loading) {
     }
     # the premium that covers the losses and the loading with what the reinstatements bring, as in
     # technical_premium()
-    xl_premium <- if (!is.null(x$premium)) x$premium else mean(xl_recovery) / (1 - loading) / (1 + mean(charge))
+    xl_premium <- if (!is.null(x$premium)) x$premium else {
+      load <- if (sd_loading > 0) sd_loading * stats::sd(xl_recovery) else 0
+      max((mean(xl_recovery) + load) / (1 - loading) / (1 + mean(charge)), if (minimum_rate > 0) minimum_rate * x$limit)
+    }
     reinstatement <- xl_premium * charge
   }
-  retained <- by_year(retained_claims) + returned - xl_recovery
+  retained <- by_year(retained_claims) + (1 - q) * small + returned - xl_recovery
   sl_recovery <- rep(0, n)
   sl_premium <- 0
   if (!is.null(p$stop_loss)) {
@@ -421,7 +443,7 @@ programme_result <- function(p, claims, premium, loading) {
   }
   net_claims <- retained - sl_recovery
   paid <- surplus_premium + qs_premium - commission + xl_premium + reinstatement + sl_premium
-  list(result = premium - paid - net_claims, ceded = gross - net_claims, paid = rep_len(paid, n),
+  list(result = premium - paid - net_claims, ceded = gross - net_claims, paid = rep_len(paid, n), layer_premium = xl_premium,
        treaties = lapply(names(treaties), function(kind) {
          data.frame(treaty = c(surplus = "Surplus", quota_share = "Quota share")[[kind]], as.list(treaties[[kind]]$figures))
        }))

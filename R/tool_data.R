@@ -490,3 +490,14 @@ netsimr_amount_list <- function(text) {
   ok <- is.finite(values) & values > 0
   list(values = sort(unique(values[ok])), bad = parts[!ok])
 }
+
+# A function that says which of a file's `names` have a pattern, in plain letters: "expiring_limit" for
+# "Expiring limit", and for "ExpiringLimit", which is read as one word too ("LoB" is "lob").
+netsimr_name_finder <- function(names) {
+  plain <- function(x) tolower(gsub("[^A-Za-z0-9]+", "_", x))
+  whole <- plain(names)
+  words <- plain(gsub("([a-z0-9])([A-Z])", "\\1_\\2", names))
+  function(pattern) grepl(pattern, whole) | grepl(pattern, words)
+}
+# The names that fit best where there are any, else the others that could do.
+netsimr_best_fits <- function(best, others) if (any(best)) best else others

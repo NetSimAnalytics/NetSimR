@@ -21,7 +21,7 @@ test_that("the citation of the tools is the package's", {
 test_that("every tool's About card links the website, the tools online and GitHub, and the reports link the website", {
   skip_if_not_installed("htmltools")
   for (ui in list(shiny_simulator_ui, distribution_fitting_tool_UI, GLMFittingToolUI, reserving_tool_UI,
-                  reinsurance_pricing_tool_UI, portfolio_tool_UI, rate_change_tool_UI)) {
+                  reinsurance_pricing_tool_UI, portfolio_tool_UI, rate_change_tool_UI, claims_inflation_tool_UI)) {
     page <- as.character(htmltools::renderTags(ui(NULL))$html)
     expect_match(page, "Cite: ", fixed = TRUE)
     expect_match(page, "https://netsimr.netsimanalytics.com/articles/try-online.html", fixed = TRUE)

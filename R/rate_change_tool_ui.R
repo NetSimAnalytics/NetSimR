@@ -17,7 +17,7 @@ rch_column_input <- function(id, label = NULL) {
 rate_change_tool_UI <- function(request) {
   dot <- paste0(" ", intToUtf8(183), " ")
   pair <- function(a, b, first = "Expiring", second = "Renewing") {
-    div(class = "rch-column-pair", rch_column_input(a, first), rch_column_input(b, second))
+    div(class = "netsimr-column-pair", rch_column_input(a, first), rch_column_input(b, second))
   }
   bslib::page_navbar(
     lang = "en",
@@ -117,7 +117,7 @@ rate_change_tool_UI <- function(request) {
       netsimr_page_intro("Renewals", "The policies due in the year, with their premium and terms before and after."),
 
       netsimr_layout(
-        div(class = "rch-settings-stack",
+        div(class = "netsimr-settings-stack",
           netsimr_settings_card(
             "file-arrow-up", "Data", "A row per policy, CSV, text or Excel.",
             div(class = "sim-section-label", "Source"),
@@ -198,7 +198,7 @@ rate_change_tool_UI <- function(request) {
       netsimr_page_intro("Rate change", "How much of the change of the premium is the rate, and how much the risk."),
 
       netsimr_layout(
-        div(class = "rch-settings-stack",
+        div(class = "netsimr-settings-stack",
           netsimr_settings_card(
             "sliders", "Results", "How the figures are shown.",
             selectInput("segment", "Show the figures by", choices = c("Load the renewals first" = ""), selectize = FALSE),
@@ -251,14 +251,14 @@ rate_change_tool_UI <- function(request) {
       netsimr_page_intro("Plan against actual", "The planned loss ratios and rate changes, and what happened."),
 
       netsimr_layout(
-        div(class = "rch-settings-stack",
+        div(class = "netsimr-settings-stack",
           netsimr_settings_card(
             "file-arrow-up", "Plans and results", "A row per underwriting year, and class.",
             div(class = "sim-section-label", "Source"),
             netsimr_pill_radio("plan_source", "Source", c("Enter or paste" = "enter", "Upload a file" = "upload", "Example" = "example"), "enter"),
             conditionalPanel(
               condition = "input.plan_source == 'enter'",
-              div(class = "rch-column-pair",
+              div(class = "netsimr-column-pair",
                   numericInput("plan_first", "First year", value = as.integer(format(Sys.Date(), "%Y")) - 8L, min = 1950, max = 2100, step = 1),
                   numericInput("plan_years", "Number of years", value = 8, min = 2, max = rch_max_years, step = 1))
             ),

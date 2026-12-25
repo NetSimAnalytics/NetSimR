@@ -320,6 +320,8 @@ xlp_settings_inputs <- c(
   prog_frequency = "select", prog_severity = "select", prog_f1 = "numeric", prog_f2 = "numeric", prog_f3 = "numeric",
   prog_s1 = "numeric", prog_s2 = "numeric", prog_s3 = "numeric", prog_n = "numeric", prog_level = "select",
   prog_loading = "numeric", prog_coc = "numeric", prog_seed = "numeric",
+  srch_retentions = "text", srch_limits = "text", srch_shares = "text", srch_commission = "numeric", srch_reinstatements = "text",
+  srch_objective = "select", srch_sd = "numeric", srch_minimum = "numeric", srch_capital = "numeric", srch_budget = "numeric",
   cat_settings_inputs, cat_years = "numeric", cat_reinstatement_rate = "numeric", cat_aggregate_deductible = "numeric", cat_load = "radio",
   cat_sd_load = "numeric", cat_coc = "numeric", cat_level = "select", cat_expenses = "numeric", rnw_text = "textarea"
 )

@@ -171,3 +171,57 @@ netsimr_replaced_inputs <- function(input) {
     }
   )
 }
+
+# The selects of the columns of an uploaded file: `table` has their ids and names. choose(df, likely)
+# fills them with the file's columns, choosing the user's own choice, else the one asked for by want() (a
+# settings file's), else the one chosen before, else the likely one; chosen(df) gives the columns by name,
+# "" for none, and now(name) the choice of one, in the file or not. A select's own choice is used from the
+# moment the tool makes it: the browser reports it later.
+netsimr_column_selects <- function(input, session, table) {
+  picked <- reactiveVal(list())
+  # `wanted`: a settings file's columns, until a file has them all. `placed`: what choose() last put in the
+  # selects, of a file with the columns `names`, so that another value is known as the user's. `made`: the
+  # choices of the user and of settings files, each with the columns `among` which it was made
+  memory <- new.env(parent = emptyenv())
+  memory$made <- list()
+  lapply(table$id, function(id) {
+    observeEvent(input[[id]], {
+      if (!is.null(picked()[[id]])) picked(utils::modifyList(picked(), stats::setNames(list(NULL), id)))
+    }, ignoreInit = TRUE)
+  })
+  now <- function(name) {
+    id <- table$id[match(name, table$name)]
+    or_default(picked()[[id]], or_default(input[[id]], ""))
+  }
+  chosen <- function(df) {
+    vapply(table$name, function(name) if (now(name) %in% names(df)) now(name) else "", character(1))
+  }
+  choose <- function(df, likely) {
+    current <- isolate(vapply(table$name, now, character(1)))
+    by_user <- if (!is.null(memory$placed)) table$name[current != memory$placed]
+    for (name in by_user) memory$made[[name]] <- list(column = current[[name]], among = memory$names)
+    memory$wanted <- memory$wanted[setdiff(names(memory$wanted), by_user)]
+    for (name in names(memory$wanted)) memory$made[[name]] <- list(column = memory$wanted[[name]], among = names(df))
+    if (all(memory$wanted %in% c("", names(df)))) memory$wanted <- NULL
+    out <- vapply(table$name, function(name) {
+      made <- memory$made[[name]]
+      # (None stays None, unless the file has a likely column that was not there to choose)
+      stands <- if (is.null(made)) FALSE else if (nzchar(made$column)) made$column %in% names(df) else
+        likely[[name]] %in% c("", made$among)
+      if (stands) made$column else if (current[[name]] %in% names(df)) current[[name]] else likely[[name]]
+    }, character(1))
+    memory$placed <- out
+    memory$names <- names(df)
+    picks <- stats::setNames(as.list(unname(out)), table$id)
+    picked(picks[!vapply(names(picks), function(id) identical(isolate(input[[id]]), picks[[id]]), logical(1))])
+    for (id in table$id) updateSelectInput(session, id, choices = c("None" = "", names(df)), selected = picks[[id]])
+    invisible(out)
+  }
+  # (a settings file is a new start)
+  want <- function(columns) {
+    memory$wanted <- columns
+    memory$made <- list()
+    memory$placed <- NULL
+  }
+  list(chosen = chosen, choose = choose, want = want, now = now)
+}

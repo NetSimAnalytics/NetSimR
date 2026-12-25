@@ -9,7 +9,7 @@ Authors@R: c(person("Yiannis", "Parizas", email = "yiannis.parizas@gmail.com", r
              person("The JetBrains Mono Project Authors", role = "cph",
                     comment = "The JetBrains Mono font, in inst/fonts"))
 Description: Actuarial methods for pricing, reserving, reinsurance and
-    capital in non-life insurance, with seven 'shiny' tools that run them
+    capital in non-life insurance, with eight 'shiny' tools that run them
     without writing code, and that also run in a web browser, without
     installing R, on the package's website.
     Pricing: a Tweedie family for generalised linear models of the loss

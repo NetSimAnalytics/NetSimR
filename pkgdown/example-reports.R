@@ -108,6 +108,13 @@ testServer(internal("rate_change_tool_Server"), {
   keep(output$download_report, "netratechange-report.html")
 })
 
+# ---- NetInflation: the example's nine years of motor claims -----------------------------------
+testServer(internal("claims_inflation_tool_Server"), {
+  session$setInputs(source = "example", period = "year", large_loss = 50000, threshold_trend = 5, exclude = "2020", level = 90,
+                    ahead = 3, exposure_growth = 0, mix_trend = FALSE, projection_level = 80)
+  keep(output$download_report, "netinflation-report.html")
+})
+
 # on the website, each report's page counts its visits with GoatCounter, as the rest of the
 # website does (_pkgdown.yml): without cookies or personal data. A report saved from a tool
 # counts nothing.

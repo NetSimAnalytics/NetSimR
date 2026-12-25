@@ -27,7 +27,7 @@ Non-life (general) insurers and reinsurers price policies, set aside reserves fo
 claims they have not yet paid, buy reinsurance and hold capital against bad years. Each of
 these tasks has standard actuarial methods, and most actuaries apply them in spreadsheets.
 NetSimR is an R package that implements these methods, validated against established
-packages and the regulations they follow, and puts them in seven Shiny [@shiny] tools that run
+packages and the regulations they follow, and puts them in eight Shiny [@shiny] tools that run
 on an actuary's computer, on a server, or in the web browser with webR, with nothing to
 install:
 

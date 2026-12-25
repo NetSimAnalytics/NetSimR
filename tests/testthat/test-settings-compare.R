@@ -27,8 +27,8 @@ test_that("results are compared by name, a share in points", {
 })
 
 test_that("every tool's page names nearly all of its settings", {
-  pages <- list(distribution_fitting_tool_UI, GLMFittingToolUI, portfolio_tool_UI, rate_change_tool_UI, reinsurance_pricing_tool_UI, reserving_tool_UI, shiny_simulator_ui)
-  kinds <- list(names(dft_settings_inputs), glm_settings_inputs$id, names(pfo_settings_inputs), names(rch_settings_inputs), names(xlp_settings_inputs),
+  pages <- list(claims_inflation_tool_UI, distribution_fitting_tool_UI, GLMFittingToolUI, portfolio_tool_UI, rate_change_tool_UI, reinsurance_pricing_tool_UI, reserving_tool_UI, shiny_simulator_ui)
+  kinds <- list(names(cit_settings_inputs), names(dft_settings_inputs), glm_settings_inputs$id, names(pfo_settings_inputs), names(rch_settings_inputs), names(xlp_settings_inputs),
                 names(rsv_settings_inputs), character(0))
   for (k in seq_along(pages)) {
     page <- page_input_labels(pages[[k]](NULL))

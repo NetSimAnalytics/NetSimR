@@ -17,7 +17,8 @@ tools <- c(
   reserving = "run_shiny_reserving_tool",
   reinsurance = "run_shiny_reinsurance_pricing_tool",
   portfolio = "run_shiny_portfolio_tool",
-  "rate-change" = "run_shiny_rate_change_tool"
+  "rate-change" = "run_shiny_rate_change_tool",
+  "claims-inflation" = "run_shiny_claims_inflation_tool"
 )
 titles <- c(
   simulator = "NetSimulator \u2013 Claims & Reinsurance Simulator",
@@ -26,7 +27,8 @@ titles <- c(
   reserving = "NetReserve \u2013 Claims Reserving Tool",
   reinsurance = "NetTreaty \u2013 Reinsurance Pricing Tool",
   portfolio = "NetCapital \u2013 Portfolio Capital Tool",
-  "rate-change" = "NetRateChange \u2013 Rate Monitoring Tool"
+  "rate-change" = "NetRateChange \u2013 Rate Monitoring Tool",
+  "claims-inflation" = "NetInflation \u2013 Claims Inflation Tool"
 )
 
 # what a link to a tool shows when it is shared (LinkedIn, Teams, Slack, search results):
@@ -45,11 +47,13 @@ descriptions <- c(
   portfolio = paste("Join lines of business with a copula: VaR, TVaR, diversification and the Solvency II",
                     "standard formula. Free, in your browser: your data stays on your computer."),
   "rate-change" = paste("Split the premium change of your renewals into exposure, terms and rate (RARC), with price",
-                        "adequacy and plan vs actual. Free, in your browser: your data stays on your computer.")
+                        "adequacy and plan vs actual. Free, in your browser: your data stays on your computer."),
+  "claims-inflation" = paste("Tell claims inflation from the mix of claims and large losses, with the trends of frequency",
+                             "and severity. Free, in your browser: your data stays on your computer.")
 )
 screenshots <- c(simulator = "simulator", distribution = "distribution", glm = "glm-rates",
                  reserving = "reserving", reinsurance = "reinsurance", portfolio = "portfolio",
-                 "rate-change" = "rate-change")
+                 "rate-change" = "rate-change", "claims-inflation" = "claims-inflation")
 site <- sub("wasm/?$", "", repo)
 html_escape <- function(x) {
   x <- gsub("&", "&amp;", x, fixed = TRUE)

@@ -821,3 +821,45 @@ test_that("columns with names that say nothing are left to the user, with no rat
     expect_identical(c(sent$loss_year_col, sent$loss_amount_col), c("Jahr", "Betrag"))
   })
 })
+
+test_that("NetTreaty searches, and adds the best to the comparison", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    sent <- new.env()
+    session$sendInputMessage <- function(inputId, message) assign(inputId, message$value, envir = sent)
+    xlp_page_inputs(session)
+    expect_error(current_search(), "Click Search")
+    session$setInputs(prog_frequency = "Poisson", prog_f1 = 200, prog_severity = "LogNormal", prog_s1 = 11, prog_s2 = 1.5, prog_loading = 25, prog_coc = 10, prog_seed = 1,
+                      prog_n = 2000, prog_level = "0.99", srch_retentions = "500,000, 1,000,000, 2,000,000", srch_limits = "2000000; 4000000", srch_shares = "0, 20",
+                      srch_commission = 25, srch_reinstatements = "1", srch_objective = "capital", srch_sd = 10, srch_minimum = 1, srch_capital = NA, srch_budget = 2e7)
+    session$setInputs(run_search = 1)
+    x <- current_search()
+    expect_identical(nrow(x$programmes), 14L)
+    expect_false(search_stale())
+    b <- x$programmes[x$best, ]
+    expect_match(output$search_stats$html, b$programme, fixed = TRUE)
+    expect_match(output$search_tables$html, "Limit 4,000,000", fixed = TRUE)
+    expect_s3_class(xlp_search_chart(x), "netsimr_chart")
+    # the comparison is full, until a programme's name is cleared
+    session$setInputs(search_compare = 1)
+    expect_null(sent$prog_name_5)
+    session$setInputs(prog_name_5 = "")
+    session$setInputs(search_compare = 2)
+    expect_identical(sent$prog_name_5, b$programme)
+    expect_equal(as.numeric(c(sent$prog_qs_5, sent$prog_xl_deductible_5, sent$prog_xl_limit_5, sent$prog_xl_premium_5)),
+                 c(20, b$retention, b$limit, round(b$layer_premium)))
+    # the report and the settings file have the search
+    r <- report_data()
+    expect_true("Best of the search" %in% names(r$programmes$tiles))
+    v <- read_settings_file(output$save_settings, xlp_settings_tool)$values
+    expect_identical(v$srch_shares, "0, 20")
+    expect_equal(v$srch_budget, 2e7)
+    # a change is said, and what cannot be read too
+    session$setInputs(srch_retentions = "1m")
+    expect_true(search_stale())
+    session$setInputs(run_search = 2)
+    expect_error(current_search(), "retentions to try have '1m'")
+    session$setInputs(srch_retentions = "1,000,000", srch_capital = 1, run_search = 3)
+    expect_match(output$search_stats$html, "No programme is within")
+  })
+})

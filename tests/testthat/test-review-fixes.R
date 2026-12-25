@@ -60,9 +60,11 @@ test_that("the pages read the same through one reader", {
 test_that("every class of the style sheets that a tool names is used by its code", {
   #(a class whose name the code builds from parts counts by its first part)
   code <- paste(unlist(lapply(Filter(is.function, mget(ls(asNamespace("NetSimR"), all.names = TRUE), asNamespace("NetSimR"))), deparse)), collapse = "\n")
-  sheets <- c("results", "analysis", "glm", "portfolio", "rate-change", "reinsurance", "reserving", "simulator-histories", "simulator-settings")
+  #(those of the tables that take a paste are in their script)
+  code <- paste(code, netsimr_js("paste-grid"))
+  sheets <- c("results", "analysis", "claims-inflation", "glm", "portfolio", "rate-change", "reinsurance", "reserving", "simulator-histories", "simulator-settings")
   rules <- gsub("\\{[^}]*\\}", " ", gsub("/\\*.*?\\*/", "", paste(vapply(sheets, netsimr_css, character(1)), collapse = "\n"), perl = TRUE))
-  classes <- unique(unlist(regmatches(rules, gregexpr("(?<=\\.)(dft|glm|pfo|rch|xlp|rsv)-[a-z0-9-]+", rules, perl = TRUE))))
+  classes <- unique(unlist(regmatches(rules, gregexpr("(?<=\\.)(dft|glm|pfo|rch|xlp|rsv|cit|netsimr)-[a-z0-9-]+", rules, perl = TRUE))))
   used <- vapply(classes, function(x) grepl(x, code, fixed = TRUE) || grepl(paste0(sub("[^-]*$", "", x), "\""), code, fixed = TRUE), logical(1))
   expect_gt(length(classes), 80)
   expect_identical(classes[!used], character(0))

@@ -177,3 +177,8 @@ netsimr_stat_tile <- function(label, value, note = NULL, icon_name = NULL, accen
     if (!is.null(note)) div(class = "dft-stat-note", note)
   )
 }
+
+# A table of cells whose last row can be the total, for the page.
+netsimr_page_table <- function(cells, note = NULL) {
+  netsimr_cells_table(cells, note, total = nrow(cells) > 0 && identical(cells[[1]][nrow(cells)], "Total"))
+}

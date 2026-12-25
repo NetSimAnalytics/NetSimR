@@ -31,60 +31,6 @@ rate_change_tool_Server <- function(input, output, session) {
   invisible(NULL)
 }
 
-# The selects of the columns of an uploaded file: `table` has their ids and names. choose(df, likely)
-# fills them with the file's columns, choosing the user's own choice, else the one asked for by want() (a
-# settings file's), else the one chosen before, else the likely one; chosen(df) gives the columns by name,
-# "" for none, and now(name) the choice of one, in the file or not. A select's own choice is used from the
-# moment the tool makes it: the browser reports it later.
-rch_column_selects <- function(input, session, table) {
-  picked <- reactiveVal(list())
-  # `wanted`: a settings file's columns, until a file has them all. `placed`: what choose() last put in the
-  # selects, of a file with the columns `names`, so that another value is known as the user's. `made`: the
-  # choices of the user and of settings files, each with the columns `among` which it was made
-  memory <- new.env(parent = emptyenv())
-  memory$made <- list()
-  lapply(table$id, function(id) {
-    observeEvent(input[[id]], {
-      if (!is.null(picked()[[id]])) picked(utils::modifyList(picked(), stats::setNames(list(NULL), id)))
-    }, ignoreInit = TRUE)
-  })
-  now <- function(name) {
-    id <- table$id[match(name, table$name)]
-    or_default(picked()[[id]], or_default(input[[id]], ""))
-  }
-  chosen <- function(df) {
-    vapply(table$name, function(name) if (now(name) %in% names(df)) now(name) else "", character(1))
-  }
-  choose <- function(df, likely) {
-    current <- isolate(vapply(table$name, now, character(1)))
-    by_user <- if (!is.null(memory$placed)) table$name[current != memory$placed]
-    for (name in by_user) memory$made[[name]] <- list(column = current[[name]], among = memory$names)
-    memory$wanted <- memory$wanted[setdiff(names(memory$wanted), by_user)]
-    for (name in names(memory$wanted)) memory$made[[name]] <- list(column = memory$wanted[[name]], among = names(df))
-    if (all(memory$wanted %in% c("", names(df)))) memory$wanted <- NULL
-    out <- vapply(table$name, function(name) {
-      made <- memory$made[[name]]
-      # (None stays None, unless the file has a likely column that was not there to choose)
-      stands <- if (is.null(made)) FALSE else if (nzchar(made$column)) made$column %in% names(df) else
-        likely[[name]] %in% c("", made$among)
-      if (stands) made$column else if (current[[name]] %in% names(df)) current[[name]] else likely[[name]]
-    }, character(1))
-    memory$placed <- out
-    memory$names <- names(df)
-    picks <- stats::setNames(as.list(unname(out)), table$id)
-    picked(picks[!vapply(names(picks), function(id) identical(isolate(input[[id]]), picks[[id]]), logical(1))])
-    for (id in table$id) updateSelectInput(session, id, choices = c("None" = "", names(df)), selected = picks[[id]])
-    invisible(out)
-  }
-  # (a settings file is a new start)
-  want <- function(columns) {
-    memory$wanted <- columns
-    memory$made <- list()
-    memory$placed <- NULL
-  }
-  list(chosen = chosen, choose = choose, want = want, now = now)
-}
-
 # How a column's shares are written, the radio buttons `id`: guess(column, percent) sets them from a file,
 # unless the user, or a settings file by hold(column, unit), has said it for that column. `column()` is the
 # column chosen.
@@ -127,7 +73,7 @@ rch_server_renewals <- function(input, output, session, tool) {
     bslib::nav_select("rch_navbar", "rate", session = session)
   })
 
-  selects <- rch_column_selects(input, session, rch_columns)
+  selects <- netsimr_column_selects(input, session, rch_columns)
   units <- rch_unit_choice(input, session, "other_units", function() selects$now("other_change"))
   # (before the outputs of the same data, which use the columns chosen here)
   choose_columns <- function(df) {
@@ -230,7 +176,7 @@ rch_server_renewals <- function(input, output, session, tool) {
       box <- function(field, label, ...) numericInput(id(field), label, value = v[[field]], width = "100%", ...)
       shown <- function(method, ...) conditionalPanel(sprintf("input['%s'] == '%s'", id("method"), method), ...)
       tagList(
-        div(class = "rch-name", class),
+        div(class = "netsimr-input-name", class),
         netsimr_hidden_label(selectInput(id("method"), paste("How the cover of", class, "is valued"), rch_methods, v$method, selectize = FALSE, width = "100%")),
         div(shown("curve", netsimr_hidden_label(selectInput(id("curve"), paste("Exposure curve of", class), rch_curves, v$curve, selectize = FALSE, width = "100%"))),
             shown("doubling", netsimr_hidden_label(box("doubling", paste("% more for each doubling of the limit in", class), min = 1, max = 99, step = 1))),
@@ -239,7 +185,7 @@ rch_server_renewals <- function(input, output, session, tool) {
       )
     }))
     tagList(
-      div(class = "rch-grid-wrap", div(class = "rch-term-grid", div(class = "dft-grid-head", "Class"), div(class = "dft-grid-head", "Method"),
+      div(class = "netsimr-grid-wrap", div(class = "netsimr-input-grid rch-term-grid", div(class = "dft-grid-head", "Class"), div(class = "dft-grid-head", "Method"),
                                        div(class = "dft-grid-head", "Curve or parameters"), cells)),
       div(class = "mt-3", netsimr_help("An exposure curve needs the sum insured as the exposure. The % per doubling is Riebesell's rule: with 20%, twice",
                                        "the limit costs 20% more. A policy whose limit or deductible changed in a class that is not valued has no",
@@ -339,11 +285,6 @@ rch_server_renewals <- function(input, output, session, tool) {
        rows_note = rows_note)
 }
 
-# A table of cells whose last row can be the total, for the page.
-rch_page_table <- function(cells, note = NULL) {
-  netsimr_cells_table(cells, note, total = nrow(cells) > 0 && identical(cells[[1]][nrow(cells)], "Total"))
-}
-
 # The Rate change tab of the rate change tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 rch_server_rates <- function(input, output, session, tool) {
@@ -367,7 +308,7 @@ rch_server_rates <- function(input, output, session, tool) {
   })
   output$steps_plot <- netsimr_chart(function(dark) rch_steps_chart(assessed()$total, dark),
                                      alt = "The steps from the expiring to the renewing premium: exposure, limit, deductible, other terms and rate")
-  output$steps_table <- renderUI(rch_page_table(rch_steps_cells(assessed()$total),
+  output$steps_table <- renderUI(netsimr_page_table(rch_steps_cells(assessed()$total),
                                                 note = "Of the policies renewed with a rate change. The rate change itself is the rate's amount over the premium before it."))
   output$segment_plot <- netsimr_chart(function(dark) {
     s <- by_segment()
@@ -377,7 +318,7 @@ rch_server_rates <- function(input, output, session, tool) {
   }, alt = "The rate change and the premium change by the chosen column")
   output$segment_table <- renderUI({
     s <- by_segment()
-    rch_page_table(rch_rate_cells(s$table, assessed()$total, s$name), note = paste0(rch_rate_note, rch_drawn_note(sum(s$table$assessed > 0))))
+    netsimr_page_table(rch_rate_cells(s$table, assessed()$total, s$name), note = paste0(rch_rate_note, rch_drawn_note(sum(s$table$assessed > 0))))
   })
   output$spread_plot <- netsimr_chart(function(dark) rch_spread_chart(assessed()$policies, dark), alt = "The policies by their rate change")
   output$spread_note <- renderUI({
@@ -412,7 +353,7 @@ rch_server_rates <- function(input, output, session, tool) {
 
   output$downloads <- renderUI({
     if (is.null(tryCatch(result(), error = function(e) NULL)) && is.null(tryCatch(tool$renewals_data(), error = function(e) NULL))) return(NULL)
-    div(class = "rch-downloads",
+    div(class = "netsimr-downloads",
         downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
         netsimr_excel_button("download_excel", class = "btn-outline-dft"),
         downloadButton("download_policies", "Every policy (CSV)", class = "btn-outline-dft"))
@@ -458,7 +399,7 @@ rch_server_adequacy <- function(input, output, session, tool) {
   }, alt = "The price adequacy by the chosen column, against the technical premium")
   output$adequacy_table <- renderUI({
     s <- adequacy_by()
-    rch_page_table(rch_adequacy_cells(s$table, priced()$total, s$name), note = paste0(rch_adequacy_note, rch_drawn_note(nrow(s$table))))
+    netsimr_page_table(rch_adequacy_cells(s$table, priced()$total, s$name), note = paste0(rch_adequacy_note, rch_drawn_note(nrow(s$table))))
   })
   output$scatter_plot <- netsimr_chart(function(dark) {
     p <- priced()$policies
@@ -534,7 +475,7 @@ rch_server_plan <- function(input, output, session, tool) {
       y <- years[i]
       cell <- function(control, col, kind, name) netsimr_paste_cell(netsimr_hidden_label(control), i, col, kind, name, y)
       tagList(
-        div(class = "rch-name", y),
+        div(class = "netsimr-input-name", y),
         cell(netsimr_amount_input(year_id("premium", i), paste("Premium of", y), value = plan_value("premium", i), min = 0), 1, "amount", "premiums"),
         lapply(seq_along(percents), function(j) {
           field <- names(percents)[j]
@@ -546,7 +487,7 @@ rch_server_plan <- function(input, output, session, tool) {
     head <- function(x) div(class = "dft-grid-head", x)
     tagList(
       netsimr_paste_grid(
-        div(class = "rch-grid-wrap", div(class = "rch-year-grid", head("Year"), head("Premium"), lapply(paste0(unname(percents), ", %"), head), cells)),
+        div(class = "netsimr-grid-wrap", div(class = "netsimr-input-grid rch-year-grid", head("Year"), head("Premium"), lapply(paste0(unname(percents), ", %"), head), cells)),
         "year", "years", paste("To paste from Excel, copy one or more columns, click the box of the first year and press Ctrl+V.",
                                "With the years in the first column, the values go to the years they are for.")),
       netsimr_help("The actual loss ratio is the current ultimate one, such as NetReserve's. The rate changes are against the year before,",
@@ -559,7 +500,7 @@ rch_server_plan <- function(input, output, session, tool) {
     netsimr_read_upload(input, input$plan_file, list(header = "plan_header", sep = "plan_sep", dec = "plan_dec"),
                         "Upload a file of plans and results, a row per underwriting year.", min_columns = 2)
   })
-  plan_selects <- rch_column_selects(input, session, rch_plan_columns)
+  plan_selects <- netsimr_column_selects(input, session, rch_plan_columns)
   plan_units <- rch_unit_choice(input, session, "plan_units", function() plan_selects$now("plan_loss_ratio"))
   choose_plan_columns <- function(df) {
     column <- plan_selects$choose(df, rch_guess_plan_columns(names(df)))[["plan_loss_ratio"]]
@@ -636,11 +577,11 @@ rch_server_plan <- function(input, output, session, tool) {
     tagList(if (!is.null(plan_note())) div(class = "mb-3", netsimr_help(plan_note())), tiles)
   })
   output$plan_plot <- netsimr_chart(function(dark) rch_plan_chart(shown_years(), dark), alt = "The planned and actual loss ratios by underwriting year")
-  output$plan_year_table <- renderUI(rch_page_table(rch_plan_year_cells(shown_years()), note = rch_plan_note))
+  output$plan_year_table <- renderUI(netsimr_page_table(rch_plan_year_cells(shown_years()), note = rch_plan_note))
   output$difference_plot <- netsimr_chart(function(dark) rch_difference_chart(shown_years(), dark),
                                           alt = "The actual less the planned loss ratio by underwriting year, and the part from the rates")
   output$difference_note <- renderUI(p(class = "dft-table-note", rch_plan_note))
-  output$plan_class_table <- renderUI(rch_page_table(rch_plan_class_cells(plan()$by_class, plan()$next_year), note = rch_class_note))
+  output$plan_class_table <- renderUI(netsimr_page_table(rch_plan_class_cells(plan()$by_class, plan()$next_year), note = rch_class_note))
 
   # the rate changes of the years, one after the other
   index <- reactive({
@@ -651,11 +592,11 @@ rch_server_plan <- function(input, output, session, tool) {
     out
   })
   output$index_plot <- netsimr_chart(function(dark) rch_index_chart(index(), dark), alt = "The index of the rates by underwriting year")
-  output$index_table <- renderUI(rch_page_table(rch_index_cells(index()), note = rch_index_note))
+  output$index_table <- renderUI(netsimr_page_table(rch_index_cells(index()), note = rch_index_note))
 
   output$plan_downloads <- renderUI({
     if (is.null(tryCatch(plan(), error = function(e) NULL))) return(NULL)
-    div(class = "rch-downloads", downloadButton("download_plan", "Every year (CSV)", class = "btn-outline-dft"),
+    div(class = "netsimr-downloads", downloadButton("download_plan", "Every year (CSV)", class = "btn-outline-dft"),
         downloadButton("download_plan_report", "Report (HTML)", class = "btn-outline-dft"))
   })
   output$download_plan <- downloadHandler(

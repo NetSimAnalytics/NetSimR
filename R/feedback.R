@@ -81,7 +81,7 @@ netsimr_about_card <- function(tool, note = NULL) {
       ),
       div(class = "netsimr-links d-flex flex-wrap gap-2 mb-2",
           netsimr_link_button("Website", netsimr_website_url, "book-open"),
-          netsimr_link_button("All seven tools online", paste0(netsimr_website_url, "articles/try-online.html"), "play"),
+          netsimr_link_button("All eight tools online", paste0(netsimr_website_url, "articles/try-online.html"), "play"),
           netsimr_link_button("IT and security", paste0(netsimr_website_url, "articles/it-security.html"), "shield-halved"),
           netsimr_link_button("GitHub", netsimr_github_url, "github"),
           netsimr_link_button("Custom tools", paste0(netsimr_website_url, "articles/custom-tools.html"), "handshake"),

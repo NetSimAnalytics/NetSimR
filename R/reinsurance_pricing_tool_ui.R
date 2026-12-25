@@ -430,6 +430,7 @@ reinsurance_pricing_tool_UI <- function(request) {
           bslib::nav_panel("Cost and capital", netsimr_plot_output("programme_plot")),
           bslib::nav_panel("Net result by return period", netsimr_plot_output("programme_return_plot"))
         ),
+        xlp_search_card(),
         bslib::card(
           netsimr_card_header("wave-square", "The layer without simulation", "The Layer tab's layer on this gross portfolio, worked out exactly."),
           bslib::card_body(uiOutput("exact_stats"), uiOutput("exact_table"))

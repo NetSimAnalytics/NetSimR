@@ -103,7 +103,7 @@ To copy and complete:
 | Field | Entry |
 |:---|:---|
 | Name and version | NetSimR `r version` |
-| Kind | Open-source R package of actuarial methods, with seven tools that open in a browser |
+| Kind | Open-source R package of actuarial methods, with eight tools that open in a browser |
 | Supplier | Yiannis Parizas, NetSim Analytics, Cyprus; no service agreement for the free package |
 | Licence | GPL-3, free |
 | Source and change log | [github.com/NetSimAnalytics/NetSimR](https://github.com/NetSimAnalytics/NetSimR), [change log](https://github.com/NetSimAnalytics/NetSimR/blob/main/NEWS) |
@@ -156,12 +156,14 @@ No other package or published table is compared for these. The tests check them 
 | Annual terms of a layer | `annual_layer_loss()` | The losses behind each curve add up to its rate; simulated years with the same terms |
 | Limited expected values, increased limits | `limited_expected_value()`, `increased_limits_factors()` | Numerical integration of each distribution; the factors' formula |
 | Reinsurance programmes | `compare_reinsurance()` | What each treaty cedes of each claim; each year's commissions, corridor and reinstatement premiums by their formulas |
+| Search for a programme | `optimise_reinsurance()` | The figures of `compare_reinsurance()` for the same programmes; the layer's price by its formula on the same claims |
 | Catastrophe tables | `cat_loss_table()`, `cat_exceedance()`, `cat_layer()` | Exceedance curves and reinstatements by hand; events sampled at their rates; the premium balances |
 | Quotes | `compare_quotes()` | The technical premium's formula |
 | Portfolio capital | `simulate_portfolio()` | Each line keeps its distribution; the ranks follow the copula; allocations add up |
 | Allocation of capital | `allocate_capital()` | Every method adds up to the capital; the Shapley value over every order of the lines; lines that move together share by size |
 | Copulas compared | `compare_copulas()`, `copula_tail_dependence()` | The textbook formulas; the draws have the strength asked for |
 | Rate change, rate index, plan against actual, rate impact | `rate_change()`, `rate_index()`, `plan_against_actual()`, `rate_impact()` | An independent calculation; the parts add up |
+| Claims inflation, trends, projection | `claims_inflation()`, `project_claims()` | The two equations of the Geary-Khamis index; the lines and their standard errors against `lm()`; simulated claims with a known inflation, of which the 90% intervals held 90% and the 80% intervals of the next year's cost 78% |
 | Refined relativities, bands | `refine_relativities()`, `suggest_bands()` | A model with the relativity as an offset; the total is kept; the splits with the largest fall in deviance |
 | Pure IBNR | `pure_ibnr_lnorm()`, `pure_ibnr_gamma()` | The capped mean of the reporting delay |
 
@@ -294,6 +296,7 @@ If you used one of these versions for the case described, work the figure out ag
 | Reinsurance | Excess of loss layers priced from claims, Pareto or exposure curves. The annual terms of a Pareto or exposure rate take the losses to come one by one at a constant rate. Programmes are compared over one year: a profit commission carries no loss forward. Large losses are taken net claim by claim, without aggregate limits or events of several claims. An event or year loss table from a catastrophe model is taken as it is: the package has no catastrophe model of its own |
 | Pricing models | GLMs without automatic checks for fairness or proxy discrimination |
 | Rate change | The rate change depends on how each class's limits and deductibles are valued. The split of the rest between share and term, exposure, limit and deductible depends on the order of the steps |
+| Claims inflation | Without a type of claim, a change of the mix passes for inflation. The latest periods rest on the claims and cost factors entered. The projection carries the trends on: its intervals do not allow for a trend that changes |
 | The tools | No sign-in, and the names in a sign-off are as typed: nothing verifies them. Results aren't kept unless saved |
 
 ## 8. Check your own installation {#installation}

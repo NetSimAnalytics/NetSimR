@@ -55,24 +55,13 @@ rch_first_fits <- function(wanted, names, fits) {
   vapply(wanted, function(name) c(names[text == name], names[fits[[name]]], "")[1], character(1))
 }
 
-# A function that says which of a file's `names` have a pattern, in plain letters: "expiring_limit" for
-# "Expiring limit", and for "ExpiringLimit", which is read as one word too ("LoB" is "lob").
-rch_name_finder <- function(names) {
-  plain <- function(x) tolower(gsub("[^A-Za-z0-9]+", "_", x))
-  whole <- plain(names)
-  words <- plain(gsub("([a-z0-9])([A-Z])", "\\1_\\2", names))
-  function(pattern) grepl(pattern, whole) | grepl(pattern, words)
-}
-# The names that fit best where there are any, else the others that could do.
-rch_best_fits <- function(best, others) if (any(best)) best else others
-
 # The column of a file that looks like each of the tool's, "" when none does: a name that is the
 # tool's own first, then one whose words fit.
 rch_guess_columns <- function(names) {
-  is <- rch_name_finder(names)
+  is <- netsimr_name_finder(names)
   # (a premium's change is not the premium, unless there is nothing better: "Premium before change")
   derived <- is("(^|_)(change|growth|ratio|adequacy|index)")
-  pick <- function(fits) rch_best_fits(fits & !derived, fits)
+  pick <- function(fits) netsimr_best_fits(fits & !derived, fits)
   technical <- is("technical|benchmark|walk_?away") | (is("(^|_)(model|target)") & is("premium|gwp|price|cost"))
   premium <- is("premium|gwp|(^|_)price") & !technical
   old <- is("expir|prior|previous|last|(^|_)old|(^|_)ly(_|$)|before")
@@ -96,10 +85,10 @@ rch_guess_columns <- function(names) {
   policy <- is("policy|contract|reference|(^|_)umr") & !premium & !limit & !exposure & !deductible & !date &
     !is("incept|(^|_)(type|status|class|currency|year|period|term)")
   fits <- list(
-    policy = rch_best_fits(policy & is("(^|_)(number|num|no|nr|ref|reference|id|umr)(_|$)"), policy),
-    renewal_date = rch_best_fits(is("incept|renewal_date|(^|_)start_date|effective_date") & !premium, rch_best_fits(date & !is("birth|sign|bound|quot|creat"), date)),
+    policy = netsimr_best_fits(policy & is("(^|_)(number|num|no|nr|ref|reference|id|umr)(_|$)"), policy),
+    renewal_date = netsimr_best_fits(is("incept|renewal_date|(^|_)start_date|effective_date") & !premium, netsimr_best_fits(date & !is("birth|sign|bound|quot|creat"), date)),
     class = is("class|(^|_)lob(_|$)|line_of_business|product"), expiring_premium = pick(premium & old), renewing_premium = pick(premium & new),
-    technical_premium = rch_best_fits(technical & !old & !derived, pick(technical)),
+    technical_premium = netsimr_best_fits(technical & !old & !derived, pick(technical)),
     expiring_exposure = pick(exposure & old), renewing_exposure = pick(exposure & new),
     expiring_limit = pick(limit & old), renewing_limit = pick(limit & new), expiring_deductible = pick(deductible & old),
     renewing_deductible = pick(deductible & new), other_change = is("other_change|terms_and_cond|coverage_change|breadth|(^|_)t_cs?(_|$)"),
@@ -111,16 +100,16 @@ rch_guess_columns <- function(names) {
   out
 }
 rch_guess_plan_columns <- function(names) {
-  is <- rch_name_finder(names)
+  is <- netsimr_name_finder(names)
   plan <- is("plan|budget|target|expected")
   ratio <- is("loss_ratio|(^|_)[a-z]{0,2}lr(_|$)|gulr|ulr")
   # (a rate's change, not its index, and its level only when there is nothing better)
   rate <- is("rate_change|rarc|(^|_)rate") & !is("index")
-  change <- function(fits) rch_best_fits(fits & is("change|rarc|achieved"), fits)
+  change <- function(fits) netsimr_best_fits(fits & is("change|rarc|achieved"), fits)
   premium <- is("premium|gwp|income|(^|_)[eg]pi(_|$)")
   fits <- list(year = is("year|(^|_)uwy|(^|_)yoa"), class = is("class|(^|_)lob(_|$)|line_of_business|product"),
-               premium = rch_best_fits(premium & !plan, premium), plan_loss_ratio = ratio & plan,
-               actual_loss_ratio = rch_best_fits(ratio & !plan & is("ultimate|(^|_)g?ulr|(^|_)ult(_|$)"), ratio & !plan),
+               premium = netsimr_best_fits(premium & !plan, premium), plan_loss_ratio = ratio & plan,
+               actual_loss_ratio = netsimr_best_fits(ratio & !plan & is("ultimate|(^|_)g?ulr|(^|_)ult(_|$)"), ratio & !plan),
                plan_rate_change = change(rate & plan & !ratio), actual_rate_change = change(rate & !plan & !ratio))
   rch_first_fits(rch_plan_columns$name, names, fits)
 }

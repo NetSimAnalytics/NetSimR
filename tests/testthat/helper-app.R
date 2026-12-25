@@ -55,7 +55,8 @@ app_test_dir <- function(tool) {
     reserving = "run_shiny_reserving_tool",
     reinsurance = "run_shiny_reinsurance_pricing_tool",
     portfolio = "run_shiny_portfolio_tool",
-    rate_change = "run_shiny_rate_change_tool"
+    rate_change = "run_shiny_rate_change_tool",
+    claims_inflation = "run_shiny_claims_inflation_tool"
   )[[tool]]
   root <- app_test_source_root()
   load <- if (is.null(root)) {
