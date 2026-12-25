@@ -156,14 +156,15 @@ rch_server_renewals <- function(input, output, session, tool) {
   })
 
   # the currencies, when there are several, and what one unit of each is worth in that of the results: 1 for
-  # the most frequent until another is entered
+  # the most frequent until another is entered (not when another has a rate, as from an earlier file: that is
+  # a rate to another currency, and the two would pass for equal)
   currencies <- reactive(rch_currencies(renewals()$currency))
   loaded_exchange <- reactiveVal(numeric(0))
   exchange_value <- function(currency) {
     x <- tool$drawn$value(rch_exchange_id(currency))
     if (!is.null(x)) return(number(x))
-    x <- loaded_exchange()[currency]
-    if (is.na(x) && identical(currency, currencies()[1])) 1 else unname(x)
+    x <- unname(loaded_exchange()[currency])
+    if (is.na(x) && identical(currency, currencies()[1]) && all(is.na(vapply(currencies()[-1], exchange_value, numeric(1))))) 1 else x
   }
   output$exchange_inputs <- renderUI({
     names <- currencies()
@@ -396,7 +397,7 @@ rch_server_rates <- function(input, output, session, tool) {
     down <- utils::head(o[p$rate_change[o] < -1e-9], 10)
     up <- rev(utils::tail(o[p$rate_change[o] > 1e-9], 10))
     if (length(c(up, down)) == 0) return(netsimr_help("No policy's rate changes."))
-    class <- if (!is.null(p$class)) function(i) list(p$class[i]) else function(i) NULL
+    class <- if (!is.null(p$class)) function(i) list(as.character(rate_change_class(p$class[i]))) else function(i) NULL
     netsimr_html_table(
       c(if (nzchar(id)) id else "Row", if (!is.null(p$class)) "Class", "Expiring", "At last year's rate", "Renewing", "Premium change", "Rate change"),
       lapply(c(up, rev(down)), function(i) {
@@ -685,7 +686,8 @@ rch_server_settings <- function(input, output, session, tool) {
       r <- tool$result()
       plan <- if (tool$has_plan()) quiet(tool$plan())
       tables <- tool$segment_tables()
-      names(tables) <- paste("By", names(tables))
+      # (a book can have no column to show the figures by)
+      if (length(tables)) names(tables) <- paste("By", names(tables))
       netsimr_write_excel(c(
         list(Summary = all_figures(r$total), Steps = rate_change_steps(r$total)), tables,
         list(Policies = rch_export(tool$renewals_data(), r), `Left out` = if (nrow(r$problems)) r$problems, Basis = r$terms,

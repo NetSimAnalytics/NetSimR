@@ -105,18 +105,23 @@ rch_guess_columns <- function(names) {
     renewing_deductible = pick(deductible & new), other_change = is("other_change|terms_and_cond|coverage_change|breadth|(^|_)t_cs?(_|$)"),
     expiring_share = pick(share & old), renewing_share = pick(share & new), expiring_term = pick(term & old), renewing_term = pick(term & new),
     currency = is("(^|_)(currency|ccy|curr)(_|$)") & !premium & !limit & !exposure & !deductible & !is("rate"))
-  rch_first_fits(rch_columns$name, names, fits)
+  out <- rch_first_fits(rch_columns$name, names, fits)
+  # (premiums of the whole policy, "GWP (100%)", do not change with the share)
+  if (any(out[c("expiring_premium", "renewing_premium")] %in% names[is("(^|_)100(_|$)")])) out[c("expiring_share", "renewing_share")] <- ""
+  out
 }
 rch_guess_plan_columns <- function(names) {
   is <- rch_name_finder(names)
   plan <- is("plan|budget|target|expected")
   ratio <- is("loss_ratio|(^|_)[a-z]{0,2}lr(_|$)|gulr|ulr")
-  rate <- is("rate_change|rarc|(^|_)rate")
+  # (a rate's change, not its index, and its level only when there is nothing better)
+  rate <- is("rate_change|rarc|(^|_)rate") & !is("index")
+  change <- function(fits) rch_best_fits(fits & is("change|rarc|achieved"), fits)
   premium <- is("premium|gwp|income|(^|_)[eg]pi(_|$)")
   fits <- list(year = is("year|(^|_)uwy|(^|_)yoa"), class = is("class|(^|_)lob(_|$)|line_of_business|product"),
                premium = rch_best_fits(premium & !plan, premium), plan_loss_ratio = ratio & plan,
                actual_loss_ratio = rch_best_fits(ratio & !plan & is("ultimate|(^|_)g?ulr|(^|_)ult(_|$)"), ratio & !plan),
-               plan_rate_change = rate & plan & !ratio, actual_rate_change = rate & !plan & !ratio)
+               plan_rate_change = change(rate & plan & !ratio), actual_rate_change = change(rate & !plan & !ratio))
   rch_first_fits(rch_plan_columns$name, names, fits)
 }
 
@@ -170,7 +175,8 @@ rch_factor_note <- function(x, dec, unit) {
 rch_mixed_units <- function(results, percent) {
   if (!isTRUE(stats::median(results$plan_loss_ratio, na.rm = TRUE) <= 3)) return(NULL)
   for (x in list(results$plan_rate_change, results$actual_rate_change)) {
-    most <- max(0, abs(x[is.finite(x)]))
+    # (NULL for a column the file does not have)
+    most <- max(0, abs(as.numeric(x[is.finite(x)])))
     like <- if (!percent && most > 1) "percentages, and the loss ratios like shares" else
       if (percent && most > 0 && most < 0.01) "shares, and the loss ratios like percentages"
     if (!is.null(like)) {
