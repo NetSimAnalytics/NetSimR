@@ -5,7 +5,7 @@ consultancy. To keep or forward it, [download it as a
 PDF](https://netsimr.netsimanalytics.com/netsimr-it-security-fact-sheet.pdf).
 
 NetSimR is a free, open-source R package of actuarial methods for
-non-life insurance, with seven tools that open in a web browser. It can
+non-life insurance, with eight tools that open in a web browser. It can
 be used in two ways: installed in R, or on its website with nothing
 installed. In both, **the data stays on the user’s computer.**
 
@@ -52,7 +52,7 @@ installed. In both, **the data stays on the user’s computer.**
   GitHub Pages, so there is no server of ours that could receive a file.
 - **The reports** the tools write are single HTML files that load
   nothing from the internet.
-- **How this was checked**: in December 2026 all seven tools were run in
+- **How this was checked**: in December 2026 all eight tools were run in
   R and every tab opened while the browser’s requests were recorded; all
   went to the same computer. A report was opened in the same way and
   requested nothing else. On the website, a [test with a marked

@@ -124,10 +124,10 @@ lift
 
     ##   band   actual predicted
     ## 1    1 220.7138  259.3523
-    ## 2    2 336.0445  329.2874
-    ## 3    3 548.6996  388.2777
-    ## 4    4 415.0526  468.1757
-    ## 5    5 538.2759  621.6877
+    ## 2    2 335.8843  329.3009
+    ## 3    3 554.8410  388.2823
+    ## 4    4 409.4897  468.1290
+    ## 5    5 537.9123  621.6170
 
 The actual cost rises with the prediction, except for the third band,
 which had more than the fourth. Each band has only 38 to 95 claims and a
@@ -234,7 +234,13 @@ reinsurance costs. The reinsurance pricing tool compares up to five
 programmes on its Programmes tab, a surplus treaty on its risk profile
 among them;
 [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md)
-takes one too, with the sums insured of the risks.
+takes one too, with the sums insured of the risks. When the retention
+and the limit are still open,
+[`optimise_reinsurance()`](https://netsimr.netsimanalytics.com/reference/optimise_reinsurance.md)
+tries every combination of those you give on the same claims, within a
+capital or a budget if you have one, and says which others are as good
+as the best; the tool does this under Search for a layer, on the same
+tab.
 
 ## 5. Capital with a property line
 
@@ -517,3 +523,8 @@ on the package’s website:
 - [`run_shiny_rate_change_tool()`](https://netsimr.netsimanalytics.com/reference/run_shiny_rate_change_tool.md):
   the year after, the risk-adjusted rate change of the renewals and the
   plan against actual (see the vignette on rate reviews), with a report.
+- [`run_shiny_claims_inflation_tool()`](https://netsimr.netsimanalytics.com/reference/run_shiny_claims_inflation_tool.md):
+  the trends that the pricing, the layer and the reserves rest on, from
+  a listing of claims: the inflation apart from the mix of claims and
+  the large losses, the frequency, and the claims cost to come, with a
+  report.

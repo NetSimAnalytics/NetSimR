@@ -69,7 +69,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="../articles/try-online.html">Try the Shiny tools in your browser</a></li>
-    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the seven tools and their reports</a></li>
+    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the eight tools and their reports</a></li>
     <li><a class="dropdown-item" href="../articles/it-security.html">IT and security fact sheet</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Custom tools</h6></li>
@@ -140,7 +140,7 @@ tables</strong></td>
 </tr>
 <tr class="even">
 <td align="left"><strong>Automated tests</strong></td>
-<td align="left">1,065 tests with 7,036 checks written in them, run on
+<td align="left">1,086 tests with 7,194 checks written in them, run on
 Windows, macOS and Linux when the code changes</td>
 </tr>
 <tr class="odd">
@@ -386,7 +386,7 @@ evidence goes.</p>
 </tr>
 <tr class="even">
 <td align="left">Kind</td>
-<td align="left">Open-source R package of actuarial methods, with seven
+<td align="left">Open-source R package of actuarial methods, with eight
 tools that open in a browser</td>
 </tr>
 <tr class="odd">
@@ -478,7 +478,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">Chain ladder ultimates, 17 triangles</td>
 <td align="left">ChainLadder</td>
 <td align="right">358</td>
-<td align="right">2e-15</td>
+<td align="right">1e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -526,7 +526,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">A tail factor of 1.05</td>
 <td align="left">ChainLadder</td>
 <td align="right">21</td>
-<td align="right">4e-15</td>
+<td align="right">1e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -979,6 +979,13 @@ factors’ formula</td>
 commissions, corridor and reinstatement premiums by their formulas</td>
 </tr>
 <tr class="even">
+<td align="left">Search for a programme</td>
+<td align="left"><code><a href="../reference/optimise_reinsurance.html">optimise_reinsurance()</a></code></td>
+<td align="left">The figures of <code><a href="../reference/compare_reinsurance.html">compare_reinsurance()</a></code> for
+the same programmes; the layer’s price by its formula on the same
+claims</td>
+</tr>
+<tr class="odd">
 <td align="left">Catastrophe tables</td>
 <td align="left">
 <code><a href="../reference/cat_loss_table.html">cat_loss_table()</a></code>,
@@ -987,25 +994,25 @@ commissions, corridor and reinstatement premiums by their formulas</td>
 <td align="left">Exceedance curves and reinstatements by hand; events
 sampled at their rates; the premium balances</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Quotes</td>
 <td align="left"><code><a href="../reference/compare_quotes.html">compare_quotes()</a></code></td>
 <td align="left">The technical premium’s formula</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Portfolio capital</td>
 <td align="left"><code><a href="../reference/simulate_portfolio.html">simulate_portfolio()</a></code></td>
 <td align="left">Each line keeps its distribution; the ranks follow the
 copula; allocations add up</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Allocation of capital</td>
 <td align="left"><code><a href="../reference/allocate_capital.html">allocate_capital()</a></code></td>
 <td align="left">Every method adds up to the capital; the Shapley value
 over every order of the lines; lines that move together share by
 size</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Copulas compared</td>
 <td align="left">
 <code><a href="../reference/compare_copulas.html">compare_copulas()</a></code>,
@@ -1014,7 +1021,7 @@ size</td>
 <td align="left">The textbook formulas; the draws have the strength
 asked for</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Rate change, rate index, plan against actual, rate
 impact</td>
 <td align="left">
@@ -1022,6 +1029,17 @@ impact</td>
 <code><a href="../reference/plan_against_actual.html">plan_against_actual()</a></code>, <code><a href="../reference/rate_impact.html">rate_impact()</a></code>
 </td>
 <td align="left">An independent calculation; the parts add up</td>
+</tr>
+<tr class="odd">
+<td align="left">Claims inflation, trends, projection</td>
+<td align="left">
+<code><a href="../reference/claims_inflation.html">claims_inflation()</a></code>,
+<code><a href="../reference/project_claims.html">project_claims()</a></code>
+</td>
+<td align="left">The two equations of the Geary-Khamis index; the lines
+and their standard errors against <code><a href="https://rdrr.io/r/stats/lm.html" class="external-link">lm()</a></code>; simulated claims
+with a known inflation, of which the 90% intervals held 90% and the 80%
+intervals of the next year’s cost 78%</td>
 </tr>
 <tr class="even">
 <td align="left">Refined relativities, bands</td>
@@ -1076,23 +1094,23 @@ kept; the splits with the largest fall in deviance</td>
 </tr>
 <tr class="odd">
 <td align="left">Reinsurance</td>
-<td align="right">78</td>
-<td align="right">625</td>
+<td align="right">79</td>
+<td align="right">639</td>
 </tr>
 <tr class="even">
 <td align="left">The tools in a browser</td>
-<td align="right">61</td>
-<td align="right">326</td>
+<td align="right">63</td>
+<td align="right">333</td>
 </tr>
 <tr class="odd">
 <td align="left">Reports, charts, settings and other</td>
-<td align="right">156</td>
-<td align="right">868</td>
+<td align="right">174</td>
+<td align="right">1,005</td>
 </tr>
 <tr class="even">
 <td align="left"><strong>In all</strong></td>
-<td align="right">1,065</td>
-<td align="right">7,036</td>
+<td align="right">1,086</td>
+<td align="right">7,194</td>
 </tr>
 </tbody>
 </table>
@@ -1755,6 +1773,13 @@ deductibles are valued. The split of the rest between share and term,
 exposure, limit and deductible depends on the order of the steps</td>
 </tr>
 <tr class="even">
+<td align="left">Claims inflation</td>
+<td align="left">Without a type of claim, a change of the mix passes for
+inflation. The latest periods rest on the claims and cost factors
+entered. The projection carries the trends on: its intervals do not
+allow for a trend that changes</td>
+</tr>
+<tr class="odd">
 <td align="left">The tools</td>
 <td align="left">No sign-in, and the names in a sign-off are as typed:
 nothing verifies them. Results aren’t kept unless saved</td>
@@ -1783,7 +1808,7 @@ first</a>, then run:</p>
  Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
  Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
  Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
- Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
+ Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
 
 All 10 checks passed.</code></pre>
 </div>

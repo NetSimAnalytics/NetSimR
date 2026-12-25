@@ -704,13 +704,13 @@ it](https://github.com/NetSimAnalytics/NetSimR/issues).
 
 | Area | Compared | Against | Figures | Largest relative difference |
 |:---|:---|:---|---:|---:|
-| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 2e-15 |
+| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 1e-15 |
 | Reserving | Mack standard errors, 17 triangles | ChainLadder | 392 | 3e-10 |
 | Reserving | One-year standard errors, 17 triangles | ChainLadder | 392 | 3e-10 |
 | Reserving | Mack’s two tests, 17 triangles | ChainLadder | 68 | 0 |
 | Reserving | Simple averages of the link ratios | ChainLadder | 21 | 1e-14 |
 | Reserving | Regression through the origin | ChainLadder | 21 | 3e-15 |
-| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 4e-15 |
+| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 1e-15 |
 | Reserving | A fitted exponential tail | ChainLadder | 21 | 2e-15 |
 | Reserving | Two link ratios left out | ChainLadder | 21 | 2e-15 |
 | Reserving | Munich chain ladder ultimates | ChainLadder | 14 | 8e-16 |

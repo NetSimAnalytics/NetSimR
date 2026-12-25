@@ -71,6 +71,9 @@
 <url><loc>https://netsimr.netsimanalytics.com/reference/cat_loss_table.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/chain_ladder.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/claims_development.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/claims_inflation.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/claims_inflation_tool_Server.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/claims_inflation_tool_UI.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/claims_triangle.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/clark_growth.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/compare_copulas.html</loc></url>
@@ -101,9 +104,12 @@
 <url><loc>https://netsimr.netsimanalytics.com/reference/max_number_of_pareto_slices.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/mbbefd_curve.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/merz_wuthrich.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/motor_claims_history.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/motor_exposure_history.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/motor_policies.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/munich_chain_ladder.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/on_level_premium.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/optimise_reinsurance.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/pSlicedGammaPareto.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/pSlicedLNormPareto.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/pareto_rating.html</loc></url>
@@ -114,6 +120,7 @@
 <url><loc>https://netsimr.netsimanalytics.com/reference/print.netsimr_chart.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/print.netsimr_portfolio.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/print.netsimr_reserve.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/project_claims.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/property_exposure_rating.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/qSlicedGammaPareto.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/qSlicedLNormPareto.html</loc></url>
@@ -139,6 +146,7 @@
 <url><loc>https://netsimr.netsimanalytics.com/reference/risk_adjustment.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/risk_adjustment_horizons.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/roll_forward.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/run_shiny_claims_inflation_tool.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/run_shiny_distribution_fitting_tool.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/run_shiny_glm_fitting_tool.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/run_shiny_portfolio_tool.html</loc></url>

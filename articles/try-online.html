@@ -16,8 +16,8 @@
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
 <meta property="og:title" content="Try the Shiny tools in your browser">
-<meta name="description" content="The package's seven Shiny tools, running in your browser with webR: no R to install, and your data never leaves your computer.">
-<meta property="og:description" content="The package's seven Shiny tools, running in your browser with webR: no R to install, and your data never leaves your computer.">
+<meta name="description" content="The package's eight Shiny tools, running in your browser with webR: no R to install, and your data never leaves your computer.">
+<meta property="og:description" content="The package's eight Shiny tools, running in your browser with webR: no R to install, and your data never leaves your computer.">
 <meta property="og:image" content="https://netsimr.netsimanalytics.com/card.png">
 <meta property="og:image:alt" content="NetSimR: free actuarial tools for non-life insurance. Pricing, reserving, reinsurance and capital, in R or in your browser.">
 <meta name="google-site-verification" content="AKlPkBAn-vsvVKpt5cN47ZEQHXtdrM5_FtSX6NEI0Dc">
@@ -69,7 +69,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="../articles/try-online.html">Try the Shiny tools in your browser</a></li>
-    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the seven tools and their reports</a></li>
+    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the eight tools and their reports</a></li>
     <li><a class="dropdown-item" href="../articles/it-security.html">IT and security fact sheet</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Custom tools</h6></li>
@@ -116,7 +116,7 @@
     
     
 <p><a href="https://cran.r-project.org/package=NetSimR" class="external-link"><img src="https://cranlogs.r-pkg.org/badges/NetSimR" alt="CRAN downloads"></a> <a href="https://cran.r-project.org/package=NetSimR" class="external-link"><img src="https://cranlogs.r-pkg.org/badges/grand-total/NetSimR" alt="Total downloads"></a></p>
-<p>The seven Shiny tools of NetSimR run right here, in your browser,
+<p>The eight Shiny tools of NetSimR run right here, in your browser,
 with <a href="https://docs.r-wasm.org/webr/latest/" class="external-link">webR</a>, R compiled
 to WebAssembly, and <a href="https://posit-dev.github.io/r-shinylive/" class="external-link">shinylive</a>. Nothing
 to install.</p>
@@ -134,7 +134,7 @@ to install.</p>
   </div>
 </div>
 <div class="section level2">
-<h2 id="the-seven-shiny-tools">The seven Shiny tools<a class="anchor" aria-label="anchor" href="#the-seven-shiny-tools"></a>
+<h2 id="the-eight-shiny-tools">The eight Shiny tools<a class="anchor" aria-label="anchor" href="#the-eight-shiny-tools"></a>
 </h2>
 <style>
 .netsimr-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; margin: 1.5rem 0; }
@@ -188,6 +188,12 @@ to install.</p>
     <p>Split the premium change of a book of renewals into exposure, limits, deductibles and the rate itself (RARC), by class or underwriter; compare the premium with the technical premium and the plan with what happened, with a report.</p>
     <a class="btn btn-primary" href="../apps/rate-change/" target="_blank" rel="noopener">Open NetRateChange</a>
   </div>
+  <div class="netsimr-tool">
+    <h3>NetInflation <span class="netsimr-tool-kind">Claims inflation</span>
+</h3>
+    <p>Split the change of the average cost of your claims into inflation, the mix of claims and large losses; measure the trends of frequency and severity by type and size, with their intervals; and project the claims cost, with a report. The trends go to NetReserve, NetTreaty and NetRateChange.</p>
+    <a class="btn btn-primary" href="../apps/claims-inflation/" target="_blank" rel="noopener">Open NetInflation</a>
+  </div>
 </div>
 <p>New to the tools? <a href="worked-example.html">A worked example</a>
 runs each of them on the package’s example data, with the report it
@@ -214,7 +220,8 @@ writes.</p>
     <figcaption>NetCapital: VaR, TVaR and each line's capital.</figcaption></figure><figure><a href="../screenshots/portfolio-standard-formula.png"><img src="../screenshots/portfolio-standard-formula.png" alt="The Solvency II standard formula by segment" loading="lazy"></a>
     <figcaption>NetCapital: the Solvency II standard formula by segment.</figcaption></figure><figure><a href="../screenshots/rate-change.png"><img src="../screenshots/rate-change.png" alt="The change of a book's premium split into exposure, limit, deductible, other terms and rate" loading="lazy"></a>
     <figcaption>NetRateChange: what changed the premium of a book of renewals.</figcaption></figure><figure><a href="../screenshots/rate-change-plan.png"><img src="../screenshots/rate-change-plan.png" alt="Planned and actual loss ratios by underwriting year" loading="lazy"></a>
-    <figcaption>NetRateChange: the planned loss ratios against the actual ones.</figcaption></figure><figure><a href="../reports/netdisfit-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netdisfit.png" alt="The report of the distribution fitting tool" loading="lazy"></a>
+    <figcaption>NetRateChange: the planned loss ratios against the actual ones.</figcaption></figure><figure><a href="../screenshots/claims-inflation.png"><img src="../screenshots/claims-inflation.png" alt="The change of the average cost of a claim split into inflation, the mix of claims and large losses" loading="lazy"></a>
+    <figcaption>NetInflation: what changed the average cost of a claim.</figcaption></figure><figure><a href="../reports/netdisfit-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netdisfit.png" alt="The report of the distribution fitting tool" loading="lazy"></a>
     <figcaption>NetDisFit: the report of the fits, <a href="../reports/netdisfit-report.html" target="_blank" rel="noopener">to open</a>.</figcaption></figure><figure><a href="../reports/nettreaty-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-nettreaty.png" alt="The report of the reinsurance pricing tool" loading="lazy"></a>
     <figcaption>NetTreaty: the report of the layer's pricing, <a href="../reports/nettreaty-report.html" target="_blank" rel="noopener">to open</a>.</figcaption></figure><figure><a href="../reports/netreserve-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netreserve.png" alt="The report of the reserving tool" loading="lazy"></a>
     <figcaption>NetReserve: the reserving report, <a href="../reports/netreserve-report.html" target="_blank" rel="noopener">to open</a>.</figcaption></figure>
@@ -305,7 +312,8 @@ for the newest version, from GitHub:</p>
 <span><span class="fu"><a href="../reference/run_shiny_reserving_tool.html">run_shiny_reserving_tool</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/run_shiny_reinsurance_pricing_tool.html">run_shiny_reinsurance_pricing_tool</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/run_shiny_portfolio_tool.html">run_shiny_portfolio_tool</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/run_shiny_rate_change_tool.html">run_shiny_rate_change_tool</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/run_shiny_rate_change_tool.html">run_shiny_rate_change_tool</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/run_shiny_claims_inflation_tool.html">run_shiny_claims_inflation_tool</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

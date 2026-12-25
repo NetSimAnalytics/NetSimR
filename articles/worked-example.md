@@ -1,6 +1,6 @@
-# A worked example: the seven tools and their reports
+# A worked example: the eight tools and their reports
 
-The seven tools of NetSimR, each run on the example data that comes with
+The eight tools of NetSimR, each run on the example data that comes with
 the package, with the report it writes. Every step can be repeated in a
 few clicks, in your browser on the [Try
 online](https://netsimr.netsimanalytics.com/articles/try-online.md) page
@@ -199,6 +199,35 @@ the premium change and the
 retention](../screenshots/report-netratechange.png)](https://netsimr.netsimanalytics.com/reports/netratechange-report.md)
 
 The rate monitoring report.
+
+## 8. Measuring the claims inflation: NetInflation
+
+The example is nine years of simulated motor claims, 5,490 of five
+types, with the vehicle years and what is still to come of the latest
+years. The average cost of a claim rose by 83%, from 1,715 to 3,142:
+1,098 of it is inflation and 342 the mix, as there are fewer windscreen
+claims and more thefts. The inflation is 6.2% a year, with a 90%
+interval from 4.8% to 7.6%, and the frequency falls by 1.6% a year.
+
+The report has the steps from the first year's average cost to the last,
+the inflation by type and by size of claim, the trends on fewer of the
+latest years, and the claims cost projected for three years. The trends
+can be saved for NetReserve, NetTreaty and NetRateChange, which all ask
+for one.
+
+To repeat it: open the tool, click **Try the example**, and save the
+report on the Projection tab.
+
+[Open the
+report](https://netsimr.netsimanalytics.com/reports/netinflation-report.md)
+[Open
+NetInflation](https://netsimr.netsimanalytics.com/apps/claims-inflation/)
+
+[![The top of the claims inflation report: the inflation, the frequency
+and the claims cost a
+year](../screenshots/report-netinflation.png)](https://netsimr.netsimanalytics.com/reports/netinflation-report.md)
+
+The claims inflation report.
 
 ## The same in code
 

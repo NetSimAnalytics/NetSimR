@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>A worked example: the seven tools and their reports • NetSimR</title>
+<title>A worked example: the eight tools and their reports • NetSimR</title>
 <!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
 <link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
@@ -15,9 +15,9 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="A worked example: the seven tools and their reports">
-<meta name="description" content="The seven Shiny tools of NetSimR run on the package's example data, from pricing to rate monitoring, with the report each one writes.">
-<meta property="og:description" content="The seven Shiny tools of NetSimR run on the package's example data, from pricing to rate monitoring, with the report each one writes.">
+<meta property="og:title" content="A worked example: the eight tools and their reports">
+<meta name="description" content="The eight Shiny tools of NetSimR run on the package's example data, from pricing to rate monitoring, with the report each one writes.">
+<meta property="og:description" content="The eight Shiny tools of NetSimR run on the package's example data, from pricing to rate monitoring, with the report each one writes.">
 <meta property="og:image" content="https://netsimr.netsimanalytics.com/card.png">
 <meta property="og:image:alt" content="NetSimR: free actuarial tools for non-life insurance. Pricing, reserving, reinsurance and capital, in R or in your browser.">
 <meta name="google-site-verification" content="AKlPkBAn-vsvVKpt5cN47ZEQHXtdrM5_FtSX6NEI0Dc">
@@ -69,7 +69,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="../articles/try-online.html">Try the Shiny tools in your browser</a></li>
-    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the seven tools and their reports</a></li>
+    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the eight tools and their reports</a></li>
     <li><a class="dropdown-item" href="../articles/it-security.html">IT and security fact sheet</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Custom tools</h6></li>
@@ -106,7 +106,7 @@
 
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.png" class="logo" alt=""><h1>A worked example: the seven tools and their reports</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>A worked example: the eight tools and their reports</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/NetSimAnalytics/NetSimR/blob/main/vignettes/articles/worked-example.Rmd" class="external-link"><code>vignettes/articles/worked-example.Rmd</code></a></small>
@@ -115,7 +115,7 @@
 
     
     
-<p>The seven tools of NetSimR, each run on the example data that comes
+<p>The eight tools of NetSimR, each run on the example data that comes
 with the package, with the report it writes. Every step can be repeated
 in a few clicks, in your browser on the <a href="try-online.html">Try
 online</a> page or in R, and every report below is the tool’s own: a
@@ -250,6 +250,23 @@ built, by the tools as they are now.</p>
   </div>
   <figure><a href="../reports/netratechange-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netratechange.png" alt="The top of the rate monitoring report: the risk-adjusted rate change, the premium change and the retention" loading="lazy"></a>
     <figcaption>The rate monitoring report.</figcaption></figure>
+</div>
+</div>
+<div class="section level2">
+<h2 id="measuring-the-claims-inflation-netinflation">8. Measuring the claims inflation: NetInflation<a class="anchor" aria-label="anchor" href="#measuring-the-claims-inflation-netinflation"></a>
+</h2>
+<div class="netsimr-step">
+  <div>
+    <p>The example is nine years of simulated motor claims, 5,490 of five types, with the vehicle years and what is still to come of the latest years. The average cost of a claim rose by 83%, from 1,715 to 3,142: 1,098 of it is inflation and 342 the mix, as there are fewer windscreen claims and more thefts. The inflation is 6.2% a year, with a 90% interval from 4.8% to 7.6%, and the frequency falls by 1.6% a year.</p>
+    <p>The report has the steps from the first year's average cost to the last, the inflation by type and by size of claim, the trends on fewer of the latest years, and the claims cost projected for three years. The trends can be saved for NetReserve, NetTreaty and NetRateChange, which all ask for one.</p>
+    <p class="netsimr-step-how">To repeat it: open the tool, click <strong>Try the example</strong>, and save the report on the Projection tab.</p>
+    <div class="netsimr-step-links">
+      <a class="btn btn-primary" href="../reports/netinflation-report.html" target="_blank" rel="noopener">Open the report</a>
+      <a class="btn btn-outline-primary" href="../apps/claims-inflation/" target="_blank" rel="noopener">Open NetInflation</a>
+    </div>
+  </div>
+  <figure><a href="../reports/netinflation-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netinflation.png" alt="The top of the claims inflation report: the inflation, the frequency and the claims cost a year" loading="lazy"></a>
+    <figcaption>The claims inflation report.</figcaption></figure>
 </div>
 </div>
 <div class="section level2">

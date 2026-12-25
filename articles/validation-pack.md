@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
-| **Automated tests** | 1,065 tests with 7,036 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,086 tests with 7,194 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -85,7 +85,7 @@ To copy and complete:
 | Field | Entry |
 |:---|:---|
 | Name and version | NetSimR 0.4.0.9000 |
-| Kind | Open-source R package of actuarial methods, with seven tools that open in a browser |
+| Kind | Open-source R package of actuarial methods, with eight tools that open in a browser |
 | Supplier | Yiannis Parizas, NetSim Analytics, Cyprus; no service agreement for the free package |
 | Licence | GPL-3, free |
 | Source and change log | [github.com/NetSimAnalytics/NetSimR](https://github.com/NetSimAnalytics/NetSimR), [change log](https://github.com/NetSimAnalytics/NetSimR/blob/main/NEWS) |
@@ -108,13 +108,13 @@ their code, and explains the five cases where the packages differ.
 
 | Area | Compared | Against | Figures | Largest difference | Allowed |
 |:---|:---|:---|---:|---:|---:|
-| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 2e-15 | 1e-08 |
+| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 1e-15 | 1e-08 |
 | Reserving | Mack standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | One-year standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | Mack’s two tests, 17 triangles | ChainLadder | 68 | 0 | 1e-08 |
 | Reserving | Simple averages of the link ratios | ChainLadder | 21 | 1e-14 | 1e-08 |
 | Reserving | Regression through the origin | ChainLadder | 21 | 3e-15 | 1e-08 |
-| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 4e-15 | 1e-08 |
+| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 1e-15 | 1e-08 |
 | Reserving | A fitted exponential tail | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Two link ratios left out | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Munich chain ladder ultimates | ChainLadder | 14 | 8e-16 | 1e-08 |
@@ -181,12 +181,14 @@ properties that must hold.
 | Annual terms of a layer | [`annual_layer_loss()`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md) | The losses behind each curve add up to its rate; simulated years with the same terms |
 | Limited expected values, increased limits | [`limited_expected_value()`](https://netsimr.netsimanalytics.com/reference/limited_expected_value.md), [`increased_limits_factors()`](https://netsimr.netsimanalytics.com/reference/limited_expected_value.md) | Numerical integration of each distribution; the factors’ formula |
 | Reinsurance programmes | [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) | What each treaty cedes of each claim; each year’s commissions, corridor and reinstatement premiums by their formulas |
+| Search for a programme | [`optimise_reinsurance()`](https://netsimr.netsimanalytics.com/reference/optimise_reinsurance.md) | The figures of [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) for the same programmes; the layer’s price by its formula on the same claims |
 | Catastrophe tables | [`cat_loss_table()`](https://netsimr.netsimanalytics.com/reference/cat_loss_table.md), [`cat_exceedance()`](https://netsimr.netsimanalytics.com/reference/cat_exceedance.md), [`cat_layer()`](https://netsimr.netsimanalytics.com/reference/cat_layer.md) | Exceedance curves and reinstatements by hand; events sampled at their rates; the premium balances |
 | Quotes | [`compare_quotes()`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md) | The technical premium’s formula |
 | Portfolio capital | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md) | Each line keeps its distribution; the ranks follow the copula; allocations add up |
 | Allocation of capital | [`allocate_capital()`](https://netsimr.netsimanalytics.com/reference/allocate_capital.md) | Every method adds up to the capital; the Shapley value over every order of the lines; lines that move together share by size |
 | Copulas compared | [`compare_copulas()`](https://netsimr.netsimanalytics.com/reference/compare_copulas.md), [`copula_tail_dependence()`](https://netsimr.netsimanalytics.com/reference/copula_tail_dependence.md) | The textbook formulas; the draws have the strength asked for |
 | Rate change, rate index, plan against actual, rate impact | [`rate_change()`](https://netsimr.netsimanalytics.com/reference/rate_change.md), [`rate_index()`](https://netsimr.netsimanalytics.com/reference/rate_index.md), [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md), [`rate_impact()`](https://netsimr.netsimanalytics.com/reference/rate_impact.md) | An independent calculation; the parts add up |
+| Claims inflation, trends, projection | [`claims_inflation()`](https://netsimr.netsimanalytics.com/reference/claims_inflation.md), [`project_claims()`](https://netsimr.netsimanalytics.com/reference/project_claims.md) | The two equations of the Geary-Khamis index; the lines and their standard errors against [`lm()`](https://rdrr.io/r/stats/lm.html); simulated claims with a known inflation, of which the 90% intervals held 90% and the 80% intervals of the next year’s cost 78% |
 | Refined relativities, bands | [`refine_relativities()`](https://netsimr.netsimanalytics.com/reference/refine_relativities.md), [`suggest_bands()`](https://netsimr.netsimanalytics.com/reference/suggest_bands.md) | A model with the relativity as an offset; the total is kept; the splits with the largest fall in deviance |
 | Pure IBNR | [`pure_ibnr_lnorm()`](https://netsimr.netsimanalytics.com/reference/PureIBNRLNorm.md), [`pure_ibnr_gamma()`](https://netsimr.netsimanalytics.com/reference/PureIBNRGamma.md) | The capped mean of the reporting delay |
 
@@ -198,10 +200,10 @@ properties that must hold.
 | Claim sizes and distribution fitting |   190 |                  1,359 |
 | Simulation and capital               |   233 |                  1,368 |
 | Pricing and rate monitoring          |   173 |                  1,186 |
-| Reinsurance                          |    78 |                    625 |
-| The tools in a browser               |    61 |                    326 |
-| Reports, charts, settings and other  |   156 |                    868 |
-| **In all**                           | 1,065 |                  7,036 |
+| Reinsurance                          |    79 |                    639 |
+| The tools in a browser               |    63 |                    333 |
+| Reports, charts, settings and other  |   174 |                  1,005 |
+| **In all**                           | 1,086 |                  7,194 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -331,6 +333,7 @@ it is released):
 | Reinsurance | Excess of loss layers priced from claims, Pareto or exposure curves. The annual terms of a Pareto or exposure rate take the losses to come one by one at a constant rate. Programmes are compared over one year: a profit commission carries no loss forward. Large losses are taken net claim by claim, without aggregate limits or events of several claims. An event or year loss table from a catastrophe model is taken as it is: the package has no catastrophe model of its own |
 | Pricing models | GLMs without automatic checks for fairness or proxy discrimination |
 | Rate change | The rate change depends on how each class’s limits and deductibles are valued. The split of the rest between share and term, exposure, limit and deductible depends on the order of the steps |
+| Claims inflation | Without a type of claim, a change of the mix passes for inflation. The latest periods rest on the claims and cost factors entered. The projection carries the trends on: its intervals do not allow for a trend that changes |
 | The tools | No sign-in, and the names in a sign-off are as typed: nothing verifies them. Results aren’t kept unless saved |
 
 ## 8. Check your own installation
@@ -359,7 +362,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
      Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
      Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
      Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
-     Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
+     Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
 
     All 10 checks passed.
 

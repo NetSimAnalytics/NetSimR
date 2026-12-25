@@ -18,6 +18,8 @@ Applications that run the package’s models without writing code.
   : Run the portfolio capital application
 - [`run_shiny_rate_change_tool()`](https://netsimr.netsimanalytics.com/reference/run_shiny_rate_change_tool.md)
   : Run the rate change monitoring application
+- [`run_shiny_claims_inflation_tool()`](https://netsimr.netsimanalytics.com/reference/run_shiny_claims_inflation_tool.md)
+  : Run the claims inflation application
 
 ## Claims simulation and reinsurance
 
@@ -41,6 +43,8 @@ and the exact distribution of the annual loss to a layer.
   : Reinstatement premiums of an excess of loss layer
 - [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md)
   : Compare reinsurance programmes
+- [`optimise_reinsurance()`](https://netsimr.netsimanalytics.com/reference/optimise_reinsurance.md)
+  : Search for a reinsurance programme
 - [`aggregate_distribution()`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md)
   : The distribution of the total claims of a year, without simulation
 - [`quantile(`*`<netsimr_aggregate>`*`)`](https://netsimr.netsimanalytics.com/reference/quantile.netsimr_aggregate.md)
@@ -214,6 +218,17 @@ adequacy and the plan.
   [`print(`*`<netsimr_plan_actual>`*`)`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md)
   : Planned loss ratios and rate changes against what happened
 
+## Claims inflation
+
+What changed the average cost of a claim, the trends of the frequency
+and the severity, and the claims cost to come.
+
+- [`claims_inflation()`](https://netsimr.netsimanalytics.com/reference/claims_inflation.md)
+  : Claims inflation: what changed the average cost of a claim, and the
+  trends
+- [`project_claims()`](https://netsimr.netsimanalytics.com/reference/project_claims.md)
+  : The cost of the claims of the periods to come
+
 ## Capped means
 
 - [`GammaCappedMean()`](https://netsimr.netsimanalytics.com/reference/GammaCappedMean.md)
@@ -364,3 +379,7 @@ LogNormal or Gamma bodies with a Pareto tail.
   : A simulated book of renewals
 - [`plan_history`](https://netsimr.netsimanalytics.com/reference/plan_history.md)
   : Planned and actual loss ratios of three classes
+- [`motor_claims_history`](https://netsimr.netsimanalytics.com/reference/motor_claims_history.md)
+  : Nine years of simulated motor claims
+- [`motor_exposure_history`](https://netsimr.netsimanalytics.com/reference/motor_exposure_history.md)
+  : The exposure and the development of nine years of motor claims
