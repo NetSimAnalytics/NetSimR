@@ -533,6 +533,15 @@ simulate_function <- function(
     stream <- parallel::nextRNGStream(stream)
   }
 
+  #more claims than any memory holds (80 GB for their sizes alone) are refused with the reason: R's own
+  #error for them is "invalid 'times' value"
+  check_claims_fit <- function(claims, simulations) {
+    if (claims > 1e10) {
+      stop("There are too many claims to simulate: about ", format(claims, digits = 3), " in ", simulations,
+           " simulations. Use a smaller claim count.", call. = FALSE)
+    }
+  }
+
   #simulations for one chunk
   simulate_chunk <- function(this_n){
 
@@ -543,6 +552,7 @@ simulate_function <- function(
       totals <- numeric(this_n)
       largest <- numeric(this_n)
       n_large <- sum(counts$large)
+      check_claims_fit(n_large, this_n)
       if (n_large > 0) {
         large_claims <- pmin(final_tail_quantile(stats::runif(n_large, min = 0, max = large_prob)), cap)
         ceded <- apply_deductible_limit(
@@ -569,6 +579,7 @@ simulate_function <- function(
     }
 
     total_claims_needed <- sum(counts)
+    check_claims_fit(total_claims_needed, this_n)
 
     #edge case: chunk has zero claims across all simulations
     if(total_claims_needed == 0){
