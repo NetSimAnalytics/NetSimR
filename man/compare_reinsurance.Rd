@@ -30,20 +30,31 @@ in \code{\link{simulate_claims}}, such as "LogNormal" (meanlog, sdlog) or "Paret
 (alpha, x_m).}
 
 \item{programmes}{A named list of programmes, each a list with any of:
-\code{surplus}, a list with the \code{retention} (a line), the \code{lines} ceded
-above it, \code{sum_insured} (the sum insured of each risk, or of each band of
-risks), and optionally \code{weights} (the chance a claim falls on each risk and
-its share of the premium, such as its premium; equal by default), \code{premium}
-(the ceded premium) and \code{commission} (the ceding commission, a share of the
-ceded premium); \code{quota_share} (the share ceded) and \code{commission} (the
-ceding commission, a share of the ceded premium); \code{xl}, a list with the
-\code{deductible},
-\code{limit}, \code{reinstatements} (\code{Inf}, the default, for unlimited),
-\code{reinstatement_rate} (the share of the upfront premium paid for each limit
-reinstated, 1 by default, as in \code{\link{technical_premium}}; 0 for free
-reinstatements) and optionally \code{premium}; and
-\code{stop_loss}, a list with the \code{attachment}, \code{limit} and optionally
-\code{premium}. "No reinsurance" is added as the first programme.}
+  \code{surplus}, a list with the \code{retention} (a line), the \code{lines} ceded
+  above it, \code{sum_insured} (the sum insured of each risk, or of each band of
+  risks), and optionally \code{weights} (the chance a claim falls on each risk and
+  its share of the premium, such as its premium; equal by default), \code{premium}
+  (the ceded premium) and \code{commission} (the ceding commission, a share of the
+  ceded premium); \code{quota_share} (the share ceded) and \code{commission} (the
+  ceding commission, a share of the ceded premium); \code{xl}, a list with the
+  \code{deductible},
+  \code{limit}, \code{reinstatements} (\code{Inf}, the default, for unlimited),
+  \code{reinstatement_rate} (the share of the upfront premium paid for each limit
+  reinstated, 1 by default, as in \code{\link{technical_premium}}; 0 for free
+  reinstatements; or one for each reinstatement), \code{reinstatement_time} (\code{TRUE} to pay
+  them pro rata to the time left too), \code{aggregate_deductible} (0 by default) and optionally
+  \code{premium}; and
+  \code{stop_loss}, a list with the \code{attachment}, \code{limit} and optionally
+  \code{premium}. "No reinsurance" is added as the first programme.
+
+  For the terms of the quota share, a programme can also have, and for those of a surplus treaty its
+  list: \code{sliding_scale}, in place of \code{commission}, a list with increasing
+  \code{loss_ratio}s and the \code{commission} at each, which moves in a straight line between
+  them and stays level beyond the first and the last; \code{profit_commission}, a list with the
+  \code{share} of the profit and the reinsurer's \code{expenses} (a share of the ceded premium, 0 by
+  default); \code{loss_corridor}, a list with the loss ratios \code{from} and \code{to} and the
+  \code{share} the cedant keeps between them (1 by default); and \code{loss_ratio_cap}, the most the
+  reinsurer pays as a share of the ceded premium.}
 
 \item{premium}{The subject premium of the year.}
 
@@ -69,7 +80,10 @@ An object of class \code{netsimr_programmes}, a list with \code{summary}, a
   premium and margin, the net mean result and its standard deviation, the
   probability of a loss-making year, the value at risk of the net result, the
   capital, the capital relief and its value), \code{results}, the simulated net
-  result of each programme (a column each), and the settings.
+  result of each programme (a column each), \code{treaties}, a data frame with a row for each
+  surplus treaty and quota share (its ceded premium, its mean loss ratio before and after the
+  corridor and the cap, its mean commission and the 5\% and 95\% quantiles of it, and its mean profit
+  commission, all as shares of the ceded premium), and the settings.
 }
 \description{
 Simulates the claims of a portfolio once and puts them through each of
@@ -100,12 +114,24 @@ Every programme sees the same simulated claims. In each, the surplus treaty
   \code{weights}, so give each risk's premium as its weight.
 
   The premium of a quota share is its share of the subject premium (of what the
-  surplus treaty leaves of it), less its ceding commission. A layer's or stop loss's
+  surplus treaty leaves of it), less its ceding commission. The surplus treaty and the quota share
+  can each have a loss corridor, a loss ratio cap, a commission that slides with the loss ratio and a
+  profit commission. Of the year's ceded losses, the cedant first keeps \code{share} of the part
+  between the loss ratios \code{from} and \code{to} of the corridor, and the reinsurer then pays at
+  most the cap; the sliding commission and the profit commission go by the losses the reinsurer pays.
+  What the cedant keeps counts towards its stop loss, not its excess of loss layer. The profit
+  commission is \code{share} of what is left of the ceded premium after the losses, the commission
+  and the reinsurer's \code{expenses}, if any is: a year's loss is not carried forward to the next,
+  which would make it a little smaller.
+
+  A layer's or stop loss's
   premium is given or, when it is not, priced at
   the expected ceded loss with \code{loading} as the share of the premium for the
   reinsurer's expenses and profit (\code{\link{technical_premium}}, with the
-  reinstatements the simulations use). The excess of loss layer's reinstatement
-  premiums are paid pro rata to the cover reinstated.
+  reinstatements the simulations use). The excess of loss layer's annual aggregate deductible
+  comes off the year's recoveries, before the limit of the reinstatements. Its reinstatement
+  premiums are paid pro rata to the cover reinstated and, with \code{reinstatement_time}, to the
+  part of the year left when each loss happens, the losses falling evenly over the year.
 
   The net result of a year is the subject premium less the reinsurance premiums paid,
   plus the ceding commission, less the retained claims (before other expenses). The
@@ -128,6 +154,19 @@ programmes <- list(
 cmp <- compare_reinsurance("Poisson", 200, "LogNormal", c(11, 1.5), programmes,
                            premium = 60e6, n = 5000, seed = 1)
 cmp
+
+# a commission that slides from 35\\% at a loss ratio of 50\\% to 25\\% at 65\\%, a profit commission,
+# and a loss corridor
+quota_share <- list(
+  `Flat commission` = list(quota_share = 0.3, commission = 0.3),
+  `Sliding commission` = list(quota_share = 0.3,
+                              sliding_scale = list(loss_ratio = c(0.5, 0.65), commission = c(0.35, 0.25)),
+                              loss_corridor = list(from = 0.8, to = 0.9)),
+  `Profit commission` = list(quota_share = 0.3, commission = 0.27,
+                             profit_commission = list(share = 0.2, expenses = 0.05))
+)
+compare_reinsurance("Poisson", 200, "LogNormal", c(11, 1.5), quota_share,
+                    premium = 60e6, n = 5000, seed = 1)$treaties
 }
 \seealso{
 \code{\link{simulate_claims}}, \code{\link{technical_premium}} and

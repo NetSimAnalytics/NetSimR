@@ -837,8 +837,8 @@ xlp_server_pricing <- function(input, output, session, tool) {
         paste0("The annual terms (", paste(c(if (lay$aggregate_deductible > 0) paste("a deductible of", netsimr_amount(lay$aggregate_deductible)),
                                              if (is.finite(lay$aggregate_limit)) paste("at most", netsimr_amount(lay$aggregate_limit), "a year")), collapse = ", "),
                ") apply to every method: to each past year of the burning cost",
-               if (length(take)) paste0(", and to the year's losses that the ", paste(tolower(names(take)), collapse = " and the "),
-                                        " rating expects, one by one at a constant rate, where they take off ", paste(netsimr_percent(take, 1), collapse = " and ")), ".")
+               if (length(take)) paste0(", and to the year's losses that the ", paste(c(Pareto = "Pareto", Exposure = "exposure")[names(take)], collapse = " and the "),
+                                        if (length(take) > 1) " ratings expect, one" else " rating expects, one by one at a constant rate, where they take off ", paste(netsimr_percent(take, 1), collapse = " and ")), ".")
       })
   }
 

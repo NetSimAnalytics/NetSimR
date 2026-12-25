@@ -86,7 +86,8 @@ Alpha is estimated by maximum likelihood, corrected for its bias:
   their total divided by the total on-level premium. The expected part of a large
   loss in the layer is \eqn{E[\min(X, d + l)] - E[\min(X, d)]} for a Pareto with
   minimum \eqn{t} (\code{\link{ParetoCappedMean}}), which needs a deductible of at
-  least the threshold. Aggregate terms are not applied.
+  least the threshold. Annual aggregate terms are not applied:
+  \code{\link{annual_layer_loss}} does.
 }
 \examples{
 pareto_rating(xl_large_losses, xl_premium[, c("year", "premium")], threshold = 7.5e5,
@@ -102,6 +103,7 @@ Schmutz, M. and Doerr, R. R. (1998). The Pareto model in property
 \code{\link{burning_cost}} and \code{\link{technical_premium}}.
 
 Other reinsurance pricing functions:
+\code{\link[=annual_layer_loss]{annual_layer_loss()}},
 \code{\link[=burning_cost]{burning_cost()}},
 \code{\link[=credibility_weight]{credibility_weight()}},
 \code{\link[=fit_mbbefd]{fit_mbbefd()}},

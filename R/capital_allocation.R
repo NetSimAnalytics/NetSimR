@@ -158,7 +158,8 @@ pfo_allocation_table <- function(x) {
   s <- x$shares
   cells <- function(i) c(list(if (a$line[i] == "total") "Total" else a$line[i], netsimr_amount(a$stand_alone[i], scale = a$stand_alone)), lapply(x$methods, function(method) {
     if (!is.finite(a[[method]][i])) return(netsimr_dash)
-    paste0(netsimr_amount(a[[method]][i], scale = a$stand_alone), if (a$line[i] != "total") paste0(" (", netsimr_percent(s[[method]][i], 0), ")"))
+    # (the share under the amount: beside it the last methods would not fit the page)
+    tagList(netsimr_amount(a[[method]][i], scale = a$stand_alone), if (a$line[i] != "total") tagList(tags$br(), tags$small(netsimr_percent(s[[method]][i], 0))))
   }))
   last <- nrow(a)
   name <- if (x$measure == "tvar") "TVaR" else "VaR"

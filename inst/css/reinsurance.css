@@ -122,3 +122,11 @@
   align-self: center;
   overflow-wrap: anywhere;
 }
+
+.xlp-prog-name .shiny-text-output {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  white-space: normal;
+}

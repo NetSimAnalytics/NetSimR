@@ -44,7 +44,10 @@ band. NULL (the default) takes the profile's \code{loss_ratio} column.}
 
 \item{severity}{The claim size distribution of the casualty business, as in
 \code{\link{simulate_claims}}: "LogNormal" (meanlog, sdlog), "Gamma" (shape,
-scale), "Exponential" (rate) or "Pareto" (alpha, x_m).}
+scale), "Exponential" (rate), "Pareto" (alpha, x_m), "Weibull" (shape, scale), "Burr"
+(alpha, gamma, scale) or "Generalised Pareto" (location, scale, shape). Or "Riebesell", the
+curve of increased limits factors that rise by one share each time the limit doubles, with that
+share (0.2 for 20\%), in place of a distribution.}
 
 \item{severity_params}{Its parameters, in that order or named.}
 
@@ -90,10 +93,12 @@ casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6,
                          pareto_thresholds = 5e5, pareto_alphas = 1.5)
 }
 \seealso{
-\code{\link{burning_cost}} and \code{\link{pareto_rating}}, the experience
+\code{\link{annual_layer_loss}} for an annual aggregate deductible or limit,
+  \code{\link{increased_limits_factors}}, \code{\link{burning_cost}} and \code{\link{pareto_rating}}, the experience
   rating of a layer, and \code{\link{technical_premium}}.
 
 Other reinsurance pricing functions:
+\code{\link[=annual_layer_loss]{annual_layer_loss()}},
 \code{\link[=burning_cost]{burning_cost()}},
 \code{\link[=credibility_weight]{credibility_weight()}},
 \code{\link[=fit_mbbefd]{fit_mbbefd()}},

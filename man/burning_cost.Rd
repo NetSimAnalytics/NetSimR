@@ -107,6 +107,7 @@ bc$by_year[, c("year", "layer_losses", "onlevel_premium", "burning_cost")]
   \code{\link{technical_premium}}.
 
 Other reinsurance pricing functions:
+\code{\link[=annual_layer_loss]{annual_layer_loss()}},
 \code{\link[=credibility_weight]{credibility_weight()}},
 \code{\link[=fit_mbbefd]{fit_mbbefd()}},
 \code{\link[=mbbefd_curve]{mbbefd_curve()}},

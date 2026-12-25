@@ -61,4 +61,4 @@ VignetteBuilder: knitr
 LazyData: true
 Config/testthat/edition: 3
 Config/Needs/website: ChainLadder, actuar, fitdistrplus, mbbefd, statmod
-Config/roxygen2/version: 8.1.2
+Config/roxygen2/version: 8.1.0

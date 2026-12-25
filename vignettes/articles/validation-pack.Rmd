@@ -153,12 +153,15 @@ No other package or published table is compared for these. The tests check them 
 | Solvency II premium and reserve risk | `sii_premium_reserve_risk()` | The formulas of Articles 115 to 117 and the regulation's parameters |
 | On-level premium, indicated rate change | `on_level_premium()`, `indicated_rate_change()` | The areas of the parallelogram method |
 | Burning cost, property exposure rating | `burning_cost()`, `property_exposure_rating()` | Their formulas |
-| Reinsurance programmes | `compare_reinsurance()` | What each treaty cedes of each claim |
+| Annual terms of a layer | `annual_layer_loss()` | The losses behind each curve add up to its rate; simulated years with the same terms |
+| Limited expected values, increased limits | `limited_expected_value()`, `increased_limits_factors()` | Numerical integration of each distribution; the factors' formula |
+| Reinsurance programmes | `compare_reinsurance()` | What each treaty cedes of each claim; each year's commissions, corridor and reinstatement premiums by their formulas |
 | Catastrophe tables | `cat_loss_table()`, `cat_exceedance()`, `cat_layer()` | Exceedance curves and reinstatements by hand; events sampled at their rates; the premium balances |
 | Quotes | `compare_quotes()` | The technical premium's formula |
 | Portfolio capital | `simulate_portfolio()` | Each line keeps its distribution; the ranks follow the copula; allocations add up |
+| Allocation of capital | `allocate_capital()` | Every method adds up to the capital; the Shapley value over every order of the lines; lines that move together share by size |
 | Copulas compared | `compare_copulas()`, `copula_tail_dependence()` | The textbook formulas; the draws have the strength asked for |
-| Rate change, plan against actual, rate impact | `rate_change()`, `plan_against_actual()`, `rate_impact()` | An independent calculation; the parts add up |
+| Rate change, rate index, plan against actual, rate impact | `rate_change()`, `rate_index()`, `plan_against_actual()`, `rate_impact()` | An independent calculation; the parts add up |
 | Refined relativities, bands | `refine_relativities()`, `suggest_bands()` | A model with the relativity as an offset; the total is kept; the splits with the largest fall in deviance |
 | Pure IBNR | `pure_ibnr_lnorm()`, `pure_ibnr_gamma()` | The capped mean of the reporting delay |
 
@@ -166,10 +169,10 @@ No other package or published table is compared for these. The tests check them 
 
 ```{r areas}
 area <- c("Reserving, IFRS 17 and Solvency II" = "^reserving|^roll-forward|^claims-triangle|^solvency|^pkg-pure-ibnr|^average-cost|^claim-histories|^large-losses|^quarterly|^risk-horizons",
-          "Claim sizes and distribution fitting" = "^fit-|^capped|^pkg-(capped|fitting|sliced)|^heavy|^distribution|^mbbefd|^amounts",
-          "Simulation and capital" = "^sim|^summarise|^portfolio|^largest|^zero|^apply-deductible|^validation|^core|^wrong|^copulas|^aggregate-distribution",
+          "Claim sizes and distribution fitting" = "^fit-|^capped|^increased-limits|^pkg-(capped|fitting|sliced)|^heavy|^distribution|^mbbefd|^amounts",
+          "Simulation and capital" = "^sim|^summarise|^portfolio|^largest|^zero|^apply-deductible|^validation|^core|^wrong|^copulas|^aggregate-distribution|^capital-allocation",
           "Pricing and rate monitoring" = "^glm|^tweedie|^pricing|^rate-",
-          "Reinsurance" = "^reinsurance|^reinstatement|^programmes|^cat-model|^renewal",
+          "Reinsurance" = "^reinsurance|^reinstatement|^programmes|^cat-model|^renewal|^annual-layer-loss",
           "The tools in a browser" = "^app-|browser")
 found <- vapply(tests$file, function(file) c(names(area)[vapply(area, grepl, NA, x = file)], "Reports, charts, settings and other")[1], "")
 found[grepl("^app-|browser", tests$file)] <- "The tools in a browser"
@@ -248,6 +251,7 @@ If you used one of these versions for the case described, work the figure out ag
 | NetTreaty | A settings file was loaded with its losses or profile already on the page: the columns and first year on the page stayed. Also when an amount in the programmes could not be read, such as 4m: it was taken as empty |
 | NetTreaty's Renewal tab | On the website or in a development version before 26 December 2026: the history of a layer could show more than its cover |
 | NetTreaty | The past years had different weights, such as their premiums: the reinstatement premium gave them equal weights, unlike the burning cost |
+| NetTreaty | The layer had limited reinstatements or an annual aggregate deductible: the Pareto and exposure rates did not allow for them, as the page said. Those rates and the blended price were too high: on the example by 8% for the upfront premium |
 | NetTreaty | A layer or stop loss of a programme had other figures but no limit: it was left out of the comparison. Also when an uploaded loss ratio was in percent: 55 was read as 5,500% |
 | NetCapital | A settings file was loaded after lines had been taken off the page: a line whose boxes had been there kept its old values. On the website or in a development version before 25 December 2026, also when the number of lines changed beside a catastrophe line, whose correlations moved to another line, or when a pasted correlation matrix was in another order than the lines |
 | NetCapital | A column of uploaded losses was left out, added or moved after correlations were entered: they stayed with the place and not the line |
@@ -282,9 +286,9 @@ If you used one of these versions for the case described, work the figure out ag
 | Simulation | Claim numbers and sizes are independent. Results carry simulation error: compare several seeds before relying on a high percentile |
 | Portfolio capital | Gaussian, t, Gumbel and survival Clayton copulas only. The t has one number of degrees of freedom, and the Gumbel and the survival Clayton one strength, for all lines |
 | Claim sizes | A good fit within the data says little beyond it. The tail is a judgement |
-| Reinsurance | Excess of loss layers priced from claims, Pareto or exposure curves. Large losses are taken net claim by claim, without aggregate limits or events of several claims. An event or year loss table from a catastrophe model is taken as it is: the package has no catastrophe model of its own |
+| Reinsurance | Excess of loss layers priced from claims, Pareto or exposure curves. The annual terms of a Pareto or exposure rate take the losses to come one by one at a constant rate. Programmes are compared over one year: a profit commission carries no loss forward. Large losses are taken net claim by claim, without aggregate limits or events of several claims. An event or year loss table from a catastrophe model is taken as it is: the package has no catastrophe model of its own |
 | Pricing models | GLMs without automatic checks for fairness or proxy discrimination |
-| Rate change | The rate change depends on how each class's limits and deductibles are valued. The split of the rest between exposure, limit and deductible depends on the order of the steps |
+| Rate change | The rate change depends on how each class's limits and deductibles are valued. The split of the rest between share and term, exposure, limit and deductible depends on the order of the steps |
 | The tools | No sign-in, and the names in a sign-off are as typed: nothing verifies them. Results aren't kept unless saved |
 
 ## 8. Check your own installation {#installation}

@@ -1733,6 +1733,10 @@ dft_server_settings <- function(input, output, session, tool) {
   sign_off$setup(
     dft_settings_tool, dft_settings_version, "distribution_fitting_settings.txt", settings_values,
     files = function() if (!identical(input$data_source, "example")) list(file1 = input$file1) else list(),
+    # (the Limits factors tab counts once limits are asked for: its report section is then written)
+    compared = function(values) {
+      settings_without_part(values, "ilf_", nzchar(trimws(or_default(values$ilf_limits, ""))) || length(values$ilf_basic) == 1 && !is.na(values$ilf_basic))
+    },
     # (an analysis run on data replaced since has no results of this work)
     results = function() {
       counts <- if (current_run("execute_freq_analysis")) quiet(tool$freq_moments())

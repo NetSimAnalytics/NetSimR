@@ -1,5 +1,36 @@
 Changes in Version 0.4.1
 
+  o compare_reinsurance() takes a sliding scale and a profit commission, a
+    loss corridor and a loss ratio cap for quota share and surplus treaties,
+    and for a layer an annual aggregate deductible, a rate for each
+    reinstatement and reinstatements paid pro rata to the time left. Its
+    result has the loss ratio and the commissions of each treaty. NetTreaty
+    has them on its Programmes tab, under Further terms.
+  o New function annual_layer_loss() applies a layer's annual aggregate
+    deductible and the limit of its reinstatements to its Pareto or exposure
+    rating. NetTreaty now does so: those two rates were before the annual
+    terms, so with limited reinstatements or an aggregate deductible they,
+    and the blended price, were too high.
+  o casualty_exposure_rating() takes the Weibull, Burr and Generalised Pareto
+    distributions, and the Riebesell curve of increased limits factors, as
+    NetTreaty's casualty rating does.
+  o New functions limited_expected_value() and increased_limits_factors() for
+    seven claim size distributions, with Pareto tails. NetDisFit has a Limits
+    factors tab: the factors of a fitted severity beside those of the claims.
+  o New function allocate_capital() shares a portfolio's capital between its
+    lines by five methods: Euler, covariance, in proportion, last in and
+    Shapley. NetCapital shows them on its Capital tab.
+  o NetGLM tests the significance of each term of a model, and multiplies the
+    rate table of a frequency model and that of a severity model into one, to
+    download as CSV, JSON or a pricing workbook.
+  o rate_change() takes a signed share and a policy term, before and after,
+    and amounts in several currencies. New function rate_index() gives the
+    cumulative rate index by year. NetRateChange does the same.
+  o The Claims Simulator takes a rate for each reinstatement, saves its
+    comparison of runs as an Excel workbook, and keeps the settings of the
+    Claim histories tab in its settings file.
+  o The CSV downloads of the tools open in Excel with accents and other
+    letters intact.
   o The HTML reports of the tools can be shared freely: a permission in the
     file COPYRIGHTS lets the scripts and styles of NetSimR in them go with the
     report without the conditions of the GPL, for the reports of every version.

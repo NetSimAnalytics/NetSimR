@@ -106,5 +106,5 @@ Iman, R. L. and Conover, W. J. (1982). A distribution-free approach to
   Simulation and Computation 11(3), 311-334.
 }
 \seealso{
-\code{\link{simulate_claims}}.
+\code{\link{simulate_claims}}; \code{\link{allocate_capital}} for other ways to share the capital.
 }
