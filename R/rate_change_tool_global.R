@@ -47,47 +47,76 @@ rch_plan_columns <- data.frame(
 )
 
 # For each column the tool uses, the first of a file's `names` that is its own name or, from `fits`,
-# is one it could be; "" when there is none. `text` has the names in plain letters.
-rch_first_fits <- function(wanted, names, text, fits) {
+# is one it could be; "" when there is none.
+rch_first_fits <- function(wanted, names, fits) {
+  text <- tolower(gsub("[^A-Za-z0-9]+", "_", names))
   vapply(wanted, function(name) c(names[text == name], names[fits[[name]]], "")[1], character(1))
 }
+
+# A function that says which of a file's `names` have a pattern, in plain letters: "expiring_limit" for
+# "Expiring limit", and for "ExpiringLimit", which is read as one word too ("LoB" is "lob").
+rch_name_finder <- function(names) {
+  plain <- function(x) tolower(gsub("[^A-Za-z0-9]+", "_", x))
+  whole <- plain(names)
+  words <- plain(gsub("([a-z0-9])([A-Z])", "\\1_\\2", names))
+  function(pattern) grepl(pattern, whole) | grepl(pattern, words)
+}
+# The names that fit best where there are any, else the others that could do.
+rch_best_fits <- function(best, others) if (any(best)) best else others
 
 # The column of a file that looks like each of the tool's, "" when none does: a name that is the
 # tool's own first, then one whose words fit.
 rch_guess_columns <- function(names) {
-  text <- tolower(gsub("[^A-Za-z0-9]+", "_", names))
-  old <- grepl("expir|prior|previous|last|(^|_)old|(^|_)ly(_|$)|before", text)
-  new <- grepl("renew|(^|_)new|this_year|(^|_)ty(_|$)|current|after|quoted|charged", text) & !old
-  technical <- grepl("technical|benchmark|walk_?away|model_|target", text)
-  is <- function(pattern) grepl(pattern, text)
+  is <- rch_name_finder(names)
+  # (a premium's change is not the premium, unless there is nothing better: "Premium before change")
+  derived <- is("(^|_)(change|growth|ratio|adequacy|index)")
+  pick <- function(fits) rch_best_fits(fits & !derived, fits)
+  technical <- is("technical|benchmark|walk_?away") | (is("(^|_)(model|target)") & is("premium|gwp|price|cost"))
   premium <- is("premium|gwp|(^|_)price") & !technical
-  exposure <- is("exposure|sum_insured|(^|_)tiv(_|$)|(^|_)si(_|$)|turnover|revenue|payroll")
-  limit <- is("limit")
-  deductible <- is("deductible|excess|retention|attachment")
+  old <- is("expir|prior|previous|last|(^|_)old|(^|_)ly(_|$)|before")
+  new <- is("renew|(^|_)new|this_year|(^|_)ty(_|$)|current|after|quoted|charged") & !old
+  exposure <- is("exposure|sum_insured|(^|_)tiv(_|$)|(^|_)t?si(_|$)|turnover|revenue|payroll")
+  limit <- is("limit") & !is("limited")
+  deductible <- is("deductible|excess|retention|attachment") & !limit
+  # (files whose columns are named by their years: "GWP 2025" and "GWP 2026")
+  year <- suppressWarnings(as.numeric(sub("^.*?((19|20)[0-9]{2})([^0-9].*)?$", "\\1", names, perl = TRUE)))
+  neither <- (premium | exposure | limit | deductible) & !old & !new & !derived
+  years <- sort(unique(year[neither]))
+  if (length(years) == 2) {
+    old <- old | (neither & year %in% years[1])
+    new <- new | (neither & year %in% years[2])
+  }
+  date <- is("(^|_)date|date$") & !is("update")
+  policy <- is("policy|contract|reference|(^|_)umr") & !premium & !limit & !exposure & !deductible & !date &
+    !is("incept|(^|_)(type|status|class|currency|year|period|term)")
   fits <- list(
-    policy = is("policy|contract|reference|(^|_)umr") & !premium & !limit & !exposure & !deductible, renewal_date = is("date|inception|incept"),
-    class = is("class|(^|_)lob(_|$)|line_of_business|product"), expiring_premium = premium & old, renewing_premium = premium & new,
-    technical_premium = technical, expiring_exposure = exposure & old, renewing_exposure = exposure & new,
-    expiring_limit = limit & old, renewing_limit = limit & new, expiring_deductible = deductible & old,
-    renewing_deductible = deductible & new, other_change = is("other_change|terms_and_cond|coverage_change|breadth|t_c"))
-  rch_first_fits(rch_columns$name, names, text, fits)
+    policy = rch_best_fits(policy & is("(^|_)(number|num|no|nr|ref|reference|id|umr)(_|$)"), policy),
+    renewal_date = rch_best_fits(is("incept|renewal_date|(^|_)start_date|effective_date") & !premium, rch_best_fits(date & !is("birth|sign|bound|quot|creat"), date)),
+    class = is("class|(^|_)lob(_|$)|line_of_business|product"), expiring_premium = pick(premium & old), renewing_premium = pick(premium & new),
+    technical_premium = rch_best_fits(technical & !old & !derived, pick(technical)),
+    expiring_exposure = pick(exposure & old), renewing_exposure = pick(exposure & new),
+    expiring_limit = pick(limit & old), renewing_limit = pick(limit & new), expiring_deductible = pick(deductible & old),
+    renewing_deductible = pick(deductible & new), other_change = is("other_change|terms_and_cond|coverage_change|breadth|(^|_)t_cs?(_|$)"))
+  rch_first_fits(rch_columns$name, names, fits)
 }
 rch_guess_plan_columns <- function(names) {
-  text <- tolower(gsub("[^A-Za-z0-9]+", "_", names))
-  is <- function(pattern) grepl(pattern, text)
+  is <- rch_name_finder(names)
   plan <- is("plan|budget|target|expected")
-  ratio <- is("loss_ratio|(^|_)u?lr(_|$)|gulr|ulr")
+  ratio <- is("loss_ratio|(^|_)[a-z]{0,2}lr(_|$)|gulr|ulr")
   rate <- is("rate_change|rarc|(^|_)rate")
+  premium <- is("premium|gwp|income|(^|_)[eg]pi(_|$)")
   fits <- list(year = is("year|(^|_)uwy|(^|_)yoa"), class = is("class|(^|_)lob(_|$)|line_of_business|product"),
-               premium = is("premium|gwp|income"), plan_loss_ratio = ratio & plan, actual_loss_ratio = ratio & !plan,
+               premium = rch_best_fits(premium & !plan, premium), plan_loss_ratio = ratio & plan,
+               actual_loss_ratio = rch_best_fits(ratio & !plan & is("ultimate|(^|_)g?ulr|(^|_)ult(_|$)"), ratio & !plan),
                plan_rate_change = rate & plan & !ratio, actual_rate_change = rate & !plan & !ratio)
-  rch_first_fits(rch_plan_columns$name, names, text, fits)
+  rch_first_fits(rch_plan_columns$name, names, fits)
 }
 
 # A column of a file as numbers, NA where it is empty or says so ("n/a", "none", "-"). Text that
 # is not a number stops, naming it: a premium of "TBC" must not pass for a policy that lapsed.
-# With `shares`, "5%" is 0.05, and so is 5 when the file writes percentages (`percent`).
-rch_numbers <- function(x, name, dec = ".", shares = FALSE, percent = FALSE) {
+# With `shares`, "5%" is 0.05, and so is 5 when the file writes percentages (`percent`). In a column of
+# limits (`limits`) "Unlimited" is one too.
+rch_numbers <- function(x, name, dec = ".", shares = FALSE, percent = FALSE, limits = FALSE) {
   if (is.logical(x)) x <- as.numeric(x)
   signs <- rep(FALSE, length(x))
   if (is.numeric(x)) out <- as.numeric(x) else {
@@ -99,6 +128,7 @@ rch_numbers <- function(x, name, dec = ".", shares = FALSE, percent = FALSE) {
       text <- trimws(sub("%$", "", text))
     }
     out <- netsimr_as_numeric(text, dec)
+    if (limits) out[tolower(text) %in% c("unlimited", "no limit")] <- Inf
     out[empty] <- NA
     bad <- which(!empty & is.na(out))
     if (length(bad)) {
@@ -117,6 +147,16 @@ rch_looks_percent <- function(x, dec = ".", ratio = FALSE) {
   if (ratio) stats::median(values) > 3 else max(values) > 1
 }
 
+# What to say of other changes near 1, read as the `unit` "share" or "percent": 1.05 could also be a factor, for
+# 5% more. Which of them is not guessed, as 1.05% is possible too. NULL when they do not look like factors.
+rch_factor_note <- function(x, dec, unit) {
+  values <- rch_numbers(x, "", dec, shares = TRUE)
+  values <- values[is.finite(values)]
+  if (unit == "factor" || length(values) == 0 || any(values < 0.7 | values > 1.3)) return(NULL)
+  paste0("The other changes of the cover are from ", format(min(values)), " to ", format(max(values)), ", and are read as ",
+         if (unit == "percent") "percentages" else "shares", ". If they are factors, 1.05 for 5% more, choose Factors below their column.")
+}
+
 # What to say when the rate changes of a file of plans look written in another way than its loss ratios,
 # as one setting, `percent`, says how both are; NULL when they do not. `results` has them as read.
 rch_mixed_units <- function(results, percent) {
@@ -132,13 +172,16 @@ rch_mixed_units <- function(results, percent) {
   }
 }
 
-# The renewals as rate_change() takes them, from the columns chosen (named by `name`).
-rch_renewals <- function(df, columns, dec = ".", percent = FALSE) {
+# The renewals as rate_change() takes them, from the columns chosen (named by `name`), the other changes
+# written as `unit` says: as "share" (0.05), "percent" (5) or "factor" (1.05).
+rch_renewals <- function(df, columns, dec = ".", unit = "share") {
   columns <- columns[nzchar(columns)]
   out <- list()
   for (name in intersect(rate_change_numbers, names(columns))) {
-    out[[name]] <- rch_numbers(df[[columns[[name]]]], columns[[name]], dec, shares = name == "other_change", percent = percent)
+    out[[name]] <- rch_numbers(df[[columns[[name]]]], columns[[name]], dec, shares = name == "other_change", percent = unit == "percent",
+                               limits = grepl("limit", name))
   }
+  if (unit == "factor" && !is.null(out$other_change)) out$other_change <- out$other_change - 1
   if ("class" %in% names(columns)) out$class <- trimws(as.character(df[[columns[["class"]]]]))
   as.data.frame(out, stringsAsFactors = FALSE)
 }
@@ -176,17 +219,26 @@ rch_term_entry <- function(v, class) {
 }
 
 # The columns a file can be summed up by: not the numbers the tool reads, a policy number or text of
-# very many values. The class comes first.
+# very many values. The class comes first, also in a book so small that each policy nearly has its own.
 rch_segments <- function(df, columns) {
   taken <- unname(columns[setdiff(names(columns), "class")])
   first <- unname(columns["class"])
-  names <- setdiff(netsimr_grouping_columns(df), taken)
+  groups <- length(unique(df[[first]][!is.na(df[[first]])]))
+  names <- union(setdiff(netsimr_grouping_columns(df), taken), if (groups > 1 && groups <= 100) first)
   c(intersect(first, names), setdiff(names, first))
 }
 
-# The months of a column of dates, in order: "Jan 2026".
-rch_months <- function(x) {
-  date <- claims_listing_dates(x, "the renewal date")
+# The months of a column of dates, called `name`, in order: "Jan 2026".
+rch_months <- function(x, name = "renewal_date") {
+  if (is.character(x) || is.factor(x)) {
+    # (a date written with a time at midnight, as databases do)
+    x <- sub("[ T]+00:00(:00([.]0+)?)?Z?$", "", trimws(as.character(x)))
+    # Renewals on the first of a month, "04/01/2026", "07/01/2026" and "10/01/2026", have the month first: read
+    # with the day first, they would all be in January (three or more, as two can be days of January)
+    number <- function(part) as.numeric(sub("^([0-9]{1,2})[-/. ]([0-9]{1,2})[-/. ][0-9]{2,4}$", part, x[!is.na(x) & nzchar(x)]))
+    if (all(suppressWarnings(number("\\2")) %in% 1) && length(unique(number("\\1"))) > 2) x <- sub("^([0-9]+)([-/. ])([0-9]+)", "\\3\\2\\1", x)
+  }
+  date <- claims_listing_dates(x, paste0("'", name, "'"))
   key <- format(date, "%Y-%m")
   levels <- sort(unique(key[!is.na(key)]))
   if (length(levels) == 0) return(factor(rep(NA_character_, length(x))))
@@ -195,6 +247,36 @@ rch_months <- function(x) {
                   format(first, "%Y"))
   factor(key, levels = levels, labels = labels)
 }
+# Policy numbers as text: 100000, a number in an Excel file, and not 1e+05.
+rch_policy_text <- function(x) {
+  out <- trimws(as.character(x))
+  whole <- if (is.numeric(x)) which(is.finite(x) & x == round(x) & abs(x) < 1e15)
+  out[whole] <- formatC(as.numeric(x[whole]), format = "f", digits = 0)
+  out
+}
+
+# What to say of a file whose rows are not a policy each, NULL when nothing looks wrong: a row with the
+# total of the others, and policy numbers (`ids`, NULL without a column of them) on more than one row.
+rch_rows_note <- function(renewals, ids = NULL) {
+  amounts <- lapply(renewals[c("expiring_premium", "renewing_premium")], function(x) ifelse(is.finite(x), x, 0))
+  total <- if (nrow(renewals) > 2) {
+    which(Reduce(`&`, lapply(amounts, function(x) x > 0 & abs(2 * x - sum(x)) <= 1e-6 * x)))
+  }
+  if (length(total)) total <- paste0("Row ", netsimr_count(total[1]), " of the data has the total of the others: remove it, as it is counted as a policy.")
+  ids <- rch_policy_text(ids)
+  ids[is.na(ids)] <- ""
+  repeated <- nzchar(ids) & ids %in% ids[duplicated(ids)]
+  again <- unique(ids[repeated])
+  # (a renewal in two rows: last year's premium in one, this year's in the other)
+  split <- intersect(ids[repeated & amounts[[1]] > 0 & amounts[[2]] <= 0], ids[repeated & amounts[[1]] <= 0 & amounts[[2]] > 0])
+  c(if (length(total)) total,
+    if (length(again)) paste0(if (length(again) == 1) "1 policy number is" else paste(netsimr_count(length(again)), "policy numbers are"),
+                              " on more than one row, such as '", again[1], "': each row is taken as a policy."),
+    if (length(split)) paste0(if (length(split) == 1) "1 of them has" else paste(netsimr_count(length(split)), "of them have"),
+                              " the expiring premium on one row and the renewing premium on another, such as '", split[1],
+                              "': it counts as lapsed and as new, not as renewed. Put both on one row."))
+}
+
 # The choice of the renewal month beside the file's columns, whose `names` can have that name too.
 rch_month_choice <- function(names) {
   stats::setNames("(month)", if ("renewal month" %in% tolower(names)) "Renewal month (from the date)" else "Renewal month")
@@ -248,11 +330,12 @@ rch_segment_chart <- function(table, name, dark = FALSE) {
 rch_spread_chart <- function(policies, dark = FALSE) {
   x <- policies$rate_change[!is.na(policies$rate_change)]
   step <- 0.025
-  low <- max(-0.4, floor(min(x) / step + 1e-9) * step)
+  low <- min(0.4 - step, max(-0.4, floor(min(x) / step + 1e-9) * step))
   high <- max(low + step, min(0.4, ceiling(max(x) / step - 1e-9) * step))
   breaks <- seq(low, high, by = step)
   if (utils::tail(breaks, 1) < high - 1e-9) breaks <- c(breaks, high)
-  counts <- tabulate(findInterval(pmin(pmax(x, low), high), breaks, rightmost.closed = TRUE), length(breaks) - 1)
+  # (with a tolerance: 107.5 / 100 - 1 is a little below 0.075, and belongs with the changes of 7.5%)
+  counts <- tabulate(findInterval(pmin(pmax(x, low), high) + 1e-9, breaks, all.inside = TRUE), length(breaks) - 1)
   chart <- netsimr_histogram_chart(breaks, counts, "Risk-adjusted rate change", "Policies", dark)
   chart$x_percent <- TRUE
   chart$layers[[1]]$colour <- rch_colours$total
@@ -271,6 +354,9 @@ rch_adequacy_chart <- function(table, name, dark = FALSE) {
   chart
 }
 
+# The policies under the technical premium whose rate fell, by more than floating point does.
+rch_worst <- function(policies) policies$rate_change < -1e-9 & policies$adequacy < 1 - 1e-9
+
 # Each renewed policy by its rate change and its price adequacy: below the line and left of it are
 # the policies under the technical premium whose rate fell. At most 5,000 are drawn.
 rch_scatter_chart <- function(policies, dark = FALSE) {
@@ -282,7 +368,7 @@ rch_scatter_chart <- function(policies, dark = FALSE) {
   xlim <- window(p$rate_change, 0) + c(-0.02, 0.02)
   ylim <- window(p$adequacy, 1) + c(-0.02, 0.02)
   p <- p[inside(p$rate_change, xlim) & inside(p$adequacy, ylim), , drop = FALSE]
-  worst <- p$rate_change < 0 & p$adequacy < 1
+  worst <- rch_worst(p)
   soft <- function(colour) paste0(colour, "99")
   points <- function(which, colour, name) if (any(which)) netsimr_layer_points(p$rate_change[which], p$adequacy[which], soft(colour), name, size = 0.6)
   netsimr_chart_model(xlim, ylim, "Risk-adjusted rate change", "Price adequacy",
@@ -314,6 +400,14 @@ rch_difference_chart <- function(years, dark = FALSE) {
 }
 
 # ---- Tables, shared by the page and the report ----
+
+# The rows of a table by a column with the most of `by`, in their order: at most `most` of them.
+rch_largest_rows <- function(table, by, most) {
+  if (nrow(table) > most) table[sort(order(-by)[seq_len(most)]), , drop = FALSE] else table
+}
+# What to say below a table whose chart draws `drawn` of its rows.
+rch_drawn_note <- function(rows, drawn = rch_chart_rows) if (rows > drawn) paste0(" The chart shows the ", drawn, " with the most premium, of ", rows, ".")
+rch_chart_rows <- 40
 
 # A total of rate_change() with the name of its row, below the rows of a table by a column.
 rch_with_total <- function(table, total, name) {
@@ -407,7 +501,9 @@ rch_steps_cells <- function(total) {
   share <- rep("", 7)
   share[middle] <- netsimr_signed_percent(s$amount[middle] / total$expiring_premium)
   amount <- netsimr_amount(s$amount)
-  amount[middle] <- ifelse(round(s$amount[middle]) > 0, paste0("+", amount[middle]), amount[middle])
+  # (premiums can be in millions: 0.3 has its plus, and what is shown as zero has none)
+  up <- s$amount[middle] > 0 & grepl("[1-9]", amount[middle])
+  amount[middle] <- ifelse(up, paste0("+", amount[middle]), amount[middle])
   data.frame(Step = s$step, Amount = amount, `Share of the expiring premium` = share, check.names = FALSE, stringsAsFactors = FALSE)
 }
 
@@ -439,7 +535,7 @@ rch_plan_figures <- function(result) {
     list(label = "Years over plan", value = paste(t$over, "of", t$years), icon = "calendar",
          note = if (is.finite(t$chance)) paste0("At least as many by chance: ", netsimr_percent(t$chance)) else "All on plan"),
     list(label = "From the rates", value = rch_points(t$rate_effect), icon = "scale-balanced",
-         note = if (is.finite(t$rate_effect)) "Of the difference; the rest is claims" else "Needs the planned and achieved rate changes"),
+         note = if (is.finite(t$rate_effect)) "Of the difference; the rest is claims" else "Needs the planned and achieved rate changes of every year"),
     list(label = paste("Indicated for", result$next_year), value = netsimr_percent(t$next_loss_ratio), icon = "forward",
          note = if (is.finite(t$next_loss_ratio)) paste("At the latest rates:", netsimr_percent(t$on_level_loss_ratio)) else "Needs the achieved rate changes")
   )

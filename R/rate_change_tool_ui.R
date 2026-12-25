@@ -135,10 +135,12 @@ rate_change_tool_UI <- function(request) {
           ),
           netsimr_settings_card(
             "table-columns", "Columns", "What each column of the file holds.",
-            div(class = "sim-section-label", "Premium, for the same share and term"),
+            div(class = "sim-section-label", "Premium, in one currency, for the same share and term"),
             pair("col_expiring_premium", "col_renewing_premium"),
             rch_column_input("col_technical_premium", "Technical premium (optional)"),
             netsimr_help("A policy without an expiring premium is new; one without a renewing premium has lapsed."),
+            netsimr_help("If your share of the risk or the length of the policy changed, multiply last year's premium by the new share",
+                         "over the old one, and in the same way for the length. If not, the change passes for a change of the rate."),
             tags$hr(class = "sim-divider"),
             div(class = "sim-section-label", "Exposure (optional)"),
             pair("col_expiring_exposure", "col_renewing_exposure"),
@@ -149,8 +151,9 @@ rate_change_tool_UI <- function(request) {
             rch_column_input("col_other_change", "Other changes of the cover (optional)"),
             conditionalPanel(
               condition = "input.col_other_change != ''",
-              netsimr_pill_radio("other_units", "Other changes are written as", c("Shares (0.05)" = "share", "Percentages (5)" = "percent"), "share"),
-              netsimr_help("What the change is worth: -3% for an exclusion worth 3% of the premium.")
+              netsimr_pill_radio("other_units", "Other changes are written as",
+                                 c("Shares (0.05)" = "share", "Percentages (5)" = "percent", "Factors (1.05)" = "factor"), "share"),
+              netsimr_help("What the change is worth: -3%, or a factor of 0.97, for an exclusion worth 3% of the premium.")
             ),
             tags$hr(class = "sim-divider"),
             div(class = "sim-section-label", "Details (optional)"),

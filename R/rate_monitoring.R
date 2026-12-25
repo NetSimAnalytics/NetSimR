@@ -99,6 +99,8 @@ rate_change_sums <- function(p, by) {
 # The figures of a rate_change() by the values of one column, its policies' `p`.
 rate_change_by <- function(p, x, name) {
   used <- p$status != "left out"
+  # (a blank value has no name to show)
+  if (is.character(x)) x[!nzchar(trimws(x))] <- NA
   level <- rate_impact_levels(x[used], 10)
   data.frame(by = rep(name, nlevels(level)), level = levels(level), rate_change_sums(p[used, , drop = FALSE], level), stringsAsFactors = FALSE)
 }
@@ -294,7 +296,7 @@ rate_change <- function(renewals, terms = NULL, by = NULL) {
   why <- problem[!is.na(problem)]
   reasons <- unique(why)
   problems <- data.frame(problem = reasons, policies = vapply(reasons, function(r) sum(why == r), numeric(1)),
-                         expiring_premium = vapply(reasons, function(r) sum(p0[problem %in% r & there0 & !bad]), numeric(1)),
+                         expiring_premium = vapply(reasons, function(r) sum(p0[problem %in% r & there0 & is.finite(p0)]), numeric(1)),
                          stringsAsFactors = FALSE, row.names = NULL)
   how <- vapply(covers, function(x) if (is.null(x)) "Not valued" else x$label, character(1))
   structure(list(policies = policies, total = total, by = tables, problems = problems,
