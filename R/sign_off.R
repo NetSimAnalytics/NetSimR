@@ -221,8 +221,9 @@ netsimr_sign_off_server <- function(input, output, session) {
     }
     status <- one("sign_status")
     was_signed <- status %in% c("reviewed", "approved") && nzchar(one("sign_settings")) && nzchar(one("sign_date"))
-    # a file without a sign-off leaves the names typed, and is a draft
-    if (any(startsWith(names(v), "sign_"))) {
+    # a file without a sign-off leaves the names typed, and is a draft (the results a file keeps are
+    # no sign-off)
+    if (any(startsWith(setdiff(names(v), "sign_results"), "sign_"))) {
       for (id in c("sign_prepared_by", "sign_reviewed_by")) updateTextInput(session, id, value = one(id))
       updateTextAreaInput(session, "sign_comments", value = one("sign_comments"))
     }

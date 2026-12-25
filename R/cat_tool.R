@@ -105,8 +105,9 @@ cat_table_server <- function(input, output, session, saved_column = function(id)
   # the tool chose, so that another value in an input is known as the user's; a file loaded since counts
   # as a new start
   placed <- new.env(parent = emptyenv())
-  observeEvent(list(upload(), input$cat_type), {
+  place_columns <- function() {
     df <- upload()
+    loads <- or_default(session$userData$netsimr_settings_loaded, 0)
     columns <- names(df)
     guess <- cat_guess_columns(columns, netsimr_numeric_columns(df, or_default(input$cat_dec, ".")), or_default(input$cat_type, "elt"))
     for (id in names(guess)) {
@@ -115,12 +116,16 @@ cat_table_server <- function(input, output, session, saved_column = function(id)
       saved <- saved_column(id)
       before <- placed[[id]]
       current <- input[[id]]
-      by_user <- !is.null(before) && identical(saved, before$saved) && !identical(current, before$column)
+      by_user <- !is.null(before) && identical(loads, before$loads) && !identical(current, before$column)
       column <- if (by_user && valid(current)) current else if (valid(saved)) saved else guess[[id]]
-      assign(id, list(column = column, saved = saved), envir = placed)
+      assign(id, list(column = column, loads = loads), envir = placed)
       updateSelectizeInput(session, id, choices = c(if (optional) c("None" = "none"), stats::setNames(columns, columns)), selected = column)
     }
-  })
+  }
+  observeEvent(list(upload(), input$cat_type), place_columns())
+  # a settings file loaded with the table already on the page (after the tool has read the file, which the
+  # priority sees to)
+  observeEvent(input$load_settings, place_columns(), priority = -1)
   choice <- function(id) {
     x <- input[[id]]
     if (is.null(x) || !nzchar(x) || identical(x, "none")) NULL else x
@@ -155,5 +160,14 @@ cat_table_server <- function(input, output, session, saved_column = function(id)
 }
 
 # n years with the distribution of `annual`, in order of size (a copula puts them in its own order): the
-# years themselves when there are n of them, and otherwise an even spread of them
-cat_years_spread <- function(annual, n) if (length(annual) == n) annual else sort(annual)[ceiling((seq_len(n) - 0.5) / n * length(annual))]
+# years themselves when there are n of them, an even spread of them when there are fewer, and the averages
+# of n equal parts of them when there are more, as leaving years out would lose the largest ones
+cat_years_spread <- function(annual, n) {
+  m <- length(annual)
+  if (m == n) return(annual)
+  x <- sort(annual)
+  if (m < n) return(x[ceiling((seq_len(n) - 0.5) / n * m)])
+  # (a year on the border of two parts is shared between them)
+  parts <- stats::approx(0:m, c(0, cumsum(x)), seq(0, m, length.out = n + 1), rule = 2)$y
+  diff(parts) * n / m
+}

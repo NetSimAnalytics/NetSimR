@@ -83,3 +83,53 @@ test_that("the order of a year's events changes no recovery, and text that is no
   d$loss[3] <- "300"
   expect_equal(cat_loss_table(d, "ylt", loss = "loss", year = "year", years = 3)$annual, c(1900, 120, 0))
 })
+
+test_that("a table of more years than the simulations keeps its mean and its tail", {
+  set.seed(7)
+  annual <- rpois(1e5, 0.3) * 1e6 * runif(1e5)^(-1 / 1.3)
+  tvar <- function(x) mean(sort(x, decreasing = TRUE)[seq_len(length(x) / 200)])
+  for (n in c(2000, 20000, 33400)) {
+    spread <- cat_years_spread(annual, n)
+    expect_length(spread, n)
+    expect_equal(mean(spread), mean(annual))
+    expect_equal(tvar(spread), tvar(annual), tolerance = 1e-9)
+    expect_false(is.unsorted(spread))
+  }
+  expect_equal(cat_years_spread(c(3, 0, 9), 2), c(1, 7))
+  #as before with no more years than simulations
+  expect_identical(cat_years_spread(c(3, 1, 2), 3), c(3, 1, 2))
+  expect_identical(cat_years_spread(c(3, 1, 2), 6), c(1, 1, 2, 2, 3, 3))
+})
+
+test_that("the columns of a settings file are chosen in a table that is already uploaded", {
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(Year = 1:3, GrossLoss = c(5, 6, 7), NetLoss = c(1, 2, 3)), path, row.names = FALSE)
+  shown <- list()
+  local_mocked_bindings(updateSelectizeInput = function(session, inputId, ..., selected) shown[[inputId]] <<- selected)
+  file <- tempfile(fileext = ".txt")
+  write_settings_file(list(cat_loss_col = "NetLoss"), file, "A tool", 1)
+  refused <- tempfile(fileext = ".txt")
+  write_settings_file(list(cat_loss_col = "Year"), refused, "Another tool", 1)
+  server <- function(input, output, session) {
+    loaded <- new.env()
+    cat <- cat_table_server(input, output, session, function(id) loaded$columns[[id]])
+    observeEvent(input$load_settings, {
+      v <- load_settings_values(input$load_settings$datapath, "A tool", 1)
+      if (!is.null(v)) loaded$columns <- v
+    })
+  }
+  shiny::testServer(server, {
+    session$setInputs(cat_source = "upload", cat_type = "ylt", cat_header = TRUE, cat_sep = ",", cat_dec = ".", cat_file = list(datapath = path, name = "a.csv"))
+    session$setInputs(cat_loss_col = shown$cat_loss_col, cat_year_col = "Year")
+    expect_identical(shown$cat_loss_col, "GrossLoss")
+    session$setInputs(load_settings = list(datapath = file, name = "s.txt"))
+    expect_identical(shown$cat_loss_col, "NetLoss")
+    expect_identical(shown$cat_year_col, "Year")
+    #the user's own choice stays with a file that is refused, and goes when the settings are loaded again
+    session$setInputs(cat_loss_col = "GrossLoss")
+    session$setInputs(load_settings = list(datapath = refused, name = "r.txt"))
+    expect_identical(shown$cat_loss_col, "GrossLoss")
+    session$setInputs(load_settings = list(datapath = file, name = "s2.txt"))
+    expect_identical(shown$cat_loss_col, "NetLoss")
+  })
+})

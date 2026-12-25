@@ -44,3 +44,12 @@ test_that("the GLM tool's data-with-predictions download writes formula-like cel
     expect_true(is.numeric(downloaded$prediction))
   })
 })
+
+test_that("numbers and dashes held as text stay as they are, and text that is not valid is not a reason to stop", {
+  text <- c("-1,200", "-1,234.5", "-", "-1,2", "-item", "\n=1")
+  expect_identical(csv_safe(data.frame(x = text))$x, c("-1,200", "-1,234.5", "-", "'-1,2", "'-item", "'\n=1"))
+  #(from a database in another encoding: such a formula was let through, with a warning)
+  bad <- rawToChar(as.raw(c(0x3d, 0x63, 0xe9)))
+  expect_no_warning(safe <- csv_safe(data.frame(x = c(bad, "ok"))))
+  expect_identical(charToRaw(safe$x[1])[1:2], charToRaw("'="))
+})

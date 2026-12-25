@@ -93,3 +93,21 @@ test_that("a model's results are saved only with the settings it was fitted with
     expect_null(results())
   })
 })
+
+test_that("an item without a name and a choice the page does not know are compared", {
+  #each stopped the comparison with "subscript out of bounds"
+  changes <- compare_settings(list(limit_a = c(5, 6), layers = c("", "Second")), list(limit_a = c(5, 7), layers = c("", "Second")),
+                              items = c(limit_ = "layers"))
+  expect_identical(changes$item, "Second")
+  changes <- compare_settings(list(limit_a = c(5, 6), layers = c("", "Second")), list(limit_a = c(4, 6), layers = c("", "Second")),
+                              items = c(limit_ = "layers"))
+  expect_identical(changes$item, "(no name)")
+  expect_identical(c(changes$before, changes$after), c("5", "4"))
+  changes <- compare_settings(list(column = "paid"), list(column = "b"), choices = list(column = c(a = "Column A", b = "Column B")))
+  expect_identical(c(changes$before, changes$after), c("paid", "Column B"))
+})
+
+test_that("the change of a negative result has the sign of the difference", {
+  results <- compare_results(c(IBNR = -100, Net = -100, Gross = 100), c(IBNR = -50, Net = 100, Gross = -50))
+  expect_equal(results$change, c(0.5, 2, -1.5), tolerance = 1e-12)
+})

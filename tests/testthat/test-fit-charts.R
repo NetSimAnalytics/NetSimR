@@ -95,6 +95,8 @@ test_that("chart axes have thousands separators and log ticks at round values", 
   expect_equal(netsimr_axis_labels(c(0, 2500, 1e6, 0.25, -1500)), c("0", "2,500", "1,000,000", "0.25", "-1,500"))
   expect_equal(netsimr_axis_labels(c(0, 0.25, 1), percent = TRUE), c("0%", "25%", "100%"))
   expect_equal(netsimr_axis_labels(c(1e12, 1e-7)), c("1e+12", "1e-07"))
+  #the ticks of a narrow range of large numbers were all "12,345,700"
+  expect_equal(netsimr_axis_labels(c(12345670, 12345680, 12345690)), c("12,345,670", "12,345,680", "12,345,690"))
   expect_equal(netsimr_log_ticks(c(50, 2e6)), 10^(2:6))
   expect_equal(netsimr_log_ticks(c(150, 3000)), c(200, 500, 1000, 2000))
   expect_equal(netsimr_zero_range(c(2, 5)), c(0, 5.4))

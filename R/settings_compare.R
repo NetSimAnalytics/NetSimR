@@ -49,7 +49,7 @@ settings_value_text <- function(x, names_of = NULL) {
     if (is.logical(v)) return(if (v) "On" else "Off")
     if (is.numeric(v)) return(format(v, digits = 10, big.mark = ",", scientific = if (v != 0 && (abs(v) >= 1e15 || abs(v) < 1e-6)) TRUE else FALSE, trim = TRUE))
     if (!nzchar(v)) return("Empty")
-    or_default(names_of[[v]], v)
+    if (v %in% names(names_of)) names_of[[v]] else v
   }
   paste(vapply(unname(x), one, character(1)), collapse = ", ")
 }
@@ -91,6 +91,11 @@ compare_settings <- function(before, after, labels = list(), choices = list(), i
                                             before = settings_value_text(a, choices[[id]]), after = settings_value_text(b, choices[[id]]),
                                             status = status, stringsAsFactors = FALSE)
   }
+  # (an item may have a blank name, which [[ does not find)
+  value_of <- function(x, item) {
+    k <- match(item, names(x))
+    if (!is.na(k)) x[[k]]
+  }
   # in the order of the file, those only the first has last
   for (id in union(names(after), names(before))) {
     a <- before[[id]]
@@ -99,9 +104,9 @@ compare_settings <- function(before, after, labels = list(), choices = list(), i
     by_name <- (length(a) == 0 || !is.null(names(a))) && (length(b) == 0 || !is.null(names(b))) && max(length(a), length(b)) > 0
     if (by_name) {
       for (item in union(names(b), names(a))) {
-        x <- if (item %in% names(a)) a[[item]]
-        y <- if (item %in% names(b)) b[[item]]
-        if (!settings_same(x, y)) add(id, item, x, y)
+        x <- value_of(a, item)
+        y <- value_of(b, item)
+        if (!settings_same(x, y)) add(id, if (nzchar(item)) item else "(no name)", x, y)
       }
     } else if (length(a) == length(b) && length(a) > 1) {
       for (i in seq_along(a)) if (!settings_same(a[[i]], b[[i]])) add(id, as.character(i), a[[i]], b[[i]])
@@ -121,7 +126,8 @@ compare_results <- function(before, after) {
   value <- function(x) vapply(names, function(n) if (n %in% names(x)) as.numeric(x[[n]]) else NA_real_, numeric(1), USE.NAMES = FALSE)
   out <- data.frame(result = as.character(names), before = value(before), after = value(after), stringsAsFactors = FALSE)
   out$difference <- out$after - out$before
-  out$change <- ifelse(out$before != 0, out$after / out$before - 1, NA_real_)
+  # (of a negative amount too, a rise is positive: from -100 to -50 is +50%)
+  out$change <- ifelse(out$before != 0, out$difference / abs(out$before), NA_real_)
   out
 }
 

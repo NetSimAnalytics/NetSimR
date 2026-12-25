@@ -6,6 +6,8 @@ test_that("values are written as JSON", {
   expect_identical(netsimr_json(list(y = 2.5, z = I(2.5))), "{\"y\":2.5,\"z\":[2.5]}")
   expect_identical(netsimr_json(c(1, Inf, NA, -Inf)), "[1,null,null,null]")
   expect_identical(netsimr_json(c(TRUE, NA)), "[true,null]")
+  #a control character (a vertical tab in a cell of a workbook) made the chart unreadable
+  expect_identical(netsimr_json("a\vb\001c\td"), "\"a b c\\td\"")
   expect_identical(netsimr_json(list(1, "a")), "[1,\"a\"]")
   #NULL entries are left out
   expect_identical(netsimr_json(list(a = NULL, b = 1)), "{\"b\":1}")

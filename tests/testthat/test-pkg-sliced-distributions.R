@@ -185,3 +185,13 @@ test_that("sliced LogNormal-Pareto documented examples give the same values as b
   expect_equal(qSlicedLNormPareto(0.5, 6, 1.5, 1000, 1.2), 403.428793492735, tolerance = 1e-9)
   expect_equal(dSlicedLNormPareto(1200, 6, 1.5, 1000, 1.2), 2.18978532291334e-04, tolerance = 1e-9)
 })
+
+test_that("a slice point far in the body's tail, whose survival is too small for a double, keeps its log values", {
+  #the gamma survival at 1000 with shape 1 and rate 1 is exp(-1000)
+  expect_equal(pSlicedGammaPareto(2000, 1, 1, 1000, 1.5, lower.tail = FALSE, log.p = TRUE), -1000 - 1.5 * log(2))
+  expect_equal(dSlicedGammaPareto(2000, 1, 1, 1000, 1.5, log = TRUE), -1000 + log(1.5) - log(2000) - 1.5 * log(2))
+  expect_equal(qSlicedGammaPareto(-1000 - 1.5 * log(2), 1, 1, 1000, 1.5, lower.tail = FALSE, log.p = TRUE), 2000)
+  #the ends of the range and probabilities outside it are as they were
+  expect_identical(qSlicedGammaPareto(c(0, 1), 1, 1, 10, 1.5), c(0, Inf))
+  expect_warning(expect_identical(qSlicedGammaPareto(c(-0.1, 1.1), 1, 1, 10, 1.5), c(NaN, NaN)))
+})

@@ -22,13 +22,18 @@ settings_literal <- function(expr) {
   if (is.call(expr) && is.name(expr[[1]])) {
     fun <- as.character(expr[[1]])
     args <- as.list(expr)[-1]
+    # a list setting with nothing in it, as deparse() writes it
+    if (fun %in% c("character", "numeric", "integer", "logical") && length(args) == 1 && identical(args[[1]], 0)) return(vector(fun, 0))
     if (fun == "c") {
       parts <- lapply(args, settings_literal)
       if (!all(vapply(parts, function(x) is.null(x) || is.atomic(x), logical(1)))) stop("not a literal value")
       # ranges are held to a million values each; so is what they are joined into, or a file
       # could ask for tens of millions and hold the session while they are built
       if (sum(lengths(parts)) > 1e6) stop("not a literal value")
-      return(do.call(c, parts))
+      # (joined without their names, which c() would take for its own arguments: "recursive")
+      joined <- do.call(c, unname(parts))
+      if (!is.null(names(args)) && all(lengths(parts) == 1)) names(joined) <- names(args)
+      return(joined)
     }
     if (fun %in% c("-", "+") && length(args) == 1) {
       value <- settings_literal(args[[1]])
@@ -51,15 +56,31 @@ settings_literal <- function(expr) {
 # do not read back as exactly the same double is written with 17 instead, so that a seeded
 # run loaded from its own settings file gives the same results. 17 digits name a double
 # exactly, though a platform built without long double reads such text back up to a bit out,
-# which no decimal text can mend.
+# which no decimal text can mend. deparse() also writes some names so that they are lost or not
+# read (those of c(a = 1L, b = 2L), or one with a backslash): such a vector is written item by item.
 settings_text <- function(x) {
-  control <- c("keepNA", "keepInteger", "niceNames")
-  text <- paste(deparse(x, width.cutoff = 500L, control = control), collapse = " ")
-  if (is.double(x)) {
-    back <- tryCatch(settings_literal(parse(text = text, keep.source = FALSE)[[1]]), error = function(e) NULL)
-    if (!identical(back, x)) text <- paste(deparse(x, width.cutoff = 500L, control = c(control, "digits17")), collapse = " ")
+  write <- function(v, more = NULL) {
+    paste(deparse(v, width.cutoff = 500L, control = c("keepNA", "keepInteger", "niceNames", more)), collapse = " ")
   }
-  text
+  reads_back <- function(text) {
+    identical(tryCatch(settings_literal(parse(text = text, keep.source = FALSE)[[1]]), error = function(e) NULL), x)
+  }
+  text <- write(x)
+  if (length(x) == 0 || reads_back(text)) return(text)
+  if (is.double(x)) {
+    text <- write(x, "digits17")
+    if (is.null(names(x)) || reads_back(text)) return(text)
+  }
+  # (R does not parse the marks that turn the direction of text, except as escapes)
+  quoted <- function(v) {
+    for (code in c(0x202a:0x202e, 0x2066:0x2069)) v <- gsub(intToUtf8(code), sprintf("\\u%04x", code), v, fixed = TRUE)
+    v
+  }
+  one <- function(v) quoted(write(v, if (is.double(v)) "digits17"))
+  items <- vapply(seq_along(x), function(i) one(unname(x[i])), character(1))
+  named <- !is.na(names(x)) & nzchar(names(x))
+  if (any(named)) items[named] <- paste(vapply(names(x)[named], one, character(1), USE.NAMES = FALSE), items[named], sep = " = ")
+  if (length(items) == 1 && !any(named)) items else paste0("c(", paste(items, collapse = ", "), ")")
 }
 
 # Writes a named list of settings (each a vector of numbers, strings or logicals, or NULL) to
@@ -130,6 +151,9 @@ load_settings_values <- function(file, tool, version, name = NULL) {
     showNotification(netsimr_settings_not_loaded(problem, name), type = "error", duration = 10)
     return(NULL)
   }
+  # (the number of files loaded, so that a file loaded again counts as a new start and a refused one does not)
+  session <- getDefaultReactiveDomain()
+  if (!is.null(session)) session$userData$netsimr_settings_loaded <- or_default(session$userData$netsimr_settings_loaded, 0) + 1
   settings$values
 }
 

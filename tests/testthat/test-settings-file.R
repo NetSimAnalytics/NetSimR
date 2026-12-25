@@ -113,3 +113,25 @@ test_that("files that are not settings files of the tool are refused with a mess
   expect_error(write_settings_file(list(`bad name` = 1), file, "test tool", 1), "names")
   expect_error(write_settings_file(list(a = list(1)), file, "test tool", 1), "vectors")
 })
+
+test_that("a setting named by the user's own names keeps them all, whatever they are", {
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file), add = TRUE)
+  back <- function(x) {
+    write_settings_file(list(x = x), file, "test tool", 1)
+    read_settings_file(file, "test tool")$values$x
+  }
+  names <- c("A\\B", "C:\\temp", "say \"hi\"", "two\nlines", "a`b", "if", "recursive", "", "caf\u00e9", "x = 1")
+  for (x in list(seq_along(names), seq_along(names) / 3, as.character(seq_along(names)), seq_along(names) > 5)) {
+    x <- stats::setNames(x, names)
+    #a backslash in a name made the whole file unreadable
+    expect_identical(back(x), x)
+  }
+  #a run of whole numbers lost its names: deparse(c(a = 1L, b = 2L)) is "1:2"
+  expect_identical(back(c(North = 1L, South = 2L, East = 3L)), c(North = 1L, South = 2L, East = 3L))
+  #nothing in a list, and the marks around text written from right to left, made the file unreadable too
+  expect_identical(back(character(0)), character(0))
+  text <- paste0(intToUtf8(0x202b), "abc", intToUtf8(0x202c))
+  expect_identical(back(text), text)
+  expect_identical(back(c(1 / 3, 2)), c(1 / 3, 2))
+})

@@ -31,12 +31,15 @@ netsimr_series_colour <- function(colour, colours) {
   if (!is.null(colours[[colour]])) colours[[colour]] else colour
 }
 
-# Axis labels with thousands separators ("25,000", "0.25"); from 1e12 up, or
+# Axis labels with thousands separators ("25,000", "0.25"), different for different ticks; from 1e12 up, or
 # below 1e-6 (but not zero), in scientific notation. Shares as "25%".
 netsimr_axis_labels <- function(x, percent = FALSE) {
   if (percent) x <- 100 * x
   scientific <- x != 0 & (abs(x) >= 1e12 | abs(x) < 1e-6)
-  out <- formatC(signif(x, 6), format = "fg", digits = 6, big.mark = ",")
+  # six digits, or as many as tell the ticks of a narrow range apart
+  digits <- 6
+  while (digits < 12 && anyDuplicated(signif(unique(x), digits))) digits <- digits + 1
+  out <- formatC(signif(x, digits), format = "fg", digits = digits, big.mark = ",")
   out[scientific] <- formatC(x[scientific], format = "g", digits = 3)
   out <- trimws(out)
   if (percent) paste0(out, "%") else out
