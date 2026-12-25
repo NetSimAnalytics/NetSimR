@@ -1082,7 +1082,8 @@ rsv_server_more_methods <- function(input, output, session, tool) {
                     accent = TRUE, note = if (!is.null(k)) paste0("Standard error ", netsimr_amount(k$total[["se"]]),
                                                                   "; chain ladder ", netsimr_amount(chain))),
       netsimr_stat_tile("IBNR with inflation", if (is.null(f)) netsimr_dash else netsimr_amount(f$total[["ibnr"]]), icon_name = "arrow-trend-up",
-                    note = if (!is.null(f)) paste0(netsimr_amount(f$total[["future_inflation"]]), " of future inflation"))
+                    note = if (!is.null(f)) paste0(netsimr_amount(f$total[["future_inflation"]]), " of future inflation",
+                                                   if (length(f$notes)) "; depends mostly on the tail's length, see Claims inflation"))
     )
   })
 
@@ -1157,13 +1158,14 @@ rsv_server_more_methods <- function(input, output, session, tool) {
     t <- f$total
     total <- list("Total", netsimr_amount(t[["latest"]]), netsimr_amount(sum(chain$ibnr)), netsimr_amount(t[["ibnr_today"]]),
                   netsimr_amount(t[["future_inflation"]]), netsimr_amount(t[["ibnr"]]), netsimr_amount(t[["ultimate"]]))
-    netsimr_table(c("Origin", "Latest", "Chain ladder IBNR", "IBNR in today's money", "Future inflation", "IBNR", "Ultimate"),
+    tagList(rsv_tail_warning(f$notes), netsimr_table(
+              c("Origin", "Latest", "Chain ladder IBNR", "IBNR in today's money", "Future inflation", "IBNR", "Ultimate"),
               rows, total,
               c("The chain ladder of nominal claims carries the past's average inflation into the future;",
                 "here the past is restated in today's money and the future inflated at the rate you expect.",
-                "With the same rate for both, the result is close to the chain ladder's.",
+                if (!length(f$notes)) "With the same rate for both, the result is close to the chain ladder's.",
                 rsv_inflation_tail_note(f),
-                rsv_inflation_factor_note(cl())))
+                rsv_inflation_factor_note(cl()))))
   })
 
   list(ave = ave, clark = clark, inflation = inflation)

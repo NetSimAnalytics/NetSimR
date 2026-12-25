@@ -227,7 +227,7 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
                                                          netsimr_dash)
       if (ok(r$average_cost)) rows[[length(rows) + 1]] <- c(r$average_cost$method, amount(r$average_cost$total[["ibnr"]]), netsimr_dash)
       m <- do.call(rbind, rows)
-      notes <- if (ok(r$inflation)) c(rsv_inflation_factor_note(cl), rsv_inflation_tail_note(r$inflation))
+      notes <- if (ok(r$inflation)) c(rsv_inflation_factor_note(cl), rsv_inflation_tail_note(r$inflation), r$inflation$notes)
       parts$methods <- netsimr_report_table(frame(Method = m[, 1], IBNR = m[, 2], `Standard error` = m[, 3]),
                                             title = "Other methods",
                                             note = if (length(notes)) paste(notes, collapse = " "))
@@ -235,7 +235,7 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
     more <- list(id = "more", title = "More methods", content = tagList(
       div(class = "two-col", unname(parts)),
       if (ok(r$average_cost)) tagList(
-        netsimr_report_table(rsv_average_cost_cells(r$average_cost, cl), title = r$average_cost$method, note = paste(rsv_average_cost_note(r$average_cost), collapse = " ")),
+        netsimr_report_table(rsv_average_cost_cells(r$average_cost, cl), title = r$average_cost$method, note = paste(c(rsv_average_cost_note(r$average_cost), r$average_cost$notes), collapse = " ")),
         netsimr_report_chart(function(dark) rsv_average_cost_chart(r$average_cost, dark), "Ultimate cost per claim and number of claims of each origin",
                              title = "Number and cost of claims"))
     ))

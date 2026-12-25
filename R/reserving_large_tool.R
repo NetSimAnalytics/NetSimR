@@ -110,7 +110,7 @@ rsv_server_average_cost <- function(input, output, session, tool) {
 
   output$cost_table <- renderUI({
     cells <- rsv_average_cost_cells(average_cost(), cl())
-    netsimr_cells_table(cells, rsv_average_cost_note(average_cost()), total = TRUE)
+    tagList(rsv_tail_warning(average_cost()$notes), netsimr_cells_table(cells, rsv_average_cost_note(average_cost()), total = TRUE))
   })
   output$cost_per_claim_table <- renderUI(rsv_per_claim_table(average_cost()))
   output$cost_plot <- netsimr_chart(function(dark) rsv_average_cost_chart(average_cost(), dark),
@@ -124,7 +124,7 @@ rsv_average_cost_note <- function(a) {
     } else "The cumulative payments per claim, in today's money, are developed by the chain ladder and multiplied by the ultimate claims.",
     "The ultimate claims are the chain ladder's of their number, and the future payments are inflated at the future claims inflation.",
     "The average, the calendar periods and the tail are those of the Development tab, a tail curve fitted in today's money.",
-    if (any(a$future != 0) && length(a$tail_payments) > 1) rsv_tail_payments_note(a$tail_payments), a$notes)
+    if (any(a$future != 0) && length(a$tail_payments) > 1) rsv_tail_payments_note(a$tail_payments))
 }
 
 rsv_average_cost_cells <- function(a, cl) {

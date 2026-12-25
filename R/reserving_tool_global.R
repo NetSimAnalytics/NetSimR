@@ -768,14 +768,17 @@ rsv_inflation_factor_note <- function(cl) {
   }
 }
 
-# What to say beside it of its tail: a curve fitted to the factors in today's money, when it is paid, and
-# whether the inflation makes its payments grow.
+# What to say beside it of its tail: a curve fitted to the factors in today's money, and when it is paid.
 rsv_inflation_tail_note <- function(f) {
   c(if (!is.null(f$chain_ladder$tail_curve)) {
       paste0("With claims inflation the tail curve is fitted to the factors in today's money: a tail factor of ", rsv_ratio(f$chain_ladder$tail, 4), ".")
     },
-    if (f$chain_ladder$tail != 1 && any(f$future != 0)) rsv_tail_payments_note(f$tail_payments),
-    f$notes)
+    if (f$chain_ladder$tail != 1 && any(f$future != 0)) rsv_tail_payments_note(f$tail_payments))
+}
+
+# The warning over a table of future inflation whose tail's payments grow with time, or NULL.
+rsv_tail_warning <- function(notes) {
+  if (length(notes)) div(class = "alert alert-warning", role = "alert", icon("triangle-exclamation"), " ", notes)
 }
 
 # When a tail is paid, from the shares of it paid in each period after the triangle's last.
