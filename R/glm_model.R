@@ -239,6 +239,8 @@ glm_relativity_table <- function(model) {
                                       unname(coefs[in_term]), unname(ses[in_term]))
     }
   }
+  # (a formula of 0 has no coefficients)
+  if (!length(rows)) rows <- list(row(character(0), character(0), logical(0), numeric(0), numeric(0)))
   table <- do.call(rbind, rows)
   rownames(table) <- NULL
   log_link <- identical(model$family$link, "log")
@@ -312,6 +314,25 @@ glm_add_warning <- function(warnings, w) {
   if (message %in% warnings) warnings else c(warnings, message)
 }
 
+# Why the response, an offset or a term of a formula is infinite, as the logarithm of 0 is, in some rows of
+# the data, or NULL when none is. For ns(log(x), 3), which stops at an infinite value, it is log(x).
+glm_infinite_term <- function(formula, rows) {
+  find <- function(e) {
+    if (!is.call(e) && !is.name(e)) return(NULL)
+    x <- tryCatch(suppressWarnings(eval(e, rows, environment(formula))), error = function(err) NULL)
+    n <- if (is.numeric(x)) sum(is.infinite(x)) else 0
+    if (!is.null(x) && n == 0) return(NULL)
+    for (part in as.list(e)[-1]) if (!is.null(problem <- find(part))) return(problem)
+    if (n == 0) return(NULL)
+    words <- function(e) paste(deparse(e, width.cutoff = 500), collapse = " ")
+    paste0("'", words(e), "' is infinite in ", format(n, big.mark = ",", scientific = FALSE), if (n == 1) " row" else " rows",
+           if (is.call(e) && identical(e[[1]], quote(log))) paste0(", as the logarithm of 0 is: leave those rows out, or give them a value above 0, as log(pmax(",
+                                                                  words(e[[2]]), ", 1)) does"))
+  }
+  for (e in as.list(attr(stats::terms(formula), "variables"))[-1]) if (!is.null(problem <- find(e))) return(problem)
+  NULL
+}
+
 # The fit of the GLM tool, apart from the tool: `spec` is the model the tool's inputs describe
 # (response, family, link, Tweedie power, formula terms, offset and whether it is logged,
 # weights, the share of rows held out and its seed) and `model_data` the imported data. It
@@ -340,8 +361,10 @@ glm_fit_model <- function(spec, model_data) {
   }
   terms_text <- if (spec$formula == "") "1" else spec$formula
   rhs <- paste(c(glm_offset_term(spec$offset, spec$offset_log), terms_text), collapse = " + ")
-  model_formula <- tryCatch(
-    stats::as.formula(paste(glm_term(spec$response), "~", rhs), env = glm_formula_env()),
+  model_formula <- tryCatch({
+    if (deparse(as.list(str2lang(paste(glm_term(spec$response), "~", rhs)))[[1]]) != "~") stop("it has an = or an arrow, which a formula cannot have")
+    stats::as.formula(paste(glm_term(spec$response), "~", rhs), env = glm_formula_env())
+  },
     error = function(e) {
       # the parser's message starts with "<text>:2:0:" and repeats the text on more lines
       stop("the formula could not be read: ", sub("^<text>:[0-9]+:[0-9]+: ", "", strsplit(conditionMessage(e), "\n")[[1]][1]),
@@ -383,6 +406,10 @@ glm_fit_model <- function(spec, model_data) {
   # text columns named in the formula with many values are used, with a warning (identifiers
   # and columns of more than glm_max_levels values were refused above)
   labels <- attr(stats::terms(model_formula), "term.labels")
+  # (glm() would drop it with a warning, and leave a term without a coefficient)
+  if (length(labels) > 0 && any(attr(stats::terms(model_formula), "factors")[1, ] > 0)) {
+    stop("the response '", spec$response, "' is in the formula too: a column cannot predict itself, so remove it from the terms")
+  }
   predictors <- if (length(labels) > 0) all.vars(str2lang(paste(labels, collapse = " + "))) else character(0)
   for (column in setdiff(intersect(predictors, columns), spec$response)) {
     if (glm_many_values(model_data[[column]])) {
@@ -412,7 +439,20 @@ glm_fit_model <- function(spec, model_data) {
   model_formula <- glm_fixed_cuts(model_formula, model_data[!test, , drop = FALSE])
   # a text predictor with a single value in those rows has no contrasts, which glm() reports as
   # "contrasts can be applied only to factors with 2 or more levels" without naming it
-  frame <- stats::model.frame(model_formula, data = model_data[complete & !test, used_columns, drop = FALSE])
+  rows <- model_data[complete & !test, used_columns, drop = FALSE]
+  if (spec$weights != "None") {
+    if (!is.numeric(rows[[spec$weights]])) stop("the weights column must be numeric")
+    if (all(rows[[spec$weights]] == 0)) stop("every weight in '", spec$weights, "' is 0, so no row counts")
+  }
+  if (spec$family %in% c("poisson", "tweedie") && all(rows[[spec$response]] == 0)) {
+    stop("the response '", spec$response, "' is 0 in every row the model uses, so there is nothing to predict")
+  }
+  frame <- tryCatch(stats::model.frame(model_formula, data = rows), error = function(e) e)
+  if (inherits(frame, "error") || any(vapply(frame, function(x) is.numeric(x) && any(is.infinite(x)), logical(1)))) {
+    problem <- glm_infinite_term(model_formula, rows)
+    if (!is.null(problem)) stop(problem, call. = FALSE)
+    if (inherits(frame, "error")) stop(frame)
+  }
   for (column in names(frame)[-1]) {
     x <- frame[[column]]
     if ((is.character(x) || is.factor(x) || is.logical(x)) && length(unique(x)) < 2) {

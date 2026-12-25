@@ -208,6 +208,12 @@ glm_rate_table <- function(model, data, max_values = 100, points = character(0),
     stop("the column '", taken[1], "' has the name of a column of the table itself: rename it in the file (", taken[1], "_1, say) and fit the model again",
          call. = FALSE)
   }
+  # (a workbook's dates are numbers to glm(), with nothing to show a rate at)
+  dates <- variables[vapply(data[variables], inherits, logical(1), what = c("Date", "POSIXct"))]
+  if (length(dates)) {
+    stop("the column '", dates[1], "' has dates, which have no rate table: put a number made of them in the file, such as the year or the age in years, ",
+         "and fit the model with it", call. = FALSE)
+  }
   used <- intersect(c(variables, offset_vars), columns)
   complete <- data[stats::complete.cases(data[used]), , drop = FALSE]
   if (nrow(complete) == 0) stop("no row has every column the model uses")
@@ -227,7 +233,8 @@ glm_rate_table <- function(model, data, max_values = 100, points = character(0),
       known <- model$xlevels[[made[1]]]
       if (is.numeric(complete[[v]])) {
         numbers <- suppressWarnings(as.numeric(known))
-        return(if (all(is.finite(numbers))) numbers)
+        # (whole numbers stay so: as a level 200000 is "200000" of a whole number and "2e+05" of another)
+        return(if (all(is.finite(numbers))) if (is.integer(complete[[v]])) as.integer(numbers) else numbers)
       }
     }
     if (is.logical(complete[[v]])) as.logical(known) else known
