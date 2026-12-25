@@ -112,8 +112,10 @@ reported yet, and their total divided by the total on-level premium. The
 expected part of a large loss in the layer is \\E\[\min(X, d + l)\] -
 E\[\min(X, d)\]\\ for a Pareto with minimum \\t\\
 ([`ParetoCappedMean`](https://netsimr.netsimanalytics.com/reference/ParetoCappedMean.md)),
-which needs a deductible of at least the threshold. Aggregate terms are
-not applied.
+which needs a deductible of at least the threshold. Annual aggregate
+terms are not applied:
+[`annual_layer_loss`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md)
+does.
 
 ## References
 
@@ -127,6 +129,7 @@ and
 [`technical_premium`](https://netsimr.netsimanalytics.com/reference/technical_premium.md).
 
 Other reinsurance pricing functions:
+[`annual_layer_loss()`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md),
 [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md),
 [`credibility_weight()`](https://netsimr.netsimanalytics.com/reference/credibility_weight.md),
 [`fit_mbbefd()`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md),

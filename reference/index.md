@@ -47,6 +47,8 @@ and the exact distribution of the annual loss to a layer.
   : Percentiles of the total claims of a year
 - [`aggregate_tvar()`](https://netsimr.netsimanalytics.com/reference/aggregate_tvar.md)
   : The tail value at risk of the total claims of a year
+- [`allocate_capital()`](https://netsimr.netsimanalytics.com/reference/allocate_capital.md)
+  : Share a portfolio's capital between its lines
 
 ## Claims reserving
 
@@ -149,6 +151,8 @@ compared.
 - [`property_exposure_rating()`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md)
   [`casualty_exposure_rating()`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md)
   : Exposure rating of property and casualty excess of loss layers
+- [`annual_layer_loss()`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md)
+  : The annual terms of a layer on its Pareto or exposure rating
 - [`mbbefd_curve()`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md)
   [`swiss_re_parameters()`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md)
   [`swiss_re_curve()`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md)
@@ -204,6 +208,8 @@ adequacy and the plan.
   [`print(`*`<netsimr_rate_change>`*`)`](https://netsimr.netsimanalytics.com/reference/rate_change.md)
   : The risk-adjusted rate change and price adequacy of a book of
   renewals
+- [`rate_index()`](https://netsimr.netsimanalytics.com/reference/rate_index.md)
+  : The cumulative index of the rates
 - [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md)
   [`print(`*`<netsimr_plan_actual>`*`)`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md)
   : Planned loss ratios and rate changes against what happened
@@ -231,6 +237,9 @@ adequacy and the plan.
 
 ## Exposure curves and increased limit factors
 
+- [`limited_expected_value()`](https://netsimr.netsimanalytics.com/reference/limited_expected_value.md)
+  [`increased_limits_factors()`](https://netsimr.netsimanalytics.com/reference/limited_expected_value.md)
+  : Limited expected values and increased limits factors
 - [`ExposureCurveGamma()`](https://netsimr.netsimanalytics.com/reference/ExposureCurveGamma.md)
   [`exposure_curve_gamma()`](https://netsimr.netsimanalytics.com/reference/ExposureCurveGamma.md)
   : Exposure Curve from a Gamma severity distribution

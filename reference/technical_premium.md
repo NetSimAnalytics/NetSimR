@@ -72,6 +72,7 @@ simulated year, see
 ## See also
 
 Other reinsurance pricing functions:
+[`annual_layer_loss()`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md),
 [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md),
 [`credibility_weight()`](https://netsimr.netsimanalytics.com/reference/credibility_weight.md),
 [`fit_mbbefd()`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md),

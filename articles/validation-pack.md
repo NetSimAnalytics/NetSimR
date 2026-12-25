@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
-| **Automated tests** | 1,000 tests with 6,588 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,037 tests with 6,906 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -178,12 +178,15 @@ properties that must hold.
 | Solvency II premium and reserve risk | [`sii_premium_reserve_risk()`](https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.md) | The formulas of Articles 115 to 117 and the regulation’s parameters |
 | On-level premium, indicated rate change | [`on_level_premium()`](https://netsimr.netsimanalytics.com/reference/on_level_premium.md), [`indicated_rate_change()`](https://netsimr.netsimanalytics.com/reference/indicated_rate_change.md) | The areas of the parallelogram method |
 | Burning cost, property exposure rating | [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md), [`property_exposure_rating()`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md) | Their formulas |
-| Reinsurance programmes | [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) | What each treaty cedes of each claim |
+| Annual terms of a layer | [`annual_layer_loss()`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md) | The losses behind each curve add up to its rate; simulated years with the same terms |
+| Limited expected values, increased limits | [`limited_expected_value()`](https://netsimr.netsimanalytics.com/reference/limited_expected_value.md), [`increased_limits_factors()`](https://netsimr.netsimanalytics.com/reference/limited_expected_value.md) | Numerical integration of each distribution; the factors’ formula |
+| Reinsurance programmes | [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) | What each treaty cedes of each claim; each year’s commissions, corridor and reinstatement premiums by their formulas |
 | Catastrophe tables | [`cat_loss_table()`](https://netsimr.netsimanalytics.com/reference/cat_loss_table.md), [`cat_exceedance()`](https://netsimr.netsimanalytics.com/reference/cat_exceedance.md), [`cat_layer()`](https://netsimr.netsimanalytics.com/reference/cat_layer.md) | Exceedance curves and reinstatements by hand; events sampled at their rates; the premium balances |
 | Quotes | [`compare_quotes()`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md) | The technical premium’s formula |
 | Portfolio capital | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md) | Each line keeps its distribution; the ranks follow the copula; allocations add up |
+| Allocation of capital | [`allocate_capital()`](https://netsimr.netsimanalytics.com/reference/allocate_capital.md) | Every method adds up to the capital; the Shapley value over every order of the lines; lines that move together share by size |
 | Copulas compared | [`compare_copulas()`](https://netsimr.netsimanalytics.com/reference/compare_copulas.md), [`copula_tail_dependence()`](https://netsimr.netsimanalytics.com/reference/copula_tail_dependence.md) | The textbook formulas; the draws have the strength asked for |
-| Rate change, plan against actual, rate impact | [`rate_change()`](https://netsimr.netsimanalytics.com/reference/rate_change.md), [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md), [`rate_impact()`](https://netsimr.netsimanalytics.com/reference/rate_impact.md) | An independent calculation; the parts add up |
+| Rate change, rate index, plan against actual, rate impact | [`rate_change()`](https://netsimr.netsimanalytics.com/reference/rate_change.md), [`rate_index()`](https://netsimr.netsimanalytics.com/reference/rate_index.md), [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md), [`rate_impact()`](https://netsimr.netsimanalytics.com/reference/rate_impact.md) | An independent calculation; the parts add up |
 | Refined relativities, bands | [`refine_relativities()`](https://netsimr.netsimanalytics.com/reference/refine_relativities.md), [`suggest_bands()`](https://netsimr.netsimanalytics.com/reference/suggest_bands.md) | A model with the relativity as an offset; the total is kept; the splits with the largest fall in deviance |
 | Pure IBNR | [`pure_ibnr_lnorm()`](https://netsimr.netsimanalytics.com/reference/PureIBNRLNorm.md), [`pure_ibnr_gamma()`](https://netsimr.netsimanalytics.com/reference/PureIBNRGamma.md) | The capped mean of the reporting delay |
 
@@ -191,14 +194,14 @@ properties that must hold.
 
 | Area                                 | Tests | Checks written in them |
 |:-------------------------------------|------:|-----------------------:|
-| Reserving, IFRS 17 and Solvency II   |   165 |                  1,267 |
-| Claim sizes and distribution fitting |   182 |                  1,303 |
-| Simulation and capital               |   224 |                  1,313 |
-| Pricing and rate monitoring          |   155 |                  1,042 |
-| Reinsurance                          |    66 |                    505 |
-| The tools in a browser               |    55 |                    303 |
-| Reports, charts, settings and other  |   153 |                    855 |
-| **In all**                           | 1,000 |                  6,588 |
+| Reserving, IFRS 17 and Solvency II   |   166 |                  1,276 |
+| Claim sizes and distribution fitting |   188 |                  1,352 |
+| Simulation and capital               |   228 |                  1,347 |
+| Pricing and rate monitoring          |   164 |                  1,139 |
+| Reinsurance                          |    77 |                    610 |
+| The tools in a browser               |    60 |                    322 |
+| Reports, charts, settings and other  |   154 |                    860 |
+| **In all**                           | 1,037 |                  6,906 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -285,6 +288,7 @@ it is released):
 | NetTreaty | A settings file was loaded with its losses or profile already on the page: the columns and first year on the page stayed. Also when an amount in the programmes could not be read, such as 4m: it was taken as empty |
 | NetTreaty’s Renewal tab | On the website or in a development version before 26 December 2026: the history of a layer could show more than its cover |
 | NetTreaty | The past years had different weights, such as their premiums: the reinstatement premium gave them equal weights, unlike the burning cost |
+| NetTreaty | The layer had limited reinstatements or an annual aggregate deductible: the Pareto and exposure rates did not allow for them, as the page said. Those rates and the blended price were too high: on the example by 8% for the upfront premium |
 | NetTreaty | A layer or stop loss of a programme had other figures but no limit: it was left out of the comparison. Also when an uploaded loss ratio was in percent: 55 was read as 5,500% |
 | NetCapital | A settings file was loaded after lines had been taken off the page: a line whose boxes had been there kept its old values. On the website or in a development version before 25 December 2026, also when the number of lines changed beside a catastrophe line, whose correlations moved to another line, or when a pasted correlation matrix was in another order than the lines |
 | NetCapital | A column of uploaded losses was left out, added or moved after correlations were entered: they stayed with the place and not the line |
@@ -319,9 +323,9 @@ it is released):
 | Simulation | Claim numbers and sizes are independent. Results carry simulation error: compare several seeds before relying on a high percentile |
 | Portfolio capital | Gaussian, t, Gumbel and survival Clayton copulas only. The t has one number of degrees of freedom, and the Gumbel and the survival Clayton one strength, for all lines |
 | Claim sizes | A good fit within the data says little beyond it. The tail is a judgement |
-| Reinsurance | Excess of loss layers priced from claims, Pareto or exposure curves. Large losses are taken net claim by claim, without aggregate limits or events of several claims. An event or year loss table from a catastrophe model is taken as it is: the package has no catastrophe model of its own |
+| Reinsurance | Excess of loss layers priced from claims, Pareto or exposure curves. The annual terms of a Pareto or exposure rate take the losses to come one by one at a constant rate. Programmes are compared over one year: a profit commission carries no loss forward. Large losses are taken net claim by claim, without aggregate limits or events of several claims. An event or year loss table from a catastrophe model is taken as it is: the package has no catastrophe model of its own |
 | Pricing models | GLMs without automatic checks for fairness or proxy discrimination |
-| Rate change | The rate change depends on how each class’s limits and deductibles are valued. The split of the rest between exposure, limit and deductible depends on the order of the steps |
+| Rate change | The rate change depends on how each class’s limits and deductibles are valued. The split of the rest between share and term, exposure, limit and deductible depends on the order of the steps |
 | The tools | No sign-in, and the names in a sign-off are as typed: nothing verifies them. Results aren’t kept unless saved |
 
 ## 8. Check your own installation

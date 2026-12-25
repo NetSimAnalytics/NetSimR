@@ -127,6 +127,7 @@ and
 [`technical_premium`](https://netsimr.netsimanalytics.com/reference/technical_premium.md).
 
 Other reinsurance pricing functions:
+[`annual_layer_loss()`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md),
 [`credibility_weight()`](https://netsimr.netsimanalytics.com/reference/credibility_weight.md),
 [`fit_mbbefd()`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md),
 [`mbbefd_curve()`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md),

@@ -1615,7 +1615,7 @@ body {
           </div>
         </div>
         <h1>GLM Report</h1>
-        <p class="report-date">Generated 25 December 2026, 18:15</p>
+        <p class="report-date">Generated 25 December 2026, 20:05</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1777,6 +1777,51 @@ body {
             </tbody>
           </table>
           <p class="table-note">Relativity: exp(estimate); the intercept, which the others multiply, has none.</p>
+        </div>
+        <div class="table-card">
+          <h3>Significance of each term</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Term</th>
+                <th class="num">Parameters</th>
+                <th class="num">Deviance it explains</th>
+                <th class="num">p-value</th>
+                <th class="num">p-value, dispersion allowed for</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>ns(age, df = 4)</td>
+                <td class="num">4</td>
+                <td class="num">26.455</td>
+                <td class="num">&lt; 1e-04</td>
+                <td class="num">&lt; 1e-04</td>
+              </tr>
+              <tr>
+                <td>region</td>
+                <td class="num">3</td>
+                <td class="num">12.562</td>
+                <td class="num">0.00569</td>
+                <td class="num">0.00677</td>
+              </tr>
+              <tr>
+                <td>vehicle</td>
+                <td class="num">2</td>
+                <td class="num">21.749</td>
+                <td class="num">&lt; 1e-04</td>
+                <td class="num">&lt; 1e-04</td>
+              </tr>
+              <tr>
+                <td>log(vehicle_value)</td>
+                <td class="num">1</td>
+                <td class="num">3.2952</td>
+                <td class="num">0.06948</td>
+                <td class="num">0.07372</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Each term against the model without it, the others fitted again (a chi-squared test of the deviance). The last column allows for counts that spread more than a Poisson's (a Pearson dispersion of 1.03, at least 1). Not significant at 5%: log(vehicle_value). With many policies almost any term is significant: weigh the deviance too, and the test rows on the Validation tab.</p>
         </div>
       </section>
       <section id="rates">
@@ -2292,7 +2337,7 @@ data_fingerprints: c(import = "85d6d187ae0e87ce8417d8da218be8a373e9efad4ae5dec73
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 25 December 2026, 18:15
+         · 25 December 2026, 20:05
       </footer>
     </main>
   </div>

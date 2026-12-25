@@ -10,7 +10,7 @@ and the new ones.
 ## Usage
 
 ``` r
-rate_change(renewals, terms = NULL, by = NULL)
+rate_change(renewals, terms = NULL, by = NULL, exchange_rates = NULL)
 
 # S3 method for class 'netsimr_rate_change'
 print(x, ...)
@@ -24,9 +24,20 @@ print(x, ...)
 
   `expiring_premium`, `renewing_premium`
 
-  :   the premium of last year and of this year, for the same share and
-      term. Without the first the policy is new; without the second it
-      lapsed.
+  :   the premium of last year and of this year. Without the first the
+      policy is new; without the second it lapsed. They are for the same
+      share and term, unless the next columns say how these changed.
+
+  `expiring_share`, `renewing_share`
+
+  :   optional: your share of the policy, such as the signed line, when
+      the premiums are of that share. Shares or percentages, the same in
+      both years.
+
+  `expiring_term`, `renewing_term`
+
+  :   optional: the length of the policy, in months or any other unit,
+      the same in both years.
 
   `expiring_exposure`, `renewing_exposure`
 
@@ -57,6 +68,11 @@ print(x, ...)
 
   :   optional: the class of business, which `terms` can name.
 
+  `currency`
+
+  :   the currency of the policy's amounts, needed with
+      `exchange_rates`.
+
   Any other column is kept, and can be named in `by`.
 
 - terms:
@@ -76,6 +92,14 @@ print(x, ...)
 
   The names of the columns to show the figures by.
 
+- exchange_rates:
+
+  For policies in several currencies, what one unit of each is worth in
+  the currency of the results, named by the values of the column
+  `currency`: `c(GBP = 1, EUR = 0.85)`. Both years are converted at the
+  same rate, so that a move of the currencies is not taken for one of
+  the premium. `NULL` (the default) when all are in one.
+
 - x:
 
   The result of `rate_change()`.
@@ -91,11 +115,14 @@ An object of class `netsimr_rate_change`, a list with
 - policies:
 
   the renewals with, for each, its `status` (`"renewed"`, `"new"`,
-  `"lapsed"` or `"left out"`); the amounts that its exposure, limit,
-  deductible and other changes add to the expiring premium; the
-  `as_if_premium`, their sum, which is the premium at last year's rate
-  for this year's risk; the `rate_change`, the `adequacy`, and the
-  `problem` of a policy without a rate change.
+  `"lapsed"` or `"left out"`); the amounts that its share and term
+  (`share_effect`), exposure, limit, deductible and other changes add to
+  the expiring premium; the `as_if_premium`, their sum, which is the
+  premium at last year's rate for this year's risk; the `rate_change`,
+  the `adequacy`, and the `problem` of a policy without a rate change.
+  With `exchange_rates` the premiums, limits, deductibles and exposures
+  are in the currency of the results, and `exchange_rate` has the rate
+  used.
 
 - total:
 
@@ -120,14 +147,15 @@ An object of class `netsimr_rate_change`, a list with
 ## Details
 
 For each renewed policy \$\$RARC = \frac{\textrm{renewing
-premium}}{\textrm{expiring premium} \times E \times L \times D \times
-(1 + o)} - 1\$\$ where \\E\\ is the ratio of the exposures, \\L\\ and
-\\D\\ the ratios of the value of the cover after and before the change
-of the limit and then of the deductible, and \\o\\ the other changes. A
-cover of \\l\\ in excess of \\d\\ is worth \\G((d + l) / M) - G(d / M)\\
-of a sum insured \\M\\ with an exposure curve, \\(d + l)^a - d^a\\ with
-\\a = \log_2(1 + z)\\ for \\z\\ more a doubling, and the difference of
-the capped means with a claim size distribution. With an exposure curve,
+premium}}{\textrm{expiring premium} \times S \times E \times L \times D
+\times (1 + o)} - 1\$\$ where \\S\\ is the ratio of the shares times
+that of the terms, \\E\\ the ratio of the exposures, \\L\\ and \\D\\ the
+ratios of the value of the cover after and before the change of the
+limit and then of the deductible, and \\o\\ the other changes. A cover
+of \\l\\ in excess of \\d\\ is worth \\G((d + l) / M) - G(d / M)\\ of a
+sum insured \\M\\ with an exposure curve, \\(d + l)^a - d^a\\ with \\a =
+\log_2(1 + z)\\ for \\z\\ more a doubling, and the difference of the
+capped means with a claim size distribution. With an exposure curve,
 \\E\\ also has the value of the old terms on the new sum insured, as the
 same limit covers less of a larger risk. The steps are taken in that
 order; another order would move amounts between them, not change the

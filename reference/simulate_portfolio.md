@@ -115,7 +115,9 @@ Statistics - Simulation and Computation 11(3), 311-334.
 
 ## See also
 
-[`simulate_claims`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md).
+[`simulate_claims`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md);
+[`allocate_capital`](https://netsimr.netsimanalytics.com/reference/allocate_capital.md)
+for other ways to share the capital.
 
 ## Examples
 

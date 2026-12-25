@@ -56,9 +56,22 @@ compare_reinsurance(
   `reinstatement_rate` (the share of the upfront premium paid for each
   limit reinstated, 1 by default, as in
   [`technical_premium`](https://netsimr.netsimanalytics.com/reference/technical_premium.md);
-  0 for free reinstatements) and optionally `premium`; and `stop_loss`,
-  a list with the `attachment`, `limit` and optionally `premium`. "No
-  reinsurance" is added as the first programme.
+  0 for free reinstatements; or one for each reinstatement),
+  `reinstatement_time` (`TRUE` to pay them pro rata to the time left
+  too), `aggregate_deductible` (0 by default) and optionally `premium`;
+  and `stop_loss`, a list with the `attachment`, `limit` and optionally
+  `premium`. "No reinsurance" is added as the first programme.
+
+  For the terms of the quota share, a programme can also have, and for
+  those of a surplus treaty its list: `sliding_scale`, in place of
+  `commission`, a list with increasing `loss_ratio`s and the
+  `commission` at each, which moves in a straight line between them and
+  stays level beyond the first and the last; `profit_commission`, a list
+  with the `share` of the profit and the reinsurer's `expenses` (a share
+  of the ceded premium, 0 by default); `loss_corridor`, a list with the
+  loss ratios `from` and `to` and the `share` the cedant keeps between
+  them (1 by default); and `loss_ratio_cap`, the most the reinsurer pays
+  as a share of the ceded premium.
 
 - premium:
 
@@ -100,7 +113,11 @@ frame with a row per programme (the expected ceded loss, the reinsurance
 premium and margin, the net mean result and its standard deviation, the
 probability of a loss-making year, the value at risk of the net result,
 the capital, the capital relief and its value), `results`, the simulated
-net result of each programme (a column each), and the settings.
+net result of each programme (a column each), `treaties`, a data frame
+with a row for each surplus treaty and quota share (its ceded premium,
+its mean loss ratio before and after the corridor and the cap, its mean
+commission and the 5% and 95% quantiles of it, and its mean profit
+commission, all as shares of the ceded premium), and the settings.
 
 ## Details
 
@@ -125,13 +142,29 @@ the ceded share of the risks, weighted by `weights`, so give each risk's
 premium as its weight.
 
 The premium of a quota share is its share of the subject premium (of
-what the surplus treaty leaves of it), less its ceding commission. A
-layer's or stop loss's premium is given or, when it is not, priced at
+what the surplus treaty leaves of it), less its ceding commission. The
+surplus treaty and the quota share can each have a loss corridor, a loss
+ratio cap, a commission that slides with the loss ratio and a profit
+commission. Of the year's ceded losses, the cedant first keeps `share`
+of the part between the loss ratios `from` and `to` of the corridor, and
+the reinsurer then pays at most the cap; the sliding commission and the
+profit commission go by the losses the reinsurer pays. What the cedant
+keeps counts towards its stop loss, not its excess of loss layer. The
+profit commission is `share` of what is left of the ceded premium after
+the losses, the commission and the reinsurer's `expenses`, if any is: a
+year's loss is not carried forward to the next, which would make it a
+little smaller.
+
+A layer's or stop loss's premium is given or, when it is not, priced at
 the expected ceded loss with `loading` as the share of the premium for
 the reinsurer's expenses and profit
 ([`technical_premium`](https://netsimr.netsimanalytics.com/reference/technical_premium.md),
 with the reinstatements the simulations use). The excess of loss layer's
-reinstatement premiums are paid pro rata to the cover reinstated.
+annual aggregate deductible comes off the year's recoveries, before the
+limit of the reinstatements. Its reinstatement premiums are paid pro
+rata to the cover reinstated and, with `reinstatement_time`, to the part
+of the year left when each loss happens, the losses falling evenly over
+the year.
 
 The net result of a year is the subject premium less the reinsurance
 premiums paid, plus the ceding commission, less the retained claims
@@ -179,4 +212,26 @@ cmp
 #>  -1,504,190
 #>   1,846,268
 #>    -734,908
+
+# a commission that slides from 35\% at a loss ratio of 50\% to 25\% at 65\%, a profit commission,
+# and a loss corridor
+quota_share <- list(
+  `Flat commission` = list(quota_share = 0.3, commission = 0.3),
+  `Sliding commission` = list(quota_share = 0.3,
+                              sliding_scale = list(loss_ratio = c(0.5, 0.65),
+                                                   commission = c(0.35, 0.25)),
+                              loss_corridor = list(from = 0.8, to = 0.9)),
+  `Profit commission` = list(quota_share = 0.3, commission = 0.27,
+                             profit_commission = list(share = 0.2, expenses = 0.05))
+)
+compare_reinsurance("Poisson", 200, "LogNormal", c(11, 1.5), quota_share,
+                    premium = 60e6, n = 5000, seed = 1)$treaties
+#>            programme      treaty ceded_premium loss_ratio loss_ratio_paid
+#> 1    Flat commission Quota share       1.8e+07  0.6138965       0.6138965
+#> 2 Sliding commission Quota share       1.8e+07  0.6138965       0.6092267
+#> 3  Profit commission Quota share       1.8e+07  0.6138965       0.6138965
+#>   commission commission_low commission_high profit_commission
+#> 1  0.3000000           0.30            0.30          0.000000
+#> 2  0.2924981           0.25            0.35          0.000000
+#> 3  0.2700000           0.27            0.27          0.018587
 ```

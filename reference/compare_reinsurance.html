@@ -132,20 +132,30 @@ in <code><a href="simulate_claims.html">simulate_claims</a></code>, such as "Log
 
 <dt id="arg-programmes">programmes<a class="anchor" aria-label="anchor" href="#arg-programmes"></a></dt>
 <dd><p>A named list of programmes, each a list with any of:
-<code>surplus</code>, a list with the <code>retention</code> (a line), the <code>lines</code> ceded
-above it, <code>sum_insured</code> (the sum insured of each risk, or of each band of
-risks), and optionally <code>weights</code> (the chance a claim falls on each risk and
-its share of the premium, such as its premium; equal by default), <code>premium</code>
-(the ceded premium) and <code>commission</code> (the ceding commission, a share of the
-ceded premium); <code>quota_share</code> (the share ceded) and <code>commission</code> (the
-ceding commission, a share of the ceded premium); <code>xl</code>, a list with the
-<code>deductible</code>,
-<code>limit</code>, <code>reinstatements</code> (<code>Inf</code>, the default, for unlimited),
-<code>reinstatement_rate</code> (the share of the upfront premium paid for each limit
-reinstated, 1 by default, as in <code><a href="technical_premium.html">technical_premium</a></code>; 0 for free
-reinstatements) and optionally <code>premium</code>; and
-<code>stop_loss</code>, a list with the <code>attachment</code>, <code>limit</code> and optionally
-<code>premium</code>. "No reinsurance" is added as the first programme.</p></dd>
+  <code>surplus</code>, a list with the <code>retention</code> (a line), the <code>lines</code> ceded
+  above it, <code>sum_insured</code> (the sum insured of each risk, or of each band of
+  risks), and optionally <code>weights</code> (the chance a claim falls on each risk and
+  its share of the premium, such as its premium; equal by default), <code>premium</code>
+  (the ceded premium) and <code>commission</code> (the ceding commission, a share of the
+  ceded premium); <code>quota_share</code> (the share ceded) and <code>commission</code> (the
+  ceding commission, a share of the ceded premium); <code>xl</code>, a list with the
+  <code>deductible</code>,
+  <code>limit</code>, <code>reinstatements</code> (<code>Inf</code>, the default, for unlimited),
+  <code>reinstatement_rate</code> (the share of the upfront premium paid for each limit
+  reinstated, 1 by default, as in <code><a href="technical_premium.html">technical_premium</a></code>; 0 for free
+  reinstatements; or one for each reinstatement), <code>reinstatement_time</code> (<code>TRUE</code> to pay
+  them pro rata to the time left too), <code>aggregate_deductible</code> (0 by default) and optionally
+  <code>premium</code>; and
+  <code>stop_loss</code>, a list with the <code>attachment</code>, <code>limit</code> and optionally
+  <code>premium</code>. "No reinsurance" is added as the first programme.</p>
+<p>For the terms of the quota share, a programme can also have, and for those of a surplus treaty its
+  list: <code>sliding_scale</code>, in place of <code>commission</code>, a list with increasing
+  <code>loss_ratio</code>s and the <code>commission</code> at each, which moves in a straight line between
+  them and stays level beyond the first and the last; <code>profit_commission</code>, a list with the
+  <code>share</code> of the profit and the reinsurer's <code>expenses</code> (a share of the ceded premium, 0 by
+  default); <code>loss_corridor</code>, a list with the loss ratios <code>from</code> and <code>to</code> and the
+  <code>share</code> the cedant keeps between them (1 by default); and <code>loss_ratio_cap</code>, the most the
+  reinsurer pays as a share of the ceded premium.</p></dd>
 
 
 <dt id="arg-premium">premium<a class="anchor" aria-label="anchor" href="#arg-premium"></a></dt>
@@ -187,7 +197,10 @@ severity is a Pareto, and the alpha of each. <code>NULL</code> (the default) for
   premium and margin, the net mean result and its standard deviation, the
   probability of a loss-making year, the value at risk of the net result, the
   capital, the capital relief and its value), <code>results</code>, the simulated net
-  result of each programme (a column each), and the settings.</p>
+  result of each programme (a column each), <code>treaties</code>, a data frame with a row for each
+  surplus treaty and quota share (its ceded premium, its mean loss ratio before and after the
+  corridor and the cap, its mean commission and the 5% and 95% quantiles of it, and its mean profit
+  commission, all as shares of the ceded premium), and the settings.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -208,12 +221,23 @@ severity is a Pareto, and the alpha of each. <code>NULL</code> (the default) for
   not, the subject premium times the ceded share of the risks, weighted by
   <code>weights</code>, so give each risk's premium as its weight.</p>
 <p>The premium of a quota share is its share of the subject premium (of what the
-  surplus treaty leaves of it), less its ceding commission. A layer's or stop loss's
+  surplus treaty leaves of it), less its ceding commission. The surplus treaty and the quota share
+  can each have a loss corridor, a loss ratio cap, a commission that slides with the loss ratio and a
+  profit commission. Of the year's ceded losses, the cedant first keeps <code>share</code> of the part
+  between the loss ratios <code>from</code> and <code>to</code> of the corridor, and the reinsurer then pays at
+  most the cap; the sliding commission and the profit commission go by the losses the reinsurer pays.
+  What the cedant keeps counts towards its stop loss, not its excess of loss layer. The profit
+  commission is <code>share</code> of what is left of the ceded premium after the losses, the commission
+  and the reinsurer's <code>expenses</code>, if any is: a year's loss is not carried forward to the next,
+  which would make it a little smaller.</p>
+<p>A layer's or stop loss's
   premium is given or, when it is not, priced at
   the expected ceded loss with <code>loading</code> as the share of the premium for the
   reinsurer's expenses and profit (<code><a href="technical_premium.html">technical_premium</a></code>, with the
-  reinstatements the simulations use). The excess of loss layer's reinstatement
-  premiums are paid pro rata to the cover reinstated.</p>
+  reinstatements the simulations use). The excess of loss layer's annual aggregate deductible
+  comes off the year's recoveries, before the limit of the reinstatements. Its reinstatement
+  premiums are paid pro rata to the cover reinstated and, with <code>reinstatement_time</code>, to the
+  part of the year left when each loss happens, the losses falling evenly over the year.</p>
 <p>The net result of a year is the subject premium less the reinsurance premiums paid,
   plus the ceding commission, less the retained claims (before other expenses). The
   capital a programme needs is the mean net result less its \(1 - \textrm{level}\)
@@ -257,6 +281,28 @@ severity is a Pareto, and the alpha of each. <code>NULL</code> (the default) for
 <span class="r-out co"><span class="r-pr">#&gt;</span>  -1,504,190</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   1,846,268</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    -734,908</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># a commission that slides from 35\% at a loss ratio of 50\% to 25\% at 65\%, a profit commission,</span></span></span>
+<span class="r-in"><span><span class="co"># and a loss corridor</span></span></span>
+<span class="r-in"><span><span class="va">quota_share</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  `Flat commission` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>quota_share <span class="op">=</span> <span class="fl">0.3</span>, commission <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  `Sliding commission` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>quota_share <span class="op">=</span> <span class="fl">0.3</span>,</span></span>
+<span class="r-in"><span>                              sliding_scale <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>loss_ratio <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.5</span>, <span class="fl">0.65</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                                                   commission <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.35</span>, <span class="fl">0.25</span><span class="op">)</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                              loss_corridor <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>from <span class="op">=</span> <span class="fl">0.8</span>, to <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  `Profit commission` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>quota_share <span class="op">=</span> <span class="fl">0.3</span>, commission <span class="op">=</span> <span class="fl">0.27</span>,</span></span>
+<span class="r-in"><span>                             profit_commission <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>share <span class="op">=</span> <span class="fl">0.2</span>, expenses <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">compare_reinsurance</span><span class="op">(</span><span class="st">"Poisson"</span>, <span class="fl">200</span>, <span class="st">"LogNormal"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">11</span>, <span class="fl">1.5</span><span class="op">)</span>, <span class="va">quota_share</span>,</span></span>
+<span class="r-in"><span>                    premium <span class="op">=</span> <span class="fl">60e6</span>, n <span class="op">=</span> <span class="fl">5000</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="va">treaties</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>            programme      treaty ceded_premium loss_ratio loss_ratio_paid</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1    Flat commission Quota share       1.8e+07  0.6138965       0.6138965</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2 Sliding commission Quota share       1.8e+07  0.6138965       0.6092267</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  Profit commission Quota share       1.8e+07  0.6138965       0.6138965</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   commission commission_low commission_high profit_commission</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1  0.3000000           0.30            0.30          0.000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2  0.2924981           0.25            0.35          0.000000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 3  0.2700000           0.27            0.27          0.018587</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -53,6 +53,8 @@
 <url><loc>https://netsimr.netsimanalytics.com/reference/actual_vs_expected.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/aggregate_distribution.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/aggregate_tvar.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/allocate_capital.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/annual_layer_loss.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/apply_deductible_limit.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/as_triangle.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/average_cost_reserve.html</loc></url>
@@ -94,6 +96,7 @@
 <url><loc>https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/large_losses.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/liability_claims.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/limited_expected_value.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/mack_tests.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/max_number_of_pareto_slices.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/mbbefd_curve.html</loc></url>
@@ -123,6 +126,7 @@
 <url><loc>https://netsimr.netsimanalytics.com/reference/rate_change_tool_Server.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/rate_change_tool_UI.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/rate_impact.html</loc></url>
+<url><loc>https://netsimr.netsimanalytics.com/reference/rate_index.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/refine_relativities.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/reinstatement_premium.html</loc></url>
 <url><loc>https://netsimr.netsimanalytics.com/reference/reinsurance_pricing_tool_Server.html</loc></url>

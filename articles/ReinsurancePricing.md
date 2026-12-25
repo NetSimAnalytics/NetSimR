@@ -268,7 +268,31 @@ casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6, sev
     ##   Expected layer loss: 3,298,205 
     ##   Rate:               6.731% of subject premium
 
-## 6. Blending and the premium
+## 6. The annual terms
+
+The burning cost applies an annual aggregate deductible and the limit of
+the reinstatements to each past year. The Pareto and the exposure rates
+are before them:
+[`annual_layer_loss()`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md)
+works out the distribution of the layer’s losses in a year from either
+rating, with the losses coming one by one at a constant rate, and the
+rate after the terms. With one reinstatement the layer pays at most
+twice its limit in a year:
+
+``` r
+
+annual <- annual_layer_loss(exposure, aggregate_limit = 2 * 4e6, rating_premium = 60e6)
+annual
+```
+
+    ## Annual terms of 4,000,000 xs 1,000,000
+    ##   Aggregate deductible: 0
+    ##   Aggregate limit:      8,000,000
+    ##   Losses to the layer:  3.19 a year
+    ##   Expected layer loss:  3,667,013 (3,885,481 before the annual terms)
+    ##   Rate:                 6.112% of subject premium
+
+## 7. Blending and the premium
 
 The experience and exposure rates are blended with a credibility weight.
 Limited fluctuation credibility gives the experience the weight
@@ -286,12 +310,12 @@ z
 
 ``` r
 
-rate <- z * bc$rate + (1 - z) * exposure$rate
+rate <- z * bc$rate + (1 - z) * annual$rate
 expected_loss <- rate * 60e6
 expected_loss
 ```
 
-    ## [1] 3434321
+    ## [1] 3325088
 
 [`technical_premium()`](https://netsimr.netsimanalytics.com/reference/technical_premium.md)
 loads the expected loss for expenses, brokerage and profit: the upfront
@@ -310,7 +334,7 @@ used <- mean(pmin(years, 1 * 4e6)) / 4e6
 used
 ```
 
-    ## [1] 0.5219395
+    ## [1] 0.5180611
 
 ``` r
 
@@ -320,34 +344,34 @@ premium
 ```
 
     ## $expected_loss
-    ## [1] 3434321
+    ## [1] 3325088
     ## 
     ## $total_premium
-    ## [1] 4579095
+    ## [1] 4433450
     ## 
     ## $upfront_premium
-    ## [1] 3008724
+    ## [1] 2920469
     ## 
     ## $reinstatement_premium
-    ## [1] 1570372
+    ## [1] 1512981
     ## 
     ## $rate_on_line
-    ## [1] 0.7521809
+    ## [1] 0.7301172
     ## 
     ## $payback
-    ## [1] 1.329467
+    ## [1] 1.369643
     ## 
     ## $used
-    ## [1] 0.5219395
+    ## [1] 0.5180611
 
-The upfront premium is 75% of the limit, a rate on line typical of a
-working layer, which pays back the limit in 1.3 years. For the
+The upfront premium is 73% of the limit, a rate on line typical of a
+working layer, which pays back the limit in 1.4 years. For the
 distribution of the layer’s annual losses and reinstatement premiums,
 simulate the portfolio with
 [`simulate_claims()`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md),
 using the Pareto fitted here for the large losses.
 
-## 7. A catastrophe layer
+## 8. A catastrophe layer
 
 For natural catastrophes the losses come from a catastrophe model, as a
 table of events with their annual rates and losses, or of simulated
@@ -397,7 +421,7 @@ cat_layer(losses, retention = 5e6, limit = 2e7, reinstatements = 1, sd_load = 0.
     ##  Years the layer is reached     5.58%    
     ##  Years it is all used           0.01%
 
-## 8. The quotes of a renewal
+## 9. The quotes of a renewal
 
 [`compare_quotes()`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md)
 sets the premiums quoted for each layer against the technical ones, and
@@ -412,7 +436,7 @@ compare_quotes(quotes, loading = 0.25)
 ```
 
     ##   Layer    Quoted Technical Difference Rate on line Loss on line Margin Change
-    ##   First 2,600,000 3,008,724     -13.6%        65.0%        85.9%  13.2%   8.3%
+    ##   First 2,600,000 2,920,469     -11.0%        65.0%        83.1%  15.8%   8.3%
     ##  Second   550,000   380,952      44.4%        11.0%         6.0%  48.1%  10.0%
     ##             View
     ##  below technical

@@ -69,7 +69,11 @@ casualty_exposure_rating(
   The claim size distribution of the casualty business, as in
   [`simulate_claims`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md):
   "LogNormal" (meanlog, sdlog), "Gamma" (shape, scale), "Exponential"
-  (rate) or "Pareto" (alpha, x_m).
+  (rate), "Pareto" (alpha, x_m), "Weibull" (shape, scale), "Burr"
+  (alpha, gamma, scale) or "Generalised Pareto" (location, scale,
+  shape). Or "Riebesell", the curve of increased limits factors that
+  rise by one share each time the limit doubles, with that share (0.2
+  for 20%), in place of a distribution.
 
 - severity_params:
 
@@ -98,6 +102,9 @@ severity.
 
 ## See also
 
+[`annual_layer_loss`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md)
+for an annual aggregate deductible or limit,
+[`increased_limits_factors`](https://netsimr.netsimanalytics.com/reference/limited_expected_value.md),
 [`burning_cost`](https://netsimr.netsimanalytics.com/reference/burning_cost.md)
 and
 [`pareto_rating`](https://netsimr.netsimanalytics.com/reference/pareto_rating.md),
@@ -105,6 +112,7 @@ the experience rating of a layer, and
 [`technical_premium`](https://netsimr.netsimanalytics.com/reference/technical_premium.md).
 
 Other reinsurance pricing functions:
+[`annual_layer_loss()`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md),
 [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md),
 [`credibility_weight()`](https://netsimr.netsimanalytics.com/reference/credibility_weight.md),
 [`fit_mbbefd()`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md),

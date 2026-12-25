@@ -1618,7 +1618,7 @@ body {
           </div>
         </div>
         <h1>Portfolio Capital Report</h1>
-        <p class="report-date">Generated 25 December 2026, 18:15</p>
+        <p class="report-date">Generated 25 December 2026, 20:05</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1796,6 +1796,61 @@ body {
           <div class="ichart" role="group" aria-label="Each line&#39;s own VaR and its allocated TVaR">
             <script type="application/json">{"height":378,"xmin":0.4,"xmax":3.6,"ymin":0,"ymax":1712153.68066,"xlog":false,"xcats":["Motor","Property","Liability"],"xgrid":false,"yticks":{"at":[0,500000,1000000,1500000],"labels":["0","500,000","1,000,000","1,500,000"]},"xlabel":"Line","ylabel":"Amount","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"Value at risk on its own, 99.5%","color":{"l":"#15803d59","d":"#4ade808c"},"type":"bar","shape":"dot"},{"name":"Allocated TVaR (co-TVaR), 99.5%","color":"#3b82f6","type":"point","shape":"dot"}],"layers":[{"type":"rects","name":"Value at risk on its own, 99.5%","color":{"l":"#15803d59","d":"#4ade808c"},"tip":true,"x0":[0.58,1.58,2.58],"x1":[1.42,2.42,3.42],"y0":[0,0,0],"y1":[431722.037696,1122307.1361,1393754.71656],"border_auto":true,"values":[431722.037696,1122307.1361,1393754.71656]},{"type":"line","name":"Allocated TVaR (co-TVaR), 99.5%","color":"#3b82f6","tip":true,"x":[1,2,3],"y":[310044.11549,1417910.89433,1585327.4821],"width":2.2,"step":false,"markers":true,"msize":0.95}]}</script>
           </div>
+        </div>
+        <div class="table-card">
+          <h3>The capital shared by other methods</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Line</th>
+                <th class="num">TVaR on its own</th>
+                <th class="num">Euler</th>
+                <th class="num">Covariance</th>
+                <th class="num">In proportion</th>
+                <th class="num">Last in</th>
+                <th class="num">Shapley</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Motor</td>
+                <td class="num">474,597</td>
+                <td class="num">310,044 9%</td>
+                <td class="num">407,401 12%</td>
+                <td class="num">351,142 11%</td>
+                <td class="num">434,172 13%</td>
+                <td class="num">359,763 11%</td>
+              </tr>
+              <tr>
+                <td>Property</td>
+                <td class="num">1,986,134</td>
+                <td class="num">1,417,911 43%</td>
+                <td class="num">1,348,120 41%</td>
+                <td class="num">1,469,489 44%</td>
+                <td class="num">1,412,868 43%</td>
+                <td class="num">1,459,553 44%</td>
+              </tr>
+              <tr>
+                <td>Liability</td>
+                <td class="num">2,017,439</td>
+                <td class="num">1,585,327 48%</td>
+                <td class="num">1,557,762 47%</td>
+                <td class="num">1,492,651 45%</td>
+                <td class="num">1,466,242 44%</td>
+                <td class="num">1,493,967 45%</td>
+              </tr>
+              <tr style="font-weight: 700;">
+                <td>Total</td>
+                <td class="num">4,478,170</td>
+                <td class="num">3,313,282</td>
+                <td class="num">3,313,282</td>
+                <td class="num">3,313,282</td>
+                <td class="num">3,313,282</td>
+                <td class="num">3,313,282</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">Each method shares the total's TVaR of 3,313,282, the expected loss included. Euler: the line's mean loss in the years beyond the VaR (co-TVaR). Covariance: its mean, and its share of the total's variance. In proportion: its TVaR on its own, scaled. Last in: what the total falls by without it, scaled (they add up to 2,329,304 before that). Shapley: what it adds, over every order in which the lines could join. The method matters most for Motor, whose share runs from 9% to 13%.</p>
         </div>
         <div class="table-card">
           <h3>Capital by return period, with its simulation error</h3>
@@ -2109,7 +2164,7 @@ sign_results: c("Mean total loss" = 671257.19519511925, "VaR 99.5%" = 2264892.33
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 25 December 2026, 18:15
+         · 25 December 2026, 20:05
       </footer>
     </main>
   </div>

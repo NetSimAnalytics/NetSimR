@@ -190,6 +190,33 @@ The premium of the renewals changed by 2.8%, but their rate by -0.6%:
 the risks grew faster than the premium. The price adequacy is the
 premium over the technical premium, for renewals and new business.
 
+When the share signed or the length of the policy changes at renewal,
+give both as columns (`expiring_share` and `renewing_share`,
+`expiring_term` and `renewing_term`), and the rate change takes them out
+too. A `currency` column with `exchange_rates` brings every policy to
+one currency at the same rate, so a move of the currency isn’t taken for
+one of the rates.
+[`rate_index()`](https://netsimr.netsimanalytics.com/reference/rate_index.md)
+chains the changes of several years into an index, here with the plan’s
+and one that allows for claims rising by 4% a year:
+
+``` r
+
+index <- rate_index(plan_history, trend = 0.04)
+index[index$class == "Total", ]
+```
+
+    ##    class year  rate_change    index plan_index real_index
+    ## 28 Total 2017 -0.027127898 100.0000   100.0000  100.00000
+    ## 29 Total 2018  0.004053709 100.4054   101.5328   96.54363
+    ## 30 Total 2019  0.036465327 104.0667   105.0765   96.21550
+    ## 31 Total 2020  0.086475862 113.0659   113.0077  100.51521
+    ## 32 Total 2021  0.115841268 126.1636   123.8351  107.84521
+    ## 33 Total 2022  0.074191089 135.5239   133.7323  111.39074
+    ## 34 Total 2023  0.047740983 141.9939   141.1288  112.21985
+    ## 35 Total 2024  0.004762195 142.6701   144.2341  108.41756
+    ## 36 Total 2025 -0.011304762 141.0573   145.1516  103.06916
+
 [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md)
 sets the loss ratios planned for each underwriting year against the
 current ones, and brings the actual ones to the latest rates, the

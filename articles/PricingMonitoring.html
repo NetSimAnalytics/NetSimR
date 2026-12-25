@@ -268,10 +268,32 @@ cyber:</p>
 <p>The premium of the renewals changed by 2.8%, but their rate by -0.6%:
 the risks grew faster than the premium. The price adequacy is the
 premium over the technical premium, for renewals and new business.</p>
+<p>When the share signed or the length of the policy changes at renewal,
+give both as columns (<code>expiring_share</code> and
+<code>renewing_share</code>, <code>expiring_term</code> and
+<code>renewing_term</code>), and the rate change takes them out too. A
+<code>currency</code> column with <code>exchange_rates</code> brings
+every policy to one currency at the same rate, so a move of the currency
+isn’t taken for one of the rates. <code><a href="../reference/rate_index.html">rate_index()</a></code> chains the
+changes of several years into an index, here with the plan’s and one
+that allows for claims rising by 4% a year:</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">index</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/rate_index.html">rate_index</a></span><span class="op">(</span><span class="va">plan_history</span>, trend <span class="op">=</span> <span class="fl">0.04</span><span class="op">)</span></span>
+<span><span class="va">index</span><span class="op">[</span><span class="va">index</span><span class="op">$</span><span class="va">class</span> <span class="op">==</span> <span class="st">"Total"</span>, <span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">##    class year  rate_change    index plan_index real_index</span></span>
+<span><span class="co">## 28 Total 2017 -0.027127898 100.0000   100.0000  100.00000</span></span>
+<span><span class="co">## 29 Total 2018  0.004053709 100.4054   101.5328   96.54363</span></span>
+<span><span class="co">## 30 Total 2019  0.036465327 104.0667   105.0765   96.21550</span></span>
+<span><span class="co">## 31 Total 2020  0.086475862 113.0659   113.0077  100.51521</span></span>
+<span><span class="co">## 32 Total 2021  0.115841268 126.1636   123.8351  107.84521</span></span>
+<span><span class="co">## 33 Total 2022  0.074191089 135.5239   133.7323  111.39074</span></span>
+<span><span class="co">## 34 Total 2023  0.047740983 141.9939   141.1288  112.21985</span></span>
+<span><span class="co">## 35 Total 2024  0.004762195 142.6701   144.2341  108.41756</span></span>
+<span><span class="co">## 36 Total 2025 -0.011304762 141.0573   145.1516  103.06916</span></span></code></pre>
 <p><code><a href="../reference/plan_against_actual.html">plan_against_actual()</a></code> sets the loss ratios planned for
 each underwriting year against the current ones, and brings the actual
 ones to the latest rates, the starting point of the next plan:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/plan_against_actual.html">plan_against_actual</a></span><span class="op">(</span><span class="va">plan_history</span>, trend <span class="op">=</span> <span class="fl">0.04</span>, next_rate_change <span class="op">=</span> <span class="fl">0.03</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## Plan against actual, 2017 to 2025</span></span>
 <span><span class="co">## </span></span>

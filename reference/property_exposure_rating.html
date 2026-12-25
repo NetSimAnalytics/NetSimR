@@ -160,7 +160,10 @@ band. NULL (the default) takes the profile's <code>loss_ratio</code> column.</p>
 <dt id="arg-severity">severity<a class="anchor" aria-label="anchor" href="#arg-severity"></a></dt>
 <dd><p>The claim size distribution of the casualty business, as in
 <code><a href="simulate_claims.html">simulate_claims</a></code>: "LogNormal" (meanlog, sdlog), "Gamma" (shape,
-scale), "Exponential" (rate) or "Pareto" (alpha, x_m).</p></dd>
+scale), "Exponential" (rate), "Pareto" (alpha, x_m), "Weibull" (shape, scale), "Burr"
+(alpha, gamma, scale) or "Generalised Pareto" (location, scale, shape). Or "Riebesell", the
+curve of increased limits factors that rise by one share each time the limit doubles, with that
+share (0.2 for 20%), in place of a distribution.</p></dd>
 
 
 <dt id="arg-severity-params">severity_params<a class="anchor" aria-label="anchor" href="#arg-severity-params"></a></dt>
@@ -187,9 +190,11 @@ LogNormal-Pareto of <code><a href="SlicedLNormParetoCappedMean.html">SlicedLNorm
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="burning_cost.html">burning_cost</a></code> and <code><a href="pareto_rating.html">pareto_rating</a></code>, the experience
+    <div class="dont-index"><p><code><a href="annual_layer_loss.html">annual_layer_loss</a></code> for an annual aggregate deductible or limit,
+  <code><a href="limited_expected_value.html">increased_limits_factors</a></code>, <code><a href="burning_cost.html">burning_cost</a></code> and <code><a href="pareto_rating.html">pareto_rating</a></code>, the experience
   rating of a layer, and <code><a href="technical_premium.html">technical_premium</a></code>.</p>
 <p>Other reinsurance pricing functions:
+<code><a href="annual_layer_loss.html">annual_layer_loss()</a></code>,
 <code><a href="burning_cost.html">burning_cost()</a></code>,
 <code><a href="credibility_weight.html">credibility_weight()</a></code>,
 <code><a href="fit_mbbefd.html">fit_mbbefd()</a></code>,

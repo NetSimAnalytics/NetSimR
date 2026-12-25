@@ -84,6 +84,8 @@ is an indication.
 
 [`rate_change`](https://netsimr.netsimanalytics.com/reference/rate_change.md)
 for the rate change achieved,
+[`rate_index`](https://netsimr.netsimanalytics.com/reference/rate_index.md)
+for the changes of several years together,
 [`on_level_premium`](https://netsimr.netsimanalytics.com/reference/on_level_premium.md)
 and
 [`indicated_rate_change`](https://netsimr.netsimanalytics.com/reference/indicated_rate_change.md).
