@@ -75,3 +75,13 @@ test_that("on average the reserve is the one needed, gross and ceded", {
   expect_lt(abs(mean(r[, 1])) / mean(r[, 2]), 0.05)
   expect_lt(abs(z(r[, 3])), 4)
 })
+
+test_that("a large Pareto parameter has a mean, and a small one with a largest claim too", {
+  listing <- data.frame(claim = 1:3, loss = as.Date(c("2021-02-01", "2022-02-01", "2023-02-01")), paid = as.Date("2023-06-01"), amount = c(1e6, 2e6, 1.0001e6))
+  s <- large_losses(listing, "loss", "paid", "amount", "claim", threshold = 1e6 - 1, valuation_date = "2023-12-31")
+  mean_excess <- function(...) gross_to_net_reserve(s, rep(2e6, 3), ..., exposure = 1:3)$mean_excess
+  # the mean above the threshold is threshold / (alpha - 1)
+  expect_equal(mean_excess(alpha = 150), (1e6 - 1) / 149)
+  expect_equal(mean_excess(alpha = 1e6, severity_cap = 3e6), 1, tolerance = 1e-5)
+  expect_equal(mean_excess(alpha = 0.5, severity_cap = 4e6 - 4), 2 * sqrt(1e6 - 1) * (sqrt(4e6 - 4) - sqrt(1e6 - 1)))
+})

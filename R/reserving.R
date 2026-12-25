@@ -56,6 +56,14 @@ reserving_link_ratios <- function(triangle) {
   ratios
 }
 
+# The deviation of ratios from their average, 0 where it is only rounding: amounts that were added up
+# in another order differ in their last digits, and a spread estimated from that is no spread.
+reserving_deviation <- function(ratios, average) {
+  deviation <- ratios - average
+  deviation[which(abs(deviation) <= 1e-10 * abs(average))] <- 0
+  deviation
+}
+
 # The number of development periods from one origin to the next, from the last development period
 # of each origin that has a value (`latest`) and the number of them (`n`): 1 for years developed by
 # year, 4 for years developed by quarter. It is the one that leaves the fewest cells of the past
@@ -73,7 +81,7 @@ reserving_origin_step <- function(latest, n) {
 }
 
 # The length of a triangle's development periods in years, 1/12, 1/4 or 1/2, when the labels of its
-# origins plainly say how long these are ("2024-01" or "Jan 2024", "2024 Q1", "2024 H1", each origin
+# origins plainly say how long these are ("2024-01", "Jan 2024" or "Jan-24", "2024 Q1", "2024 H1", each origin
 # following the one before) and its diagonals how many development periods that is; otherwise NULL.
 # The shape alone cannot say it: months by month have the staircase of years by year.
 reserving_label_period <- function(triangle) {
@@ -89,7 +97,8 @@ reserving_label_period <- function(triangle) {
     number <- if (all(grepl("^[0-9]+$", number))) as.integer(number) else match(tolower(number), tolower(month.abb))
     12 * as.integer(piece(year)) + months * (number - 1)
   }
-  month_names <- paste0("^(", paste(month.abb, collapse = "|"), ")[a-z]*[ -]([0-9]{4})$")
+  # (the year in full, or its last two digits, as a spreadsheet shows a month)
+  month_names <- paste0("^(", paste(month.abb, collapse = "|"), ")[a-z]*[ -]([0-9]{4}|[0-9]{2})$")
   start <- NULL
   if (length(labels) > 1) {
     start <- read("^([0-9]{4})[-/](0[1-9]|1[0-2])(-[0-9]{2})?$", 1, 2, 1)
@@ -398,7 +407,7 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
   F0 <- ifelse(used, ratios, 0)
   factors <- colSums(weight * F0) / colSums(weight)
   names(factors) <- colnames(ratios)
-  deviation <- ifelse(used, (ratios - rep(factors, each = m))^2, 0)
+  deviation <- ifelse(used, reserving_deviation(ratios, rep(factors, each = m))^2, 0)
   sigma <- ifelse(count > 1, sqrt(colSums(weight * deviation) / pmax(count - 1, 1)), NA_real_)
 
   # sigma for the periods with one link ratio
@@ -1308,12 +1317,13 @@ reserving_date_key <- function(labels) {
   NULL
 }
 
-# Text with each run of digits padded, so that sorting it puts "AY9" before "AY10".
+# Text with each run of digits padded, so that sorting it puts "AY9" before "AY10". It is marked as
+# UTF-8: the radix order refuses accents in text of no marked encoding, as a file has it.
 reserving_natural_key <- function(x) {
   x <- tolower(x)
   runs <- gregexpr("[0-9]+", x)
   regmatches(x, runs) <- lapply(regmatches(x, runs), function(d) paste0(strrep("0", pmax(0, 20 - nchar(d))), d))
-  x
+  enc2utf8(x)
 }
 
 # Drops development periods after the last one with a value.

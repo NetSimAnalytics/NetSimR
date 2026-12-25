@@ -87,6 +87,9 @@ rsv_server_data <- function(input, output, session, tool) {
     # (a column of loss ratios is not the amounts, which "loss" would take it for)
     loss_ratio_guess <- or_default(netsimr_guess_column(columns, rsv_loss_ratio_pattern), "none")
     numbers <- setdiff(netsimr_numeric_columns(df, or_default(input$dec, ".")), loss_ratio_guess)
+    # (nor is the number of claims, which is looked at after the other columns)
+    count_pattern <- "count|number.?of|claims?_?(no|num)|^n_|_n$"
+    numbers <- numbers[order(grepl(count_pattern, numbers, ignore.case = TRUE))]
     # a column named in a loaded settings file, then the one the user chose, then a guess
     wanted <- loaded$columns
     keep <- function(id, guess) {
@@ -98,23 +101,31 @@ rsv_server_data <- function(input, output, session, tool) {
     coming$replace(sent[vapply(sent, function(id) wanted[[id]] %in% c("none", columns) && !identical(wanted[[id]], input[[id]]), logical(1))])
     guess <- rsv_guess_columns(columns, numbers)
     origin <- keep("origin_col", guess[["origin"]])
+    # columns without a telling name before the incurred claims and the premium, which are guessed below: a premium
+    # taken for the development period or the amounts would be read as a period of a table with a row per origin
+    premium_pattern <- "prem|exposure|epi"
+    incurred_pattern <- "incurred|reported"
+    plain_first <- function(x) x[order(grepl(premium_pattern, x, ignore.case = TRUE), grepl(incurred_pattern, x, ignore.case = TRUE))]
     # the amount is guessed before a development column without a telling name, which then is
     # not the amounts (in a claims listing, which has no development column, it was "paid")
     amount_pattern <- "paid|incurred|amount|claim|loss|value|cost"
     amount_guess <- netsimr_guess_column(numbers, amount_pattern, c(origin, if (!is.na(guess[["development"]])) guess[["development"]]))
-    others <- setdiff(numbers, c(origin, amount_guess))
+    others <- plain_first(setdiff(numbers, c(origin, amount_guess)))
     development <- keep("development_col", or_default(
       if (!is.na(guess[["development"]]) && !identical(guess[["development"]], origin)) guess[["development"]],
       if (length(others)) others[1] else setdiff(numbers, origin)[1]
     ))
     # a column other than the origin and development, or else the amount guessed (a claims
     # listing, which has no development column)
-    rest <- setdiff(numbers, c(origin, development))
+    rest <- plain_first(setdiff(numbers, c(origin, development)))
     value <- keep("value_col", or_default(netsimr_guess_column(numbers, amount_pattern, c(origin, development)),
                                           if (length(rest)) rest[1] else amount_guess))
-    premium_guess <- or_default(netsimr_guess_column(numbers, "prem|exposure|epi", c(origin, development, value)), "none")
+    # (a development column without a telling name was only what was left, as in a claims listing, which has none:
+    # it can still be the premium or the incurred claims)
+    named_development <- if (!is.na(guess[["development"]])) development
+    premium_guess <- or_default(netsimr_guess_column(numbers, premium_pattern, c(origin, named_development, value)), "none")
     premium <- keep("premium_col", premium_guess)
-    incurred <- keep("incurred_col", or_default(netsimr_guess_column(numbers, "incurred|reported", c(origin, development, value, premium)),
+    incurred <- keep("incurred_col", or_default(netsimr_guess_column(numbers, incurred_pattern, c(origin, named_development, value, premium)),
                                                 "none"))
     updateSelectizeInput(session, "origin_col", choices = columns, selected = origin)
     updateSelectizeInput(session, "development_col", choices = columns, selected = development)
@@ -123,7 +134,7 @@ rsv_server_data <- function(input, output, session, tool) {
     updateSelectizeInput(session, "loss_ratio_col", choices = c("None" = "none", columns),
                          selected = keep("loss_ratio_col", loss_ratio_guess))
     updateSelectizeInput(session, "incurred_col", choices = c("None" = "none", columns), selected = incurred)
-    counts_guess <- or_default(netsimr_guess_column(numbers, "count|number.?of|claims?_?(no|num)|^n_|_n$", c(origin, development, value, premium, incurred)), "none")
+    counts_guess <- or_default(netsimr_guess_column(numbers, count_pattern, c(origin, development, value, premium, incurred)), "none")
     updateSelectizeInput(session, "counts_col", choices = c("None" = "none", columns), selected = keep("counts_col", counts_guess))
     # a claims listing: its date columns, the claim column and a column to keep rows by
     dates <- rsv_date_columns(df)
@@ -1983,7 +1994,9 @@ rsv_server_settings <- function(input, output, session, tool) {
                           method = take(v$origin_method, numeric = FALSE), source = v$data_source, example = v$example,
                           fingerprint = if (is.character(v$data_fingerprints)) v$data_fingerprints["file1"] else NA_character_))
     }
-    wanted <- list(periods = v$periods, tail_from = v$tail_from,
+    # (one value each, whatever a damaged file has: an error here would end the session)
+    single <- function(x) if (length(x) == 1 && !is.na(x)) x
+    wanted <- list(periods = single(v$periods), tail_from = single(v$tail_from),
                    exclusions = if (is.character(v$excluded_ratios)) v$excluded_ratios else character(0),
                    entered = v$entered_factors, reasons = v$factor_reasons)
     if (new_triangle) {

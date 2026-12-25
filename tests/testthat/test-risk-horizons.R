@@ -90,3 +90,11 @@ test_that("a chain ladder without standard errors says so", {
     expect_match(output$one_year_table$html, "Total")
   })
 })
+
+test_that("months as a spreadsheet shows them set the length of a period", {
+  tri <- unclass(raa_triangle)
+  rownames(tri) <- c("Nov-23", "Dec-23", paste0(month.abb[1:8], "-24"))
+  expect_equal(reserving_label_period(tri), 1 / 12)
+  rownames(tri) <- paste0("Dec-", 14:23)
+  expect_null(reserving_label_period(tri))
+})

@@ -160,12 +160,14 @@ gross_to_net_reserve <- function(split, capped_ultimate = NULL, retention = NULL
   mean_excess <- mean_ceded <- 0
   # (the known large claims are all there will be when none is expected: the mean is then only shown)
   if (any(expected > 0) || (is.finite(alpha) && (alpha > 1 || is.finite(severity_cap)))) {
-    # the mean of a claim's part between a and b, of a Pareto from the threshold
+    # the mean of a claim's part between a and b, of a Pareto from the threshold (threshold / x is at most 1:
+    # threshold^alpha alone would overflow with a large alpha, as from claims just above the threshold)
+    part <- function(x) x * (threshold / x)^alpha / (alpha - 1)
     between <- function(a, b) {
       b <- min(b, severity_cap)
       if (b <= a) return(0)
-      if (is.infinite(b)) return(if (alpha > 1) threshold^alpha * a^(1 - alpha) / (alpha - 1) else Inf)
-      if (abs(alpha - 1) < 1e-9) threshold * log(b / a) else threshold^alpha * (a^(1 - alpha) - b^(1 - alpha)) / (alpha - 1)
+      if (is.infinite(b)) return(if (alpha > 1) part(a) else Inf)
+      if (abs(alpha - 1) < 1e-9) threshold * log(b / a) else part(a) - part(b)
     }
     mean_excess <- between(threshold, Inf)
     if (!is.finite(mean_excess)) {

@@ -10,7 +10,7 @@ reserving_restate <- function(C, latest, past) {
   newest <- calendar$newest
   steps <- newest - 1
   if (!is.numeric(past) || any(!is.finite(past)) || any(past <= -1) || !(length(past) %in% c(1, steps))) {
-    stop("past must be one inflation rate, or one for each of the ", steps, " steps between the calendar periods.", call. = FALSE)
+    stop("past must be one inflation rate, or one for each of the ", steps, " steps between the calendar periods, above -100%.", call. = FALSE)
   }
   rates <- rep_len(past, steps)
   # the inflation from each calendar period to the latest
@@ -43,7 +43,7 @@ reserving_inflate <- function(full, C, latest, future, shares = 1) {
   calendar <- cbind(calendar$cell, outer(pmax(calendar$cell[, n] + 1, newest + 1), seq_along(shares) - 1, `+`))
   horizon <- max(calendar) - newest
   if (!is.numeric(future) || any(!is.finite(future)) || any(future <= -1) || length(future) < 1) {
-    stop("future must be one inflation rate, or one for each future calendar period.", call. = FALSE)
+    stop("future must be one inflation rate, or one for each future calendar period, above -100%.", call. = FALSE)
   }
   rates <- if (length(future) == 1) rep(future, horizon) else c(future, rep(future[length(future)], max(0, horizon - length(future))))
   from_latest <- c(1, cumprod(1 + rates))
