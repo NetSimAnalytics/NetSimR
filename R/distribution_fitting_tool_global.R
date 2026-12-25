@@ -89,6 +89,10 @@ dft_param_cell <- function(name, value, digits = 4, amounts = NULL) {
   tagList(tags$span(class = "dft-param-name", name), shown)
 }
 
+# The amounts that set the decimals of a mean or a median of claims (netsimr_amount()): those of the claims,
+# but whole ones below 1,000 have means that are not (1.5, not 2).
+dft_mean_scale <- function(x) if (all(x == round(x))) c(x, 0.5) else x
+
 # A log-likelihood or an AIC: with six significant digits, and with at least one decimal, as
 # the AICs of two fits differ by a few units however many claims there are.
 dft_fmt_aic <- function(x) {
@@ -253,7 +257,8 @@ dft_cdf_series <- function(data, colours = netsimr_palette[seq_along(data$fitted
 # insured (or the loss column as it is, with no sum insured column), the reporting
 # threshold of each (its deductible over the sum insured) and whether it is censored (paid
 # at a limit below the sum insured). Rows without a loss above 0, a sum insured above 0
-# or a loss above the deductible are left out, and counted.
+# or a loss above the deductible are left out, and counted. A row without a deductible or a limit
+# above 0 has none, as on the Severity tab: some files hold 0 for no limit.
 dft_destruction_rates <- function(df, loss, sum_insured = NULL, deductible = NULL, limit = NULL, dec = ".") {
   number <- function(column) netsimr_as_numeric(df[[column]], dec)
   given <- function(column) !is.null(column) && nzchar(column) && !identical(column, "none") && column %in% names(df)
@@ -261,8 +266,8 @@ dft_destruction_rates <- function(df, loss, sum_insured = NULL, deductible = NUL
   si <- if (given(sum_insured)) number(sum_insured) else rep(1, nrow(df))
   d <- if (given(deductible)) number(deductible) else rep(0, nrow(df))
   l <- if (given(limit)) number(limit) else rep(Inf, nrow(df))
-  d[is.na(d)] <- 0
-  l[is.na(l)] <- Inf
+  d[is.na(d) | d < 0] <- 0
+  l[is.na(l) | l <= 0] <- Inf
   keep <- is.finite(x) & x > 0 & is.finite(si) & si > 0 & x > d & d / si < 1
   rate <- x[keep] / si[keep]
   censored <- l[keep] < si[keep] & x[keep] >= l[keep] * (1 - 1e-9)

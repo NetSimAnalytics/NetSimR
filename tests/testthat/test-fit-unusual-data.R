@@ -504,3 +504,15 @@ test_that("a slicing point typed or dragged while the page still reports the one
     expect_equal(last(), "slicing_point_left_typed 1400")
   })
 })
+
+test_that("the means of small whole claims keep their decimals", {
+  skip_server_on_cran()
+  shiny::testServer(distribution_fitting_tool_Server, {
+    fit_upload(session, fit_csv(data.frame(days = c(1, 2, 3, 4), large = c(1000, 2001, 3000, 4000))))
+    session$setInputs(severity_var = "days", execute_sev_analysis = 1)
+    expect_match(output$sev_stats$html, "2.50", fixed = TRUE)
+    expect_match(output$sev_param_summary$html, "Empirical mean 2.50", fixed = TRUE)
+    session$setInputs(severity_var = "large", execute_sev_analysis = 2)
+    expect_match(output$sev_param_summary$html, "Empirical mean 2,500.", fixed = TRUE)
+  })
+})

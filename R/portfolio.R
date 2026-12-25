@@ -57,7 +57,8 @@
 #'   data frame with a column per line and the \code{total}, one row per simulation;
 #'   \code{summary}, a data frame with the mean, standard deviation, VaR and TVaR of
 #'   each line and of the total, each line's capital (co-TVaR) and its share;
-#'   \code{diversification}, the benefit in amount and as a share of the lines' VaR;
+#'   \code{diversification}, the benefit in amount and as a share of the lines' VaR (NA when
+#'   that is not above 0);
 #'   \code{dependence}, a data frame with a row for each pair of lines: the correlation,
 #'   Kendall's tau, the copula's tail dependence and the share of one line's worst 5\% and 1\%
 #'   of years that are the other's too;
@@ -166,7 +167,8 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
   structure(list(
     losses = joined, summary = summary,
     diversification = c(stand_alone_var = stand_alone, total_var = summary$var[k + 1], benefit = benefit,
-                        benefit_share = benefit / stand_alone),
+                        # (a share of nothing, or of a profit, says nothing)
+                        benefit_share = if (stand_alone > 0) benefit / stand_alone else NA_real_),
     dependence = portfolio_dependence(joined[names(lines)], R, copula, if (copula == "t") df),
     correlation = R, copula = copula, df = if (copula == "t") df, level = level, n = n,
     # the number of simulated years the TVaR and its allocation are the mean of
@@ -228,7 +230,7 @@ print.netsimr_portfolio <- function(x, ...) {
   names(shown)[4:5] <- paste0(c("VaR ", "TVaR "), format(100 * x$level), "%")
   print(shown, row.names = FALSE, right = TRUE)
   d <- x$diversification
-  cat("\nDiversification benefit: ", print_amount(d[["benefit"]]), " (", formatC(100 * d[["benefit_share"]], format = "f", digits = 1),
-      "% of the lines' VaR of ", print_amount(d[["stand_alone_var"]]), ")\n", sep = "")
+  cat("\nDiversification benefit: ", print_amount(d[["benefit"]]), " (", if (is.finite(d[["benefit_share"]])) paste(netsimr_percent(d[["benefit_share"]]), "of "),
+      "the lines' VaR of ", print_amount(d[["stand_alone_var"]]), ")\n", sep = "")
   invisible(x)
 }
