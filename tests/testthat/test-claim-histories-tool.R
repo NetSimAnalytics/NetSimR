@@ -58,6 +58,10 @@ test_that("values that no portfolio has are refused with their range", {
       expect_error(arguments(), odd$says)
       do.call(session$setInputs, history_inputs[odd$id])
     }
+    # (this one asked for severity_cap, an argument of the function behind the tab)
+    session$setInputs(s2 = 40)
+    expect_error(arguments(), "infinite with these parameters: enter the largest claim", fixed = TRUE)
+    session$setInputs(s2 = 1)
     # one message for one empty field
     session$setInputs(portfolios = NA, test = 1)
     expect_error(tested(), "^The portfolios must be a whole number from 10 to 500[.]$")
