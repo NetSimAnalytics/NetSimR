@@ -447,10 +447,6 @@ glm_fit_model <- function(spec, model_data) {
   if (spec$family %in% c("poisson", "tweedie") && all(rows[[spec$response]] == 0)) {
     stop("the response '", spec$response, "' is 0 in every row the model uses, so there is nothing to predict")
   }
-  outcomes <- unique(rows[[spec$response]])
-  if (spec$family == "binomial" && length(outcomes) == 1 && (!is.numeric(outcomes) || outcomes %in% 0:1)) {
-    stop("the response '", spec$response, "' is '", outcomes, "' in every row the model uses, so there is nothing to predict")
-  }
   frame <- tryCatch(stats::model.frame(model_formula, data = rows), error = function(e) e)
   if (inherits(frame, "error") || any(vapply(frame, function(x) is.numeric(x) && any(is.infinite(x)), logical(1)))) {
     problem <- glm_infinite_term(model_formula, rows)
