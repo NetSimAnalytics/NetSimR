@@ -690,7 +690,7 @@ Changes in Version 0.4.1
     not a seed is named.
   o munich_chain_ladder() and chain_ladder() no longer take rounding between
     equal ratios for a spread. In periods where every origin was settled the
-    Munich ultimates could be many times too large.
+    Munich ultimates could be many times too large, or missing.
   o NetReserve no longer takes a premium column for the first development
     period of a table with a row per origin, and a settings file with a
     damaged number of periods no longer ends the session.

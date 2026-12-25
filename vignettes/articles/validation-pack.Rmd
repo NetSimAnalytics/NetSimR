@@ -205,7 +205,7 @@ If you used one of these versions for the case described, work the figure out ag
 | `discount_reserves()` | A `tail` was given as a whole number, such as 2: it was left out. Any other tail stopped with an error |
 | `inflation_adjusted_chain_ladder()` | There was a tail, and origins fully developed before the latest diagonal |
 | `munich_chain_ladder()` | Paid equalled incurred for every origin in a development period: ultimates were missing |
-| `munich_chain_ladder()`, NetReserve | Every origin was settled in some development periods, with paid and incurred that differed by rounding only: the rounding was taken for a spread, and the paid ultimates could be many times too large |
+| `munich_chain_ladder()`, NetReserve | Every origin was settled in some development periods, with paid and incurred that differed by rounding only: the rounding was taken for a spread, and the ultimates could be many times too large, or missing |
 | `chain_ladder()`, NetReserve | The last link ratios were equal but for rounding: the extrapolated sigma came from the rounding. The standard error of the one triangle tried moved by 0.03% |
 | `chain_ladder()`, NetReserve | The first development period had a single link ratio, as after link ratios were left out: its sigma was 0, and so could be that of a later period with a single one. The standard errors were too low |
 | `clark_growth()` | The origins were longer than the development periods, such as years developed by quarter: the first periods of an origin, when part of its claims are still to happen, were taken as full ones |
