@@ -42,6 +42,8 @@ netsimr_json_string <- function(x) {
     one <- gsub("\r", "\\r", one, fixed = TRUE)
     one <- gsub("\t", "\\t", one, fixed = TRUE)
     one <- gsub("<", "\\u003c", one, fixed = TRUE)
+    # (a cell of a workbook may hold other control characters, which JSON does not take)
+    if (grepl("[\001-\037]", one)) one <- gsub("[\001-\037]", " ", one)
     paste0("\"", one, "\"")
   }, character(1), USE.NAMES = FALSE)
 }

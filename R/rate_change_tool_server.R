@@ -152,7 +152,7 @@ rch_server_renewals <- function(input, output, session, tool) {
     used <- cols[rate_change_numbers][nzchar(cols[rate_change_numbers])]
     twice <- used[duplicated(used)]
     validate(need(length(twice) == 0, paste0("The column '", twice[1], "' is chosen twice on the Renewals tab.")))
-    netsimr_checked(rch_renewals(df, cols, dec(), identical(input$other_units, "percent")))
+    netsimr_checked(rch_renewals(df, cols, dec(), or_default(input$other_units, "share")))
   })
 
   # the class of each policy as the rate change reads it, NULL without a column of them
@@ -235,7 +235,7 @@ rch_server_renewals <- function(input, output, session, tool) {
   months <- reactive({
     column <- columns()[["renewal_date"]]
     if (!nzchar(column)) return(NULL)
-    tryCatch(rch_months(renewals_data()[[column]]), error = function(e) e)
+    tryCatch(rch_months(renewals_data()[[column]], column), error = function(e) e)
   })
   segments <- reactive({
     names <- rch_segments(renewals_data(), columns())
@@ -262,12 +262,22 @@ rch_server_renewals <- function(input, output, session, tool) {
     if (value %in% choices) value else choices[[1]]
   }
 
+  # what to say of rows that are not a policy each
+  rows_note <- reactive({
+    column <- columns()[["policy"]]
+    rch_rows_note(renewals(), if (nzchar(column)) renewals_data()[[column]])
+  })
+  factor_note <- reactive({
+    column <- columns()[["other_change"]]
+    if (nzchar(column)) rch_factor_note(renewals_data()[[column]], dec(), or_default(input$other_units, "share"))
+  })
   output$renewals_stats <- renderUI({
     r <- result()
     t <- r$total
     left <- sum(r$policies$status == "left out")
     tagList(
       if (inherits(months(), "error")) netsimr_help(paste("The figures cannot be shown by month:", conditionMessage(months()))),
+      lapply(c(rows_note(), factor_note()), netsimr_help),
       div(class = "dft-stats",
           netsimr_stat_tile("Policies", netsimr_count(nrow(r$policies)), icon_name = "file-contract",
                             note = if (left > 0) paste(netsimr_count(left), "left out, without a usable premium") else "All with a premium"),
@@ -293,7 +303,8 @@ rch_server_renewals <- function(input, output, session, tool) {
   list(using_example = using_example, source_name = source_name, renewals_data = renewals_data, selects = selects, units = units,
        choose_columns = choose_columns, loaded = loaded, columns = columns, renewals = renewals, classes = classes,
        loaded_terms = loaded_terms, term_id = term_id, term_values = term_values, has_terms = has_terms, too_many = too_many, terms = terms,
-       result = result, segments = segments, segment_name = segment_name, segment_table = segment_table, chosen_segment = chosen_segment)
+       result = result, segments = segments, segment_name = segment_name, segment_table = segment_table, chosen_segment = chosen_segment,
+       rows_note = rows_note)
 }
 
 # A table of cells whose last row can be the total, for the page.
@@ -328,13 +339,13 @@ rch_server_rates <- function(input, output, session, tool) {
                                                 note = "Of the policies renewed with a rate change. The rate change itself is the rate's amount over the premium before it."))
   output$segment_plot <- netsimr_chart(function(dark) {
     s <- by_segment()
-    shown <- utils::head(s$table[s$table$assessed > 0, , drop = FALSE], 40)
+    shown <- s$table[s$table$assessed > 0, , drop = FALSE]
     validate(need(nrow(shown) > 0, "No policy has a rate change."))
-    rch_segment_chart(shown, s$name, dark)
+    rch_segment_chart(rch_largest_rows(shown, shown$expiring_premium, rch_chart_rows), s$name, dark)
   }, alt = "The rate change and the premium change by the chosen column")
   output$segment_table <- renderUI({
     s <- by_segment()
-    rch_page_table(rch_rate_cells(s$table, assessed()$total, s$name), note = rch_rate_note)
+    rch_page_table(rch_rate_cells(s$table, assessed()$total, s$name), note = paste0(rch_rate_note, rch_drawn_note(sum(s$table$assessed > 0))))
   })
   output$spread_plot <- netsimr_chart(function(dark) rch_spread_chart(assessed()$policies, dark), alt = "The policies by their rate change")
   output$spread_note <- renderUI({
@@ -358,7 +369,7 @@ rch_server_rates <- function(input, output, session, tool) {
     netsimr_html_table(
       c(if (nzchar(id)) id else "Row", if (!is.null(p$class)) "Class", "Expiring", "At last year's rate", "Renewing", "Premium change", "Rate change"),
       lapply(c(up, rev(down)), function(i) {
-        c(list(if (nzchar(id)) as.character(df[[id]][i]) else netsimr_count(i)), class(i),
+        c(list(if (nzchar(id)) or_default(stats::na.omit(claims_listing_ids(df[[id]][i])), "") else netsimr_count(i)), class(i),
           list(netsimr_amount(p$expiring_premium[i]), netsimr_amount(p$as_if_premium[i]), netsimr_amount(p$renewing_premium[i]),
                netsimr_signed_percent(p$premium_change[i]), netsimr_signed_percent(p$rate_change[i])))
       }),
@@ -411,11 +422,11 @@ rch_server_adequacy <- function(input, output, session, tool) {
   })
   output$adequacy_plot <- netsimr_chart(function(dark) {
     s <- adequacy_by()
-    rch_adequacy_chart(utils::head(s$table, 40), s$name, dark)
+    rch_adequacy_chart(rch_largest_rows(s$table, s$table$priced_premium, rch_chart_rows), s$name, dark)
   }, alt = "The price adequacy by the chosen column, against the technical premium")
   output$adequacy_table <- renderUI({
     s <- adequacy_by()
-    rch_page_table(rch_adequacy_cells(s$table, priced()$total, s$name), note = rch_adequacy_note)
+    rch_page_table(rch_adequacy_cells(s$table, priced()$total, s$name), note = paste0(rch_adequacy_note, rch_drawn_note(nrow(s$table))))
   })
   output$scatter_plot <- netsimr_chart(function(dark) {
     p <- priced()$policies
@@ -426,7 +437,7 @@ rch_server_adequacy <- function(input, output, session, tool) {
     p <- priced()$policies
     p <- p[!is.na(p$rate_change) & !is.na(p$adequacy), , drop = FALSE]
     if (nrow(p) == 0) return(NULL)
-    worst <- p$rate_change < 0 & p$adequacy < 1
+    worst <- rch_worst(p)
     p(class = "dft-table-note", paste0(netsimr_count(sum(worst)), " of ", netsimr_count(nrow(p)), " renewed policies, with ",
                                        netsimr_percent(sum(p$renewing_premium[worst]) / sum(p$renewing_premium)),
                                        " of their premium, are below the technical premium and were renewed at a lower rate. The axes leave out the most extreme policies."))
@@ -647,7 +658,7 @@ rch_server_settings <- function(input, output, session, tool) {
       netsimr_report_part({
         cols <- tool$columns()
         cols <- cols[nzchar(cols)]
-        list(result = tool$result(), source = tool$source_name(), segments = tool$segment_tables(),
+        list(result = tool$result(), source = tool$source_name(), segments = tool$segment_tables(), note = tool$rows_note(),
              columns = stats::setNames(cols, rch_columns$label[match(names(cols), rch_columns$name)]))
       })
     }

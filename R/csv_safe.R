@@ -8,9 +8,10 @@
 # names, as text. Only text columns are changed: numbers are written as numbers (a negative
 # number is not a formula).
 csv_safe <- function(df) {
-  # (a plain number held as text, such as "-0.2", is no formula)
-  plain <- "^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?%?$"
-  risky <- function(x) !is.na(x) & grepl("^[-=+@\t\r]", x) & !grepl(plain, x)
+  # (a plain number held as text, such as "-0.2" or "-1,200", is no formula, nor is a dash alone)
+  plain <- "^[-+]?([0-9]+[.]?[0-9]*|[0-9]{1,3}(,[0-9]{3})+([.][0-9]*)?|[.][0-9]+)([eE][-+]?[0-9]+)?%?$|^-+$"
+  # (bytes: text from a database need not be valid in the session's encoding)
+  risky <- function(x) !is.na(x) & grepl("^[-=+@\t\r\n]", x, useBytes = TRUE) & !grepl(plain, x, useBytes = TRUE)
   names(df) <- ifelse(risky(names(df)), paste0("'", names(df)), names(df))
   for (i in seq_along(df)) {
     if (is.character(df[[i]]) || is.factor(df[[i]])) {

@@ -31,20 +31,36 @@ distribution_fitting_tool_Server <- function(input, output, session) {
   data_key <- function() {
     list(using_example(), input$example, input$file1$datapath, input$data_includes_header, input$sep, input$dec, input$quote)
   }
+  # the policy limits chosen on the Severity tab, which the tabs of the Pareto tails take when they run
+  limits_key <- function() {
+    source <- or_default(input$sev_limit_source, "none")
+    list(source, switch(source, value = input$sev_limit, column = input$sev_limit_col))
+  }
   run_keys <- reactiveValues()
+  run_limits <- reactiveValues()
   for (button in c("execute_freq_analysis", "execute_sev_analysis", "execute_sliced_sev_analysis",
                    "execute_piecewise_sev_analysis", "execute_exposure_analysis")) local({
     id <- button
-    observeEvent(input[[id]], run_keys[[id]] <- data_key(), priority = 10)
+    observeEvent(input[[id]], {
+      run_keys[[id]] <- data_key()
+      if (id %in% c("execute_sliced_sev_analysis", "execute_piecewise_sev_analysis")) run_limits[[id]] <- limits_key()
+    }, priority = 10)
   })
-  current_run <- function(button) isTruthy(input[[button]]) && identical(run_keys[[button]], data_key())
+  # what has changed since an analysis was run, in words; NULL when it is as it was
+  changed_since <- function(button) {
+    if (!identical(run_keys[[button]], data_key())) return("The data has changed")
+    limits <- run_limits[[button]]
+    if (!is.null(limits) && !identical(limits, limits_key())) "The policy limits on the Severity tab have changed"
+  }
+  current_run <- function(button) isTruthy(input[[button]]) && is.null(changed_since(button))
 
   # message shown in place of an output until its analysis has run, and again once the data has changed
+  # (or the policy limits it took)
   need_run <- function(button, what) {
     validate(
       need(has_data(), "Upload a data file on the Data tab first, or choose an example."),
       need(isTruthy(input[[button]]), paste0("Choose the ", what, " column and click Run analysis.")),
-      need(current_run(button), "The data has changed since the analysis was run: run it again.")
+      need(current_run(button), paste(changed_since(button), "since the analysis was run: run it again."))
     )
   }
 
@@ -65,28 +81,6 @@ distribution_fitting_tool_Server <- function(input, output, session) {
 
   rows_left_out_note <- function(dropped) {
     if (dropped > 0) paste(format(dropped, big.mark = ",", scientific = FALSE), if (dropped == 1) "row left out" else "rows left out")
-  }
-
-  # lognormal maximum likelihood estimates, as fitdistrplus::fitdist(x, "lnorm") gives them
-  fit_lnorm_mle <- function(x) {
-    meanlog <- mean(log(x))
-    list(estimate = c(meanlog = meanlog, sdlog = sqrt(mean((log(x) - meanlog)^2))))
-  }
-
-  # least squares fit of the Pareto alpha of the layer between the slicing points to the empirical cdf
-  fit_slice_pareto <- function (sev_data, slic_pont_lft, slic_pont_rght) {
-    z <- subset(sev_data, sev_data > slic_pont_lft)
-    w <- subset(z, z <= slic_pont_rght)
-    # with one or two claims the sum of squares is nearly flat: the optimiser stops at
-    # whatever alpha it reaches, an arbitrary number that would be shown as the fit
-    if (length(w) < 3) stop("at least three claims must lie between the slicing points")
-    dat <- data.frame(severity = w, empirical = rank(w) / (length(z) + 1))
-    SumOfSquares <- function(data, par) {
-      sum((1 - (slic_pont_lft / data$severity)^par[1] - data$empirical)^2)
-    }
-    result <- optim(par = 1, SumOfSquares, data = dat, lower = 0.0001, method = "L-BFGS-B")
-    if (result$convergence != 0) stop("the optimisation did not converge")
-    return(result$par)
   }
 
   # the charts of the analyses, each drawn for a theme (netsimr_chart()): on the page once its
@@ -112,8 +106,8 @@ distribution_fitting_tool_Server <- function(input, output, session) {
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
   tool <- list(using_example = using_example, has_data = has_data, failed_fit = failed_fit, current_run = current_run,
-               need_run = need_run, claim_sizes = claim_sizes, rows_left_out_note = rows_left_out_note, fit_lnorm_mle = fit_lnorm_mle,
-               fit_slice_pareto = fit_slice_pareto, charts = charts, add_chart = add_chart,
+               changed_since = changed_since, need_run = need_run, claim_sizes = claim_sizes,
+               rows_left_out_note = rows_left_out_note, charts = charts, add_chart = add_chart,
                model_cdfs = model_cdfs, sign_off = sign_off)
   tool <- c(tool, dft_server_data(input, output, session, tool))
   tool <- c(tool, dft_server_frequency(input, output, session, tool))
@@ -226,7 +220,8 @@ dft_server_data <- function(input, output, session, tool) {
       limit <- loaded
       pending$columns$sev_limit_col <- NULL
     } else if (is.null(limit) || !(limit %in% columns)) {
-      limit <- or_default(by_name("limit|cap|maximum|max_|sum_insured"), "")
+      # (a column of limits before one of sums insured, wherever it stands in the file)
+      limit <- or_default(or_default(by_name("limit"), by_name("cap|maximum|max_|sum_insured")), "")
       # (the column of a loaded settings file is still waited for)
       if (!nzchar(limit) && is.null(loaded) && identical(input$sev_limit_source, "column")) {
         updateRadioButtons(session, "sev_limit_source", selected = "none")
@@ -522,7 +517,6 @@ dft_server_severity <- function(input, output, session, tool) {
   current_run <- tool$current_run
   data <- tool$data
   failed_fit <- tool$failed_fit
-  fit_lnorm_mle <- tool$fit_lnorm_mle
   model_cdfs <- tool$model_cdfs
   need_run <- tool$need_run
   rows_left_out_note <- tool$rows_left_out_note
@@ -549,18 +543,23 @@ dft_server_severity <- function(input, output, session, tool) {
     rep(Inf, sum(rows))
   }
 
-  # the claim sizes of a column (claim_sizes()) with this tab's policy limits and reporting
-  # threshold, for the tabs of the Pareto tails too: which claims are censored, at or above their
-  # limit (the loss was at least that), the limits in words, and the threshold (0 for none)
+  # the reporting threshold typed on this tab, 0 for none, which the notes of the tabs of the Pareto
+  # tails name: their fits do not use it, so it is the one now on the page
+  typed_threshold <- function() {
+    d <- input$sev_threshold
+    if (is_number(d) && is.finite(d) && d > 0) d else 0
+  }
+
+  # the claim sizes of a column (claim_sizes()) with this tab's policy limits, for the tabs of the
+  # Pareto tails too: which claims are censored, at or above their limit (the loss was at least
+  # that), and the limits in words
   limited_claims <- function(column, where = "") {
     sizes <- claim_sizes(column)
-    d <- input$sev_threshold
     c(sizes, list(
       censored = sizes$claims >= severity_limits(sizes$rows, column, where),
       limits = switch(or_default(input$sev_limit_source, "none"),
                       value = paste(netsimr_amount(input$sev_limit), "for every claim"),
-                      column = paste("The column", input$sev_limit_col), "None"),
-      threshold = if (is_number(d) && is.finite(d) && d > 0) d else 0
+                      column = paste("The column", input$sev_limit_col), "None")
     ))
   }
 
@@ -594,7 +593,7 @@ dft_server_severity <- function(input, output, session, tool) {
     x <- severity_data()
     list(estimate = c(mean = mean(x), sd = sqrt(mean((x - mean(x))^2))))
   })
-  sev_lnorm_fit <- reactive(fit_lnorm_mle(severity_data()))
+  sev_lnorm_fit <- reactive(dft_fit_lnorm(severity_data()))
   sev_gamma_fit <- reactive({
     tryCatch(fit_gamma_mle(severity_data()), error = function(e) failed_fit("Gamma fit", e))
   })
@@ -844,7 +843,7 @@ dft_server_severity <- function(input, output, session, tool) {
     paste0("The Hill estimate of the tail index is the alpha of a Pareto fitted to the largest claims: ", at(0.05), ", ",
            at(0.1), " and ", at(0.25), ". Where the line is level, the claims above that point follow a Pareto with that ",
            "alpha, and the point is a threshold for the Sliced severity and Piecewise Pareto tabs; a line that keeps ",
-           "rising to the right is a tail lighter than a Pareto. An alpha of 1 or less is a tail without a mean.")
+           "falling to the right is a tail lighter than a Pareto. An alpha of 1 or less is a tail without a mean.")
   }
 
   output$sev_hill_note <- renderUI({
@@ -860,7 +859,8 @@ dft_server_severity <- function(input, output, session, tool) {
                    x_log = log_scale, ylim = c(0, 1.02), y_percent = TRUE)
   }, alt = "Empirical and fitted cumulative distributions of the claim sizes")
 
-  list(severity_limits = severity_limits, limited_claims = limited_claims, sev_input = sev_input, severity_data = severity_data,
+  list(severity_limits = severity_limits, limited_claims = limited_claims, typed_threshold = typed_threshold,
+       sev_input = sev_input, severity_data = severity_data,
        sev_threshold = sev_threshold, sev_censored = sev_censored, sev_has_censoring = sev_has_censoring,
        sev_km = sev_km, sev_norm_fit = sev_norm_fit, sev_lnorm_fit = sev_lnorm_fit,
        sev_gamma_fit = sev_gamma_fit, sev_weibull_fit = sev_weibull_fit, sev_pareto_xm = sev_pareto_xm,
@@ -873,8 +873,6 @@ dft_server_severity <- function(input, output, session, tool) {
 dft_server_sliced <- function(input, output, session, tool) {
   add_chart <- tool$add_chart
   failed_fit <- tool$failed_fit
-  fit_lnorm_mle <- tool$fit_lnorm_mle
-  fit_slice_pareto <- tool$fit_slice_pareto
   limited_claims <- tool$limited_claims
   need_run <- tool$need_run
   pending <- tool$pending
@@ -891,9 +889,14 @@ dft_server_sliced <- function(input, output, session, tool) {
 
   # the sliders cover the claims up to the 99.5th percentile, not the largest claim, which on a
   # heavy tail left the body of the distribution in less than a pixel of the bar; they start at
-  # the 75th and 95th percentiles
+  # the 75th and 95th percentiles. Run again on the same claims (with other policy limits, say), the
+  # points stay as the user put them
+  sliced_before <- NULL
   observeEvent(sliced_input(), {
     x <- sliced_sev_data()
+    again <- identical(x, sliced_before) && is.null(pending$slicing)
+    sliced_before <<- x
+    if (again) return()
     lowest <- dft_nice_bound(min(x))
     highest <- dft_slider_top(x)
     # (nearly every claim the smallest: the percentile is the smallest claim too)
@@ -920,14 +923,27 @@ dft_server_sliced <- function(input, output, session, tool) {
   # a slicing point can also be typed, in the box beside its slider: the slider follows the
   # typed value, and the range of both sliders grows to hold a value beyond it, so that the
   # point is fitted wherever it lies (a slider clamps a value beyond its range); the box
-  # follows the slider. Neither update comes back: the browser sends a value only when it changes
+  # follows the slider. The page reports each value set here back, perhaps after the user has moved on
+  # to another: taken for a choice, it undid the user's, and the two could swap their values for ever.
+  # So the values sent to each are kept until it reports them (or another, which is the user's)
+  sent <- list()
+  send <- function(id, value) if (!isTRUE(input[[id]] == value)) sent[[id]] <<- c(sent[[id]], as.character(value))
+  reported <- function(id) {
+    at <- match(as.character(input[[id]]), sent[[id]])
+    sent[[id]] <<- if (!is.na(at)) sent[[id]][-seq_len(at)]
+    !is.na(at)
+  }
   for (id in c("slicing_point_left", "slicing_point_right")) local({
     slider <- id
     typed <- paste0(id, "_typed")
-    observeEvent(input[[slider]], updateNumericInput(session, typed, value = input[[slider]]))
+    observeEvent(input[[slider]], {
+      if (reported(slider)) return()
+      send(typed, input[[slider]])
+      updateNumericInput(session, typed, value = input[[slider]])
+    })
     observeEvent(input[[typed]], {
       value <- input[[typed]]
-      if (!isTRUE(is.finite(value)) || isTRUE(value == input[[slider]])) return()
+      if (reported(typed) || !isTRUE(is.finite(value)) || isTRUE(value == input[[slider]])) return()
       range <- slicing_range()
       if (!is.null(range) && (value < range[1] || value > range[2])) {
         range <- c(min(range[1], dft_nice_bound(value)), max(range[2], dft_nice_bound(value, up = TRUE)))
@@ -936,6 +952,7 @@ dft_server_sliced <- function(input, output, session, tool) {
           updateSliderInput(session, other, min = range[1], max = range[2])
         }
       }
+      send(slider, value)
       updateSliderInput(session, slider, value = value, min = range[1], max = range[2])
     })
   })
@@ -961,34 +978,32 @@ dft_server_sliced <- function(input, output, session, tool) {
     x <- sliced_sev_data()
     x1 <- req(input$slicing_point_left)
     x2 <- req(input$slicing_point_right)
-    below <- x[x <= x1]
+    # (the fits below and between the points are to the claims below their policy limits)
+    known <- x[!sliced_censored()]
+    limits <- any(sliced_censored())
     validate(
       need(x2 > x1, "The second slicing point must be above the first."),
-      need(length(unique(below)) >= 2, "Move the first slicing point up: at least two different claims must lie below it."),
-      need(sum(x > x1 & x <= x2) >= 3, "Move the slicing points apart: at least three claims must lie between them."),
+      need(length(unique(known[known <= x1])) >= 2, paste0("Move the first slicing point up: at least two different claims ",
+                                                           if (limits) "below their policy limits ", "must lie below it.")),
+      need(sum(known > x1 & known <= x2) >= 3, paste0("Move the slicing points apart: at least three claims ",
+                                                      if (limits) "below their policy limits ", "must lie between them.")),
       need(any(x > x2), "Move the second slicing point down: some claims must lie above it."),
       need(any(x > x2 & !sliced_censored()), "Move the second slicing point down: some claims below their policy limits must lie above it.")
     )
     c(x1, x2)
   })
 
-  slc_sev_lnorm_fit <- reactive(fit_lnorm_mle(sliced_sev_data()))
+  slc_sev_lnorm_fit <- reactive({
+    tryCatch(dft_fit_lnorm(sliced_sev_data(), sliced_censored()), error = function(e) {
+      failed_fit("LogNormal fit", e)
+      list(estimate = c(meanlog = NA_real_, sdlog = NA_real_))
+    })
+  })
 
   # least squares fit of the lognormal body to the empirical cdf below the first slicing point
   slc_sev_censored_lnorm_fit <- reactive({
     x1 <- slicing_points()[1]
-    tryCatch({
-      w <- sliced_sev_data()[sliced_sev_data() <= x1]
-      dat <- data.frame(severity = w, empirical = rank(w) / (length(sliced_sev_data()) + 1))
-      SumOfSquares <- function(data, par) {
-        sum((plnorm(data$severity, meanlog = par[1], sdlog = par[2]) - data$empirical)^2)
-      }
-      # meanlog can be negative (claims below 1); only sdlog must be positive
-      result <- optim(par = c(mean(log(w)), sd(log(w))), SumOfSquares, data = dat,
-                      lower = c(-Inf, 0.0001), method = "L-BFGS-B")
-      if (result$convergence != 0) stop("the optimisation did not converge")
-      result
-    }, error = function(e) {
+    tryCatch(list(par = dft_fit_sliced_body(sliced_sev_data(), x1, sliced_censored())), error = function(e) {
       failed_fit("Sliced LogNormal fit", e)
       list(par = rep(NA_real_, 2))
     })
@@ -1000,7 +1015,7 @@ dft_server_sliced <- function(input, output, session, tool) {
     # (the points are checked first: a message about them is not a failed fit)
     points <- slicing_points()
     tryCatch(
-      fit_slice_pareto(sliced_sev_data(), points[1], points[2]),
+      dft_fit_sliced_layer(sliced_sev_data(), points[1], points[2], sliced_censored()),
       error = function(e) {
         failed_fit("Sliced Pareto fit", e)
         NA_real_
@@ -1041,7 +1056,7 @@ dft_server_sliced <- function(input, output, session, tool) {
                  function(cdf) dft_claims_distance(x, cdf, sliced_km()), numeric(1))
     xm <- function(i) dft_param_cell("xm", points[i], amounts = x)
     at_limits <- sum(sliced_censored())
-    threshold <- sliced_input()$threshold
+    threshold <- tool$typed_threshold()
     blank <- ""
     rows <- list(
       list("LogNormal", "Whole distribution", dft_param_cell("mu", whole[1]), dft_param_cell("sigma", whole[2]), netsimr_fmt(ks[1], 3)),
@@ -1058,10 +1073,9 @@ dft_server_sliced <- function(input, output, session, tool) {
                    "The body and the alpha of the layer between the points are fitted to the empirical cdf by least squares;",
                    "the alphas of the tails above each point are maximum likelihood estimates.",
                    if (at_limits > 0) {
-                     paste0(dft_censored_note(at_limits), ". The alphas of the tails above each point allow for that (censored). The ",
-                            "LogNormals, the alpha of the layer between the points and the mean excess chart do not: they take such a ",
-                            "claim as the loss. The K-S distances are to the Kaplan-Meier estimate of the claim sizes, which ",
-                            "allows for the limits.")
+                     paste0(dft_censored_note(at_limits), ". The fits allow for that (censored); the mean excess chart does not: it ",
+                            "takes such a claim as the loss. The K-S distances are to the Kaplan-Meier estimate of the claim ",
+                            "sizes, which allows for the limits.")
                    },
                    if (threshold > 0) {
                      paste0("These fits do not allow for the reporting threshold of ", netsimr_amount(threshold), " on the Severity ",
@@ -1191,7 +1205,7 @@ dft_server_piecewise <- function(input, output, session, tool) {
     alpha <- piecwise_pareto_alpha()
     upper <- c(mu[-1], Inf)
     at_limits <- sum(piecewise_censored())
-    threshold <- piecewise_input()$threshold
+    threshold <- tool$typed_threshold()
     rows <- lapply(seq_along(mu), function(i) {
       list(paste("Layer", i), netsimr_amount(mu[i], scale = mu), if (is.finite(upper[i])) netsimr_amount(upper[i], scale = upper) else "and above",
            format(sum(x >= mu[i] & x < upper[i]), big.mark = ",", scientific = FALSE), netsimr_fmt(alpha[i]))
@@ -1400,17 +1414,24 @@ dft_server_exposure <- function(input, output, session, tool) {
     fit <- exposure_fit()
     rates <- exposure_input()
     x <- pmin(rates$x, 1)
-    grid <- sort(unique(c(seq(0, 0.999, length.out = 200), x[x < 1])))
     # the fitted distribution of the losses as reported: each loss's given that it is above
-    # its deductible, averaged over the losses (with no deductibles, the fitted distribution)
+    # its deductible, averaged over the losses (with no deductibles, the fitted distribution).
+    # At q it is the sum of 1 - S(q) / S(d) over the deductibles d below q, over their number,
+    # from running sums: loss by loss it took minutes with many losses
     survival <- function(q) exp(mbbefd_log_survival(q, fit$b, fit$g))
-    above <- survival(rates$truncation)
-    fitted_cdf <- function(q) vapply(q, function(v) mean(pmax(0, 1 - survival(v) / above) * (v > rates$truncation)), numeric(1))
+    deductibles <- sort(rates$truncation)
+    inverse_sums <- c(0, cumsum(1 / survival(deductibles)))
+    fitted_cdf <- function(q) {
+      below <- findInterval(q, deductibles, left.open = TRUE)
+      (below - survival(q) * inverse_sums[below + 1]) / length(deductibles)
+    }
     truncated <- any(rates$truncation > 0)
     # the losses paid at a limit were at least that large, which the Kaplan-Meier estimate allows for;
     # it does not allow for deductibles, with which destruction_note() says how the losses are drawn
     losses <- if (fit$censored > 0 && !truncated) dft_kaplan_meier(x, rates$censored & x < 1 - 1e-9) else
       list(x = sort(x), cdf = seq_along(x) / length(x))
+    losses <- dft_thin_steps(losses)
+    grid <- sort(unique(c(seq(0, 0.999, length.out = 200), losses$x[losses$x < 1])))
     series <- list(list(name = "Losses", x = losses$x, y = losses$cdf, colour = "empirical", step = TRUE, lwd = 2.5),
                    list(name = if (truncated) "Fitted MBBEFD, above the deductibles" else "Fitted MBBEFD",
                         x = c(grid, 1), y = c(fitted_cdf(grid), 1), colour = netsimr_palette[1]))
@@ -1445,7 +1466,7 @@ dft_server_export <- function(input, output, session, tool) {
     validate(
       need(has_data(), "Upload a data file on the Data tab first, or choose an example."),
       need(isTruthy(input[[button]]), paste0("Run the analysis on the ", tab, " tab to send its ", model, " fit.")),
-      need(current_run(button), paste0("The data has changed since the ", tab, " tab was run: run it again to send its ",
+      need(current_run(button), paste0(tool$changed_since(button), " since the ", tab, " tab was run: run it again to send its ",
                                        model, " fit."))
     )
   }
@@ -1717,17 +1738,21 @@ dft_server_report <- function(input, output, session, tool) {
                 sliced = "execute_sliced_sev_analysis", piecewise = "execute_piecewise_sev_analysis",
                 exposure = "execute_exposure_analysis")
   ran <- function(analysis) has_data() && current_run(analyses[[analysis]])
-  # (an analysis run on data replaced since is left out of the report)
+  # (an analysis run on data, or with policy limits, replaced since is left out of the report)
   stale <- function() has_data() && any(vapply(analyses, function(b) isTruthy(input[[b]]) && !current_run(b), logical(1)))
+
+  # (the data comes first: with it changed, every analysis has to run again)
+  what_changed <- function() if (any(vapply(analyses, function(b) identical(tool$changed_since(b), "The data has changed") &&
+                                              isTruthy(input[[b]]), logical(1)))) "data has" else "policy limits have"
 
   output$report_download <- renderUI({
     if (!any(vapply(names(analyses), ran, logical(1)))) {
-      return(netsimr_help(if (stale()) "The data has changed since the analyses were run: run them again for a report." else
+      return(netsimr_help(if (stale()) paste("The", what_changed(), "changed since the analyses were run: run them again for a report.") else
         "Run an analysis on its tab, and its fits can be saved here as a report."))
     }
     tagList(
       div(class = "dft-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft")),
-      if (stale()) netsimr_help("Analyses run before the data changed are left out: run them again to include them.")
+      if (stale()) netsimr_help(paste("Analyses run before the", sub(" ha(s|ve)$", "", what_changed()), "changed are left out: run them again to include them."))
     )
   })
 

@@ -82,8 +82,8 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
                                Error = pct(t$error), CDR = amount(t$cdr), IBNR = amount(t$ibnr)),
                          title = "Back-test of the factor choices",
                          note = paste0("Each choice fitted to the triangle without its latest ", bt$diagonals,
-                                       " diagonals in turn, predicting the next; ranked by RMSE. IBNR from the whole triangle, ",
-                                       "without a tail."))
+                                       if (bt$diagonals == 1) " diagonal" else " diagonals in turn", ", predicting the next; ",
+                                       "ranked by RMSE. IBNR from the whole triangle, without a tail."))
   }
   # the factors and tail entered by judgement, with the average each replaces and its reason
   judged <- cl$selections[cl$selections$entered | nzchar(cl$selections$reason), ]
@@ -227,8 +227,10 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
                                                          netsimr_dash)
       if (ok(r$average_cost)) rows[[length(rows) + 1]] <- c(r$average_cost$method, amount(r$average_cost$total[["ibnr"]]), netsimr_dash)
       m <- do.call(rbind, rows)
+      notes <- if (ok(r$inflation)) c(rsv_inflation_factor_note(cl), rsv_inflation_tail_note(r$inflation))
       parts$methods <- netsimr_report_table(frame(Method = m[, 1], IBNR = m[, 2], `Standard error` = m[, 3]),
-                                            title = "Other methods", note = if (ok(r$inflation)) rsv_inflation_factor_note(cl))
+                                            title = "Other methods",
+                                            note = if (length(notes)) paste(notes, collapse = " "))
     }
     more <- list(id = "more", title = "More methods", content = tagList(
       div(class = "two-col", unname(parts)),

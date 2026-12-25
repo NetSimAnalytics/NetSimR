@@ -58,3 +58,12 @@ test_that("a group without a name has its credibility too", {
   expect_identical(blank$by_group$group, c("", "b"))
   expect_equal(blank$by_group$estimate, named$by_group$estimate)
 })
+
+test_that("a period without weight does not change the credibility", {
+  value <- c(0.5, 0.6, 0.7, 0.9, 0.8, 1)
+  weight <- c(10, 20, 30, 10, 20, 30)
+  group <- rep(c("a", "b"), each = 3)
+  bs <- buhlmann_straub(value, weight, group)
+  expect_equal(buhlmann_straub(c(value, 0, 0), c(weight, 0, 0), c(group, "a", "b")), bs)
+  expect_error(buhlmann_straub(c(value, 0), c(weight, 0), c(group, "c")), "weight above 0")
+})

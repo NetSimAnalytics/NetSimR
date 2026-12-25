@@ -196,3 +196,16 @@ test_that("a report without a sign-off is as before", {
   netsimr_write_report(file, "Title", "Eyebrow", list(list(id = "a", title = "A", content = "x")))
   expect_false(grepl("sign-off\"|settings-file", sub("(?s)<style>.*?</style>", "", report_text(file)$html, perl = TRUE)))
 })
+
+test_that("a settings file without a sign-off leaves the names typed, also when it keeps results", {
+  sent <- list()
+  local_mocked_bindings(updateTextInput = function(session, inputId, value, ...) sent[[inputId]] <<- value,
+                        updateTextAreaInput = function(session, inputId, value, ...) sent[[inputId]] <<- value)
+  shiny::testServer(function(input, output, session) sign_off <- netsimr_sign_off_server(input, output, session), {
+    sign_off$setup("test tool", 1, "x.txt", function() list(a = 1))
+    sign_off$load(list(a = 1, sign_results = c(Ultimate = 5)))
+    expect_length(sent, 0)
+    sign_off$load(list(a = 1, sign_prepared_by = "A. Actuary"))
+    expect_identical(sent$sign_prepared_by, "A. Actuary")
+  })
+})

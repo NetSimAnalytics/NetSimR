@@ -70,7 +70,7 @@ exposure
 exposure$bands[, c("band", "sum_insured", "deductible_share", "exhaustion_share", "layer_share", "layer_loss")]
 ```
 
-The curves run from Y1, for personal lines, where most losses are small against the sum insured, to Y4 for large industrial risks; the Lloyd's curve (c = 5) has more total losses still:
+The curves run from Y1, for personal lines, where a loss is often a large part of a small sum insured (24% of the losses are total losses), to Y4, for large industrial risks, whose losses are mostly small against the sum insured (under 1% are total losses). The Lloyd's curve (c = 5), also for industrial risks, has the fewest total losses, 0.1%:
 
 ```{r curves}
 x <- seq(0, 1, by = 0.01)
@@ -126,3 +126,35 @@ premium
 ```
 
 The upfront premium is `r round(100 * premium$rate_on_line)`% of the limit, a rate on line typical of a working layer, which pays back the limit in `r formatC(premium$payback, format = "f", digits = 1)` years. For the distribution of the layer's annual losses and reinstatement premiums, simulate the portfolio with `simulate_claims()`, using the Pareto fitted here for the large losses.
+
+## 7. A catastrophe layer
+
+For natural catastrophes the losses come from a catastrophe model, as a table of events with their annual rates and losses, or of simulated years with their events. `cat_loss_table()` reads either one, and simulates the years of a table of events. `cat_exceedance()` gives the loss of each return period, for the largest event of the year (OEP) and for its total (AEP):
+
+```{r cat table}
+events <- data.frame(event = c("Windstorm A", "Windstorm B", "Flood", "Earthquake"),
+                     rate = c(0.1, 0.04, 0.02, 0.004), mean_loss = c(2e6, 1e7, 3e7, 1.5e8),
+                     sd = c(1e6, 6e6, 2e7, 8e7), exposure = c(5e7, 2e8, 5e8, 1e9))
+losses <- cat_loss_table(events, "elt", loss = "mean_loss", rate = "rate", sd = "sd",
+                         exposure = "exposure", years = 20000, seed = 1)
+cat_exceedance(losses, return_periods = c(10, 50, 100, 200))
+```
+
+`cat_layer()` prices a layer on each event, here 20 million excess of 5 million with one reinstatement, and a load of 30% of the standard deviation:
+
+```{r cat layer}
+cat_layer(losses, retention = 5e6, limit = 2e7, reinstatements = 1, sd_load = 0.3)
+```
+
+## 8. The quotes of a renewal
+
+`compare_quotes()` sets the premiums quoted for each layer against the technical ones, and against the expiring premiums:
+
+```{r quotes}
+quotes <- data.frame(layer = c("First", "Second"), deductible = c(1e6, 5e6), limit = c(4e6, 5e6),
+                     reinstatements = 1, expected_loss = c(expected_loss, 3e5), used = c(used, 0.05),
+                     quoted = c(2.6e6, 5.5e5), expiring = c(2.4e6, 5e5))
+compare_quotes(quotes, loading = 0.25)
+```
+
+NetTreaty does both, on its Catastrophe and Renewal tabs.

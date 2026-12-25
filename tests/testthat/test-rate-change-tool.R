@@ -396,3 +396,142 @@ test_that("the report of new business alone has its price adequacy", {
     expect_no_match(html, "From the expiring to the renewing premium", fixed = TRUE)
   })
 })
+
+test_that("columns that only look like the tool's are not guessed", {
+  guess <- function(...) as.list(rch_guess_columns(c(...)))
+  #a client's country is no change of terms, a model year no technical premium, a premium's change no premium
+  g <- guess("Policyholder", "Policy Type", "Policy Number", "Client Country", "Limit Change", "Model Year", "Target Loss Ratio", "Last Updated",
+             "Expiry Date", "Inception Date", "Renewal Premium Change", "Expiring Premium", "Renewal Premium", "Product Code")
+  expect_identical(g$other_change, "")
+  expect_identical(g$technical_premium, "")
+  expect_identical(unlist(g[c("policy", "renewal_date", "expiring_premium", "renewing_premium")], use.names = FALSE),
+                   c("Policy Number", "Inception Date", "Expiring Premium", "Renewal Premium"))
+  expect_identical(guess("T&C change")$other_change, "T&C change")
+  expect_identical(guess("Expiring Technical Premium", "Renewing Technical Premium")$technical_premium, "Renewing Technical Premium")
+  #names without spaces
+  g <- guess("ExpiringPremium", "RenewalPremium", "ExpiringTIV", "RenewalTIV", "LoB")
+  expect_identical(unlist(g[c("expiring_exposure", "renewing_exposure", "class")], use.names = FALSE), c("ExpiringTIV", "RenewalTIV", "LoB"))
+  #names by year
+  g <- guess("GWP 2026", "GWP 2025", "TIV 2026", "TIV 2025", "Rate 2024")
+  expect_identical(unlist(g[c("expiring_premium", "renewing_premium", "expiring_exposure", "renewing_exposure")], use.names = FALSE),
+                   c("GWP 2025", "GWP 2026", "TIV 2025", "TIV 2026"))
+  expect_identical(guess("Expiring premium", "Renewal premium", "TIV 2025", "TIV 2026")$renewing_exposure, "TIV 2026")
+  #a name that is not quite right is taken when there is no better one
+  g <- guess("Premium before change", "Premium after change", "Bound date")
+  expect_identical(unlist(g[c("expiring_premium", "renewing_premium", "renewal_date")], use.names = FALSE),
+                   c("Premium before change", "Premium after change", "Bound date"))
+  g <- as.list(rch_guess_plan_columns(c("YOA", "Plan premium", "EPI", "Budget GLR", "Incurred GLR", "Ultimate GLR")))
+  expect_identical(unlist(g[c("premium", "plan_loss_ratio", "actual_loss_ratio")], use.names = FALSE), c("EPI", "Budget GLR", "Ultimate GLR"))
+})
+
+test_that("a policy is in the band of its rate change, whatever floating point does to it", {
+  bands <- function(x) {
+    l <- rch_spread_chart(data.frame(rate_change = x))$layers[[1]]
+    stats::setNames(l$y1, round(l$x0, 3))[l$y1 > 0]
+  }
+  premium <- 100 * 1:50
+  expect_equal(bands(c(-0.2, 0.3, premium * 1.075 / premium - 1)), c(`-0.2` = 1, `0.075` = 50, `0.275` = 1))
+  #a book whose rates are all up by more than 40%: the last band ends at 40%, as the note says
+  expect_equal(bands(c(0.6, 0.8, 2)), c(`0.375` = 3))
+  #a rate that did not change is not a fall
+  expect_identical(rch_worst(data.frame(rate_change = c(-1e-16, -0.01, -0.01), adequacy = c(0.9, 0.9, 1))), c(FALSE, TRUE, FALSE))
+})
+
+test_that("the months are read from dates with a midnight and from firsts of the month", {
+  expect_identical(levels(rch_months(c("2026-02-15 00:00:00", "2026-03-15 00:00:00", ""))), c("Feb 2026", "Mar 2026"))
+  #renewals on the first of the month, with the month first: not 4 and 7 January
+  expect_identical(as.character(rch_months(c("04/01/2026", "07/01/2026", "1/1/2026"))), c("Apr 2026", "Jul 2026", "Jan 2026"))
+  expect_identical(as.character(rch_months(c("01/04/2026", "01/07/2026"))), c("Apr 2026", "Jul 2026"))
+  expect_identical(as.character(rch_months(c("04/01/2026", "07/01/2026"))), c("Jan 2026", "Jan 2026"))
+  expect_identical(as.character(rch_months(c("04/01/2026", "15/01/2026"))), c("Jan 2026", "Jan 2026"))
+  expect_error(rch_months(c("TBC", "2026-01-01"), "Start"), "The column 'Start' is not dates")
+})
+
+test_that("an unlimited cover is read as one", {
+  book <- data.frame(expiring_premium = c(100, 100, 100), renewing_premium = c(110, 110, 110),
+                     expiring_limit = c("Unlimited", "1,000", "2000"), renewing_limit = c("unlimited", "No limit", "2000"))
+  r <- rate_change(rch_renewals(book, stats::setNames(nm = names(book))))
+  expect_equal(r$policies$rate_change, c(0.1, NA, 0.1))
+  expect_match(r$problems$problem, "no way to value it")
+  expect_error(rch_numbers("unlimited", "premium"), "not a number")
+})
+
+test_that("rows that are not a policy each are told", {
+  book <- data.frame(expiring_premium = c(100, 200, 300, NA), renewing_premium = c(110, 190, NA, 320))
+  expect_null(rch_rows_note(book))
+  expect_null(rch_rows_note(book, c("a", "b", "c", NA)))
+  note <- rch_rows_note(book, c("a", "a", "c", "c "))
+  expect_match(note[1], "2 policy numbers are on more than one row, such as 'a'")
+  expect_match(note[2], "1 of them has the expiring premium on one row .* such as 'c'")
+  note <- rch_rows_note(rbind(book, data.frame(expiring_premium = 600, renewing_premium = 620)), c("a", "b", "c", "d", "Total"))
+  expect_match(note, "Row 5 of the data has the total of the others")
+  expect_identical(claims_listing_ids(c(100000, 2e6, NA)), c("100000", "2000000", NA))
+  shiny::testServer(rate_change_tool_Server, {
+    twice <- renewal_book[c(1:20, 1), ]
+    rch_upload_inputs(session, rch_csv(twice, na = ""))
+    expect_match(output$renewals_stats$html, "1 policy number is on more than one row", fixed = TRUE)
+    expect_match(paste(readLines(output$download_report, warn = FALSE), collapse = " "), "1 policy number is on more than one row", fixed = TRUE)
+  })
+})
+
+test_that("the figures by a column name its blank values, and the report keeps the column's name", {
+  book <- renewal_book
+  names(book)[names(book) == "underwriter"] <- "UW"
+  book$UW[1:100] <- ""
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, rch_csv(book, na = ""), segment = "UW")
+    expect_true("Missing" %in% by_segment()$table$level)
+    expect_true(all(nzchar(by_segment()$table$level)))
+    expect_match(paste(readLines(output$download_report, warn = FALSE), collapse = " "), "By UW", fixed = TRUE)
+  })
+})
+
+test_that("a chart that cannot draw every value draws the largest and says so", {
+  book <- renewal_book
+  book$broker <- sprintf("Broker %02d", rep(1:50, 12))
+  book$expiring_premium[book$broker == "Broker 50"] <- 1e7
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, rch_csv(book, na = ""), segment = "broker", adequacy_segment = "broker")
+    expect_match(output$segment_table$html, "The chart shows the 40 with the most premium, of 50.", fixed = TRUE)
+    expect_match(output$adequacy_table$html, "The chart shows the 40 with the most premium, of 50.", fixed = TRUE)
+    session$setInputs(segment = "class")
+    expect_no_match(output$segment_table$html, "The chart shows", fixed = TRUE)
+  })
+  table <- data.frame(level = letters[1:5], premium = c(3, 1, 5, 2, 4))
+  expect_identical(rch_largest_rows(table, table$premium, 3)$level, c("a", "c", "e"))
+})
+
+test_that("a small book can be shown by its class", {
+  book <- data.frame(class = letters[1:4], expiring_premium = 1:4, renewing_premium = 2:5)
+  expect_identical(rch_segments(book, rch_guess_columns(names(book))), "class")
+  expect_identical(rch_segments(book[1, ], rch_guess_columns(names(book))), character(0))
+  expect_identical(rch_segments(book[-1], rch_guess_columns(names(book)[-1])), character(0))
+})
+
+test_that("other changes written as factors can be read as such, and changes near 1 are told", {
+  expect_match(rch_factor_note(c("1.05", "0.97", "", "1"), ".", "percent"), "from 0.97 to 1.05, and are read as percentages")
+  expect_null(rch_factor_note(c("1.05", "0.97"), ".", "factor"))
+  for (x in list(c(5, -3), c(1, 1.5, 2), c(0.05, -0.03), c(1, 0), NA)) expect_null(rch_factor_note(x, ".", "percent"))
+  book <- renewal_book
+  book$other_change <- 1 + ifelse(is.na(book$other_change), 0, book$other_change)
+  shiny::testServer(rate_change_tool_Server, {
+    session$sendInputMessage <- function(inputId, message) if (inputId == "other_units") sent <<- message$value
+    sent <- NULL
+    rch_upload_inputs(session, rch_csv(book, na = ""))
+    #percentages of 1% look the same, so the guess stays
+    expect_identical(sent, "percent")
+    session$setInputs(other_units = "percent")
+    expect_match(output$renewals_stats$html, "If they are factors", fixed = TRUE)
+    session$setInputs(other_units = "factor")
+    expect_no_match(output$renewals_stats$html, "If they are factors", fixed = TRUE)
+    direct <- rate_change(renewal_book)
+    expect_equal(result()$total$rate_change, direct$total$rate_change)
+    expect_equal(result()$total$other_effect, direct$total$other_effect)
+  })
+})
+
+test_that("the steps in amounts have their signs, also in millions", {
+  steps <- function(...) rch_steps_cells(rate_change(data.frame(...))$total)$Amount
+  expect_identical(steps(expiring_premium = 1.5, renewing_premium = 1.8), c("1.50", "0.00", "0.00", "0.00", "0.00", "+0.30", "1.80"))
+  expect_identical(steps(expiring_premium = 1500, renewing_premium = 1400)[6], "-100")
+})

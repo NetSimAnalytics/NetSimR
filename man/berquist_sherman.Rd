@@ -67,7 +67,10 @@ Restates past paid and incurred claims as they would have been at
 
   The two adjustments are made separately, from the data as given, as Friedland
   describes. The latest diagonal is unchanged by either. The adjusted triangles
-  then go to \code{\link{chain_ladder}} or the other methods.
+  then go to \code{\link{chain_ladder}} or the other methods. In a triangle with more
+  origins than development periods, the oldest origins reached the last period before
+  the latest diagonal, so their last values are restated like the rest of the past:
+  take their claims from the triangles as given (a note names these origins).
 }
 \examples{
 # a small example: settlement sped up and case reserves strengthened lately

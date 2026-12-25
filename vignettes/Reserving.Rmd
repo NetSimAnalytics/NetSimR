@@ -183,7 +183,36 @@ The case outstanding method projects each origin from its case reserves alone: t
 case_outstanding(quarg_mack_paid, quarg_mack_incurred)$total
 ```
 
-## 7. From one valuation to the next
+## 7. Large losses, gross and net of reinsurance
+
+A few large claims can bend the factors of a whole triangle. `large_losses()` splits a claims listing at a threshold: a triangle with each claim capped there, which develops steadily, a triangle of the number of claims above it, and the large claims themselves. `gross_to_net_reserve()` then adds the large losses back, those known and those still to emerge, and takes the excess of loss layers off each of them. The listing here is simulated, claim by claim until the last payment, by `simulate_claim_histories()`:
+
+```{r large losses}
+history <- simulate_claim_histories(years = 8, claims = 200, severity_params = c(8, 1.8), seed = 2)
+split <- large_losses(history$transactions, "loss_date", "transaction_date", "incurred", "claim",
+                      threshold = 1e5, valuation_date = history$valuation_date)
+split$numbers[, 1:8]
+net <- gross_to_net_reserve(split, retention = 250000, limit = 750000, severity_cap = 5e6)
+round(net$total[c("ibnr", "ceded_ibnr", "net_ibnr")])
+```
+
+The layers here are claim by claim: reinstatement limits, aggregate deductibles and events of several claims are not taken into account.
+
+## 8. Which method suits the claims
+
+With real claims the reserve that was needed is known only years later. With simulated ones it is known at once, so a method can be tried on a portfolio like yours. `compare_reserving_methods()` simulates many and reserves each with every method. Here the claims reported in the latest year are settled twice as fast as before:
+
+```{r compare methods}
+compared <- compare_reserving_methods(20, years = 8, claims = 200, seed = 1,
+                                      settlement_speed = c(1, 1, 1, 1, 1, 1, 1, 2))
+compared
+```
+
+The chain ladder of the payments takes the faster payments for larger claims, and its reserve is on average `r round(100 * compared$summary$bias[compared$summary$method == "chain ladder paid"])`% too high. That of the incurred claims is not misled, as the case estimates did not change. The result depends on what is assumed of the claims, so describe your own portfolio before you read much into it.
+
+The two methods named after the cost of a claim, in `average_cost_reserve()`, project the number of claims and their average cost apart, with the claims inflation.
+
+## 9. From one valuation to the next
 
 At the next valuation the first question is what changed. `reserving_valuation()` records a valuation: the ultimate selected for each origin, by its method, and the factors behind it. `roll_forward()` compares the next one with it. Here is the RAA triangle a year ago, valued with volume-weighted factors, and now, with those of the latest five calendar years:
 
@@ -207,7 +236,7 @@ shown
 
 NetReserve does the same on its Roll-forward tab, from the settings file saved at the previous valuation. That file, and the report, can also record who prepared and reviewed the valuation; both then say when the data or the settings changed after it was approved.
 
-## 8. References
+## 10. References
 
 Mack, T. (1993). Distribution-free calculation of the standard error of chain ladder reserve estimates. ASTIN Bulletin 23(2), 213-225.
 

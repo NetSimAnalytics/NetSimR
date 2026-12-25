@@ -147,6 +147,8 @@ sim_histories_tab_server <- function(id) {
                need(is.finite(v("s1")) && is.finite(v("s2")), "Enter the parameters of the claim size."),
                netsimr_need_amount(input, "cap", "the largest claim"),
                need(is.na(v("cap")) || v("cap") > 0, "The largest claim must be above 0, or empty for none."),
+               need(is.finite(v("cap")) || !identical(input$severity, "Pareto") || v("s1") <= 0 || v("s1") > 1,
+                    "The mean claim size is infinite with an alpha of at most 1: enter the largest claim."),
                need(is.finite(v("inflation")) && v("inflation") > -100, "Enter the claims inflation, above -100%."),
                need(is.finite(v("loss_ratio")) && v("loss_ratio") > 0, "Enter the loss ratio, above 0%."),
                need(is.finite(v("payments")) && v("payments") >= 1, "The mean number of payments must be at least 1."),
@@ -233,7 +235,8 @@ sim_histories_tab_server <- function(id) {
                       lapply(seq_len(nrow(s)), function(i) list(sim_history_methods[[s$method[i]]], netsimr_amount(s$reserve[i], scale = s$reserve), netsimr_signed_percent(s$bias[i]), netsimr_percent(s$error[i]), netsimr_percent(s$too_low[i], 0))),
                       note = c(paste0(x$n, " portfolios, whose reserve needed is ", netsimr_amount(x$needed), " on average. Bias: how far the method is from it on average. Error: how far in a typical portfolio (the root mean squared error). ",
                                       "Too low: the share of the portfolios in which the method's reserve was not enough."),
-                               if (any(s$failed > 0)) paste0(paste(sim_history_methods[s$method[s$failed > 0]], collapse = " and "), " could not reserve every portfolio.")))
+                               if (any(s$failed > 0)) paste0("Portfolios that a method could not reserve, which are not in its figures: ",
+                                                             paste(paste0(sim_history_methods[s$method], " ", s$failed, " of ", x$n)[s$failed > 0], collapse = "; "), ".")))
       )
     })
 

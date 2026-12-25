@@ -245,6 +245,18 @@ test_that("very large implied moments are shown in scientific format", {
 
 # ---------------------------------------------------------------- remembered inputs
 
+test_that("the share of a Normal's claims that would be negative is shown", {
+  skip_server_on_cran()
+  shiny::testServer(shiny_simulator_server, {
+    session$setInputs(sevDistr = "Normal", normal_mean = 1000, normal_sd = 600, sevTruncateAtZero = FALSE)
+    expect_match(ui_html(output$sev_implied_moments), "4.8% of the claims would be negative", fixed = TRUE)
+    session$setInputs(sevTruncateAtZero = TRUE)
+    expect_no_match(ui_html(output$sev_implied_moments), "negative")
+    session$setInputs(sevTruncateAtZero = FALSE, normal_sd = 100)
+    expect_no_match(ui_html(output$sev_implied_moments), "negative")
+  })
+})
+
 test_that("typed parameters and layer amounts survive switching options away and back", {
   skip_server_on_cran()
   shiny::testServer(shiny_simulator_server, {

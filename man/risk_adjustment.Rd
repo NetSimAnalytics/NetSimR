@@ -46,10 +46,10 @@ rules until 29 January 2027), \code{"solvency_ii_2027"}, \code{"solvency_uk"}
 its floor, or \code{NULL} (the default) for the regime's. A taper of 1 is none.}
 }
 \value{
-A list with the method, the risk adjustment, the confidence level (NA without
-  the bootstrap for the cost of capital method), and for the cost of capital method
-  the regime, rate, taper and floor, and the projected capital, its taper and its
-  discounted cost by period.
+A list with the \code{method}, the \code{risk_adjustment}, the
+  \code{confidence_level} (NA without the bootstrap for the cost of capital method),
+  and for the cost of capital method the regime, rate, taper and floor, and
+  \code{run_off}, the projected capital, its taper and its discounted cost by period.
 }
 \description{
 The compensation for bearing the uncertainty of the claims, the risk
@@ -76,7 +76,7 @@ The percentile method takes the bootstrap's total reserves: the risk
   down to 25\% for long-term (life) business only. \code{coc_rate}, \code{taper} and
   \code{taper_floor} override the regime's values. With the bootstrap given too, the
   confidence level that IFRS 17 asks to disclose is the share of the simulated
-  reserves at or below the mean plus the risk adjustment.
+  reserves at or below the mean plus the risk adjustment, all discounted.
 
   The discounting of the reserves applies to the risk adjustment too: with a
   discounted best estimate (\code{\link{discount_reserves}}), the percentile risk

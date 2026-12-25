@@ -44,6 +44,12 @@ test_that("a heavy tail is reported in the check, and wrong inputs are refused",
   expect_equal(heavy$check[["exact"]], 15000, tolerance = 1e-3)
   expect_lt(heavy$check[["mean"]], 15000)
   expect_identical(aggregate_distribution("Poisson", 5, "Pareto", c(0.9, 1000))$check[["exact"]], Inf)
+  #a tail just light enough for a mean has a finite one
+  expect_equal(aggregate_distribution("Poisson", 5, "Pareto", c(1.1, 1000))$check[["exact"]], 5 * 11000, tolerance = 1e-3)
+  expect_output(print(aggregate_distribution("Poisson", 5, "Pareto", c(1.1, 1000))), "the exact mean is 55,000", fixed = TRUE)
+  expect_output(print(aggregate_distribution("Poisson", 5, "Pareto", c(0.9, 1000))), "the exact mean is infinite", fixed = TRUE)
+  expect_false(any(grepl("exact", utils::capture.output(print(heavy)))))
+  expect_length(quantile(heavy, numeric(0)), 0)
   capped <- aggregate_distribution("Poisson", 5, "Pareto", c(0.9, 1000), severity_cap = 1e5)
   expect_equal(capped$check[["mean"]], capped$check[["exact"]], tolerance = 1e-5)
   expect_equal(aggregate_distribution("Poisson", 0.01, "Gamma", c(1, 1), deductible = 1e6, limit = 10)$mean, 0)
@@ -98,4 +104,50 @@ test_that("more claims than the grid can hold are refused in words", {
   expect_error(aggregate_distribution("Negative Binomial", c(1e6, 2), "LogNormal", c(9, 1.2)), "50,000")
   #the claims that count are those in the layer
   expect_silent(aggregate_distribution("Poisson", 1e6, "Pareto", c(2, 1e4), deductible = 1e6, limit = 1e6))
+})
+
+test_that("a year of exactly the annual deductible is a year without a loss", {
+  # the deductible is one limit, which a claim of the whole limit fills exactly: no loss when no claim
+  # reaches the layer, one does, or several that together stay within the deductible
+  layer <- aggregate_distribution("Poisson", 0.5, "Pareto", c(1.2, 5e5), deductible = 1e6, limit = 1e6, aggregate_deductible = 1e6)
+  # (two within it by integration, and three or more add at most the last term)
+  s <- function(x) (5e5 / x)^1.2
+  reach <- 0.5 * s(1e6)
+  within <- stats::integrate(function(y) 1.2 / (1e6 + y) * (1 - s(2e6 - y) / s(1e6)) * s(1e6 + y) / s(1e6), 0, 1e6)$value
+  expect_gt(layer$p_zero, exp(-reach) * (1 + reach + reach^2 / 2 * within))
+  expect_lt(layer$p_zero, exp(-reach) * (1 + reach + reach^2 / 2 * within + reach^3 / 6))
+  expect_equal(layer$p_zero, layer$distribution$probability[1])
+  expect_gt(layer$distribution$amount[2], 1)
+})
+
+test_that("claims of one size give the totals of the claim count", {
+  year <- aggregate_distribution("Poisson", 3, "Fixed_Severity", 1000)
+  p <- c(0.5, 0.9, 0.99)
+  expect_equal(unname(quantile(year, p)), 1000 * stats::qpois(p, 3))
+  expect_equal(year$sd, 1000 * sqrt(3), tolerance = 1e-6)
+  # half of each claim is ceded, and three of them are the annual deductible
+  layer <- aggregate_distribution("Negative_Binomial", c(0.5, 4), "Fixed_Severity", 1000, deductible = 500, aggregate_deductible = 1500)
+  expect_equal(layer$p_zero, stats::pnbinom(3, 0.5, 1 / 5), tolerance = 1e-6)
+  # a claim at the severity cap is at the cap, not shared with the step below it
+  capped <- aggregate_distribution("Fixed_number_of_Counts", 2, "Pareto", c(1, 100), severity_cap = 200)
+  expect_equal(utils::tail(capped$distribution$probability[capped$distribution$probability > 1e-9], 1), 0.25, tolerance = 1e-3)
+  expect_equal(capped$check[["exact"]], 2 * ParetoCappedMean(200, 100, 1), tolerance = 1e-6)
+})
+
+test_that("a heavy tail or a very high limit does not leave the steps too coarse for the usual claims", {
+  p <- c(0.5, 0.9, 0.99, 0.995)
+  # one claim a year, so that the percentiles are those of the claim
+  one <- aggregate_distribution("Fixed_number_of_Counts", 1, "Pareto", c(1, 1000))
+  expect_equal(unname(quantile(one, p)), 1000 / (1 - p), tolerance = 0.03)
+  # a limit that no claim reaches is no limit
+  open <- aggregate_distribution("Poisson", 3, "LogNormal", c(8, 1))
+  high <- aggregate_distribution("Poisson", 3, "LogNormal", c(8, 1), limit = 1e12)
+  expect_equal(quantile(high, p), quantile(open, p), tolerance = 0.01)
+  expect_equal(high$mean, 3 * exp(8.5), tolerance = 1e-4)
+  expect_equal(high$check[["exact"]], 3 * exp(8.5), tolerance = 1e-4)
+  # a layer above the claims' cap pays nothing
+  expect_equal(aggregate_distribution("Poisson", 3, "LogNormal", c(8, 1), severity_cap = 1000, deductible = 1000)$mean, 0)
+  # an ordinary grid keeps its points, and the points asked for are the points used
+  expect_equal(nrow(open$distribution), 2^16)
+  expect_equal(nrow(aggregate_distribution("Poisson", 3, "Pareto", c(1.1, 1000), points = 2^12)$distribution), 2^12)
 })

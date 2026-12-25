@@ -24,6 +24,40 @@ glm_rating_values <- function(x, max_values = 100, levels = NULL) {
   list(values = unique(grid), exact = FALSE)
 }
 
+# The values of a number shown at quantiles, with more of them where the straight line between two would
+# misread the curve by over 0.5%: past the last quantile but one, where a few policies are far apart, and at
+# the jump of a band. `x` are the data's values and `effect` gives the effect at given values, a column
+# for each combination of the other variables, a relativity's logarithm when `relative`.
+glm_filled_values <- function(values, x, effect, relative = TRUE, most = 100) {
+  known <- sort(unique(x))
+  ends <- range(known)
+  if (length(values) < 2 || length(values) >= length(known)) return(values)
+  if (length(known) > 1000) {
+    digits <- -floor(log10(diff(ends) / 500))
+    known <- c(stats::quantile(known, seq(0, 1, length.out = 500), names = FALSE, type = 1), seq(ends[1], ends[2], length.out = 500))
+    known <- sort(unique(pmin(pmax(round(known, digits), ends[1]), ends[2])))
+  }
+  at_known <- as.matrix(effect(known))
+  at_values <- as.matrix(effect(values))
+  # (0.5% of a relativity, or of the range of the effects with a link that has none)
+  tolerance <- 0.005 * if (relative) 1 else diff(range(at_known, finite = TRUE))
+  for (round in seq_len(20)) {
+    off <- vapply(seq_len(ncol(at_known)), function(k) abs(stats::approx(values, at_values[, k], xout = known, rule = 2)$y - at_known[, k]), numeric(length(known)))
+    off <- apply(matrix(off, nrow = length(known)), 1, max)
+    off[!is.finite(off)] <- 0
+    if (most < 1 || max(off) <= tolerance) break
+    # the value furthest off between each two shown
+    furthest <- vapply(split(seq_along(known), findInterval(known, values)), function(i) i[which.max(off[i])], integer(1))
+    furthest <- furthest[off[furthest] > tolerance]
+    furthest <- utils::head(furthest[order(-off[furthest])], most)
+    most <- most - length(furthest)
+    o <- order(c(values, known[furthest]))
+    values <- c(values, known[furthest])[o]
+    at_values <- rbind(at_values, at_known[furthest, , drop = FALSE])[o, , drop = FALSE]
+  }
+  values
+}
+
 # The base value of a variable, at which its relativity is 1: the most common level of a
 # factor, and the value closest to the median of a number, among the values shown.
 glm_rating_base <- function(x, values) {
@@ -125,6 +159,7 @@ glm_band_limits <- function(text) {
 # A number the model uses only in bands (cut() with its breaks) has a row per band, not per value: `bands`
 # has the bands of each such number (glm_bands_of()). `points` names those to show at their values
 # all the same, as a curve through the bands needs them. `codes` names the numbers made levels by factor().
+# `shown_at` are the values each factor is shown at, those of another table (its "values" attributes).
 #
 # model is a fit of the tool, data the rows it was fitted to. Returns a list: `factors`,
 # one data frame per rating factor (a column per variable, then effect, relativity, base and
@@ -135,7 +170,7 @@ glm_band_limits <- function(text) {
 # `constant`, the base linear predictor; `link` and `relativity`, the name of exp(effect)
 # ("relativity", "odds ratio" or NA); and `exact`, whether every number's values are all the
 # data's (then the table reproduces every prediction).
-glm_rate_table <- function(model, data, max_values = 100, points = character(0)) {
+glm_rate_table <- function(model, data, max_values = 100, points = character(0), shown_at = NULL) {
   tt <- stats::terms(model)
   labels <- attr(tt, "term.labels")
   offsets <- attr(tt, "offset")
@@ -247,6 +282,7 @@ glm_rate_table <- function(model, data, max_values = 100, points = character(0))
     }
     change
   }
+  name_of <- function(key) paste(strsplit(key, "\r", fixed = TRUE)[[1]], collapse = " \u00d7 ")
   factors <- lapply(groups, function(key) {
     vars <- strsplit(key, "\r", fixed = TRUE)[[1]]
     in_group <- labels[keys == key]
@@ -255,18 +291,31 @@ glm_rate_table <- function(model, data, max_values = 100, points = character(0))
     values <- lapply(stats::setNames(vars, vars), function(v) {
       s <- shown[[v]]
       if (length(vars) > 1 && !by_level[[v]] && is.null(bands[[v]]) && is.numeric(s$values) && length(s$values) > 12) {
-        s <- glm_rating_values(complete[[v]], 12)
+        # (with the base, where the table is 1)
+        s$values <- sort(union(glm_rating_values(complete[[v]], 12)$values, base[[v]]))
       }
       s$values
     })
+    curve <- vars[vapply(vars, function(v) is.numeric(values[[v]]) && !by_level[[v]] && is.null(bands[[v]]), logical(1))]
+    if (!is.null(shown_at)) {
+      values <- shown_at[[name_of(key)]]
+    } else if (length(curve) == 1) {
+      # (none past the ends of the number's own table, which an interaction is read beside)
+      x <- complete[[curve]]
+      within <- x >= min(shown[[curve]]$values) & x <= max(shown[[curve]]$values)
+      values[[curve]] <- glm_filled_values(values[[curve]], x[within], function(x) {
+        # (the number's values are the rows of each column)
+        grid <- expand.grid(c(stats::setNames(list(x), curve), values[setdiff(vars, curve)]), KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE)
+        matrix(anchored(vars, grid[vars]), nrow = length(x))
+      }, relative = !is.na(relativity_name), most = max_values)
+    }
     grid <- expand.grid(values, KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE)
     effect <- anchored(vars, grid)
     is_base <- Reduce(`&`, lapply(vars, function(v) {
       if (is.numeric(grid[[v]])) grid[[v]] == base[[v]] else as.character(grid[[v]]) == as.character(base[[v]])
     }))
     effect[abs(effect) < 1e-12] <- 0
-    exact <- all(vapply(vars, function(v) !is.numeric(grid[[v]]) || !is.null(bands[[v]]) || length(values[[v]]) == length(unique(complete[[v]])),
-                        logical(1)))
+    exact <- all(vapply(vars, function(v) !is.numeric(grid[[v]]) || !is.null(bands[[v]]) || all(complete[[v]] %in% values[[v]]), logical(1)))
     for (v in intersect(vars, names(bands))) grid[[v]] <- glm_band_text(bands[[v]], grid[[v]])
     rows <- if (exact) {
       as_shown <- function(v, x) if (is.numeric(x) && !is.null(bands[[v]])) glm_band_text(bands[[v]], x) else as.character(x)
@@ -284,9 +333,10 @@ glm_rate_table <- function(model, data, max_values = 100, points = character(0))
       labels[vapply(term_vars, function(v) all(vars %in% v), logical(1))]
     }
     attr(out, "exact") <- exact
+    attr(out, "values") <- values
     out
   })
-  names(factors) <- vapply(groups, function(key) paste(strsplit(key, "\r", fixed = TRUE)[[1]], collapse = " \u00d7 "), character(1))
+  names(factors) <- vapply(groups, name_of, character(1))
   for (v in names(bands)) base[[v]] <- glm_band_text(bands[[v]], base[[v]])
   list(factors = factors, base = base, bands = bands, codes = variables[by_level & vapply(variables, function(v) is.numeric(complete[[v]]), logical(1))],
        constant = constant, base_rate = model$family$linkinv(constant),
@@ -359,6 +409,8 @@ glm_score <- function(model, data, response = NULL, column = "prediction") {
   name <- if (column %in% names(out)) make.unique(c(names(out), paste0("model_", column)))[ncol(out) + 1] else column
   out[[name]] <- predicted$predicted
   incomplete <- !stats::complete.cases(data[needed])
+  # (the rest: a number outside the breaks of cut(), or the logarithm of one that is not positive)
+  outside <- !is.finite(predicted$predicted) & !incomplete & !glm_known_levels(if (inherits(model, "netsimr_tariff")) model$original else model, data)$unseen
   list(data = out, column = name, predicted = sum(is.finite(predicted$predicted)), unseen = predicted$unseen,
-       incomplete = sum(incomplete), total = nrow(data))
+       incomplete = sum(incomplete), outside = sum(outside), total = nrow(data))
 }

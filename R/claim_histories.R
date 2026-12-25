@@ -16,7 +16,7 @@
 #'   \code{settlement_delay}, longer for large claims when \code{size_effect} is above 0:
 #'   the mean is multiplied by the claim's size over the median size, to that power (and no
 #'   more than 5 times). It is paid in one or more payments, one of them at settlement, in
-#'   random shares; the claims sizes are in the money of the start of the first year, and
+#'   random shares; the claim sizes are in the money of the start of the first year, and
 #'   each payment is inflated to its date.
 #'
 #'   The case estimate at reporting is the rest of the claim times \code{case_adequacy} and
@@ -42,7 +42,8 @@
 #' @param case_adequacy The case estimate at reporting over the claim's true cost, on
 #'   average: one number, or one for each calendar year of reporting.
 #' @param case_error The coefficient of variation of the error of the first case estimate.
-#' @param loss_ratio The expected loss ratio that the premiums are set for.
+#' @param loss_ratio The expected loss ratio that the premiums are set for, with the inflation up to the
+#'   payment of the claims.
 #' @param seed A whole number for a reproducible run, or \code{NULL}.
 #' @return A list of class \code{netsimr_claim_histories}: \code{transactions}, the listing
 #'   known at the valuation date, a row for each report and payment with the claim, its
@@ -84,8 +85,19 @@ simulate_claim_histories <- function(first_year = 2016, years = 10, claims = 200
   c <- h$claims
   id <- sprintf(paste0("C%0", max(4, nchar(nrow(c))), "d"), seq_len(nrow(c)))
   t <- h$transactions
+  # each movement is that of the claim's rounded total, so that the paid and the incurred of a settled
+  # claim agree to the cent: rounded one by one, half of them were left with 0.01 or 0.02 outstanding
+  report <- seq_along(t$claim) <= nrow(c)
+  cents <- function(total) {
+    total <- round(total, 2)
+    later <- total[!report]
+    before <- c(0, later)[seq_along(later)]
+    first <- !duplicated(t$claim[!report])
+    before[first] <- total[report][t$claim[!report][first]]
+    round(replace(total, !report, later - before), 2)
+  }
   all <- data.frame(claim = id[t$claim], loss_date = as_date(c$loss)[t$claim], report_date = as_date(c$report)[t$claim], transaction_date = as_date(t$time),
-                    type = ifelse(t$paid > 0, "Payment", "Report"), paid = round(t$paid, 2), incurred = round(t$incurred, 2), stringsAsFactors = FALSE)
+                    type = ifelse(t$paid > 0, "Payment", "Report"), paid = cents(t$paid_total), incurred = cents(t$incurred_total), stringsAsFactors = FALSE)
   known <- t$time < last + 1
   triangles <- claim_history_triangles(h, settings)
   listed <- data.frame(claim = id, loss_date = as_date(c$loss), report_date = as_date(c$report), settlement_date = as_date(c$settle), ultimate = c$ultimate,
@@ -185,7 +197,7 @@ claim_history_draw <- function(s) {
   before[step == 1] <- first
   list(claims = data.frame(origin = origin, loss = loss, report = report, settle = settle, ultimate = ultimate),
        transactions = data.frame(claim = c(seq_len(n), claim), time = c(report, time), paid = c(numeric(n), paid),
-                                 incurred = c(first, paid + case - before)))
+                                 incurred = c(first, paid + case - before), paid_total = c(numeric(n), so_far), incurred_total = c(first, so_far + case)))
 }
 
 # The level of claims costs at each time, against the start of the first year
@@ -198,7 +210,7 @@ claim_history_inflation <- function(time, s) {
 }
 
 # The triangles of a set of claims at the end of the last year, and each year's truth
-claim_history_triangles <- function(h, s) {
+claim_history_triangles <- function(h, s, premium = claim_history_premium(s)) {
   m <- s$years
   labels <- as.character(s$first_year + seq_len(m) - 1)
   c <- h$claims
@@ -226,20 +238,52 @@ claim_history_triangles <- function(h, s) {
   incurred <- triangle(c$origin[t$claim], t$time, t$incurred)
   counts <- triangle(c$origin, c$report, rep(1, nrow(c)))
   diagonal <- cbind(seq_len(m), rev(seq_len(m)))
-  # the premium an underwriter would have set: the expected claims, with the inflation expected until
-  # they are paid on average
-  mean_size <- claim_history_mean_size(s)
-  middle <- s$first_year + seq_len(m) - 0.5 + s$report_delay + 0.6 * s$settlement_delay
-  premium <- s$claims * mean_size * claim_history_inflation(middle, s) / s$loss_ratio
   list(paid = paid, incurred = incurred, counts = counts,
        by_origin = data.frame(origin = labels, premium = premium, claims = of(rep(1, nrow(c))), reported = counts[diagonal], paid = paid[diagonal],
                               incurred = incurred[diagonal], ultimate = of(c$ultimate), stringsAsFactors = FALSE))
+}
+
+# The premium an underwriter would have set for each year: the expected claims, with the inflation up
+# to their payments, over the loss ratio (a change of settlement speed is not foreseen). The inflation
+# is averaged over evenly spread points of the loss date, the delays, the time of the payment and,
+# where large claims are slower, the claim size, as a single average date is short of it (by 16% with
+# one payment a claim, 3 years to settle and inflation of 10%)
+claim_history_premium <- function(s, points = 4096) {
+  expected <- s$claims * claim_history_mean_size(s) / s$loss_ratio
+  if (all(s$inflation == 0)) return(expected)
+  # (the points of the R5 sequence: the powers of the root of g^6 = g + 1)
+  at <- function(j) (0.5 + seq_len(points) * 1.13472413840152^-j) %% 1
+  slower <- weight <- 1
+  if (s$size_effect > 0) {
+    weight <- pmax(sev_dist_options[[s$severity]]@tail_quantile_func(at(5), s$severity_params), 0)
+    if (!is.null(s$severity_cap)) weight <- pmin(weight, s$severity_cap)
+    middle <- if (any(weight > 0)) stats::median(weight[weight > 0]) else 1
+    if (any(weight > 0)) slower <- pmin((weight / middle)^s$size_effect, 5) else weight <- 1
+  }
+  report <- if (s$report_delay > 0) stats::qexp(at(1), 1 / s$report_delay) else 0
+  settle <- if (s$settlement_delay > 0) stats::qgamma(at(2), 2, 2 / s$settlement_delay) * slower / s$settlement_speed[1] else 0
+  # the share of a claim that is paid at its settlement, on average: the mean of 1 over the number of
+  # payments. The rest is spread evenly from the report to the settlement
+  others <- s$payments - 1
+  last <- if (others > 0) -expm1(-others) / others else 1
+  delay <- at(3) + report
+  level <- function(origin, delay) {
+    x <- claim_history_inflation(s$first_year + origin - 1 + delay, s)
+    if (length(weight) == 1) mean(x) else sum(weight * x) / sum(weight)
+  }
+  growth <- vapply(seq_len(s$years), function(i) last * level(i, delay + settle) + (1 - last) * level(i, delay + at(4) * settle), numeric(1))
+  expected * growth
 }
 
 # The mean claim size, with the cap: from the moments, or from the survival function up to the cap
 claim_history_mean_size <- function(s) {
   model <- sev_dist_options[[s$severity]]
   mean <- model@moments_func(s$severity_params)[[1]]
+  # (a claim size below zero counts as zero)
+  if (s$severity == "Normal" && s$severity_params[2] > 0) {
+    z <- s$severity_params[1] / s$severity_params[2]
+    mean <- s$severity_params[1] * stats::pnorm(z) + s$severity_params[2] * stats::dnorm(z)
+  }
   if (is.null(s$severity_cap)) {
     if (!is.finite(mean)) stop("The mean claim size is infinite: give severity_cap.", call. = FALSE)
     return(mean)
@@ -306,10 +350,14 @@ compare_reserving_methods <- function(n = 100, ..., methods = c("chain ladder pa
     check_seed(seed)
     netsimr_local_seed(seed)
   }
-  # the inflation between the calendar years, and that of the years to come
-  rate <- function(year) s$inflation[pmin(year, length(s$inflation))]
-  past <- rate(seq_len(s$years - 1))
-  future <- rate(s$years - 1 + seq_len(2 * s$years))
+  # the inflation between the average costs of one calendar year and the next, up to the last year
+  # and after it: half of it is of the first year's rate, and half of the second's
+  rate <- s$inflation[pmin(seq_len(3 * s$years), length(s$inflation))]
+  level <- cumprod(c(1, 1 + rate[-length(rate)])) * ifelse(abs(rate) < 1e-8, 1, rate / log1p(rate))
+  steps <- level[-1] / level[-length(level)] - 1
+  past <- steps[seq_len(s$years - 1)]
+  future <- steps[-seq_len(s$years - 1)]
+  premium <- claim_history_premium(s)
   reserve <- function(method, t) {
     b <- t$by_origin
     paid <- sum(b$paid)
@@ -322,7 +370,7 @@ compare_reserving_methods <- function(n = 100, ..., methods = c("chain ladder pa
   }
   out <- matrix(NA_real_, n, length(methods) + 1, dimnames = list(NULL, c("needed", methods)))
   for (i in seq_len(n)) {
-    t <- claim_history_triangles(claim_history_draw(s), s)
+    t <- claim_history_triangles(claim_history_draw(s), s, premium)
     out[i, 1] <- sum(t$by_origin$ultimate - t$by_origin$paid)
     for (method in methods) out[i, method] <- suppressWarnings(tryCatch(reserve(method, t), error = function(e) NA_real_))
     # (what the sums of a fully paid portfolio leave is rounding, not a reserve)

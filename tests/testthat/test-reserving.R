@@ -376,3 +376,18 @@ test_that("the reserving tool guesses the origin and development columns from th
   expect_identical(guess(c("uwy", "age", "paid")), c("uwy", "age"))
   expect_identical(guess(c("a", "b", "c")), c("a", NA_character_))
 })
+
+test_that("a first period with a single link ratio is said to have no sigma, and is not used for the others'", {
+  last <- matrix(FALSE, 10, 9)
+  last[2:9, 1] <- TRUE
+  cl <- chain_ladder(taylor_ashe_triangle, exclude = last, sigma = "Mack")
+  expect_identical(cl$sigma[["1-2"]], 0)
+  expect_match(cl$notes, "Sigma of 1-2 (a single link ratio) has none before it", fixed = TRUE, all = FALSE)
+  expect_match(cl$notes, "Sigma of 9-10 (a single link ratio) set by Mack's rule.", fixed = TRUE, all = FALSE)
+  # 3-4 with a single ratio too: it takes the sigma of 2-3, not the 0 that stands for 1-2's
+  last[2:7, 3] <- TRUE
+  cl <- chain_ladder(taylor_ashe_triangle, exclude = last, sigma = "Mack")
+  expect_equal(cl$sigma[["3-4"]], cl$sigma[["2-3"]])
+  # a triangle with no other note keeps the one it had
+  expect_identical(chain_ladder(taylor_ashe_triangle, sigma = "Mack")$notes, "Sigma of 9-10 (a single link ratio) set by Mack's rule.")
+})

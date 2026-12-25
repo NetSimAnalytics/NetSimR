@@ -88,16 +88,21 @@ pfo_correlation_matrix <- function(k, upper) {
 # simulated losses), at most the most lines.
 pfo_guess_columns <- function(numbers) {
   # (not counts, largest claims or reinstatements, as in the claims simulator's download, and
-  # its gross claims beside its total claims, the same line before the layers)
-  losses <- numbers[!grepl("^(sim|simulation|year|id|index|row)|^total$|count|number_of|largest|reinstatement",
-                           numbers, ignore.case = TRUE)]
+  # its gross claims beside its total claims, the same line before the layers. A line of
+  # Accountants or Identity theft is not a count or an identifier)
+  other <- paste0("^(sim|simulation|year|id|index|row)s?([^a-z]|id|no|num|number|index|year|$)|^total$|",
+                  "(^|[^a-z]|claim|loss)counts?([^a-z]|$)|number_of|largest|reinstatement")
+  losses <- numbers[!grepl(other, numbers, ignore.case = TRUE)]
   if ("total_claims" %in% losses) losses <- setdiff(losses, "gross_claims")
   utils::head(losses, pfo_max_lines)
 }
 
-pfo_upload_lines <- function(df, columns, dec = ".") {
+pfo_upload_lines <- function(df, columns, dec = ".", least = 2) {
   columns <- intersect(columns, names(df))
-  if (length(columns) < 2) stop("Choose at least two columns, one per line.", call. = FALSE)
+  if (length(columns) < least) {
+    stop("Choose at least ", if (least == 1) "one column, one per line." else "two columns, one per line (one is enough beside a catastrophe line).",
+         call. = FALSE)
+  }
   total <- columns[tolower(columns) == "total"]
   if (length(total) > 0) {
     stop("Leave out the column '", total[1], "': a total of the lines would count them twice, and the tool adds them up itself.",
@@ -106,8 +111,10 @@ pfo_upload_lines <- function(df, columns, dec = ".") {
   values <- lapply(columns, function(column) netsimr_as_numeric(df[[column]], dec))
   bad <- columns[vapply(values, function(v) anyNA(v) || any(!is.finite(v)), logical(1))]
   if (length(bad) > 0) {
+    first <- which(!is.finite(values[[match(bad[1], columns)]]))[1]
     stop("Every row needs a loss in each line's column: ", paste0("'", bad, "'", collapse = ", "),
-         if (length(bad) == 1) " has" else " have", " missing or non-numeric values.", call. = FALSE)
+         if (length(bad) == 1) " has" else " have", " missing or non-numeric values (the first in row ", first,
+         if (length(bad) > 1) paste0(" of '", bad[1], "'"), ").", call. = FALSE)
   }
   if (nrow(df) < 1000) {
     stop("The file has ", nrow(df), if (nrow(df) == 1) " row" else " rows", ": the capital needs at least 1,000 simulations, one per row.",
@@ -124,17 +131,21 @@ pfo_capital_chart <- function(summary, level, dark = FALSE) {
   label <- paste0(format(100 * level), "%")
   netsimr_category_chart(lines$line, bars = list(name = paste("Value at risk on its own,", label), values = lines$var,
                                              colour = colours$accent_soft),
-                     lines = list(list(name = paste("Allocated capital (co-TVaR),", label), values = lines$capital,
+                     lines = list(list(name = paste("Allocated TVaR (co-TVaR),", label), values = lines$capital,
                                        colour = netsimr_palette[1])),
                      x_title = "Line", y_title = "Amount", dark = dark)
 }
 
 # The distribution of the portfolio's total losses, with its mean, value at risk and tail
-# value at risk.
+# value at risk. With a heavy tail the worst few years, many times the TVaR, would leave the others
+# in one or two bars: they are left out, and the axis says how many.
 pfo_total_chart <- function(total, var, tvar, dark = FALSE) {
   colours <- pfo_chart_colours(dark)
-  h <- graphics::hist(total, breaks = 80, plot = FALSE)
+  top <- max(1.25 * tvar, stats::quantile(total, 0.999, names = FALSE))
+  beyond <- if (top > 0 && max(total) > 1.5 * top) sum(total > top) else 0
+  h <- graphics::hist(if (beyond > 0) total[total <= top] else total, breaks = 80, plot = FALSE)
   chart <- netsimr_histogram_chart(h$breaks, h$counts, "Total annual loss", "Simulations", dark)
+  if (beyond > 0) chart$x_title <- paste0("Total annual loss (", netsimr_count(beyond), " larger ", if (beyond == 1) "year" else "years", " not drawn)")
   keys <- c(paste("Mean", netsimr_amount(mean(total))), paste("VaR", netsimr_amount(var)), paste("TVaR", netsimr_amount(tvar)))
   chart$layers <- c(chart$layers, list(netsimr_layer_vline(mean(total), colours$muted, lty = 2, lwd = 1.5, key = keys[1]),
                                        netsimr_layer_vline(var, colours$var, lty = 2, lwd = 1.8, key = keys[2]),
@@ -185,6 +196,41 @@ pfo_copula_label <- function(copula, df = NULL) {
   if (copula == "t") paste0("t, ", format(df), " degrees of freedom") else names(pfo_copulas)[match(copula, pfo_copulas)]
 }
 
+# The capital of the total at each return period, in years, and how far it rests on the simulations: the
+# VaR and its 95% range (the ranks between which a quantile lies, by the binomial distribution of the
+# years above it), the TVaR and its standard error, and the lines' own VaR. The upper end is NA when there
+# are too few years to have one.
+pfo_return_periods <- function(p, periods = c(5, 10, 20, 50, 100, 200, 500, 1000)) {
+  n <- p$n
+  sorted <- lapply(p$losses, sort)
+  do.call(rbind, lapply(periods, function(period) {
+    level <- round(1 - 1 / period, 12)
+    var <- vapply(sorted, stats::quantile, numeric(1), probs = level, names = FALSE)
+    worst <- max(1, ceiling(n * (1 - level) - 1e-9))
+    tail <- sorted$total[(n - worst + 1):n]
+    ends <- stats::qbinom(c(0.025, 0.975), n, level) + c(0, 1)
+    alone <- sum(var[names(var) != "total"])
+    data.frame(return_period = period, var = var[["total"]], var_low = sorted$total[max(ends[1], 1)], var_high = sorted$total[ends[2]], tvar = mean(tail),
+               tvar_se = if (worst > 1) sqrt((stats::var(tail) + level * (mean(tail) - var[["total"]])^2) / worst) else NA_real_,
+               stand_alone_var = alone, diversification = if (alone > 0) 1 - var[["total"]] / alone else NA_real_)
+  }))
+}
+
+# The return periods as a table
+pfo_return_table <- function(p) {
+  r <- pfo_return_periods(p)
+  money <- function(x) netsimr_amount(x, scale = r$var)
+  list(header = c("Return period", "VaR", "95% range of the VaR", "TVaR", "Standard error of the TVaR", "Lines' VaR", "Diversification"),
+       rows = lapply(seq_len(nrow(r)), function(i) {
+         list(paste("1 in", netsimr_count(r$return_period[i])), money(r$var[i]),
+              if (is.na(r$var_high[i])) paste("From", money(r$var_low[i])) else paste(money(r$var_low[i]), "to", money(r$var_high[i])),
+              money(r$tvar[i]), money(r$tvar_se[i]), money(r$stand_alone_var[i]), netsimr_percent(r$diversification[i]))
+       }),
+       note = paste0("The range and the standard error are those of the simulation alone, from ", netsimr_count(p$n), " years, taken as independent: not of the ",
+                     "lines' parameters or the choice of copula. More simulations narrow them. With a heavy tail the error of a TVaR of few years can be larger ",
+                     "than they show."))
+}
+
 # How often the lines' worst years come together, a row for each pair
 pfo_dependence_table <- function(p) {
   d <- p$dependence
@@ -203,12 +249,13 @@ pfo_copula_table <- function(x) {
   label <- paste0(format(100 * x$level), "%")
   list(header = c("Copula", "Tail dependence", paste("VaR", label), paste("TVaR", label), "Diversification", paste("Share of", x$allocation$line)),
        rows = lapply(seq_len(nrow(s)), function(i) {
-         c(list(names(pfo_copulas)[match(s$copula[i], pfo_copulas)], netsimr_percent(s$tail_dependence[i]), netsimr_amount(s$var[i], scale = s$var),
+         c(list(pfo_copula_label(s$copula[i], x$df), netsimr_percent(s$tail_dependence[i]), netsimr_amount(s$var[i], scale = s$var),
                 netsimr_amount(s$tvar[i], scale = s$tvar), netsimr_percent(s$diversification[i])),
            as.list(netsimr_percent(x$allocation[[s$copula[i]]])))
        }),
        note = paste(c("The same simulated lines joined by each copula at the same strength (Kendall's tau). The spread between the rows is the part of the capital that rests",
-                      "on the choice of copula. Tail dependence: the mean over the pairs of lines.", x$notes), collapse = " "))
+                      "on the choice of copula, and the simulation error (see the capital by return period), which a small difference may be.",
+                      "Tail dependence: the mean over the pairs of lines.", x$notes), collapse = " "))
 }
 
 # A note when the TVaR and its allocation rest on few simulated years (the 0.1% worst of

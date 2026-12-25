@@ -3,13 +3,13 @@
 ##############
 
 # Writes the rate change tool's report. `rates` is NULL or a list with the result of rate_change(),
-# the `source` of the renewals, the tables by `segments` (named by what they are by) and the
-# `columns` read; `plan` NULL or a list with the result of plan_against_actual(), its `source` and a `note`
+# the `source` of the renewals, a `note` on its rows, if any, the tables by `segments` (named by what they
+# are by) and the `columns` read; `plan` NULL or a list with the result of plan_against_actual(), its `source` and a `note`
 # on its units, if any;
 # `parts` the results of netsimr_report_part(), of which those left out are listed.
 write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = list(), generated = Sys.time(), sign_off = NULL) {
   most <- 30
-  shorten <- function(table, by) if (nrow(table) > most) table[sort(order(-by)[seq_len(most)]), , drop = FALSE] else table
+  shorten <- function(table, by) rch_largest_rows(table, by, most)
   cut_note <- function(table) if (nrow(table) > most) paste0(" The ", most, " with the most premium, of ", nrow(table), "; the total is of all.")
 
   sections <- list()
@@ -22,6 +22,7 @@ write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = li
     sections$key <- list(id = "key-results", title = "Key results", content = tagList(
       tags$p(class = "section-intro", paste0(netsimr_count(nrow(policies)), " policies of ", rates$source, ": ", netsimr_count(total$renewed), " renewed, ",
                                              netsimr_count(total$new), " new and ", netsimr_count(total$lapsed), " lapsed.")),
+      if (length(rates$note)) div(class = "callout", lapply(rates$note, tags$p)),
       if (changed) netsimr_report_figures(rch_figures(result))))
     sections$steps <- if (changed) list(id = "what-changed", title = "What changed", content = tagList(
       netsimr_report_chart(function(dark) rch_steps_chart(total, dark), "The steps from the expiring to the renewing premium",
@@ -34,7 +35,7 @@ write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = li
       table <- rates$segments[[name]]
       shown <- shorten(table, table$expiring_premium)
       tagList(
-        netsimr_report_table(rch_rate_cells(shown, total, name), title = paste("By", tolower(name)), note = paste0(rch_rate_note, cut_note(table))),
+        netsimr_report_table(rch_rate_cells(shown, total, name), title = paste("By", name), note = paste0(rch_rate_note, cut_note(table))),
         netsimr_report_chart(function(dark) rch_segment_chart(shown, name, dark), paste("The rate change by", name), height = 3.6))
     }))
     sections$adequacy <- if (is.finite(total$adequacy)) list(id = "price-adequacy", title = "Price adequacy", content = tagList(
@@ -45,7 +46,7 @@ write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = li
         if (nrow(table) == 0) return(NULL)
         shown <- shorten(table, table$priced_premium)
         tagList(
-          netsimr_report_table(rch_adequacy_cells(shown, total, name), title = paste("By", tolower(name)),
+          netsimr_report_table(rch_adequacy_cells(shown, total, name), title = paste("By", name),
                                note = paste0(rch_adequacy_note, cut_note(table))),
           netsimr_report_chart(function(dark) rch_adequacy_chart(shown, name, dark), paste("The price adequacy by", name), height = 3.6))
       })))

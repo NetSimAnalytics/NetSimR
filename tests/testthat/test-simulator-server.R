@@ -246,6 +246,22 @@ test_that("the compare chart's y axis spans negative runs, and infinite totals a
   expect_true(all(c(2e5, 5e5, 1e6) %in% return_period_axis_ticks))
 })
 
+test_that("an upfront premium that is not a number stops only the runs that use it", {
+  skip_server_on_cran()
+  shiny::testServer(shiny_simulator_server, {
+    # the text stays in the inputs when the field goes, and stopped every run after it
+    set_run_inputs(session, reinsurance_structure_eel_premium = NA, reinsurance_structure_eel_premium_unread = TRUE,
+                   reinsuranceStructureLimitedReinstatements = TRUE)
+    session$setInputs(RunSimulations = 1)
+    expect_null(missing_notice$listed)
+    expect_equal(nrow(last_run()$data), 500)
+    session$setInputs(reinsuranceStructureEEL = "Limited Layer", reinsurance_structure_eel_deductible_amount = 100,
+                      reinsurance_structure_eel_limit_amount = 500, reinsuranceStructureReinstatementLimit = 1,
+                      reinsurance_structure_eel_reinstatement_rate_pct = 100, RunSimulations = 2)
+    expect_identical(missing_notice$listed, "EEL Upfront Premium must be a number, or empty for none")
+  })
+})
+
 test_that("the message about empty fields follows the fields and goes once they are filled in", {
   skip_server_on_cran()
   shiny::testServer(shiny_simulator_server, {

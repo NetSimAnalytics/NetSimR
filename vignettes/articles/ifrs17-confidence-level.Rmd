@@ -33,12 +33,13 @@ data.frame(cost_of_capital = rates,
 
 ```{r chart, echo = FALSE, fig.alt = "The simulated reserves as a histogram, with the mean and the mean plus the risk adjustment at 6% marked"}
 middle <- result[[2]]
-mean_reserve <- boot$total[["ibnr"]]
-bars <- hist(boot$total_reserves / 1e6, breaks = 60, plot = FALSE)
+reserves <- boot$total_reserves * best_estimate$total[["discounted"]] / best_estimate$total[["reserve"]]
+mean_reserve <- mean(reserves)
+bars <- hist(reserves / 1e6, breaks = 60, plot = FALSE)
 top <- max(bars$counts)
 par(mar = c(4.5, 4.5, 0.5, 0.5))
 plot(bars, col = "#a9bde0", border = "white", main = NULL, ylim = c(0, 1.3 * top), las = 1,
-     xlab = "Simulated reserves, millions", ylab = "Simulations")
+     xlab = "Simulated reserves, discounted, millions", ylab = "Simulations")
 at <- c(mean_reserve, mean_reserve + middle$risk_adjustment) / 1e6
 segments(at, 0, at, 1.05 * top, col = c("#305595", "#c2410c"), lwd = 2)
 legend("topright", c("Mean", "Mean plus the risk adjustment at 6%"), col = c("#305595", "#c2410c"), lwd = 2, bty = "n")
@@ -51,13 +52,13 @@ level <- function(i) paste0(formatC(100 * result[[i]]$confidence_level, format =
 error <- 100 * sqrt(middle$confidence_level * (1 - middle$confidence_level) / length(boot$total_reserves))
 ```
 
-- **At 6% the risk adjustment corresponds to a confidence level of `r level(2)`**: that share of the simulated reserves is at or below the mean plus the risk adjustment.
+- **At 6% the risk adjustment corresponds to a confidence level of `r level(2)`**: that share of the simulated reserves, discounted, is at or below their mean plus the risk adjustment.
 - **Doubling the rate from 4% to 8% only moves the level from `r level(1)` to `r level(3)`.** For a short-tailed class the capital is held for a short time, so its cost is small beside the uncertainty of the reserves. A level that looks low is not necessarily a mistake.
 - **Simulation error is about `r formatC(error, format = "f", digits = 1)` points** with 10,000 simulations, so quote the level to the nearest point.
 
 ## What it doesn't settle
 
-- **Over which horizon?** The bootstrap covers the reserves until they are all paid. A capital figure over one year gives another level for the same amount. Say which one the disclosure uses.
+- **Over which horizon?** The bootstrap covers the reserves until they are all paid. A capital figure over one year gives another level for the same amount: `risk_adjustment_horizons()` shows both. Say which one the disclosure uses.
 - **One class is not the company.** The disclosure is for the entity, after the diversification between its classes, which lowers the uncertainty of the total. The levels of the classes can't be averaged to find it.
 - **The capital is an assumption here**: the 99.5% quantile of the reserves less their mean. Use your own.
 

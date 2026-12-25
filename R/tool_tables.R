@@ -23,7 +23,8 @@ netsimr_fmt <- function(x, digits = 4) {
 # Formats a count or total weight in full with thousands separators (format()
 # switches to 1.61e+09 for large doubles); very large values as netsimr_fmt().
 netsimr_fmt_count <- function(x) {
-  if (is.finite(x) && abs(x) < 1e15) formatC(x, format = "f", digits = 0, big.mark = ",") else netsimr_fmt(x)
+  # (adding zero writes -0 as 0)
+  if (is.finite(x) && abs(x) < 1e15) formatC(round(x) + 0, format = "f", digits = 0, big.mark = ",") else netsimr_fmt(x)
 }
 
 # Formats amounts (claims, premiums, reserves, capital) with thousands separators, as whole

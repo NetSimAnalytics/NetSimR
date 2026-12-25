@@ -113,7 +113,7 @@ portfolio_tool_UI <- function(request) {
             netsimr_pill_radio("line_source", "Source", c("Frequency and severity" = "model", "Upload simulated losses" = "upload"), "model"),
             conditionalPanel(
               condition = "input.line_source == 'model'",
-              numericInput("n_lines", "Number of lines", value = 3, min = 2, max = pfo_max_lines, step = 1),
+              numericInput("n_lines", "Number of lines", value = 3, min = 1, max = pfo_max_lines, step = 1),
               netsimr_help("Each line's claims are simulated with simulate_claims(): a claim count and a claim size for each",
                        "claim, every year.")
             ),
@@ -262,6 +262,7 @@ portfolio_tool_UI <- function(request) {
           id = "capital_tabs",
           bslib::nav_panel("Capital by line", netsimr_plot_output("capital_plot")),
           bslib::nav_panel("Total losses", netsimr_plot_output("total_plot")),
+          bslib::nav_panel("Return periods", uiOutput("return_table")),
           bslib::nav_panel("Dependence",
                            div(class = "param-grid-2 mt-2",
                                selectInput("rank_x", "Line across", choices = NULL, selectize = FALSE),

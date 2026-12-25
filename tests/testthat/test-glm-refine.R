@@ -288,7 +288,8 @@ workbook_price <- function(sheets, typed) {
     cell = function(letters, row) value(letters, row), rows = function(from, to) from:to,
     INDEX = function(x, i) x[i], IF = function(test, yes, no) if (test) yes else no, SUMPRODUCT = sum, EXP = exp, "NA" = function() NA,
     MATCH = function(x, table, type) if (type == 0) match(as.character(x), as.character(table)) else findInterval(x, table),
-    "%&%" = function(a, b) paste0(a, b)
+    EXACT = function(x, key) x == key, ISLOGICAL = is.logical,
+    "%&%" = function(a, b) paste0(glm_level_text(a), b)
   )
   value <- function(letters, row) {
     x <- sub("^=", "", formulas[[letters]][row - 1])
@@ -374,4 +375,49 @@ test_that("the report is written, and says so, when the refinements cannot be ap
     expect_match(html, "The refinements cannot be applied: The model has no rating factor", fixed = TRUE)
     expect_match(html, "So this report has no rate table", fixed = TRUE)
   })
+})
+
+test_that("a refined code has a relativity at its own values only, as the model has", {
+  d <- refine_data()
+  set.seed(8)
+  d$code <- sample(c(1, 2, 4, 7), nrow(d), TRUE)
+  m <- refine_model(d, "factor(code) + region")
+  new <- d[c(1, 1, 1, 1), ]
+  new$code <- c(2, 3, 9, 7)
+  capped <- refine_relativities(m, d, list(code = list(max = 1.5)))
+  expect_identical(is.na(predict(capped, new)), c(FALSE, TRUE, TRUE, FALSE))
+  expect_equal(predict(capped, new), glm_predict_all(m, new)$predicted, tolerance = 1e-9)
+  scored <- glm_score(capped, new)
+  expect_identical(c(scored$predicted, scored$unseen), c(2L, 2L))
+  # a curve through the codes has a value between them, and then the row is not one without a rate
+  curve <- refine_relativities(m, d, list(code = list(smooth = 2)))
+  expect_true(all(is.finite(predict(curve, new))))
+  expect_identical(glm_score(curve, new)$unseen, 0L)
+  spec <- list(response = "claims", family = "poisson", formula = "factor(code) + region", offset = "exposure", weights = "None")
+  kind <- function(rates) sub('.*"name":"code","variables":\\["code"\\],"kind":"([a-z]+)".*', "\\1", glm_rate_json(rates, spec))
+  expect_identical(kind(glm_rate_table(m, d)), "level")
+  expect_identical(kind(curve$rates), "number")
+})
+
+test_that("the pricing workbook tells apart levels that differ in their case or have a wildcard, and looks codes up", {
+  skip_if_not_installed("writexl")
+  d <- refine_data()
+  set.seed(9)
+  d$area <- sample(c("east", "East", "A*", "Ab"), nrow(d), TRUE)
+  d$code <- sample(c(1, 2, 100000), nrow(d), TRUE)
+  d$night <- sample(c(TRUE, FALSE), nrow(d), TRUE)
+  m <- refine_model(d, "area + factor(code) * region + night")
+  sheets <- glm_pricing_workbook(glm_rate_table(m, d), list(response = "claims", family = "poisson", formula = "", offset = "exposure", weights = "None"))
+  item <- sheets$Price$Item
+  formula_of <- function(name) attr(sheets$Price$Relativity, "records")[[match(name, item)]]$formula
+  # (a MATCH would take "east" for "East" and "A*" for "Ab")
+  expect_match(formula_of("area"), "EXACT(", fixed = TRUE)
+  expect_match(formula_of("region"), "MATCH\\(\\$B\\$[0-9]+&\"\"")
+  expect_match(formula_of("code"), ",0))$")
+  expect_match(formula_of("night"), "ISLOGICAL", fixed = TRUE)
+  rows <- match(c("east", "East", "A*", "Ab"), d$area)
+  price <- vapply(rows, function(i) {
+    workbook_price(sheets, c(as.list(d[i, c("area", "code", "region")]), night = as.character(d$night[i]), "Exposure: exposure" = d$exposure[i]))
+  }, numeric(1))
+  expect_equal(price, unname(stats::predict(m, d[rows, ], type = "response")), tolerance = 1e-9)
 })

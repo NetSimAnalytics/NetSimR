@@ -51,7 +51,8 @@ The relativities of a factor are taken from the model at each of its values, 1 a
   model) the total of the predictions is that of the response, as it was before.
 
   A number between two values of its table has the relativity of the straight line between their
-  logarithms, and one beyond the table that of its first or last value.
+  logarithms, and one beyond the table that of its first or last value. A number that the model has as
+  levels, by \code{factor}, has them only at its own values unless it is smoothed.
 
   A number the model uses only in bands, by \code{cut} with its breaks, has a relativity for each band,
   named as in \code{set = c("Over 25 to 40" = 0.9)}. To \code{smooth} it instead makes a curve of

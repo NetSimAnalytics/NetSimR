@@ -82,12 +82,11 @@ sliced_p <- function(x, SlicePoint, shape, pbody, lower.tail, log.p) {
   out <- pbody(x, lower.tail, log.p)
   tail <- which(x > SlicePoint)
   if (length(tail)) {
-    up <- pbody(SlicePoint, FALSE, FALSE)[tail]
     # the survival up * (SlicePoint / x)^shape, on the log scale so that it keeps its relative
-    # precision far into the tail
-    log_s <- log(up) + shape[tail] * log(SlicePoint[tail] / x[tail])
+    # precision far into the tail, also where up itself is too small or too near 1 for a double
+    log_s <- pbody(SlicePoint, FALSE, TRUE)[tail] + shape[tail] * log(SlicePoint[tail] / x[tail])
     out[tail] <- if (lower.tail) {
-      if (log.p) log1p(-exp(log_s)) else -expm1(log_s)
+      if (log.p) ifelse(log_s > -log(2), log(-expm1(log_s)), log1p(-exp(log_s))) else -expm1(log_s)
     } else if (log.p) log_s else exp(log_s)
   }
   out
@@ -95,14 +94,13 @@ sliced_p <- function(x, SlicePoint, shape, pbody, lower.tail, log.p) {
 
 sliced_q <- function(p, SlicePoint, shape, pbody, qbody, lower.tail, log.p) {
   out <- qbody(p, lower.tail, log.p)
-  # the probability of a larger claim, 1 - q for a lower-tail probability, computed without
-  # losing the precision of a q close to 1
-  upper <- if (lower.tail) {if (log.p) -expm1(p) else 1 - p} else if (log.p) exp(p) else p
-  up <- pbody(SlicePoint, FALSE, FALSE)
-  # probabilities outside [0, 1] are left to the body's quantile function, which gives NaN
-  # with a warning; the Pareto branch would give a real number for a negative upper
-  tail <- which(upper < up & upper >= 0)
-  out[tail] <- SlicePoint[tail] / (upper[tail] / up[tail])^(1 / shape[tail])
+  # the log of the probability of a larger claim, 1 - q for a lower-tail probability, computed
+  # without losing the precision of a q close to 1 or of a very small upper tail. Probabilities
+  # outside [0, 1] are left to the body's quantile function, which gives NaN with a warning
+  log_upper <- suppressWarnings(if (lower.tail) {if (log.p) log(-expm1(p)) else log1p(-p)} else if (log.p) p else log(p))
+  log_up <- pbody(SlicePoint, FALSE, TRUE)
+  tail <- which(log_upper < log_up)
+  out[tail] <- SlicePoint[tail] * exp((log_up[tail] - log_upper[tail]) / shape[tail])
   out
 }
 
@@ -112,7 +110,7 @@ sliced_d <- function(x, SlicePoint, shape, pbody, dbody, log) {
   if (length(tail)) {
     # the Pareto density shape * SlicePoint^shape / x^(shape + 1), written with the ratio
     # SlicePoint / x so that the powers do not overflow for large slice points or shapes
-    log_d <- log(pbody(SlicePoint, FALSE, FALSE)[tail]) + log(shape[tail]) - log(x[tail]) +
+    log_d <- pbody(SlicePoint, FALSE, TRUE)[tail] + log(shape[tail]) - log(x[tail]) +
       shape[tail] * log(SlicePoint[tail] / x[tail])
     out[tail] <- if (log) log_d else exp(log_d)
   }

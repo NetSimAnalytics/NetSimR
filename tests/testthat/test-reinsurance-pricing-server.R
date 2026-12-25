@@ -593,3 +593,97 @@ test_that("figures of a programme that cannot be used are refused, not left out"
     expect_identical(names(programme_list()$`Quota share 30%`), c("quota_share", "commission"))
   })
 })
+
+test_that("settings loaded while the file is on the page choose its columns, and are saved whole before it is", {
+  skip_server_on_cran()
+  losses_file <- tempfile(fileext = ".csv")
+  profile_file <- tempfile(fileext = ".csv")
+  settings_file <- tempfile(fileext = ".txt")
+  on.exit(unlink(c(losses_file, profile_file, settings_file)), add = TRUE)
+  utils::write.csv(data.frame(uwy = 2015:2024, paid = 1e6, incurred = 2e6), losses_file, row.names = FALSE)
+  utils::write.csv(data.frame(size = c(1e6, 5e6), other = c(2e6, 6e6), gross = 1e6, net = 5e5), profile_file, row.names = FALSE)
+  upload <- list(loss_source = "upload", loss_header = TRUE, loss_sep = ",", loss_dec = ".", loss_file = list(datapath = losses_file, name = "losses.csv"),
+                 profile_source = "upload", profile_type = "property", profile_header = TRUE, profile_sep = ",", profile_dec = ".", profile_file = list(datapath = profile_file, name = "profile.csv"))
+  type_premiums <- function(session, g, n) do.call(session$setInputs, stats::setNames(as.list(rep(3e7, n)), paste0("year_premium_", g, "_", seq_len(n))))
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    do.call(session$setInputs, upload)
+    session$setInputs(loss_year_col = "uwy", loss_amount_col = "incurred", size_col = "other", premium_col = "net", first_year = 2016, last_year = 2023)
+    type_premiums(session, generation(), 8)
+    file.copy(output$save_settings, settings_file)
+  })
+  saved <- read_settings_file(settings_file, xlp_settings_tool)$values
+  # loaded and saved again before the files are uploaded: their columns and years are still there
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(load_settings = list(datapath = settings_file, name = "pricing.txt"))
+    session$setInputs(loss_source = "upload", profile_source = "upload")
+    again <- read_settings_file(output$save_settings, xlp_settings_tool)$values
+    for (k in c("loss_year_col", "loss_amount_col", "size_col", "premium_col", "year_labels", "year_premium", "year_include")) expect_equal(again[[k]], saved[[k]], info = k)
+  })
+  # loaded with the files on the page: the columns and the years are the settings'
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    sent <- new.env()
+    session$sendInputMessage <- function(inputId, message) assign(inputId, message$value, envir = sent)
+    xlp_page_inputs(session)
+    do.call(session$setInputs, upload)
+    session$setInputs(loss_year_col = "uwy", loss_amount_col = "paid", size_col = "size", premium_col = "gross")
+    session$setInputs(load_settings = list(datapath = settings_file, name = "pricing.txt"))
+    expect_identical(c(sent$loss_amount_col, sent$size_col, sent$premium_col), c("incurred", "other", "net"))
+    session$setInputs(loss_amount_col = "incurred", size_col = "other", premium_col = "net")
+    expect_equal(as.numeric(c(sent$first_year, sent$last_year)), c(2016, 2023))
+    # a column chosen since is kept when the file is read again
+    session$setInputs(loss_amount_col = "paid")
+    session$setInputs(loss_dec = ",")
+    expect_identical(sent$loss_amount_col, "paid")
+  })
+})
+
+test_that("an amount of the programmes grid that cannot be read is refused, not taken as empty", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    expect_length(programme_list(), 5)
+    # what the page sends for "4m" typed in a box of amounts
+    session$setInputs(prog_xl_deductible_2 = NA, prog_xl_deductible_2_unread = TRUE)
+    expect_error(programme_list(), "the layer deductible of 'Layer 4m xs 1m'", fixed = TRUE)
+    session$setInputs(prog_xl_deductible_2 = 1e6, prog_xl_deductible_2_unread = FALSE)
+    expect_length(programme_list(), 5)
+  })
+})
+
+test_that("the workbook states the terms its prices are made with", {
+  skip_server_on_cran()
+  skip_if_not_installed("writexl")
+  skip_if_not_installed("readxl")
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    s <- readxl::read_excel(output$download_excel, "Settings")
+    expect_identical(s$value[s$setting == "Deductible"], "1,000,000")
+    expect_identical(s$value[s$setting == "Claims inflation"], "4% a year")
+  })
+})
+
+test_that("a profile or losses of thousands of rows show the largest, and the totals are of all", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".csv")
+  on.exit(unlink(file), add = TRUE)
+  utils::write.csv(data.frame(size = seq(1e5, 6e6, length.out = 600), premium = 1e4), file, row.names = FALSE)
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(profile_source = "upload", profile_type = "property", profile_header = TRUE, profile_sep = ",", profile_dec = ".", profile_file = list(datapath = file, name = "p.csv"),
+                      size_col = "size", premium_col = "premium", loss_ratio_col = "none", band_col = "none")
+    expect_equal(nrow(exposure()$bands), 600)
+    expect_length(exposure_table()$rows, 250)
+    expect_match(paste(exposure_table()$note, collapse = " "), "The 250 rows with the largest layer loss, of 600", fixed = TRUE)
+  })
+  expect_identical(xlp_largest(c(5, 1, 7, 3), 2), c(1L, 3L))
+  expect_identical(xlp_largest(c(5, 1), 2), 1:2)
+  detail <- data.frame(year = rep(2023:2024, each = 2500), indexed = seq_len(5000) * 1000, layer = 0)
+  expect_match(xlp_losses_chart(detail, 2023:2024, 1e6, 4e6)$y_title, "the 3,000 largest", fixed = TRUE)
+  # the thinned line of the Pareto chart still has its smallest and largest loss, at their share above
+  chart <- xlp_pareto_chart(detail$indexed + 1e6, 1e6, 2)
+  observed <- Filter(function(l) identical(l$name, "Losses (share above)"), chart$layers)[[1]]
+  expect_lt(length(observed$x), 3002)
+  expect_equal(observed$y[match(c(1001000, 6000000), observed$x)], c(4999 / 5000, 0))
+})

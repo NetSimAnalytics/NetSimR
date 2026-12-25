@@ -197,3 +197,111 @@ test_that("an analysis of replaced data asks to be run again, and the sign-off k
     expect_equal(results()[["Mean claim size"]], mean(c(12, 25, 90, 150, 400)))
   })
 })
+
+test_that("policy and claim numbers keep their leading zeros and all their digits", {
+  path <- read_fix_lines(c("claim,policy,paid", "12345678901234567,00123,100", "12345678901234568,00124,200"))
+  df <- netsimr_read_data(path)
+  #as numbers, both claims were 12345678901234568
+  expect_equal(df$claim, c("12345678901234567", "12345678901234568"))
+  expect_equal(df$policy, c("00123", "00124"))
+  expect_equal(df$paid, c(100, 200))
+  #they are still numbers to the tools that want one, whole ones where they were
+  expect_equal(netsimr_numeric_columns(df), c("claim", "policy", "paid"))
+  expect_identical(netsimr_convert_number_columns(df["policy"])$policy, c(123L, 124L))
+  #a zero, a decimal and a large amount are not names
+  expect_equal(netsimr_read_data(read_fix_lines(c("a,b", "0,0.5", "10,1e18")))$b, c(0.5, 1e18))
+})
+
+test_that("a title over the column names, a line that names the separator and empty last rows are not data", {
+  table <- c("Year,Premium,Claims", "2023,100,50", "2024,200,60")
+  expected <- netsimr_read_data(read_fix_lines(table))
+  expect_null(attr(expected, "netsimr_notes"))
+  for (top in list("Claims at 31 December 2024", c("Claims at 31 December 2024,,", ",,", ""), c("", "Motor", "Claims at 2024", ""))) {
+    df <- netsimr_read_data(read_fix_lines(c(top, table)))
+    expect_equal(df, expected, ignore_attr = "netsimr_notes")
+    expect_match(attr(df, "netsimr_notes"), paste("Row", length(top) + 1, "was read as the column names"))
+  }
+  #a triangle's periods are its column names, also without a name for the origins
+  for (names in c("Origin,12,24,36", ",12,24,36")) {
+    df <- netsimr_read_data(read_fix_lines(c("Paid claims", names, "2023,1,2,3", "2024,4,5")))
+    expect_equal(names(df)[-1], c("12", "24", "36"))
+    expect_equal(df[["24"]], c(2, 5))
+  }
+  #not a title: one name over columns without any, or a file of one column
+  df <- netsimr_read_data(read_fix_lines(c("Region,,,", "EU,1,2,5", "UK,10,20,30")))
+  expect_equal(names(df), c("Region", "V2", "V3", "V4"))
+  expect_equal(nrow(netsimr_read_data(read_fix_lines(c("loss", "1", "2,5", "3")))), 3)
+  #sep=; as Excel reads it, whatever separator is chosen
+  expect_equal(netsimr_read_data(read_fix_lines(c("sep=;", gsub(",", ";", table)))), expected)
+  #rows of separators only, as Excel writes cleared cells
+  expect_equal(netsimr_read_data(read_fix_lines(c(table, ",,", ", ,"))), expected)
+  #a row of totals is said to be one
+  expect_match(attr(netsimr_read_data(read_fix_lines(c(table, "Total,300,110"))), "netsimr_notes"), "looks like a total")
+})
+
+test_that("two quote marks that are not closed do not swallow the rows between them", {
+  q <- "\""
+  path <- read_fix_lines(c("id,desc,loss", paste0("1,pipe 5", q, ",100"), "2,fire,200", paste0("3,pipe 6", q, ",300")))
+  #two rows were read: the first with the text of the next two in its description, and a loss of 300
+  expect_error(netsimr_read_data(path), "Line 2 has a quote mark")
+  expect_equal(netsimr_read_data(path, quote = "")$loss, c(100, 200, 300))
+  #values over several lines, also with quotes in them
+  path <- read_fix_lines(c("id,desc,loss", paste0("1,", q, "pipe 5", q, q, " wide"), paste0("and long", q, ",100"), paste0(q, "2"), paste0("b", q, ",c,5")))
+  expect_equal(netsimr_read_data(path)$loss, c(100, 5))
+})
+
+test_that("a workbook is read from its column names, its whole numbers are whole and its other sheets are mentioned", {
+  skip_if_not_installed("readxl")
+  skip_if_not_installed("writexl")
+  file <- tempfile(fileext = ".xlsx")
+  on.exit(unlink(file))
+  writexl::write_xlsx(list(Claims = data.frame(claim = c(100000, 200000), paid = c(1.5, 2)), Notes = data.frame(a = 1)), file)
+  df <- netsimr_read_data(file)
+  expect_equal(as.character(df$claim), c("100000", "200000"))
+  expect_equal(df$paid, c(1.5, 2))
+  expect_match(attr(df, "netsimr_notes"), "2 sheets: the first, 'Claims', was read")
+  #amounts too large to add up as whole numbers have a total
+  writexl::write_xlsx(data.frame(paid = c(2e9, 2e9), year = 1:2), file)
+  expect_equal(sum(netsimr_read_data(file)$paid), 4e9)
+  writexl::write_xlsx(as.data.frame(rbind(c("Claims at 2024", NA, NA), NA, c("Year", "Premium", "Claims"), c("2023", "100", "50"))), file, col_names = FALSE)
+  df <- netsimr_read_data(file)
+  expect_equal(names(df), c("Year", "Premium", "Claims"))
+  expect_equal(nrow(df), 1)
+})
+
+test_that("numbers written as accounts and extracts write them are read", {
+  expect_equal(netsimr_as_numeric(c("$(1,200)", "$ -", "1,200.50-", paste0(intToUtf8(8722), "5"), "SEK 1,000", "-", "abc-", "$")),
+               c(-1200, 0, -1200.5, -5, 1000, NA, NA, NA))
+  #a dash is an empty cell, and does not make a column of amounts text
+  expect_equal(netsimr_numeric_columns(data.frame(a = c("1,000", "-", "-", "2,000"), b = c("-", "n/a", "", NA), c = c("x", "1", "-", "2"))), "a")
+})
+
+test_that("the notes on how a file was read are shown after its upload", {
+  shown <- NULL
+  local_mocked_bindings(showNotification = function(ui, ...) shown <<- as.character(ui))
+  path <- read_fix_lines(c("Year,Premium", "2023,100", "Total,100"))
+  shiny::withReactiveDomain(shiny::MockShinySession$new(), {
+    netsimr_read_upload(list(h = TRUE, s = ",", d = "."), list(datapath = path), list(header = "h", sep = "s", dec = "d"), "Upload a file")
+  })
+  expect_match(shown, "looks like a total")
+})
+
+test_that("a quote mark opened in the last column and never closed does not lose rows", {
+  rows <- sprintf("P%03d,%d,text", 1:300, 1:300)
+  for (at in c(5, 150)) {
+    lines <- rows
+    lines[at] <- sprintf("P%03d,%d,\"pipe", at, at)
+    for (end in list(NULL, "")) {
+      path <- read_fix_lines(c("id,x,item", lines, end))
+      expect_error(netsimr_read_data(path), paste("Line", at + 1, "has a quote mark (\") that is never closed"), fixed = TRUE)
+      expect_equal(netsimr_read_data(path, quote = "")$x, 1:300)
+    }
+    #two of them close each other
+    lines[at + 90] <- sprintf("P%03d,%d,\"valve", at + 90, at + 90)
+    expect_error(netsimr_read_data(read_fix_lines(c("id,x,item", lines))), paste0("Line ", at + 1, " .*in line ", at + 91))
+  }
+  #values over several lines in the last column, the last of them at the end of the file
+  df <- netsimr_read_data(read_fix_lines(c("id,x,item", "1,10,\"a", "b\"", "2,20,\"a \"\"b\"\"", "c", ", d \"\"e\"\"\"", "3,30,\"f", "\"")))
+  expect_equal(df$x, c(10, 20, 30))
+  expect_equal(df$item[2], "a \"b\"\nc\n, d \"e\"")
+})

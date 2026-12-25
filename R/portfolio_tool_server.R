@@ -42,17 +42,21 @@ pfo_server_lines <- function(input, output, session, tool) {
   loaded <- tool$loaded
   number <- tool$number
 
+  # (one line and a catastrophe line are a portfolio too)
+  least_lines <- reactive(if (or_default(input$cat_source, "none") %in% c("example", "upload")) 1L else 2L)
   n_lines <- reactive({
     k <- number(input$n_lines)
-    if (!is.finite(k)) 3L else as.integer(min(max(round(k), 2), pfo_max_lines))
+    if (!is.finite(k)) 3L else as.integer(min(max(round(k), least_lines()), pfo_max_lines))
   })
   # a number typed outside 2 to 8 (or with decimals) is set to the number of lines used, so that
   # the field shows what the tool does
-  observeEvent(input$n_lines, {
+  observeEvent(list(input$n_lines, least_lines()), {
     k <- number(input$n_lines)
     if (is.finite(k) && k != n_lines()) {
       updateNumericInput(session, "n_lines", value = n_lines())
-      showNotification(paste0("The portfolio has 2 to ", pfo_max_lines, " lines: ", n_lines(), " are used."), type = "warning")
+      showNotification(paste0("The portfolio has ", least_lines(), " to ", pfo_max_lines, " lines",
+                              if (least_lines() == 1) " beside the catastrophe line" else ", or 1 beside a catastrophe line",
+                              ": ", n_lines(), if (n_lines() == 1) " is" else " are", " used."), type = "warning")
     }
   }, ignoreInit = TRUE)
 
@@ -132,7 +136,7 @@ pfo_server_lines <- function(input, output, session, tool) {
       f <- pfo_frequencies[[frequency]]
       s <- pfo_severities[[severity]]
       validate(need(nzchar(name), paste("Give line", i, "a name.")),
-               need(!is.null(f) && !is.null(s), paste("Choose the distributions of", name, ".")))
+               need(!is.null(f) && !is.null(s), paste0("Choose the distributions of ", name, ".")))
       fp <- c(number(line_value(i, "f1")), if (length(f$params) > 1) number(line_value(i, "f2")))
       sp <- c(number(line_value(i, "s1")), if (length(s$params) > 1) number(line_value(i, "s2")))
       validate(need(all(is.finite(fp)) && all(fp > 0), paste0("Enter the claim count parameters of ", name, ", above 0.")),
@@ -165,7 +169,13 @@ pfo_server_lines <- function(input, output, session, tool) {
   observeEvent(upload_data(), {
     df <- upload_data()
     numbers <- netsimr_numeric_columns(df, or_default(input$upload_dec, "."))
-    wanted <- if (!is.null(loaded$columns)) intersect(loaded$columns, names(df)) else intersect(input$upload_columns, names(df))
+    # (the columns chosen before are kept for another file with all of them, such as the next run of the
+    # same lines: in a file with only some of them its other lines would be left out unsaid)
+    wanted <- if (!is.null(loaded$columns)) intersect(loaded$columns, names(df)) else if (all(input$upload_columns %in% names(df))) input$upload_columns
+    absent <- setdiff(loaded$columns, names(df))
+    if (length(absent) > 0) {
+      showNotification(paste0("The file has no column ", paste0("'", absent, "'", collapse = ", "), ", which the settings file uses."), type = "warning", duration = 8)
+    }
     loaded$columns <- NULL
     selected <- if (length(wanted) > 0) wanted else pfo_guess_columns(numbers)
     updateSelectizeInput(session, "upload_columns", choices = names(df), selected = selected)
@@ -173,7 +183,7 @@ pfo_server_lines <- function(input, output, session, tool) {
   upload_lines <- reactive({
     df <- upload_data()
     validate(need(length(input$upload_columns) <= pfo_max_lines, paste("Choose at most", pfo_max_lines, "columns.")))
-    netsimr_checked(pfo_upload_lines(df, input$upload_columns, or_default(input$upload_dec, ".")))
+    netsimr_checked(pfo_upload_lines(df, input$upload_columns, or_default(input$upload_dec, "."), least_lines()))
   })
 
   uploading <- reactive(identical(input$line_source, "upload"))
@@ -226,12 +236,16 @@ pfo_server_lines <- function(input, output, session, tool) {
     }
     l <- model_lines()
     means <- c(vapply(l, function(x) line_means(x)[["loss"]], numeric(1)), if (cat_table$used()) mean(cat_losses()$losses))
+    claims <- sum(vapply(l, function(x) line_means(x)[["count"]], numeric(1)))
+    # (a Pareto without a mean, or parameters that give claims beyond the largest number)
+    no_mean <- any(vapply(l, function(x) x$severity == "Pareto" && x$severity_params[1] <= 1, logical(1)))
     div(class = "dft-stats",
         netsimr_stat_tile("Lines", length(means), icon_name = "layer-group", note = if (cat_table$used()) "Frequency and severity, and a catastrophe table" else "Frequency and severity"),
-        netsimr_stat_tile("Expected claims", format(round(sum(vapply(l, function(x) line_means(x)[["count"]], numeric(1)))), big.mark = ",", scientific = FALSE),
+        netsimr_stat_tile("Expected claims", if (claims >= 10) netsimr_count(claims) else netsimr_fmt(claims, 3),
                       icon_name = "hashtag", note = if (cat_table$used()) "A year, without the catastrophes" else "A year"),
         netsimr_stat_tile("Expected total loss", if (all(is.finite(means))) netsimr_amount(sum(means)) else "Infinite", icon_name = "coins",
-                      accent = TRUE, note = if (!all(is.finite(means))) "A Pareto with alpha of 1 or less has no mean"))
+                      accent = TRUE, note = if (!all(is.finite(means))) { if (no_mean) "A Pareto with alpha of 1 or less has no mean" else
+                        "Check the claim sizes: the meanlog of a LogNormal is the logarithm of an amount" }))
   })
 
   output$lines_table <- renderUI({
@@ -280,21 +294,36 @@ pfo_server_dependence <- function(input, output, session, tool) {
   number <- tool$number
 
   # the correlation of lines i and j. The catastrophe line is always the last one, whatever the number
-  # of the others, so its boxes have a name of their own: a line added before it doesn't take them
-  corr_id <- function(i, j, cat = FALSE) paste0("corr_", i, "_", if (cat) "cat" else j)
+  # of the others, so its boxes have a name of their own: a line added before it doesn't take them. An
+  # uploaded column's boxes go by its name (`columns`, those of the lines), each name with a number of its
+  # own: a column left out, added or moved doesn't give its correlations to another pair
+  column_numbers <- new.env(parent = emptyenv())
+  column_number <- function(name) {
+    if (is.null(column_numbers[[name]])) assign(name, length(column_numbers) + 1, envir = column_numbers)
+    column_numbers[[name]]
+  }
+  corr_id <- function(i, j, cat = FALSE, columns = if (tool$uploading()) line_names()) {
+    if (is.null(columns)) return(paste0("corr_", i, "_", if (cat) "cat" else j))
+    at <- vapply(columns[c(i, if (!cat) j)], column_number, numeric(1))
+    paste0("corr_u", min(at), "_", if (cat) "cat" else max(at))
+  }
   is_cat <- function(j) tool$cat_table$used() && j == length(line_names())
-  # a loaded settings file's matrix, and whether its last line is the catastrophe one
+  # a loaded settings file's matrix, whether its last line is the catastrophe one, and its uploaded columns
   loaded_corr <- reactiveVal(NULL)
-  corr_value <- function(i, j) {
+  corr_value <- function(i, j, columns = if (tool$uploading()) line_names()) {
     cat <- is_cat(j)
-    x <- tool$drawn$value(corr_id(i, j, cat))
+    x <- tool$drawn$value(corr_id(i, j, cat, columns))
     if (!is.null(x)) return(x)
     saved <- loaded_corr()
-    if (!is.null(saved)) {
+    if (!is.null(saved) && is.null(saved$columns) == is.null(columns)) {
       k <- ncol(saved$matrix)
-      own <- k - saved$cat
-      if (cat && saved$cat && i <= own) return(saved$matrix[i, k])
-      if (!cat && j <= own) return(saved$matrix[i, j])
+      own <- seq_len(k - saved$cat)
+      if (!is.null(columns)) {
+        i <- match(columns[i], saved$columns)
+        j <- match(columns[j], saved$columns)
+      }
+      if (cat && saved$cat && i %in% own) return(saved$matrix[i, k])
+      if (!cat && i %in% own && j %in% own) return(saved$matrix[i, j])
     }
     or_default(number(input$corr_all), 0.25)
   }
@@ -302,13 +331,14 @@ pfo_server_dependence <- function(input, output, session, tool) {
   output$corr_inputs <- renderUI({
     names <- line_names_slow()
     k <- length(names)
+    columns <- if (tool$uploading()) names
     cells <- isolate(unlist(lapply(seq_len(k), function(i) {
       c(list(div(class = "pfo-corr-name", names[i])),
         lapply(seq_len(k), function(j) {
           if (j < i) div() else if (j == i) div(class = "pfo-corr-one", "1") else {
             netsimr_paste_cell(
-              netsimr_hidden_label(numericInput(corr_id(i, j, is_cat(j)), paste("Correlation of", names[i], "and", names[j]),
-                                                value = corr_value(i, j), min = -0.99, max = 0.99, step = 0.05, width = "100%")),
+              netsimr_hidden_label(numericInput(corr_id(i, j, is_cat(j), columns), paste("Correlation of", names[i], "and", names[j]),
+                                                value = corr_value(i, j, columns), min = -0.99, max = 0.99, step = 0.05, width = "100%")),
               i, j, "ratio", names[j], names[i])
           }
         }))
@@ -415,6 +445,9 @@ pfo_server_capital <- function(input, output, session, tool) {
       netsimr_checked(simulate_portfolio(spec$lines, correlation = spec$correlation, copula = spec$copula, df = spec$df, n = spec$n,
                                  level = spec$level, seed = spec$seed))
     })
+    unusable <- names(out$losses)[!vapply(out$losses, function(x) all(is.finite(x)), logical(1))]
+    validate(need(length(unusable) == 0, paste0("The simulated losses of ", unusable[1], " are too large to be numbers: check its claim size parameters ",
+                                                "(the meanlog of a LogNormal is the logarithm of an amount).")))
     # (the settings and data of the run, for the report's sign-off)
     list(portfolio = out, spec = spec, made_with = tool$sign_off$now())
   })
@@ -435,8 +468,11 @@ pfo_server_capital <- function(input, output, session, tool) {
   observeEvent(current(), {
     names <- names(current()$portfolio$losses)
     names <- names[names != "total"]
-    updateSelectInput(session, "rank_x", choices = names, selected = names[1])
-    updateSelectInput(session, "rank_y", choices = names, selected = names[min(2, length(names))])
+    # (the two lines chosen stay chosen when the portfolio is run again)
+    chosen <- c(input$rank_x, input$rank_y)
+    if (length(chosen) != 2 || !all(chosen %in% names)) chosen <- names[1:2]
+    updateSelectInput(session, "rank_x", choices = names, selected = chosen[1])
+    updateSelectInput(session, "rank_y", choices = names, selected = chosen[2])
   })
 
   output$capital_stats <- renderUI({
@@ -481,7 +517,7 @@ pfo_server_capital <- function(input, output, session, tool) {
   output$capital_plot <- netsimr_chart(function(dark) {
     p <- current()$portfolio
     pfo_capital_chart(p$summary, p$level, dark)
-  }, alt = "Each line's value at risk on its own and its allocated capital")
+  }, alt = "Each line's value at risk on its own and its allocated TVaR")
 
   output$total_plot <- netsimr_chart(function(dark) {
     p <- current()$portfolio
@@ -497,6 +533,7 @@ pfo_server_capital <- function(input, output, session, tool) {
     pfo_rank_chart(p$losses[[x]], p$losses[[y]], x, y, dark)
   }, alt = "The ranks of two lines' simulated losses, one point per simulated year")
 
+  output$return_table <- renderUI(do.call(netsimr_table, pfo_return_table(current()$portfolio)))
   output$dependence_table <- renderUI(do.call(netsimr_table, pfo_dependence_table(current()$portfolio)))
 
   # the lines of the run joined by each copula: of the run it was made from only
@@ -504,11 +541,14 @@ pfo_server_capital <- function(input, output, session, tool) {
   observeEvent(input$compare_copulas, {
     r <- current()
     df <- number(input$copula_df)
+    df <- if (identical(r$spec$copula, "t")) r$spec$df else if (is.finite(df) && df > 0) df else 4
     x <- withProgress(message = "Joining the lines with each copula", value = 0.3, {
-      tryCatch(copula_comparison(r$portfolio, r$spec$correlation, df = if (identical(r$spec$copula, "t")) r$spec$df else if (is.finite(df) && df > 0) df else 4, seed = r$spec$seed),
-               error = function(e) e)
+      tryCatch(copula_comparison(r$portfolio, r$spec$correlation, df = df, seed = r$spec$seed), error = function(e) e)
     })
     if (inherits(x, "error")) return(showNotification(paste("The copulas could not be compared:", conditionMessage(x)), type = "error", duration = 8))
+    # (with the t copula's degrees of freedom, which the tables name)
+    x$df <- df
+    x$summary$df <- ifelse(x$summary$copula == "t", df, NA)
     comparison(list(of = r, result = x))
   })
   copulas_compared <- reactive({
@@ -674,7 +714,9 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
       sf <- quiet(sf_result())
       netsimr_write_excel(list(
         Summary = summary,
+        Lines = pfo_line_rows(r$spec, setdiff(p$summary$line, "total")),
         Diversification = data.frame(measure = names(p$diversification), value = unname(p$diversification)),
+        `Return periods` = pfo_return_periods(p),
         Correlation = data.frame(line = rownames(R), R, check.names = FALSE),
         Dependence = p$dependence,
         `Copulas compared` = quiet(tool$copulas_compared()$summary),
@@ -740,6 +782,12 @@ pfo_server_settings <- function(input, output, session, tool) {
       values$corr_matrix <- unlist(lapply(seq_len(k - 1), function(i) vapply((i + 1):k, function(j) number(corr_value(i, j)), numeric(1))))
     }
     if (length(input$upload_columns) > 0) values$upload_columns <- input$upload_columns
+    # (a loaded file's columns and their correlations, while their losses are not uploaded again)
+    saved <- loaded_corr()
+    if (is.null(input$upload_file) && isTRUE(tool$uploading()) && length(loaded$columns) > 0) {
+      values$upload_columns <- loaded$columns
+      if (!is.null(saved$columns) && saved$cat == tool$cat_table$used()) values$corr_matrix <- saved$matrix[lower.tri(saved$matrix)]
+    }
     values$cat_years <- NULL
     # the standard formula's volumes of the 12 segments
     values$sf_premium <- vapply(1:12, function(s) number(sf_value("premium", s)), numeric(1))
@@ -783,7 +831,7 @@ pfo_server_settings <- function(input, output, session, tool) {
     usable <- function(id) setting_usable(v[[id]], pfo_settings_inputs[[id]], choices[[id]])
     # the lines: the distributions first, so their parameters are not reset to the defaults
     labels <- v$line_name
-    if (is.character(labels) && length(labels) >= 2 && length(labels) <= pfo_max_lines) {
+    if (is.character(labels) && length(labels) >= 1 && length(labels) <= pfo_max_lines) {
       k <- length(labels)
       take <- function(x, numeric = TRUE) {
         if (length(x) != k) return(rep(NA, k))
@@ -823,12 +871,14 @@ pfo_server_settings <- function(input, output, session, tool) {
     }
     upper <- suppressWarnings(as.numeric(v$corr_matrix))
     k <- (1 + sqrt(1 + 8 * length(upper))) / 2
-    if (length(upper) > 0 && !anyNA(upper) && k == round(k)) {
+    # (a box left blank is blank again: it does not lose the others)
+    if (length(upper) > 0 && !all(is.na(upper)) && k == round(k)) {
       R <- pfo_correlation_matrix(k, upper)
       cat <- !identical(v$cat_source, "none")
-      loaded_corr(list(matrix = R, cat = cat))
+      columns <- if (identical(v$line_source, "upload") && length(v$upload_columns) == k - cat) v$upload_columns
+      loaded_corr(list(matrix = R, cat = cat, columns = columns))
       for (i in seq_len(k - 1)) for (j in (i + 1):k) {
-        id <- corr_id(i, j, cat && j == k)
+        id <- corr_id(i, j, cat && j == k, columns)
         tool$drawn$replace(id)
         updateNumericInput(session, id, value = R[i, j])
       }
@@ -837,8 +887,9 @@ pfo_server_settings <- function(input, output, session, tool) {
       loaded$columns <- v$upload_columns
       if (!is.null(input$upload_file)) {
         df <- tryCatch(upload_data(), error = function(e) NULL)
-        if (!is.null(df)) {
-          updateSelectizeInput(session, "upload_columns", selected = intersect(v$upload_columns, names(df)))
+        # (another file than the settings': its columns wait for their own)
+        if (!is.null(df) && all(v$upload_columns %in% names(df))) {
+          updateSelectizeInput(session, "upload_columns", selected = v$upload_columns)
           loaded$columns <- NULL
         }
       }

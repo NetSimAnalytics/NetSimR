@@ -100,6 +100,12 @@ test_that("fit_mbbefd checks its inputs", {
   expect_error(fit_mbbefd(c(0.1, 1, 1)), "two partial losses")
   expect_warning(f <- fit_mbbefd(c(0.05, 0.1, 0.3, 0.2, 1.4)), "1 destruction rate is above 1")
   expect_equal(f$total_losses, 1)
+  # losses in thousands beside sums insured in units: "non-finite value supplied by optim", or a curve far from the best
+  set.seed(3)
+  small <- stats::rlnorm(300, -7, 0.5)
+  for (x in list(small, small / 10)) expect_error(fit_mbbefd(x), "too small a share of their sums insured.*same units")
+  # small losses still fit where the curve can hold them
+  expect_equal(fit_mbbefd(stats::rlnorm(300, -4, 0.5))$curve(1), 1)
 })
 
 test_that("the exposure curve tab fits the property losses and sends the curve to NetTreaty", {

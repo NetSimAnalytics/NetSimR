@@ -219,6 +219,9 @@ buhlmann_straub <- function(value, weight, group) {
   }
   keep <- is.finite(value) & is.finite(weight) & !is.na(group)
   if (any(weight[keep] < 0)) stop("The weights must be at least 0.", call. = FALSE)
+  if (!all(group[keep] %in% group[keep & weight > 0])) stop("Each group needs a weight above 0.", call. = FALSE)
+  # (a period without weight tells nothing of the group: as one of its periods it would lower s2)
+  keep <- keep & weight > 0
   value <- value[keep]
   weight <- weight[keep]
   group <- as.character(group[keep])
@@ -228,7 +231,6 @@ buhlmann_straub <- function(value, weight, group) {
   at <- match(group, groups)
   wi <- tapply(weight, at, sum)
   ni <- as.numeric(table(at))
-  if (any(wi <= 0)) stop("Each group needs a weight above 0.", call. = FALSE)
   if (sum(ni - 1) < 1) stop("Credibility needs at least one group with two or more periods.", call. = FALSE)
   xi <- tapply(weight * value, at, sum) / wi
   w <- sum(wi)

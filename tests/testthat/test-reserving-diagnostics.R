@@ -107,6 +107,10 @@ test_that("Berquist-Sherman keeps the latest diagonal and restates the past", {
   flat <- berquist_sherman(flat_paid, flat_incurred, flat_reported, flat_settled)
   expect_equal(flat$paid, flat_paid, ignore_attr = TRUE)
   expect_equal(flat$incurred, flat_incurred, ignore_attr = TRUE)
+  # more origins than development periods: the note names those complete before the latest diagonal
+  tall <- berquist_sherman(paid[, 1:3], incurred[, 1:3], reported[, 1:3], settled[, 1:3])
+  expect_match(tall$notes, "last values of origin 1 are before the latest diagonal", all = FALSE)
+  expect_false(any(grepl("last values of origin", bs$notes)))
   expect_error(berquist_sherman(paid, incurred, reported, reported + 1), "More claims are settled than reported")
   expect_error(berquist_sherman(paid, incurred, reported, settled, trend = -1), "trend must be a number above -1")
   expect_error(berquist_sherman(paid, incurred[, 1:3], reported, settled), "incurred triangle must have values")

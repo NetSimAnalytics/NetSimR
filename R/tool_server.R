@@ -90,7 +90,17 @@ netsimr_read_upload <- function(input, file, ids, missing, min_columns = 1) {
   } else {
     validate(need(ncol(df) > 0 && nrow(df) > 0, "The file has no data rows."))
   }
+  netsimr_show_read_notes(df)
   df
+}
+
+# Shows what the user should know of how a file was read (netsimr_read_result()): a title over the
+# table, a row of totals under it, or the other sheets of the workbook.
+netsimr_show_read_notes <- function(df) {
+  notes <- attr(df, "netsimr_notes")
+  if (is.null(notes) || is.null(getDefaultReactiveDomain())) return(invisible(NULL))
+  showNotification(tagList(lapply(notes, p, class = "mb-1")), type = "message", duration = 15, id = "netsimr_read_notes")
+  invisible(NULL)
 }
 
 # A part of a report: its value or, when the tool cannot work it out (an analysis not run yet,

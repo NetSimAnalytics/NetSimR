@@ -20,7 +20,10 @@
 #'   million, and larger claims are counted at the end of the grid. The result says how far
 #'   its mean is from the exact mean (\code{check}), which can be infinite for a heavy tail;
 #'   more \code{points}, or a smaller
-#'   \code{upper}, make the steps finer. More than 50,000 claims a year in the layer are
+#'   \code{upper}, make the steps finer. Where a heavy tail makes such a grid too long for
+#'   steps as fine as the smaller claims need, it has up to \eqn{2^{19}} points (unless
+#'   \code{points} is given), and then ends at an amount passed with a probability of up to
+#'   about one in ten thousand a year. More than 50,000 claims a year in the layer are
 #'   refused, as the steps would be too coarse for them.
 #' @param frequency,frequency_params,severity,severity_params,pareto_thresholds,pareto_alphas,severity_cap
 #'   The claim count and claim size, as for \code{\link{simulate_claims}}. The Normal
@@ -31,7 +34,8 @@
 #'   \code{(reinstatements + 1) * limit} in a year, or \code{Inf} (the default).
 #' @param aggregate_deductible The annual aggregate deductible, taken from the year's total
 #'   before the reinstatement limit.
-#' @param points The number of points of the grid, rounded up to a power of 2.
+#' @param points The number of points of the grid, rounded up to a power of 2. By default
+#'   \eqn{2^{16}}, and more where a heavy tail needs them.
 #' @param upper The largest total on the grid, or \code{NULL} (the default) to choose it.
 #' @return An object of class \code{netsimr_aggregate}: a list with \code{distribution}, a
 #'   data frame of the amounts and the probability of each; \code{mean}, \code{sd} and
@@ -56,6 +60,10 @@ aggregate_distribution <- function(frequency, frequency_params, severity, severi
   problem <- distribution_param_problems(count, fp)
   if (length(problem)) stop("frequency_params: ", paste(problem, collapse = "; "), ".", call. = FALSE)
   survival <- aggregate_survival(severity, severity_params, pareto_thresholds, pareto_alphas, severity_cap)
+  # (a fixed claim size is a cap on itself, which puts its multiples on the grid)
+  if (claims_distribution_id(severity, sev_dist_options, "severity") == "Fixed_Severity" && all(pareto_thresholds >= severity_params[[1]])) {
+    severity_cap <- min(severity_cap, severity_params[[1]])
+  }
   amount <- function(x, name, infinite = FALSE, strict = FALSE) {
     if (!is.numeric(x) || length(x) != 1 || is.na(x) || (!infinite && is.infinite(x)) || x < 0 || (strict && x == 0)) {
       stop(name, " must be one number ", if (strict) "above 0" else "of at least 0", if (infinite) ", or Inf", ".", call. = FALSE)
@@ -69,27 +77,42 @@ aggregate_distribution <- function(frequency, frequency_params, severity, severi
   if (is.finite(reinstatements) && is.infinite(limit)) stop("reinstatements need a limit.", call. = FALSE)
   if (!is.numeric(points) || length(points) != 1 || !is.finite(points) || points < 256 || points > 2^22) stop("points must be from 256 to 4,194,304.", call. = FALSE)
   if (!is.null(upper)) amount(upper, "upper", strict = TRUE)
+  most_points <- if (missing(points)) 2^19 else 0
   points <- 2^ceiling(log2(points))
 
   # the largest claim and the largest total on the grid
-  excess <- function(y) survival(deductible + y)
+  # (at a cap the chance just below it, not the 0 above it, which is no part of the largest claim)
+  below_cap <- if (is.null(severity_cap)) Inf else severity_cap * (1 - 1e-12)
+  excess <- function(y) survival(pmin(deductible + y, below_cap))
   top <- min(limit, if (is.null(severity_cap)) Inf else max(severity_cap - deductible, 0))
   moments <- count@moments_func(fp)
   # (the claims that reach the layer: the counts and the moments below are of those)
-  reach <- excess(0)
+  reach <- if (top > 0) excess(0) else 0
   if (moments[[1]] * reach > aggregate_most_claims) {
     stop("About ", netsimr_count(signif(moments[[1]] * reach, 2)), " claims a year reach the layer, more than the ",
          netsimr_count(aggregate_most_claims), " that this calculation is accurate for: use a higher deductible, or simulate_claims().", call. = FALSE)
   }
   busy <- aggregate_count_quantile(frequency_id, fp, reach)
-  if (is.null(upper)) {
-    # a claim that is passed about once in a million years, and room for the rest of a busy year:
-    # its mean and eight standard deviations, with the moments of a claim that reaches the layer
-    far <- if (is.finite(top)) top else aggregate_far(excess, 1e-6 / max(moments[[1]], 1e-3))
-    first <- aggregate_partial_mean(excess, far, 2000)
-    second <- aggregate_partial_mean(function(y) 2 * y * excess(y), far, 2000)
-    if (reach > 0) upper <- far + busy * first / reach + 8 * sqrt(busy * second / reach) else upper <- far
-    if (is.finite(top)) upper <- max(min(upper, top * busy), top)
+  if (is.null(upper) && top > 0) {
+    # the limit, or a claim that is passed about once in a million years, and room for the rest of a busy
+    # year: its mean and eight standard deviations, with the moments of a claim that reaches the layer
+    long <- function(chance) {
+      far <- if (chance > 0) min(top, aggregate_far(excess, chance / max(moments[[1]], 1e-3))) else top
+      first <- aggregate_partial_mean(excess, far, 2000)
+      second <- aggregate_partial_mean(function(y) 2 * y * excess(y), far, 2000)
+      if (reach > 0) far <- far + busy * first / reach + 8 * sqrt(busy * second / reach)
+      min(far, top * busy)
+    }
+    # steps of a fiftieth of the year's usual claims (or of its larger ones, where most are next to
+    # nothing). With a heavy tail or a very high limit that takes more points, or a shorter grid
+    usual <- if (reach > 0) max(min(top, aggregate_far(excess, reach / 2)) / 50, min(top, aggregate_far(excess, reach / 10)) / 500) else top
+    fine <- usual * max(1, moments[[1]] * reach)
+    fewest <- points
+    for (chance in c(if (is.finite(top)) 0, 1e-6, 1e-5, 1e-4)) {
+      upper <- long(chance)
+      points <- max(fewest, min(most_points, 2^ceiling(log2(max(upper / fine, 1)))))
+      if (upper / points <= fine) break
+    }
   }
   if (top <= 0) upper <- 1
   # (a claim's top and the points of a limit fall on the grid when they can)
@@ -106,18 +129,25 @@ aggregate_distribution <- function(frequency, frequency_params, severity, severi
   total <- pmax(total, 0)
   total <- total / sum(total)
   x <- k * step
-  exact <- moments[[1]] * (size$mean + if (is.finite(top)) 0 else aggregate_mean_above(excess, (points - 1) * step))
+  end <- (points - 1) * step
+  above <- if (is.infinite(top)) aggregate_mean_above(excess, end) else if (top > end) aggregate_partial_mean(function(y) excess(end + y), top - end, 2000) else 0
+  exact <- moments[[1]] * (size$mean + above)
   check <- c(mean = sum(x * total), exact = exact, step = step)
 
   # a year without a loss, from the count itself: the grid counts part of the smallest claims at 0
-  p_zero <- if (aggregate_deductible == 0) aggregate_pgf(frequency_id, fp, 1 - excess(0) * (top > 0))
+  p_zero <- if (aggregate_deductible == 0) aggregate_pgf(frequency_id, fp, 1 - reach)
 
   # the annual terms
   if (aggregate_deductible > 0 || is.finite(reinstatements)) {
-    x <- pmin(pmax(x - aggregate_deductible, 0), if (is.finite(reinstatements)) (reinstatements + 1) * limit else Inf)
-    together <- rowsum(total, x)
-    x <- as.numeric(rownames(together))
-    total <- as.numeric(together)
+    most <- if (is.finite(reinstatements)) (reinstatements + 1) * limit else Inf
+    x <- pmin(pmax(x - aggregate_deductible, 0), most)
+    # (a deductible of whole limits is a point of the grid, which the rounding of k * step can
+    # leave a hair above it: a year of exactly the deductible is a year without a loss)
+    x[x < 1e-6 * step] <- 0
+    if (is.finite(most)) x[most - x < 1e-6 * step] <- most
+    group <- cumsum(c(TRUE, diff(x) > 0))
+    total <- as.numeric(rowsum(total, group, reorder = FALSE))
+    x <- x[!duplicated(group)]
   }
   mean <- sum(x * total)
   structure(list(distribution = data.frame(amount = x, probability = total), mean = mean, sd = sqrt(max(sum((x - mean)^2 * total), 0)), p_zero = if (is.null(p_zero)) sum(total[x <= 0]) else p_zero,
@@ -198,13 +228,16 @@ aggregate_partial_mean <- function(survival, to, cells) {
   sum(diff(edges) * (s[-length(s)] + 4 * survival(middle) + s[-1]) / 6)
 }
 
-# The mean of a claim above an amount, on steps in proportion to it; Inf when it does not settle
+# The mean of a claim above an amount, on steps in proportion to it. A power tail that is not over at
+# the last step, such as a Pareto's of index 1.1, goes on at the slope it has there; Inf when that is flat
 aggregate_mean_above <- function(survival, from) {
   u <- log(from) + seq(0, 60, by = 0.02)
   f <- survival(exp(u)) * exp(u)
   f[!is.finite(f)] <- 0
-  if (f[length(f)] > 1e-6 * f[1] && f[1] > 0) return(Inf)
-  sum((f[-1] + f[-length(f)]) / 2) * 0.02
+  n <- length(f)
+  slope <- if (f[n] > 0) log(f[n - 50] / f[n]) else Inf
+  if (slope < 1e-6) return(Inf)
+  sum((f[-1] + f[-n]) / 2) * 0.02 + f[n] / slope
 }
 
 # The claim size on a grid of steps, with its mean kept: the claims between two points are shared
@@ -250,7 +283,7 @@ quantile.netsimr_aggregate <- function(x, probs = c(0.5, 0.75, 0.9, 0.95, 0.99, 
   d <- x$distribution
   cumulative <- cumsum(d$probability)
   at <- pmin(findInterval(probs - 1e-12, cumulative, left.open = TRUE) + 1, nrow(d))
-  stats::setNames(d$amount[at], paste0(format(100 * probs, trim = TRUE, digits = 7), "%"))
+  stats::setNames(d$amount[at], if (length(probs)) paste0(format(100 * probs, trim = TRUE, digits = 7), "%"))
 }
 
 #' The tail value at risk of the total claims of a year
@@ -285,5 +318,10 @@ print.netsimr_aggregate <- function(x, ...) {
   q <- stats::quantile(x)
   print(data.frame(Measure = c("Mean", "Standard deviation", "Years without a loss", names(q)),
                    Value = c(print_amount(x$mean), print_amount(x$sd), paste0(format(round(100 * x$p_zero, 2)), "%"), print_amount(q))), row.names = FALSE, right = FALSE)
+  # (a claim size with a heavy tail and no limit)
+  if (x$check[["mean"]] < 0.99 * x$check[["exact"]]) {
+    cat("\nThe claims past the end of the grid are counted at its last point, so the mean and the standard deviation are too low: the exact mean",
+        if (x$aggregate_deductible > 0 || is.finite(x$reinstatements)) "before the annual terms", "is", if (is.finite(x$check[["exact"]])) print_amount(x$check[["exact"]]) else "infinite", "\n")
+  }
   invisible(x)
 }

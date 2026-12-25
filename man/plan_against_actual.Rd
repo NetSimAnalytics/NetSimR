@@ -33,7 +33,7 @@ An object of class \code{netsimr_plan_actual}, a list with
     ratio, their difference, the number of \code{years}, those \code{over} plan, and
     \code{chance}, the probability of at least as many years over plan if each were as likely
     to be over as under; the mean \code{on_level_loss_ratio} and the \code{next_loss_ratio}, for
-    the year after the latest.}
+    the year after the latest (\code{next_year}).}
 }
 \description{
 Compares the loss ratio planned for each underwriting year with the current view

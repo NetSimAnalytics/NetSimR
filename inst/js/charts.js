@@ -73,7 +73,12 @@
     return (x + 0).toLocaleString('en-GB', { maximumSignificantDigits: 5 });
   }
 
-  function fmtPct(p, digits) { return fmtNumber(100 * p, digits) + '%'; }
+  /* a share, with more decimals than given for one that they would show as zero */
+  function fmtPct(p, digits) {
+    var size = Math.abs(100 * p);
+    if (size > 0 && size < Math.pow(10, -digits)) digits = Math.min(6, Math.ceil(-Math.log(size) / Math.LN10) + 1);
+    return fmtNumber(100 * p, digits) + '%';
+  }
 
   /* ---------- the ticks of a zoomed axis (the spec's are R's, for the whole range) ---------- */
 
@@ -212,6 +217,9 @@
     if (!force && W === box.ichartWidth && dark === box.ichartDark) return;
     box.ichartWidth = W;
     box.ichartDark = dark;
+    /* the legend entry with the keyboard's focus keeps it, and no other element loses its own */
+    var active = document.activeElement;
+    var focused = active && box.ichartLegend.contains(active) ? active.ichartName : null;
     clear(plot);
     clear(box.ichartLegend);
 
@@ -219,8 +227,9 @@
        or shows them, and highlights them under the pointer */
     var legend = spec.legend || [];
     var layers = spec.layers || [];
-    var hidden = box.ichartHidden || (box.ichartHidden = {});
-    var named = {}, keys = [];
+    /* (without the names every object has, such as "constructor", which a level may be called) */
+    var hidden = box.ichartHidden || (box.ichartHidden = Object.create(null));
+    var named = Object.create(null), keys = [];
     for (var ki = 0; ki < layers.length; ki++) named[keyOf(layers[ki])] = true;
     for (var li = 0; li < legend.length; li++) {
       var key = htmlEl('span', 'ichart-key', box.ichartLegend), entry = legend[li].name;
@@ -233,7 +242,8 @@
       key.setAttribute('aria-pressed', hidden[entry] ? 'false' : 'true');
       key.title = (hidden[entry] ? 'Show ' : 'Hide ') + entry;
       keys.push({ el: key, name: entry });
-      if (box.ichartFocus === entry) key.focus();
+      key.ichartName = entry;
+      if (focused === entry) key.focus();
     }
 
     /* taller on wide screens, so a chart across a wide page is not flat, up to 1.3 times its height */
@@ -406,7 +416,8 @@
         d.rects = [];
         var stroke = colour(layer.border, dark);
         for (i = 0; i < layer.x0.length; i++) {
-          if (!isNum(layer.y0[i]) || !isNum(layer.y1[i])) { d.rects.push(null); continue; }
+          /* (a bar outside the part zoomed into would leave a line at its edge) */
+          if (!isNum(layer.y0[i]) || !isNum(layer.y1[i]) || layer.x1[i] <= vx0 || layer.x0[i] >= vx1) { d.rects.push(null); continue; }
           var xa = sx(Math.max(layer.x0[i], vx0)), xb = sx(Math.min(layer.x1[i], vx1));
           var ya = sy(Math.min(Math.max(layer.y0[i], y0), y1)), yb = sy(Math.min(Math.max(layer.y1[i], y0), y1));
           /* a border separates bars while they are wide enough */
@@ -456,7 +467,7 @@
       var r = htmlEl('div', 'ichart-tip-row', tip);
       if (layer) swatch(r, type, colour(layer.color, dark), layer.dash, layer.shape);
       htmlEl('span', 'ichart-tip-name', r, name);
-      htmlEl('span', 'ichart-tip-value', r, value);
+      return htmlEl('span', 'ichart-tip-value', r, value);
     }
 
     function xText(v) {
@@ -522,7 +533,7 @@
     function showAlong(px) {
       var a = anchorAt(px), k, j;
       htmlEl('div', 'ichart-tip-head', tip, a.head);
-      var seen = {}, rows = 0, lines = 0;
+      var seen = Object.create(null), rows = 0, lines = 0;
       var single = tipping.length === 1 && spec.yname;
       for (k = 0; k < tipping.length; k++) {
         var dd = tipping[k], layer = dd.layer, name = single ? spec.yname : (layer.name || '');
@@ -533,9 +544,14 @@
           } else {
             j = layer.step ? stepIndex(dd.px, a.px) : nearest(dd.px, a.px);
           }
-          if (j < 0 || !isNum(layer.y[j]) || seen[name]) continue;
-          seen[name] = true;
-          row('line', layer, name, fmtValue(layer.y[j], spec.yfmt, layer.digits));
+          if (j < 0 || !isNum(layer.y[j])) continue;
+          var valueText = fmtValue(layer.y[j], spec.yfmt, layer.digits);
+          if (seen[name]) {
+            /* two lines of one name are the ends of a band: both values, where both have one */
+            if (Math.abs(dd.px[j] - a.px) < 1 && seen[name].textContent !== valueText) seen[name].textContent += ' to ' + valueText;
+            continue;
+          }
+          seen[name] = row('line', layer, name, valueText);
           rows++;
           lines++;
           if (inY(layer.y[j])) {
@@ -605,7 +621,6 @@
     keys.forEach(function (k) {
       function toggle() {
         if (hidden[k.name]) delete hidden[k.name]; else hidden[k.name] = true;
-        box.ichartFocus = document.activeElement === k.el ? k.name : null;
         draw(box, true);
       }
       k.el.addEventListener('mouseenter', function () { if (!hidden[k.name]) highlight(k.name); });

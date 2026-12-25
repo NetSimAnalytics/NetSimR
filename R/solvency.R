@@ -179,7 +179,7 @@ print.netsimr_discounted <- function(x, ...) {
 #'   down to 25\% for long-term (life) business only. \code{coc_rate}, \code{taper} and
 #'   \code{taper_floor} override the regime's values. With the bootstrap given too, the
 #'   confidence level that IFRS 17 asks to disclose is the share of the simulated
-#'   reserves at or below the mean plus the risk adjustment.
+#'   reserves at or below the mean plus the risk adjustment, all discounted.
 #'
 #'   The discounting of the reserves applies to the risk adjustment too: with a
 #'   discounted best estimate (\code{\link{discount_reserves}}), the percentile risk
@@ -204,10 +204,10 @@ print.netsimr_discounted <- function(x, ...) {
 #'   (general business) or \code{"solvency_uk_life"}.
 #' @param taper,taper_floor The taper \eqn{\lambda} of the capital of each later year and
 #'   its floor, or \code{NULL} (the default) for the regime's. A taper of 1 is none.
-#' @return A list with the method, the risk adjustment, the confidence level (NA without
-#'   the bootstrap for the cost of capital method), and for the cost of capital method
-#'   the regime, rate, taper and floor, and the projected capital, its taper and its
-#'   discounted cost by period.
+#' @return A list with the \code{method}, the \code{risk_adjustment}, the
+#'   \code{confidence_level} (NA without the bootstrap for the cost of capital method),
+#'   and for the cost of capital method the regime, rate, taper and floor, and
+#'   \code{run_off}, the projected capital, its taper and its discounted cost by period.
 #' @seealso \code{\link{discount_reserves}}, \code{\link{bootstrap_chain_ladder}}.
 #' @export
 #' @examples

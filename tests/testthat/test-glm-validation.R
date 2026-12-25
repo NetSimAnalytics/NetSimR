@@ -380,3 +380,72 @@ test_that("an offset typed in the formula stays in the suggested terms", {
   expect_null(glm_typed_offsets("region"))
   expect_null(glm_typed_offsets(""))
 })
+
+test_that("the BIC of the selection is BIC()'s for a family with a dispersion too", {
+  d <- motor_policies[motor_policies$claim_count > 0, ]
+  fit <- glm_fit_model(list(response = "claim_cost", family = "Gamma", link = "log", formula = "region + vehicle", offset = "None", offset_log = TRUE,
+                            weights = "None", holdout = "0", seed = 1L), d)
+  path <- glm_stepwise(fit$model, d, character(0), "BIC")$path
+  expect_equal(path$criterion[1], stats::BIC(fit$model), tolerance = 1e-9)
+  expect_equal(glm_stepwise(fit$model, d, character(0), "AIC")$path$criterion[1], stats::AIC(fit$model), tolerance = 1e-9)
+})
+
+test_that("a severity model predicts the policies without claims, with or without rows held out, and its rates count the claims it was fitted to", {
+  skip_server_on_cran()
+  d <- motor_policies[1:2000, ]
+  d$severity <- ifelse(d$claim_count > 0, d$claim_cost / d$claim_count, NA)
+  # (the commonest region of the policies is not the commonest of the claims)
+  d$region <- ifelse(is.na(d$severity) | seq_len(2000) %% 5 == 0, "Calm", d$region)
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(d, path, row.names = FALSE)
+  shiny::testServer(GLMFittingToolServer, {
+    session$setInputs(data_source = "CSV File", csv_file = list(datapath = path, name = "claims.csv"), submit = 1)
+    session$setInputs(response_variable = "severity", glm_distribution = "Gamma", link_function = "log", offset = "None", weights = "claim_count",
+                      formula = "region", holdout_share = "0", refinements = "", fit_model = 1)
+    predicted <- utils::read.csv(output$download_data_with_predictions)$prediction
+    expect_equal(predicted, unname(stats::predict(fitted_model(), d, type = "response")))
+    used <- !is.na(d$severity)
+    region <- rate_table()$factors$region
+    expect_equal(sum(region$rows), sum(used))
+    expect_identical(rate_table()$base$region, names(which.max(table(d$region[used]))))
+    # the refined rates are on the same base
+    session$setInputs(refinements = "region: Calm = 1.1")
+    expect_identical(rate_table()$base$region, names(which.max(table(d$region[used]))))
+  })
+})
+
+test_that("the selection leaves out the columns of the claims, and one that has a single value in the rows it uses", {
+  d <- motor_policies
+  claim <- d$claim_count > 0
+  d$claim_type <- ifelse(claim, "Collision", "None")
+  d$claim_date <- ifelse(claim, "2024-05-01", NA)
+  d$had_claim <- claim
+  leaks <- vapply(d, function(x) glm_leaks_response(x, d$claim_count), logical(1))
+  expect_setequal(names(which(leaks)), c("claim_cost", "claim_type", "claim_date", "had_claim"))
+  # text with two values as the response, whose first level is the zero
+  expect_true(glm_leaks_response(d$claim_date, ifelse(claim, "yes", "no")))
+  expect_false(glm_leaks_response(d$region, ifelse(claim, "yes", "no")))
+  expect_match(glm_leak_reason(d$claim_type, d$claim_count), "'None' exactly where the response is zero", fixed = TRUE)
+  # one row at zero, with a value missing or a level of its own, says nothing
+  expect_null(glm_leak_reason(c(NA, "a", "b", "a"), c(0, 3, 2, 5)))
+  expect_null(glm_leak_reason(c("c", "a", "b", "a"), c(0, 3, 2, 5)))
+  # these stopped both selections: a factor with one level has no contrasts
+  d$scheme <- ifelse(seq_len(nrow(d)) %% 50 == 0, NA, "A")
+  fit <- glm_fit_model(list(response = "claim_count", family = "poisson", link = "log", formula = "region", offset = "exposure", offset_log = TRUE,
+                            weights = "None", holdout = "0", seed = 1L), d)
+  path <- glm_stepwise(fit$model, d, c("age", "scheme"), "AIC")
+  expect_match(path$warnings, "'scheme' was not tried", fixed = TRUE)
+  expect_identical(path[c("terms", "rows", "left_out")], glm_stepwise(fit$model, d, "age", "AIC")[c("terms", "rows", "left_out")])
+  # an offset of one value is no obstacle
+  whole <- transform(d, exposure = 1)
+  same <- glm_fit_model(list(response = "claim_count", family = "poisson", link = "log", formula = "region", offset = "exposure", offset_log = TRUE,
+                             weights = "None", holdout = "0", seed = 1L), whole)
+  expect_match(glm_stepwise(same$model, whole, "age", "AIC")$terms, "region")
+  d$region[is.na(d$claim_date)] <- "North"
+  d$region[claim] <- "South"
+  fit$model <- stats::update(fit$model, data = d)
+  expect_error(glm_stepwise(fit$model, d, "claim_date", "AIC"), "'region' has a single value in the", fixed = TRUE)
+  skip_if_not_installed("glmnet")
+  fit$model <- stats::glm(claim_count ~ age, stats::poisson(), d)
+  expect_match(glm_penalised(fit$model, d, c("vehicle", "scheme"))$warnings, "'scheme' was not tried", fixed = TRUE)
+})

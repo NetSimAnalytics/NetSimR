@@ -165,7 +165,8 @@ find_missing_simulation_settings <- function(settings) {
              reinsurance_structure_eel_reinstatement_rates = "Reinstatement premium rates")
   for (arg in names(moved)) {
     value <- s[[arg]]
-    if (!is.null(value) && !all(is.na(value)) && !is.numeric(value)) {
+    #("unreadable" is the app's, for text typed in the premium's field: see below)
+    if (!is.null(value) && !all(is.na(value)) && !is.numeric(value) && !identical(value, "unreadable")) {
       problems <- c(problems, paste0(moved[[arg]], " must be a number, not ", paste(format(value), collapse = ", "),
                                      " (arguments given by position in a call written for NetSimR 0.3.1 may have moved: name them)"))
     }
@@ -237,7 +238,9 @@ find_missing_simulation_settings <- function(settings) {
     check_amount(s$reinsuranceStructureReinstatementLimit, "Number of Reinstatements", whole = TRUE, finite = TRUE)
     #an upfront premium is optional; given, it prices the reinstatements used
     premium <- s$reinsurance_structure_eel_premium
-    if (!is.null(premium) && !(length(premium) == 1 && is.na(premium))) {
+    if (identical(premium, "unreadable")) {
+      problems <- c(problems, "EEL Upfront Premium must be a number, or empty for none")
+    } else if (!is.null(premium) && !(length(premium) == 1 && is.na(premium))) {
       check_amount(premium, "EEL Upfront Premium", finite = TRUE)
       rates <- s$reinsurance_structure_eel_reinstatement_rates
       if (is.null(rates)) rates <- 1

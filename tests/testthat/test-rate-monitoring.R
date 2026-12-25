@@ -146,3 +146,9 @@ test_that("the policies without a class have a name in the figures by class", {
   book <- data.frame(expiring_premium = rep(1, 12), renewing_premium = rep(1, 12), class = 12:1)
   expect_identical(rate_change(book, by = "class")$by$level, as.character(1:12))
 })
+
+test_that("the policies left out have the expiring premium they had", {
+  r <- rate_change(data.frame(expiring_premium = c(100, 1000, -5, Inf), renewing_premium = c(110, -50, 10, 10)))
+  expect_equal(r$problems$policies, 3)
+  expect_equal(r$problems$expiring_premium, 1000)
+})

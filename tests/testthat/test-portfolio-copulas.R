@@ -65,6 +65,45 @@ test_that("a catastrophe table is a line of the portfolio, gross or net of its l
   })
 })
 
+test_that("one line and a catastrophe line are a portfolio, and one line alone is not", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".txt")
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(c(file, path)))
+  utils::write.csv(data.frame(simulation = 1:1000, motor = 1:1000), path, row.names = FALSE)
+  cat <- list(cat_source = "example", cat_name = "Wind", cat_seed = 1, n_sims = 1000)
+  testServer(portfolio_tool_Server, {
+    do.call(session$setInputs, utils::modifyList(base, c(cat, list(n_lines = 1))))
+    session$setInputs(run = 1)
+    p <- current()$portfolio
+    expect_identical(p$summary$line, c("Motor", "Wind", "total"))
+    expect_equal(sum(p$summary$capital[1:2]), p$summary$tvar[3])
+    file.copy(output$save_settings, file, overwrite = TRUE)
+    session$setInputs(load_settings = list(datapath = file, name = "one.txt"))
+    expect_identical(line_names(), c("Motor", "Wind"))
+    expect_match(paste(readLines(output$download_report, warn = FALSE), collapse = "\n"), "Dependence of Motor and Wind", fixed = TRUE)
+    session$setInputs(line_source = "upload", upload_file = list(datapath = path, name = "s.csv"), upload_header = TRUE, upload_sep = ",", upload_dec = ".")
+    session$setInputs(upload_columns = "motor")
+    expect_identical(line_names(), c("motor", "Wind"))
+    session$setInputs(cat_source = "none")
+    expect_error(line_names(), "at least two columns")
+    session$setInputs(line_source = "model")
+    expect_identical(line_names(), c("Motor", "Property"))
+  })
+})
+
+test_that("the t copula of the comparison is named with its degrees of freedom", {
+  skip_server_on_cran()
+  testServer(portfolio_tool_Server, {
+    do.call(session$setInputs, utils::modifyList(base, list(copula_df = 7)))
+    session$setInputs(run = 1, compare_copulas = 1)
+    # (those of the comparison, whatever the box holds later)
+    session$setInputs(copula_df = 3)
+    expect_match(output$copula_table$html, "t, 7 degrees of freedom", fixed = TRUE)
+    expect_equal(copulas_compared()$summary$df, c(NA, 7, NA, NA))
+  })
+})
+
 test_that("a year loss table uploaded is spread over the simulated years", {
   skip_server_on_cran()
   path <- tempfile(fileext = ".csv")

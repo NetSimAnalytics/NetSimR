@@ -3,16 +3,17 @@
 
 # The effect of a refined rating factor for each value of x: a level's own, and for a number
 # the straight line between the table's values, flat beyond the first and the last. A number rated in
-# bands (glm_bands_of()) has the effect of its band.
-refined_effect <- function(table, variable, x, bands = NULL) {
+# bands (glm_bands_of()) has the effect of its band, and a code (a number made levels by factor()) its
+# own: there is nothing between code 2 and code 4.
+refined_effect <- function(table, variable, x, bands = NULL, code = FALSE) {
   values <- table[[variable]]
   if (!is.null(bands)) x <- glm_band_text(bands, suppressWarnings(as.numeric(as.character(x))))
-  if (is.numeric(values)) {
+  if (is.numeric(values) && !code) {
     x <- suppressWarnings(as.numeric(as.character(x)))
     if (length(values) == 1) return(ifelse(is.na(x), NA_real_, table$effect))
     return(stats::approx(values, table$effect, xout = x, rule = 2)$y)
   }
-  table$effect[match(glm_level_text(x), as.character(values))]
+  table$effect[match(glm_level_text(x), glm_level_text(values))]
 }
 
 # The offset of the rest of the model for each row of the data: the sum of the refined effects, and
@@ -21,7 +22,8 @@ tariff_offset <- function(tariff, data) {
   total <- rep(0, nrow(data))
   for (variable in names(tariff$changes)) {
     if (is.null(data[[variable]])) stop("the data has no column '", variable, "', which the tariff needs", call. = FALSE)
-    total <- total + refined_effect(tariff$rates$factors[[variable]], variable, data[[variable]], tariff$rates$bands[[variable]])
+    total <- total + refined_effect(tariff$rates$factors[[variable]], variable, data[[variable]], tariff$rates$bands[[variable]],
+                                    variable %in% tariff$rates$codes)
   }
   if (!tariff$refit && length(tariff$kept)) {
     rows <- glm_known_levels(tariff$original, data)$data
@@ -39,6 +41,13 @@ refine_set_bands <- function(change, bands) {
   names(change$set) <- ifelse(is.na(band), names(change$set), band)
   change$set <- change$set[!duplicated(data.frame(names(change$set), change$set))]
   change
+}
+
+# The rows of the data that the model was fitted to, those with every value it needs
+glm_rows_used <- function(model, data) {
+  used <- match(rownames(model$model), rownames(data))
+  if (anyNA(used)) stop("data must be the data the model was fitted to: some of the model's rows are not in it.", call. = FALSE)
+  data[used, , drop = FALSE]
 }
 
 # One change as asked for, checked against the rating factor it is for
@@ -103,7 +112,8 @@ check_refinement <- function(change, variable, table) {
 #'   model) the total of the predictions is that of the response, as it was before.
 #'
 #'   A number between two values of its table has the relativity of the straight line between their
-#'   logarithms, and one beyond the table that of its first or last value.
+#'   logarithms, and one beyond the table that of its first or last value. A number that the model has as
+#'   levels, by \code{factor}, has them only at its own values unless it is smoothed.
 #'
 #'   A number the model uses only in bands, by \code{cut} with its breaks, has a relativity for each band,
 #'   named as in \code{set = c("Over 25 to 40" = 0.9)}. To \code{smooth} it instead makes a curve of
@@ -157,10 +167,7 @@ refine_relativities <- function(model, data, changes, refit = TRUE, max_values =
   if (anyDuplicated(names(changes))) stop("changes has '", names(changes)[anyDuplicated(names(changes))], "' twice.", call. = FALSE)
   if (!isTRUE(refit) && !isFALSE(refit)) stop("refit must be TRUE or FALSE.", call. = FALSE)
   data <- as.data.frame(data)
-  # the rows the model used, those with every value it needs
-  used <- match(rownames(model$model), rownames(data))
-  if (anyNA(used)) stop("data must be the data the model was fitted to: some of the model's rows are not in it.", call. = FALSE)
-  fitted_rows <- data[used, , drop = FALSE]
+  fitted_rows <- glm_rows_used(model, data)
   # (a curve is through the values of a number, whether or not the model has it in bands)
   curves <- names(changes)[vapply(changes, function(x) is.list(x) && !is.null(x$smooth), logical(1))]
   before <- glm_rate_table(model, fitted_rows, max_values, points = curves)
@@ -176,6 +183,8 @@ refine_relativities <- function(model, data, changes, refit = TRUE, max_values =
     check_refinement(changes[[variable]], variable, before$factors[[variable]])
   }
   after <- before
+  # (a curve is through the values of a code too, which are then read as a number's)
+  after$codes <- setdiff(before$codes, curves)
   for (variable in names(changes)) {
     after$factors[[variable]] <- refine_factor(before$factors[[variable]], variable, changes[[variable]],
                                                fitted_rows[[variable]], model$weights)
@@ -203,7 +212,7 @@ refine_relativities <- function(model, data, changes, refit = TRUE, max_values =
                                          call. = FALSE)
   tariff$model <- rest_model
   if (refit) {
-    again <- glm_rate_table(rest_model, rest, max_values)
+    again <- glm_rate_table(rest_model, rest, max_values, shown_at = lapply(before$factors, attr, "values"))
     for (name in intersect(names(again$factors), names(after$factors))) {
       # the same values and base as before, with the effects fitted again
       after$factors[[name]]$effect <- again$factors[[name]]$effect

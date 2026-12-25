@@ -36,7 +36,7 @@ large_losses <- function(data, origin_date, transaction_date, value, claim, thre
   transaction <- claims_listing_dates(data[[transaction_date]], transaction_date)
   amount <- reserving_numbers(data[[value]], "value", dec)
   rows <- which(!is.na(origin) & !is.na(transaction) & !is.na(amount) & transaction <= valuation & origin <= valuation)
-  ids <- as.character(data[[claim]])
+  ids <- claims_listing_ids(data[[claim]])
   rows <- rows[order(ids[rows], transaction[rows], rows)]
   ids <- ids[rows]
   # each claim's amount after each of its rows, and whether it is then above the threshold

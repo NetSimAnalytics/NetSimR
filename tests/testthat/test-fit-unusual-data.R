@@ -359,11 +359,10 @@ test_that("the slicing points can be placed in the body of heavy-tailed claims, 
     expect_equal(sent$slicing_point_left$value, 999.5)
     expect_equal(sent$slicing_point_left$max, 40000)
     expect_null(sent$slicing_point_right)
-    #a typed value the slider already has, or no value, sends nothing
+    #a typed value the slider already has, or no value, sends nothing, nor does the slider reporting the typed value,
+    #which the box holds (it was sent back to the box, and undid a value typed since)
     sent <- list()
     session$setInputs(slicing_point_left = 999.5)
-    expect_equal(sent$slicing_point_left_typed$value, 999.5)
-    sent <- list()
     session$setInputs(slicing_point_left_typed = 999.5)
     session$setInputs(slicing_point_left_typed = NA)
     expect_length(sent, 0)
@@ -403,7 +402,7 @@ test_that("the Pareto alpha of a layer needs three claims in it, and a failed fi
     session$setInputs(slicing_point_left = sorted[250], slicing_point_right = sorted[251])
     expect_equal(sum(x > sorted[250] & x <= sorted[251]), 1)
     expect_error(slicing_points(), "at least three claims must lie between them")
-    expect_error(fit_slice_pareto(sliced_sev_data(), sorted[250], sorted[251]), "at least three claims")
+    expect_error(dft_fit_sliced_layer(sliced_sev_data(), sorted[250], sorted[251]), "at least three claims")
     expect_error(output$slc_sev_fitted_param_summary, "at least three claims")
     #a message about the points is not reported as a failed fit
     expect_length(notes, 0)
@@ -464,5 +463,44 @@ test_that("piecewise Pareto layer 1 includes the smallest claim", {
     #with the smallest claim as the only threshold, the fit is the Severity tab's Pareto
     session$setInputs(severity_var = "sev", execute_sev_analysis = 1)
     expect_equal(piecewise_pareto_alpha(piecewise_sev_data(), min(x)), sev_pareto_alpha())
+  })
+})
+
+test_that("a slicing point typed or dragged while the page still reports the one before is not undone", {
+  skip_server_on_cran()
+  set.seed(4)
+  shiny::testServer(distribution_fitting_tool_Server, {
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) if (!is.null(message$value)) sent[[length(sent) + 1]] <<- c(inputId, message$value)
+    last <- function() {
+      out <- vapply(sent, paste, "", collapse = " ")
+      sent <<- list()
+      out
+    }
+    fit_upload(session, fit_csv(data.frame(sev = round(stats::rlnorm(300, 7, 1)))))
+    session$setInputs(sliced_sev_var = "sev", slicing_point_left = 5, slicing_point_right = 5000, execute_sliced_sev_analysis = 1)
+    session$setInputs(slicing_point_left = 1000)
+    last()
+    #two values typed before the slider has reported the first: its report put the first back in the box, and
+    #then the box and the slider swapped the two values without end
+    session$setInputs(slicing_point_left_typed = 1200)
+    session$setInputs(slicing_point_left_typed = 1300)
+    expect_equal(last(), c("slicing_point_left 1200", "slicing_point_left 1300"))
+    session$setInputs(slicing_point_left = 1200)
+    session$setInputs(slicing_point_left = 1300)
+    expect_length(last(), 0)
+    #the same for a slider dragged on
+    session$setInputs(slicing_point_left = 1400)
+    session$setInputs(slicing_point_left = 1500)
+    expect_equal(last(), c("slicing_point_left_typed 1400", "slicing_point_left_typed 1500"))
+    session$setInputs(slicing_point_left_typed = 1400)
+    session$setInputs(slicing_point_left_typed = 1500)
+    expect_length(last(), 0)
+    #a value the user chooses again later still moves the other
+    session$setInputs(slicing_point_left_typed = 1200)
+    expect_equal(last(), "slicing_point_left 1200")
+    session$setInputs(slicing_point_left = 1200)
+    session$setInputs(slicing_point_left = 1400)
+    expect_equal(last(), "slicing_point_left_typed 1400")
   })
 })

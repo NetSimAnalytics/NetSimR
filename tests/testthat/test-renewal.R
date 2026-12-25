@@ -156,3 +156,21 @@ test_that("a catastrophe year table needs no years to simulate, and the layer's 
     expect_identical(report_data()$settings$Catastrophe[c("Simulated years", "Seed")], list(`Simulated years` = "2,000", Seed = "3"))
   })
 })
+
+test_that("the past years of a renewal layer are at most its cover, and its capital states its level", {
+  skip_server_on_cran()
+  testServer(reinsurance_pricing_tool_Server, {
+    do.call(session$setInputs, treaty)
+    session$setInputs(rnw_deductible_1 = 1e6, rnw_limit_1 = 1e6, rnw_reinstatements_1 = 1)
+    loss <- renewal()$history[[1]]$loss
+    y <- bc_for(layers()[[1]])$by_year
+    # the cap applied to the past year's own volume would show more than the layer's 2,000,000
+    expect_gt(max(y$at_rating_premium), 2e6)
+    expect_equal(loss, pmin(y$developed_losses * rating()$premium / y$onlevel_premium, 2e6))
+    expect_match(gsub("<[^>]+>", " ", as.character(output$renewal_inputs$html)), "no annual aggregate deductible")
+    session$setInputs(cat_source = "example", cat_retention = 5e6, cat_limit = 2e7, cat_reinstatements = 1, cat_reinstatement_rate = 100, cat_load = "coc", cat_coc = 8, cat_level = "0.99",
+                      cat_expenses = 10, cat_years = 2000, cat_seed = 1)
+    expect_match(output$cat_layer_table$html, "Capital (TVaR 99% less the mean)", fixed = TRUE)
+    expect_match(report_data()$settings$Catastrophe$`Occurrence layer`, "20,000,000 xs 5,000,000", fixed = TRUE)
+  })
+})

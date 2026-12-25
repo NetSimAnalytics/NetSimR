@@ -3,15 +3,16 @@
 #' @description Opens NetDisFit, a shiny application that fits frequency and
 #'   severity distributions to an uploaded claims file, compares them with the
 #'   data, and splices Pareto tails onto a LogNormal body or fits a piecewise
-#'   Pareto at chosen slicing points, ready for the NetSimR simulator.
+#'   Pareto at chosen slicing points, ready for the NetSimR simulator. It also fits an
+#'   MBBEFD exposure curve to property losses with their sums insured.
 #' @return A shiny app object. Printing it, as happens when the function is
 #'   called at the console, opens the application; it can also be passed to
 #'   \code{shiny::runApp()}.
 #' @seealso \code{\link{run_shiny_simulator}} and
 #'   \code{\link{run_shiny_glm_fitting_tool}}, two of the package's other applications;
-#'   \code{\link{SlicedLNormParetoMean}}, \code{\link{SlicedLNormParetoCappedMean}},
-#'   \code{\link{SlicedGammaParetoMean}} and \code{\link{SlicedGammaParetoCappedMean}}
-#'   for the moments of the sliced distributions the tool fits.
+#'   \code{\link{SlicedLNormParetoMean}} and \code{\link{SlicedLNormParetoCappedMean}}
+#'   for the means of a LogNormal body with one Pareto tail, as the tool fits it, and
+#'   \code{\link{fit_mbbefd}} for the exposure curves of its Exposure curve tab.
 #' @export
 #' @examples
 #' if (interactive()) {
@@ -125,6 +126,16 @@ dft_ecdf_points <- function(claims, max_points = 2000) {
   points
 }
 
+# At most max_points of the steps of a cumulative distribution (its sizes x and its cdf just
+# after each), evenly spread, with the first and the last: a chart cannot show more, and the
+# page draws hundreds of thousands of them slowly.
+dft_thin_steps <- function(steps, max_points = 2000) {
+  n <- length(steps$x)
+  if (n <= max_points) return(steps)
+  keep <- unique(round(seq(1, n, length.out = max_points)))
+  list(x = steps$x[keep], cdf = steps$cdf[keep])
+}
+
 # Piecewise Pareto helpers. They cover the case the tool uses (no truncation,
 # no reporting thresholds, no censoring, unit weights) with the same arithmetic
 # as Pareto::PiecewisePareto_ML_Estimator_Alpha() and Pareto::pPiecewisePareto(),
@@ -202,6 +213,7 @@ dft_count_cdf_data <- function(counts, weights = NULL, cdfs = list()) {
 # estimate `km` takes the place of the empirical cdf, which would count each claim at its limit
 # as a claim of that size.
 dft_severity_cdf_data <- function(claims, cdfs = list(), log_scale = FALSE, extra_points = NULL, km = NULL) {
+  if (!is.null(km)) km <- dft_thin_steps(km)
   points <- if (is.null(km)) dft_ecdf_points(claims) else km$x
   grid <- sort(unique(c(dft_severity_grid(claims, log_scale), extra_points)))
   list(x = points, empirical = if (is.null(km)) empirical_cdf_at(points, claims) else km$cdf, grid = grid,

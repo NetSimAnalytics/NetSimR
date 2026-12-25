@@ -98,7 +98,7 @@ reference:
   - run_shiny_portfolio_tool
   - run_shiny_rate_change_tool
 - title: Claims simulation and reinsurance
-  desc: Frequency-severity simulation with Pareto tails, caps and layers, and portfolios of lines joined by a copula, and the exact distribution of the annual loss to a layer.
+  desc: Frequency-severity simulation with Pareto tails, caps and layers, portfolios of lines joined by a copula, reinsurance programmes compared, and the exact distribution of the annual loss to a layer.
   contents:
   - simulate_claims
   - simulate_function
@@ -147,7 +147,7 @@ reference:
   - sii_premium_reserve_risk
   - sii_nonlife_segments
 - title: Excess of loss pricing
-  desc: Burning cost, Pareto rating, exposure rating with MBBEFD curves (the Swiss Re curves, or one fitted to the losses) or a claim size distribution, and the technical premium.
+  desc: Burning cost, Pareto rating, exposure rating with MBBEFD curves (the Swiss Re curves, or one fitted to the losses) or a claim size distribution, the technical premium, and several reinsurers' quotes compared.
   contents:
   - burning_cost
   - pareto_rating

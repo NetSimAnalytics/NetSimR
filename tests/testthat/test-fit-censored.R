@@ -109,7 +109,12 @@ test_that("the Sliced severity and Piecewise Pareto tabs allow for the Severity 
     expect_equal(paretoX1Alpha(), sum(x > points[1] & !censored) / sum(log(x[x > points[1]] / points[1])))
     note <- output$slc_sev_fitted_param_summary$html
     expect_match(note, "204 claims are at or above the policy limit")
-    expect_match(note, "the alpha of the layer between the points and the mean excess chart do not")
+    expect_match(note, "The fits allow for that (censored); the mean excess chart does not", fixed = TRUE)
+    #the layer between the points too: taking each claim at its limit as the loss gave 1.31
+    expect_equal(paretoX2AlphaMod(), 0.92905, tolerance = 1e-4)
+    #and the LogNormal of the whole distribution is the Severity tab's with the limits
+    session$setInputs(severity_var = "amount", execute_sev_analysis = 1)
+    expect_equal(unname(slc_sev_lnorm_fit()$estimate), unname(sev_models()[[2]]$params), tolerance = 1e-5)
     expect_false(grepl("reporting threshold", note))
     expect_chart(output$sliced_sev_cdf_plot)
     expect_equal(sliced_km(), dft_kaplan_meier(x, censored))
@@ -159,6 +164,11 @@ test_that("policy limits are switched off for data without a column of them", {
     output$data_overview
     expect_equal(sent$sev_limit_col$value, "policy_limit")
     expect_equal(sent$sev_limit_source$value, "column")
+    #a column of limits is chosen before the sums insured that stand in front of it
+    session$setInputs(example = "property")
+    output$data_overview
+    expect_equal(sent$sev_limit_col$value, "limit")
+    session$setInputs(example = "liability")
     #a file of the user's own: the claim number was taken for the limit, and nearly every claim was censored
     session$setInputs(sev_limit_col = "policy_limit", data_source = "upload", data_includes_header = TRUE, sep = ",", quote = "\"",
                       file1 = list(datapath = path, name = "claims.csv"))
@@ -168,4 +178,67 @@ test_that("policy limits are switched off for data without a column of them", {
     session$setInputs(sev_limit_col = "", sev_limit_source = "column", severity_var = "amount", execute_sev_analysis = 1)
     expect_error(sev_input(), "Choose the policy limit column")
   })
+})
+
+test_that("a Sliced or Piecewise fit made with other policy limits asks to be run again", {
+  skip_server_on_cran()
+  points <- unname(stats::quantile(liability_claims$amount, c(0.75, 0.95)))
+  testServer(distribution_fitting_tool_Server, {
+    session$setInputs(data_source = "example", example = "liability", dec = ".", sev_limit_source = "none", severity_var = "amount",
+                      sliced_sev_var = "amount", piecewise_pareto_var = "amount", num_pareto_slices = 1,
+                      execute_sev_analysis = 1, execute_sliced_sev_analysis = 1, execute_piecewise_sev_analysis = 1)
+    session$setInputs(slicing_point_left = points[1], slicing_point_right = points[2], slider_1 = 50000)
+    without <- paretoX2Alpha()
+    #a limit typed while the limits are off changes nothing
+    session$setInputs(sev_limit = 30000)
+    expect_match(output$slc_sev_fitted_param_summary$html, "LogNormal")
+    #with the limits, the tabs went on showing, reporting and exporting the alphas without them
+    session$setInputs(sev_limit_source = "column", sev_limit_col = "policy_limit")
+    expect_error(output$slc_sev_fitted_param_summary, "The policy limits on the Severity tab have changed since the analysis was run")
+    expect_error(output$sliced_sev_cdf_plot, "policy limits")
+    expect_error(output$fitted_sliced_pareto, "policy limits")
+    session$setInputs(export_severity = "Piecewise Pareto")
+    expect_error(export_values(), "policy limits on the Severity tab have changed since the Piecewise Pareto tab was run")
+    expect_equal(intersect(names(report_data()), c("severity", "sliced", "piecewise")), "severity")
+    expect_match(output$report_download$html, "Analyses run before the policy limits changed are left out", fixed = TRUE)
+    #run again on the same claims, the points stay where they were put (they went back to the percentiles)
+    moved <- character()
+    session$sendInputMessage <- function(inputId, message) moved <<- c(moved, inputId)
+    session$setInputs(execute_sliced_sev_analysis = 2)
+    expect_false(any(grepl("slicing_point", moved)))
+    expect_match(output$slc_sev_fitted_param_summary$html, "204 claims are at or above the policy limit")
+    expect_lt(paretoX2Alpha(), without)
+    #back as they were when the Piecewise Pareto tab was run
+    session$setInputs(sev_limit_source = "none")
+    expect_match(output$fitted_sliced_pareto$html, "Layer 2")
+    #other claims start from their own percentiles again
+    session$setInputs(example = "property", sliced_sev_var = "loss", execute_sliced_sev_analysis = 3)
+    expect_true(all(c("slicing_point_left", "slicing_point_right") %in% moved))
+    session$setInputs(example = "liability", sliced_sev_var = "amount")
+    #the reporting threshold changes a note only, which names the one now on the Severity tab
+    session$setInputs(sev_threshold = 7000)
+    expect_match(output$fitted_sliced_pareto$html, "reporting threshold of 7,000")
+  })
+})
+
+test_that("the least squares fits of the sliced models get a known distribution back from claims at their limits", {
+  #without limits the probabilities are the ranks over n + 1, ties sharing theirs
+  x <- c(5, 2, 2, 9, 7)
+  expect_equal(dft_plotting_positions(x), rank(x) / 6)
+  expect_equal(dft_plotting_positions(c(x, 10), c(rep(FALSE, 5), TRUE)), c(rank(x) / 7, 5 / 7))
+  #the share of a claim of 4 at its limit is passed on to the two above it: 1 - 5/6 x 4/5 x 2/3, and so on
+  expect_equal(dft_plotting_positions(c(1, 2, 4, 5, 6), c(FALSE, FALSE, TRUE, FALSE, FALSE)), 1 - c(5 / 6, 4 / 6, 4 / 6, 4 / 9, 2 / 9))
+  set.seed(12)
+  loss <- ifelse(stats::runif(20000) < 0.6, 10000 * stats::runif(20000)^0.5, 10000 / stats::runif(20000)^(1 / 1.2))
+  limit <- sample(c(6000, 25000, 50000, 1e6), 20000, TRUE)
+  paid <- pmin(loss, limit)
+  at_limit <- loss >= limit
+  expect_equal(dft_fit_sliced_layer(paid, 10000, 1e5, at_limit), 1.2, tolerance = 0.03)
+  expect_gt(dft_fit_sliced_layer(paid, 10000, 1e5), 1.3)
+  set.seed(13)
+  loss <- stats::rlnorm(20000, 9, 1.2)
+  limit <- sample(c(5000, 20000, 1e6), 20000, TRUE)
+  paid <- pmin(loss, limit)
+  expect_equal(dft_fit_sliced_body(paid, 15000, loss >= limit), c(9, 1.2), tolerance = 0.02)
+  expect_equal(unname(dft_fit_lnorm(paid, loss >= limit)$estimate), c(9, 1.2), tolerance = 0.02)
 })

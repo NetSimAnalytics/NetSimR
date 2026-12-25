@@ -95,6 +95,8 @@ test_that("chart axes have thousands separators and log ticks at round values", 
   expect_equal(netsimr_axis_labels(c(0, 2500, 1e6, 0.25, -1500)), c("0", "2,500", "1,000,000", "0.25", "-1,500"))
   expect_equal(netsimr_axis_labels(c(0, 0.25, 1), percent = TRUE), c("0%", "25%", "100%"))
   expect_equal(netsimr_axis_labels(c(1e12, 1e-7)), c("1e+12", "1e-07"))
+  #the ticks of a narrow range of large numbers were all "12,345,700"
+  expect_equal(netsimr_axis_labels(c(12345670, 12345680, 12345690)), c("12,345,670", "12,345,680", "12,345,690"))
   expect_equal(netsimr_log_ticks(c(50, 2e6)), 10^(2:6))
   expect_equal(netsimr_log_ticks(c(150, 3000)), c(200, 500, 1000, 2000))
   expect_equal(netsimr_zero_range(c(2, 5)), c(0, 5.4))
@@ -269,5 +271,41 @@ test_that("the slicing points are shown in full, as they are fitted", {
     #they were rounded to 123,500 and 345,700
     expect_match(output$slc_sev_fitted_param_summary$html, "123,456")
     expect_match(output$slc_sev_fitted_param_summary$html, "345,678")
+  })
+})
+
+test_that("the charts of many claims are drawn from at most a few thousand points, in a moment", {
+  skip_server_on_cran()
+  #with policy limits every one of the claims was a step of the line, and the chart of the destruction
+  #rates compared each loss with every deductible: 60,000 losses took minutes
+  set.seed(8)
+  n <- 60000
+  claims <- stats::rlnorm(n, 9, 1.2)
+  censored <- claims > 50000
+  km <- dft_kaplan_meier(pmin(claims, 50000), censored)
+  d <- dft_severity_cdf_data(pmin(claims, 50000), km = km)
+  expect_lte(length(d$x), 2000)
+  expect_equal(range(d$x), range(km$x))
+  expect_equal(d$empirical, km$cdf[match(d$x, km$x)])
+  expect_identical(dft_thin_steps(list(x = 1:3, cdf = 1:3 / 3)), list(x = 1:3, cdf = 1:3 / 3))
+  path <- tempfile(fileext = ".csv")
+  insured <- rep(1e6, n)
+  deductible <- sample(c(0, 5000, 20000), n, TRUE)
+  loss <- round(1e6 * simulate_destruction_rates(n, "Y2"), 2)
+  utils::write.csv(data.frame(loss, insured, deductible)[loss > deductible, ], path, row.names = FALSE)
+  testServer(distribution_fitting_tool_Server, {
+    session$setInputs(file1 = list(datapath = path, name = "losses.csv"), data_includes_header = TRUE, sep = ",", quote = "\"", dec = ".",
+                      ec_loss_var = "loss", ec_si_var = "insured", ec_deductible_var = "deductible", ec_limit_var = "none",
+                      ec_boot = 0, execute_exposure_analysis = 1)
+    chart <- charts$destruction_cdf_plot$draw(FALSE)
+    expect_lte(length(chart$layers[[1]]$x), 2000)
+    fitted <- chart$layers[[2]]
+    #the average over the losses of the fitted cdf above each one's deductible, one by one
+    fit <- exposure_fit()
+    rates <- exposure_input()$truncation
+    survival <- function(q) exp(mbbefd_log_survival(q, fit$b, fit$g))
+    at <- c(5, 40, 300, 1500)
+    direct <- vapply(fitted$x[at], function(v) mean(pmax(0, 1 - survival(v) / survival(rates)) * (v > rates)), numeric(1))
+    expect_equal(fitted$y[at], direct, tolerance = 1e-9)
   })
 })

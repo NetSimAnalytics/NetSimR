@@ -33,6 +33,8 @@ test_that("the Burr functions are those of the distribution", {
   }
   expect_equal(burr_tail_mean(0, alpha, gamma, scale), burr_moments(alpha, gamma, scale)[1])
   expect_equal(burr_tail_mean(c(10, 100), 0.5, 2, scale), c(Inf, Inf))
+  #far above the scale it is that of a Pareto of index alpha gamma
+  expect_equal(burr_tail_mean(c(1e6, 1e8), 0.7, 3, 10), c(1e6, 1e8) * 2.1 / 1.1)
   #alpha = 1 is the log-logistic, and gamma = 1 the Lomax
   expect_equal(exp(burr_log_survival(300, 1, 2.5, 400)), 1 / (1 + (300 / 400)^2.5))
   expect_equal(exp(burr_log_survival(300, 2.5, 1, 400)), (400 / (400 + 300))^2.5)
@@ -220,7 +222,7 @@ test_that("the Hill plot's estimates are the tail index of the largest claims", 
     expect_equal(h$threshold[i], sorted[k + 1])
     expect_equal(c(h$lower[i], h$upper[i]), h$alpha[i] * (1 + c(-1.96, 1.96) / sqrt(k)))
   }
-  #LogNormal claims have no tail index: the estimate keeps rising with the number of claims used
+  #LogNormal claims have no tail index: the estimate keeps falling with the number of claims used
   set.seed(6)
   lognormal <- dft_hill_data(stats::rlnorm(5000, 8, 1.2))
   expect_gt(lognormal$alpha[which.min(abs(lognormal$k - 50))], lognormal$alpha[lognormal$k == 2500] * 1.5)
@@ -228,6 +230,16 @@ test_that("the Hill plot's estimates are the tail index of the largest claims", 
   expect_identical(dft_hill_data(c(1, 2, 4, 8, 16, 32, 64, 128))$k, 5:6)
   expect_error(dft_hill_data(1:6), "at least 7 claims")
   expect_error(dft_hill_data(rep(5, 20)), "same size")
+})
+
+test_that("the note under the Hill plot says which way a tail lighter than a Pareto slopes", {
+  skip_server_on_cran()
+  #(it said "rising to the right")
+  shiny::testServer(distribution_fitting_tool_Server, {
+    session$setInputs(data_source = "example", example = "liability", dec = ".", severity_var = "amount", sev_limit_source = "none",
+                      execute_sev_analysis = 1)
+    expect_match(sev_hill_text(), "a line that keeps falling to the right is a tail lighter than a Pareto", fixed = TRUE)
+  })
 })
 
 test_that("the simulator draws Weibull, Burr and generalised Pareto claims", {

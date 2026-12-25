@@ -99,21 +99,24 @@ netsimr_amount_input_js <- "
   }
   function digits_only(s) { return /^[0-9]+$/.test(s); }
   /* the number in a field's text, or null when it is empty or not a number. Commas and
-     spaces (as in much of Europe) are thousands separators only where they group the whole
-     part in threes: 1,000,000 and 1 000 000 are a million, but 2,50 is not read as 250,
-     a decimal comma that would silently make an amount a hundred times larger */
+     spaces (as in much of Europe) or apostrophes are thousands separators only where they group
+     the whole part in threes: 1,000,000 and 1 000 000 are a million, but 2,50 is not read as 250
+     nor 0,653 as 653, a decimal comma that would silently make an amount a hundred times larger */
   function parse(text) {
     var t = String(text === null || text === undefined ? '' : text).trim();
-    [' ', String.fromCharCode(160), String.fromCharCode(8239)].forEach(function (space) {
-      t = t.split(space).join(',');
+    [' ', String.fromCharCode(39), String.fromCharCode(160), String.fromCharCode(8201), String.fromCharCode(8217),
+     String.fromCharCode(8239)].forEach(function (mark) {
+      t = t.split(mark).join(',');
     });
+    /* the minus sign that Word and web pages write */
+    if (t.charAt(0) === String.fromCharCode(8722)) t = '-' + t.slice(1);
     if (t === '') return null;
     if (t.indexOf(',') >= 0) {
       var sign = /^[+-]/.test(t) ? t.charAt(0) : '';
       var parts = t.slice(sign.length).split('.');
       if (parts.length > 2) return null;
       var groups = parts[0].split(',');
-      var grouped = groups[0].length >= 1 && groups[0].length <= 3 && groups.every(function (g, i) {
+      var grouped = groups[0].length >= 1 && groups[0].length <= 3 && groups[0].charAt(0) !== '0' && groups.every(function (g, i) {
         return digits_only(g) && (i === 0 || g.length === 3);
       });
       if (!grouped || (parts.length === 2 && parts[1] !== '' && !digits_only(parts[1]))) return null;

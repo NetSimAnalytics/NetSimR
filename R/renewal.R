@@ -111,7 +111,7 @@ rnw_quote_table <- function(q) {
          or_dash(netsimr_percent(x$change), x$change))
   })
   total <- if (nrow(q) > 1 && !anyNA(q$quoted)) {
-    list("Programme", "", netsimr_amount(sum(q$quoted)), netsimr_amount(sum(q$technical)), netsimr_percent(sum(q$quoted) / sum(q$technical) - 1), "", "", "", "", "",
+    list("Programme", "", netsimr_amount(sum(q$quoted), scale = q$quoted), netsimr_amount(sum(q$technical), scale = q$technical), netsimr_percent(sum(q$quoted) / sum(q$technical) - 1), "", "", "", "", "",
          if (anyNA(q$expiring)) netsimr_dash else netsimr_percent(sum(q$quoted) / sum(q$expiring) - 1))
   }
   list(header = c("Layer", "Terms", "Quoted", "Technical", "Difference", "Rate on line", "Technical rate on line", "Loss on line", "Payback", "Margin", "Change"),
@@ -166,7 +166,7 @@ xlp_server_renewal <- function(input, output, session, tool) {
               style = "grid-template-columns: minmax(9rem, 1.4fr) repeat(2, minmax(7rem, 1fr)) minmax(4.5rem, 0.6fr) repeat(2, minmax(7rem, 1fr)); min-width: 760px;",
               lapply(columns, function(x) div(class = "dft-grid-head", x)), cells)),
       netsimr_help("Leave a layer's name empty to leave it out, and a premium empty when there is no quote. Empty reinstatements are unlimited;",
-                   "they are paid at the Layer tab's rate.")
+                   "they are paid at the Layer tab's rate. These layers have no annual aggregate deductible, even when the Layer tab's layer has one.")
     )
   })
 
@@ -201,14 +201,16 @@ xlp_server_renewal <- function(input, output, session, tool) {
       burning <- quiet(tool$bc_for(lay))
       el <- m$Blended$rate * r$premium
       list(expected_loss = el, used = tool$reinstated_share(el, lay, tool$past_years_of(burning)), note = m$Blended$note,
-           history = if (!is.null(burning)) burning$by_year[c("year", "at_rating_premium", "included")])
+           # (what the layer would have paid of each year's losses at the rating year's premium is at most its cover)
+           history = if (!is.null(burning)) with(burning$by_year, data.frame(
+             year = year, loss = pmin(developed_losses * r$premium / onlevel_premium, lay$aggregate_limit), included = included)))
     })
     l <- layers()
     field <- function(name) vapply(l, function(x) x[[name]], numeric(1))
     quotes <- data.frame(layer = names(l), deductible = field("deductible"), limit = field("limit"), reinstatements = field("reinstatements"),
                          reinstatement_rate = field("reinstatement_rate"), expected_loss = vapply(priced, function(p) p$expected_loss, numeric(1)),
                          used = vapply(priced, function(p) p$used, numeric(1)), quoted = field("quoted"), expiring = field("expiring"))
-    history <- lapply(priced, function(p) if (!is.null(p$history)) stats::setNames(p$history, c("year", "loss", "included")))
+    history <- lapply(priced, function(p) p$history)
     notes <- vapply(priced, function(p) or_default(p$note, ""), character(1))
     list(quotes = netsimr_checked(compare_quotes(quotes, r$loading)),
          history = if (!any(vapply(history, is.null, logical(1)))) history, notes = unique(notes[nzchar(notes)]))

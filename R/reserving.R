@@ -422,19 +422,24 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
       }
     }
     if (method == "Mack") {
+      # (a first period with a single link ratio has no sigma before it, nor has one that follows only such periods)
+      unset <- rep(FALSE, length(sigma))
       for (j in missing) {
-        sigma[j] <- if (j >= 3 && all(is.finite(sigma[j - 1:2]))) {
+        unset[j] <- j == 1 || unset[j - 1]
+        sigma[j] <- if (unset[j]) 0 else if (j >= 3 && !unset[j - 2]) {
           ratio <- sigma[j - 1]^4 / sigma[j - 2]^2
           candidates <- c(sigma[j - 2]^2, sigma[j - 1]^2, if (is.finite(ratio)) ratio)
           sqrt(min(candidates))
-        } else if (j >= 2 && is.finite(sigma[j - 1])) {
-          sigma[j - 1]
         } else {
-          0
+          sigma[j - 1]
         }
       }
-      notes <- c(notes, paste0("Sigma of ", paste(names(factors)[missing], collapse = ", "),
-                               " (a single link ratio) set by Mack's rule."))
+      by_rule <- setdiff(missing, which(unset))
+      if (length(by_rule)) notes <- c(notes, paste0("Sigma of ", paste(names(factors)[by_rule], collapse = ", "), " (a single link ratio) set by Mack's rule."))
+      if (any(unset)) {
+        notes <- c(notes, paste0("Sigma of ", paste(names(factors)[unset], collapse = ", "), " (a single link ratio) has none before it to be set from ",
+                                 "and is taken as 0: the standard errors leave its uncertainty out."))
+      }
     }
   }
   factor_se <- sigma / sqrt(colSums(weight))

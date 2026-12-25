@@ -500,3 +500,36 @@ test_that("GLM fitting tool imports a table from SQLite through the DBI helper",
     expect_equal(selected_data(), data.frame(id = 3:5, amount = c(30, 40, 50)))
   })
 })
+
+test_that("the lognormal body of a sliced fit is the least squares fit, not where the search stalls", {
+  squares <- function(x, point, par) {
+    w <- x[x <= point]
+    sum((stats::plnorm(w, par[1], par[2]) - rank(w) / (length(x) + 1))^2)
+  }
+  #20 claims of a Pareto: the search from the moments of the logs of the five claims below the point stopped where
+  #the body holds almost no claims (sum of squares 0.12 instead of 0.006)
+  x <- c(714, 11603, 1132, 1176, 574, 1226, 620, 534, 518, 2859, 603, 1152, 2320, 516, 898, 845, 510, 716, 513, 599)
+  body <- dft_fit_sliced_body(x, 549)
+  expect_lt(squares(x, 549, body), 0.006)
+  expect_equal(stats::plnorm(549, body[1], body[2]), 0.3894, tolerance = 0.001)
+  #as before where the first search finds it
+  set.seed(1)
+  x <- stats::rlnorm(500, 9, 1.4)
+  point <- unname(stats::quantile(x, 0.75))
+  w <- x[x <= point]
+  first <- stats::optim(c(mean(log(w)), stats::sd(log(w))), function(par) squares(x, point, par), lower = c(-Inf, 0.0001), method = "L-BFGS-B")
+  expect_equal(dft_fit_sliced_body(x, point), first$par)
+})
+
+test_that("the alpha of the layer between the points is found when the first search stops in its line search", {
+  squares <- function(alpha, w, z) sum((1 - (12000 / w)^alpha - rank(w) / (length(z) + 1))^2)
+  #(these samples were a failed fit, about one in four hundred)
+  for (seed in c(38, 79, 128)) {
+    set.seed(seed)
+    x <- stats::rlnorm(60, 9, 1.3)
+    z <- x[x > 12000]
+    w <- z[z <= 50000]
+    best <- stats::optimize(squares, c(0, 20), w = w, z = z, tol = 1e-9)$minimum
+    expect_equal(dft_fit_sliced_layer(x, 12000, 50000), best, tolerance = 1e-4)
+  }
+})

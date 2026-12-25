@@ -51,7 +51,8 @@
     var negative = /^\(.*\)$/.test(t);
     if (negative) t = t.slice(1, -1);
     if (comma) t = t.replace(/[.,]/g, function (mark) { return mark === ',' ? '.' : ','; });
-    if (!/^[-+]?(\d+|\d{1,3}(,\d{3})+)?(\.\d*)?(e[-+]?\d+)?$/i.test(t) || !/\d/.test(t)) return null;
+    /* (0,653 is no thousand: its comma is a decimal one) */
+    if (!/^[-+]?(\d+|[1-9]\d{0,2}(,\d{3})+)?(\.\d*)?(e[-+]?\d+)?$/i.test(t) || !/\d/.test(t)) return null;
     var value = Number(t.replace(/,/g, ''));
     if (!isFinite(value)) return null;
     return { value: negative ? -value : value, percent: percent };

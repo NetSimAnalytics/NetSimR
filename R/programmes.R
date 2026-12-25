@@ -286,12 +286,16 @@ programme_result <- function(p, claims, premium, loading) {
     reinstatements <- if (is.null(x$reinstatements)) Inf else x$reinstatements
     rate <- if (is.null(x$reinstatement_rate)) 1 else x$reinstatement_rate
     per_claim <- pmin(pmax(retained_claims - x$deductible, 0), x$limit)
+    # (an unlimited layer has no limit to reinstate)
+    if (is.infinite(x$limit)) reinstatements <- 0
     xl_recovery <- pmin(by_year(per_claim), (reinstatements + 1) * x$limit)
-    reinstated <- if (is.finite(reinstatements)) pmin(xl_recovery, reinstatements * x$limit) else xl_recovery
+    reinstated <- if (reinstatements == 0) rep(0, n) else if (is.finite(reinstatements)) pmin(xl_recovery, reinstatements * x$limit) else xl_recovery
     # (unlimited reinstatements are paid at the rate as limited ones are, as in
     # technical_premium(); a rate of 0 makes them free)
     xl_premium <- if (!is.null(x$premium)) {
       x$premium
+    } else if (is.infinite(x$limit)) {
+      mean(xl_recovery) / (1 - loading)
     } else {
       technical_premium(mean(xl_recovery), x$limit, loading = loading, reinstatements = reinstatements,
                         reinstatement_rate = rate, used = mean(reinstated) / x$limit)$upfront_premium

@@ -162,7 +162,16 @@ sim_server_distributions <- function(input, output, session, tool) {
     )
   }
   output$freq_implied_moments <- renderUI(render_implied_moments(freq_moments(), distribution_inputs(freq_dist_options, req(input$freqDistr))))
-  output$sev_implied_moments <- renderUI(render_implied_moments(sev_moments(), distribution_inputs(sev_dist_options, req(input$sevDistr))))
+  #(with the share of the claims of a Normal that would be negative, which the totals take as they are)
+  output$sev_implied_moments <- renderUI({
+    moments <- sev_moments()
+    normal <- !anyNA(moments) && identical(input$sevDistr, "Normal") && !isTRUE(input$sevTruncateAtZero)
+    negative <- if (normal) stats::pnorm(0, moments[["mean"]], moments[["sd"]]) - (moments[["mean"]] == 0 && moments[["sd"]] == 0) else 0
+    tagList(
+      render_implied_moments(moments, distribution_inputs(sev_dist_options, req(input$sevDistr)))
+      ,if (negative >= 0.0005) helpText(paste0(sim_fmt_percent(negative), " of the claims would be negative, and lower the totals."))
+    )
+  })
 
   #expected gross claims per period, E[N] * E[X]; hidden while either figure is unavailable
   output$expected_gross_claims <- renderUI({
@@ -457,8 +466,11 @@ sim_server_run <- function(input, output, session, tool) {
       ,reinsuranceStructureLimitedReinstatements = input$reinsuranceStructureLimitedReinstatements
       ,reinsuranceStructureReinstatementLimit = input$reinsuranceStructureReinstatementLimit
       #the premium is optional: an empty field (NA) is no premium, but text that is not a number
-      #is reported as a setting to fix (rather than taken for no premium); the rate is typed in %
-      ,reinsurance_structure_eel_premium = if (netsimr_amount_unread(input, "reinsurance_structure_eel_premium")) {
+      #is reported as a setting to fix (rather than taken for no premium), while its field is on the
+      #page: it stopped the runs of other structures too; the rate is typed in %
+      ,reinsurance_structure_eel_premium = if (identical(input$reinsuranceStructureEEL, "Limited Layer") &&
+                                               isTRUE(input$reinsuranceStructureLimitedReinstatements) &&
+                                               netsimr_amount_unread(input, "reinsurance_structure_eel_premium")) {
         "unreadable"
       } else input$reinsurance_structure_eel_premium
       ,reinsurance_structure_eel_reinstatement_rates = input$reinsurance_structure_eel_reinstatement_rate_pct / 100

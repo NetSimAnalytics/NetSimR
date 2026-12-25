@@ -171,7 +171,14 @@ fit_mbbefd <- function(x, truncation = 0, censored = FALSE, boot = 0, seed = NUL
   censored <- censored & !total
   if (sum(!total & !censored) < 2) stop("At least two partial losses (below the sum insured) are needed to fit the curve.", call. = FALSE)
 
-  fit <- mbbefd_mle(x, total, censored, truncation, hessian = TRUE)
+  fit <- tryCatch(mbbefd_mle(x, total, censored, truncation, hessian = TRUE), error = function(e) NULL)
+  # (losses that are all a tiny share push b to 0 and g beyond the largest number, where the search
+  # stops short of the best curve or with an error)
+  if (is.null(fit) || !(fit$g < 1e300)) {
+    stop("The losses are too small a share of their sums insured for an MBBEFD curve (half of them are ",
+         format(100 * stats::median(x), digits = 2), "% or less): check that the losses and the sums insured are in the same units.",
+         call. = FALSE)
+  }
   b <- fit$b
   g <- fit$g
   loglik <- -fit$value
@@ -196,8 +203,8 @@ fit_mbbefd <- function(x, truncation = 0, censored = FALSE, boot = 0, seed = NUL
     boot_fits <- t(vapply(seq_len(boot), function(k) {
       i <- sample.int(n, n, replace = TRUE)
       if (sum(!total[i] & !censored[i]) < 2) return(c(b = NA_real_, g = NA_real_))
-      f <- mbbefd_mle(x[i], total[i], censored[i], truncation[i], start = fit$par)
-      c(b = f$b, g = f$g)
+      f <- tryCatch(mbbefd_mle(x[i], total[i], censored[i], truncation[i], start = fit$par), error = function(e) NULL)
+      if (is.null(f)) c(b = NA_real_, g = NA_real_) else c(b = f$b, g = f$g)
     }, numeric(2)))
     boot_fits <- boot_fits[stats::complete.cases(boot_fits), , drop = FALSE]
   }

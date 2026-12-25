@@ -72,15 +72,19 @@ copula_tail_dependence <- function(copula = c("gaussian", "t", "gumbel", "surviv
 portfolio_dependence <- function(joined, R, copula, df, levels = c(0.95, 0.99)) {
   k <- ncol(R)
   n <- nrow(joined)
-  ranks <- lapply(seq_len(k), function(j) rank(joined[[j]], ties.method = "first"))
   pairs <- which(upper.tri(R), arr.ind = TRUE)
   limits <- copula_tail_dependence(copula, R[pairs], if (is.null(df)) 4 else df)
   out <- data.frame(line = colnames(R)[pairs[, 1]], with = colnames(R)[pairs[, 2]], limits[c("correlation", "tau", "tail_dependence")], stringsAsFactors = FALSE)
   for (level in levels) {
     worst <- max(1, floor(n * (1 - level) + 1e-9))
-    out[[paste0("shared_", 100 * level)]] <- vapply(seq_len(nrow(pairs)), function(i) {
-      mean(ranks[[pairs[i, 1]]] > n - worst & ranks[[pairs[i, 2]]] > n - worst) * n / worst
-    }, numeric(1))
+    # how much of each year is among the line's worst: all of it, or an even part for the years tied at the
+    # edge, such as those without a claim of a line that has few (in the order of the rows, the same years
+    # without claims would be the worst of every line)
+    among <- lapply(joined, function(x) {
+      edge <- sort(x, partial = n - worst + 1)[n - worst + 1]
+      (x > edge) + (x == edge) * (worst - sum(x > edge)) / sum(x == edge)
+    })
+    out[[paste0("shared_", 100 * level)]] <- vapply(seq_len(nrow(pairs)), function(i) sum(among[[pairs[i, 1]]] * among[[pairs[i, 2]]]) / worst, numeric(1))
   }
   out
 }

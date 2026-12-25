@@ -32,8 +32,8 @@ Description: Actuarial methods for pricing, reserving, reinsurance and
     distribution, the technical premium with reinstatements, and the
     comparison of reinsurance programmes by their cost and the capital
     they save.
-    Capital: portfolios of several lines joined by a Gaussian or t copula,
-    with value at risk, tail value at risk and capital allocation.
+    Capital: portfolios of several lines joined by a copula, with value at
+    risk, tail value at risk and capital allocation.
     Severity: capped means, exposure curves and increased limit factors
     for LogNormal, Gamma, Pareto, sliced LogNormal-Pareto and sliced
     Gamma-Pareto distributions, the density, distribution and quantile

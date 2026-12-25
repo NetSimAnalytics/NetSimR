@@ -82,6 +82,8 @@ lift <- data.frame(
 lift
 ```
 
+The actual cost rises with the prediction, except for the third band, which had more than the fourth. Each band has only 38 to 95 claims and a few large ones move its average, so read the trend over the bands and not one band on its own.
+
 The GLM fitting tool does this on its Validation tab, with the Gini coefficient, the Lorenz curve and a double lift chart against another model, and suggests the terms by stepwise AIC or BIC or by the lasso.
 
 ## 4. The annual claims and a reinsurance layer
@@ -229,7 +231,7 @@ sii <- sii_premium_reserve_risk(volumes)
 sii$total
 ```
 
-The parameters are those of the Delegated Regulation (EU) 2015/35 as amended in 2019, in `sii_nonlife_segments`. The reserving tool shows the discounting, the risk adjustment and the reserve risk on its IFRS 17 & Solvency II tab, and the portfolio tool the standard formula of every segment.
+The parameters are those of the Delegated Regulation (EU) 2015/35 as amended in 2019, in `sii_nonlife_segments`. The reserving tool shows the discounting, the risk adjustment and the reserve risk on its IFRS 17 & SII tab, and the portfolio tool the standard formula of every segment.
 
 ## 8. The same in the tools
 
