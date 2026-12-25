@@ -84,6 +84,84 @@ mean_excess_at <- function(points, claims) {
   (sum(sorted) - sum_below) / count_above - points
 }
 
+# The empirical probabilities the least squares fits of the sliced distributions are made to: the
+# rank of each claim over the number of claims and one. With claims `censored` at their policy
+# limits it is Johnson's estimate, which passes the share of such a claim on to the claims above it:
+# of the r claims as large as one below its limit or larger, r / (r + 1) are above it. Without them
+# it is the rank again. (That of a censored claim is not a point of the cdf: the fits leave it out.)
+dft_plotting_positions <- function(claims, censored = rep(FALSE, length(claims))) {
+  n <- length(claims)
+  if (!any(censored)) return(rank(claims) / (n + 1))
+  o <- order(claims, censored)
+  open <- n:1
+  p <- 1 - cumprod(ifelse(censored[o], 1, open / (open + 1)))
+  # claims of the same size share their mean probability, as they share their rank
+  tie <- cumsum(c(TRUE, diff(claims[o]) != 0 | diff(censored[o]) != 0))
+  p[o] <- (rowsum(p, tie)[, 1] / tabulate(tie))[tie]
+  p
+}
+
+# Maximum likelihood fit of a lognormal distribution to claims, some `censored` at their policy
+# limits, as the Severity tab fits it: without them, the mean and the standard deviation of the logs.
+dft_fit_lnorm <- function(claims, censored = rep(FALSE, length(claims))) {
+  lx <- log(claims)
+  start <- c(mean(lx), sqrt(mean((lx - mean(lx))^2)))
+  if (!any(censored)) return(list(estimate = c(meanlog = start[1], sdlog = start[2])))
+  lxu <- lx[!censored]
+  lxc <- lx[censored]
+  p <- dft_minimise(function(p) {
+    -sum(stats::dnorm(lxu, p[1], exp(p[2]), log = TRUE)) - sum(stats::pnorm(lxc, p[1], exp(p[2]), lower.tail = FALSE, log.p = TRUE))
+  }, c(start[1], log(start[2])))$par
+  list(estimate = c(meanlog = p[1], sdlog = exp(p[2])))
+}
+
+# Least squares fit of the lognormal body of a sliced distribution to the empirical cdf of the
+# claims up to the slicing point `point` (dft_plotting_positions()): the meanlog and the sdlog. The search starts from the
+# moments of the logs of those claims, which are cut off at the point, and stopped now and then where
+# the fitted cdf is nearly 0 below the point and the squares are flat (an sdlog far too small). It is
+# made again from the line through the normal quantiles of the empirical cdf, and that fit is taken
+# where it is closer.
+dft_fit_sliced_body <- function(claims, point, censored = rep(FALSE, length(claims))) {
+  body <- claims <= point & !censored
+  w <- claims[body]
+  log_w <- log(w)
+  empirical <- dft_plotting_positions(claims, censored)[body]
+  # meanlog can be negative (claims below 1); only sdlog must be positive
+  search <- function(start) {
+    fit <- tryCatch(optim(start, function(par) sum((stats::plnorm(w, par[1], par[2]) - empirical)^2),
+                          lower = c(-Inf, 0.0001), method = "L-BFGS-B"), error = function(e) NULL)
+    if (!is.null(fit) && fit$convergence == 0) fit
+  }
+  fit <- search(c(mean(log_w), stats::sd(log_w)))
+  z <- stats::qnorm(empirical)
+  slope <- stats::cov(z, log_w) / stats::var(z)
+  again <- if (is.finite(slope)) search(c(mean(log_w) - slope * mean(z), max(slope, 0.001)))
+  if (is.null(fit) || (!is.null(again) && again$value < 0.999 * fit$value)) fit <- again
+  if (is.null(fit)) stop("the optimisation did not converge")
+  fit$par
+}
+
+# Least squares fit of the Pareto alpha of the layer between two slicing points to the empirical cdf
+# of the claims above the first (dft_plotting_positions()).
+dft_fit_sliced_layer <- function(claims, left, right, censored = rep(FALSE, length(claims))) {
+  above <- claims > left
+  z <- claims[above]
+  layer <- z <= right & !censored[above]
+  # with one or two claims the sum of squares is nearly flat: the optimiser stops at
+  # whatever alpha it reaches, an arbitrary number that would be shown as the fit
+  if (sum(layer) < 3) stop("at least three claims must lie between the slicing points")
+  w <- z[layer]
+  empirical <- dft_plotting_positions(z, censored[above])[layer]
+  squares <- function(alpha) sum((1 - (left / w)^alpha - empirical)^2)
+  # (now and then the search from 1 stops in its line search: it is made again from the maximum
+  # likelihood alpha of the layer, which is close)
+  for (start in c(1, sum(layer) / sum(log(pmin(z, right) / left)))) {
+    result <- optim(par = start, squares, lower = 0.0001, method = "L-BFGS-B")
+    if (result$convergence == 0) return(result$par)
+  }
+  stop("the optimisation did not converge")
+}
+
 # Maximum likelihood estimate of the Pareto alpha of the claims above a threshold: the number
 # of them over the sum of the logs of their sizes over the threshold. A claim `censored` at its
 # policy limit was at least that large: it adds to the sum, but is not counted.
@@ -288,13 +366,14 @@ dft_zero_inflated_d <- function(x, zero, base_d) (x == 0) * zero + (1 - zero) * 
 dft_zero_inflated_p <- function(q, zero, base_p) ifelse(q < 0, 0, zero + (1 - zero) * base_p(q))
 
 # The fields the count fits share, for a zero-inflated fit with `estimate` (the
-# base parameters, then zero) and the base density as a function of the
-# estimates.
-dft_zero_inflated_result <- function(x, w, estimate, base_d, distname, weighted, capped, inflated) {
+# base parameters, then zero) and the log of the base density as a function of
+# the estimates. (The density itself is 0 to the computer at a count far above
+# the mean, whose log-likelihood and AIC then showed as 1e300.)
+dft_zero_inflated_result <- function(x, w, estimate, base_log_d, distname, weighted, capped, inflated) {
   k <- length(estimate)
   negloglik <- function(p) {
-    d <- suppressWarnings(dft_zero_inflated_d(x, p[k], function(q) base_d(q, p)))
-    value <- -sum(w * log(d))
+    log_d <- suppressWarnings(ifelse(x == 0, log(p[k] + (1 - p[k]) * exp(base_log_d(0, p))), log1p(-p[k]) + base_log_d(x, p)))
+    value <- -sum(w * log_d)
     if (is.finite(value)) value else 1e300
   }
   loglik <- -negloglik(estimate)
@@ -339,7 +418,7 @@ fit_zip_mle <- function(x, weights = NULL) {
     lambda <- sum(w * x) / sum(w)
     zero <- 0
   }
-  dft_zero_inflated_result(x, w, c(lambda = lambda, zero = zero), function(q, p) stats::dpois(q, p[1]),
+  dft_zero_inflated_result(x, w, c(lambda = lambda, zero = zero), function(q, p) stats::dpois(q, p[1], log = TRUE),
                            "zipois", !is.null(weights), capped = FALSE, inflated = inflated)
 }
 
@@ -399,7 +478,7 @@ fit_zinb_mle <- function(x, weights = NULL) {
     capped <- isTRUE(base$capped)
   }
   dft_zero_inflated_result(x, w, c(size = size, mu = mu, zero = zero),
-                           function(q, p) stats::dnbinom(q, size = p[1], mu = p[2]),
+                           function(q, p) stats::dnbinom(q, size = p[1], mu = p[2], log = TRUE),
                            "zinbinom", !is.null(weights), capped = capped, inflated = inflated)
 }
 

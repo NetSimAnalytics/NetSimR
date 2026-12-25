@@ -110,7 +110,7 @@ distribution_fitting_tool_UI <- function(request) {
             tags$ol(
               class = "sim-steps",
               tags$li(div(div(class = "sim-step-title", "Upload"),
-                          div(class = "sim-step-text", "A CSV or text file with one row per claim or period."))),
+                          div(class = "sim-step-text", "A CSV, text or Excel file with one row per claim or period."))),
               tags$li(div(div(class = "sim-step-title", "Choose a column"),
                           div(class = "sim-step-text", "Pick the claim counts or claim sizes to fit."))),
               tags$li(div(div(class = "sim-step-title", "Run the analysis"),
@@ -167,7 +167,7 @@ distribution_fitting_tool_UI <- function(request) {
           conditionalPanel(
             condition = "input.data_source == 'example'",
             selectInput("example", "Example", choices = dft_examples, selectize = FALSE),
-            netsimr_help("Simulated data sets of the package: motor_policies and liability_claims.")
+            netsimr_help("Simulated data sets of the package: motor_policies, liability_claims and xl_property_losses.")
           ),
           conditionalPanel(
             condition = "input.data_source != 'example'",
@@ -315,7 +315,7 @@ distribution_fitting_tool_UI <- function(request) {
           netsimr_column_select("sliced_sev_var", "Claim size column"),
           dft_run_button("execute_sliced_sev_analysis"),
           netsimr_help("Missing, negative, zero and non-numeric values are left out."),
-          netsimr_help("With policy limits on the Severity tab, the alphas of the Pareto tails allow for the claims at them."),
+          netsimr_help("With policy limits on the Severity tab, the fits allow for the claims at them."),
           tags$hr(class = "sim-divider"),
           div(class = "sim-section-label", "Slicing points"),
           dft_slicing_point("slicing_point_left", "First slicing point", max = 10, value = 5),

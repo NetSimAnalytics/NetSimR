@@ -199,3 +199,14 @@ test_that("the zero-inflated fits are sent to the simulator with its parameters"
   expect_identical(rows[[1]][[2]], "Zero-inflated Negative Binomial")
   expect_true(all(c("Zero-inflated Poisson", "Zero-inflated Negative Binomial") %in% names(dft_export_frequency_models)))
 })
+
+test_that("a zero-inflated Poisson has its log-likelihood at counts far above its mean", {
+  #counts by account: one of 900 beside others of 3 to 12 has a density of 0 to the computer, and the log-likelihood showed as -1e300
+  x <- c(rep(0, 60), rep(c(3, 5, 8, 12), 10), 900)
+  fit <- fit_zip_mle(x)
+  e <- fit$estimate
+  expect_equal(fit$loglik, 60 * log(e[["zero"]] + (1 - e[["zero"]]) * exp(-e[["lambda"]])) +
+                 sum(log(1 - e[["zero"]]) + stats::dpois(x[x > 0], e[["lambda"]], log = TRUE)))
+  expect_gt(fit$loglik, -1e4)
+  expect_true(all(is.finite(fit$sd)))
+})
