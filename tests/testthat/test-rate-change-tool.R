@@ -666,3 +666,14 @@ test_that("an index is not taken for a rate change, nor a share for premiums of 
   whole <- rch_guess_columns(c("Expiring GWP (100%)", "Renewing GWP (100%)", shares))
   expect_identical(unname(whole[c("expiring_premium", "expiring_share", "renewing_share")]), c("Expiring GWP (100%)", "", ""))
 })
+
+test_that("the shares of the two years written in two ways are refused, not taken for a fall of 99%", {
+  columns <- c(expiring_premium = "Exp", renewing_premium = "Ren", expiring_share = "Exp line", renewing_share = "Ren line")
+  book <- function(old, new) data.frame(Exp = c(100, 200, 300), Ren = c(110, 210, 330), `Exp line` = old, `Ren line` = new, check.names = FALSE)
+  expect_error(rch_renewals(book(c("50%", "40%", "10%"), c(50, 45, 10)), columns), "'Exp line' and 'Ren line' look written in two ways")
+  expect_error(rch_renewals(book(c(50, 40, 10), c(0.5, 0.45, 0.1)), columns), "in the same way")
+  same <- rch_renewals(book(c("50%", "40%", "10%"), c("50%", "45%", "10%")), columns)
+  expect_equal(rate_change(same)$total$rate_change, rate_change(rch_renewals(book(c(50, 40, 10), c(50, 45, 10)), columns))$total$rate_change)
+  #one policy that starts from a line of almost nothing is no such mistake
+  expect_no_error(rch_renewals(book(c(0.01, 0.4, 0.1), c(0.5, 0.45, 0.1)), columns))
+})

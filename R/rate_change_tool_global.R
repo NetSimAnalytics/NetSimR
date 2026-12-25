@@ -196,6 +196,15 @@ rch_renewals <- function(df, columns, dec = ".", unit = "share") {
     out[[name]] <- rch_numbers(df[[columns[[name]]]], columns[[name]], dec, shares = grepl("other_change|share", name),
                                percent = name == "other_change" && unit == "percent", limits = grepl("limit", name))
   }
+  if (!is.null(out$expiring_share) && !is.null(out$renewing_share)) {
+    # (no book's shares grow twentyfold: "50%" in one column is 0.5, and a plain 50 in the other is not)
+    ratio <- out$renewing_share / out$expiring_share
+    ratio <- stats::median(ratio[is.finite(ratio) & ratio > 0])
+    if (is.finite(ratio) && (ratio > 20 || ratio < 1 / 20)) {
+      stop("The shares of '", columns[["expiring_share"]], "' and '", columns[["renewing_share"]], "' look written in two ways, one as 50 and the other as 50% or 0.5. ",
+           "Write both in the same way in the file.", call. = FALSE)
+    }
+  }
   if (unit == "factor" && !is.null(out$other_change)) out$other_change <- out$other_change - 1
   for (name in intersect(c("class", "currency"), names(columns))) out[[name]] <- trimws(as.character(df[[columns[[name]]]]))
   as.data.frame(out, stringsAsFactors = FALSE)
