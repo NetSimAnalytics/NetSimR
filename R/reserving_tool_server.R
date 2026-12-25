@@ -403,9 +403,12 @@ rsv_server_development <- function(input, output, session, tool) {
     min(max(round(periods), 1), 1000)
   })
 
-  # when the tail is paid, for the methods that need it: NULL for as its curve falls, or a number of periods
+  # when the tail is paid, for the methods that need it: NULL for as its curve falls while the payments fall
+  # with inflation, "curve" for always, or a number of periods
   tail_payments <- reactive({
-    if (!identical(input$tail_payment, "even") || identical(or_default(input$tail_method, "none"), "none")) return(NULL)
+    if (identical(or_default(input$tail_method, "none"), "none")) return(NULL)
+    if (identical(input$tail_payment, "always")) return("curve")
+    if (!identical(input$tail_payment, "even")) return(NULL)
     periods <- input$tail_payment_periods
     validate(need(is_number(periods) && isTRUE(periods >= 1 && periods <= 1000 && periods == round(periods)),
                   "Enter the periods the tail is paid over on the Development tab: a whole number from 1 to 1,000."))
@@ -1083,7 +1086,10 @@ rsv_server_more_methods <- function(input, output, session, tool) {
                                                                   "; chain ladder ", netsimr_amount(chain))),
       netsimr_stat_tile("IBNR with inflation", if (is.null(f)) netsimr_dash else netsimr_amount(f$total[["ibnr"]]), icon_name = "arrow-trend-up",
                     note = if (!is.null(f)) paste0(netsimr_amount(f$total[["future_inflation"]]), " of future inflation",
-                                                   if (length(f$notes)) "; depends mostly on the tail's length, see Claims inflation"))
+                                                   if (length(f$notes)) {
+                                                     if (rsv_growing_tail(f)) "; depends mostly on the tail's length, see Claims inflation" else
+                                                       "; may be too low for the tail, see Claims inflation"
+                                                   }))
     )
   })
 
@@ -1163,7 +1169,7 @@ rsv_server_more_methods <- function(input, output, session, tool) {
               rows, total,
               c("The chain ladder of nominal claims carries the past's average inflation into the future;",
                 "here the past is restated in today's money and the future inflated at the rate you expect.",
-                if (!length(f$notes)) "With the same rate for both, the result is close to the chain ladder's.",
+                if (!rsv_growing_tail(f)) "With the same rate for both, the result is close to the chain ladder's.",
                 rsv_inflation_tail_note(f),
                 rsv_inflation_factor_note(cl()))))
   })
@@ -1678,8 +1684,10 @@ rsv_server_report <- function(input, output, session, tool) {
              fit$tail_curve$from, ", ", rsv_ratio(fit$tail, 4))
     } else if (fit$tail == 1) "None" else paste("Entered,", rsv_ratio(fit$tail, 4))
     if (fit$tail != 1) {
-      evenly <- quiet(tool$tail_payments())
-      tail_text <- paste0(tail_text, if (is.null(evenly)) "; paid as its curve falls" else paste("; paid evenly over", evenly, if (evenly == 1) "period" else "periods"))
+      paid <- quiet(tool$tail_payments())
+      tail_text <- paste0(tail_text, if (is.null(paid)) "; paid as its curve falls" else if (identical(paid, "curve")) {
+        "; paid as its curve falls, whatever the inflation"
+      } else paste("; paid evenly over", paid, if (paid == 1) "period" else "periods"))
     }
     counts <- table(factor(r$method, levels = names(rsv_methods)))
     counts <- counts[counts > 0]

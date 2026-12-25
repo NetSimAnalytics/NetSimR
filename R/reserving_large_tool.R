@@ -100,12 +100,11 @@ rsv_server_average_cost <- function(input, output, session, tool) {
                                                               "column. The simulated claims example has them."))))
     rate <- function(x) if (is.numeric(x) && length(x) == 1 && is.finite(x)) x / 100 else 0
     # (a tail curve in today's money, as the payments are)
-    today <- rate(input$inflation_past) != 0
-    tail <- if (today) tool$inflation()$chain_ladder$tail else cl()$tail
-    payments <- if (today) tool$inflation()$tail_payments else reserving_tail_shares(cl(), tool$tail_payments())
+    fit <- if (rate(input$inflation_past) != 0) tool$inflation()$chain_ladder else cl()
     checked(average_cost_reserve(counts, triangle(), or_default(input$cost_method, "payments per claim"), past = rate(input$inflation_past),
                                  future = rate(input$inflation_future), average = if (identical(input$average, "simple")) "simple" else "volume",
-                                 periods = tool$periods_used(), tail = tail, tail_payments = payments))
+                                 periods = tool$periods_used(), tail = fit$tail,
+                                 tail_payments = reserving_tail_shares(fit, tool$tail_payments())))
   })
 
   output$cost_table <- renderUI({

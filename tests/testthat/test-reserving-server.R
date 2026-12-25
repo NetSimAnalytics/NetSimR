@@ -796,16 +796,22 @@ test_that("the back-test tries the latest 3 and 5 years, and claims inflation sa
 test_that("a tail curve with claims inflation is fitted to the factors in today's money", {
   skip_server_on_cran()
   shiny::testServer(reserving_tool_Server, {
-    # paid as its curve falls, where the inflation makes the payments grow
+    # paid as its curve falls whatever the inflation, which makes the payments grow
     suppressWarnings(session$setInputs(data_source = "example", example = "taylor_ashe", tail_method = "inverse power", tail_from = "1",
-                                       tail_periods = 50, inflation_past = 5, inflation_future = 5, tail_payment = "curve"))
-    expect_match(suppressWarnings(inflation())$notes, "grow again with time")
+                                       tail_periods = 50, inflation_past = 5, inflation_future = 5, tail_payment = "always"))
+    expect_match(suppressWarnings(inflation())$notes, "they grow with time")
     expect_match(ui_text(output$inflation_table), "The tail is paid over 50 periods after the triangle's last as its curve falls", fixed = TRUE)
-    expect_match(output$inflation_table$html, "alert-warning.*extrapolate over fewer periods")
+    expect_match(output$inflation_table$html, "alert-warning.*depends mostly on the number of periods")
     expect_no_match(ui_text(output$inflation_table), "close to the chain ladder", fixed = TRUE)
     session$setInputs(tail_payment = "even", tail_payment_periods = 1)
     expected <- inflation_adjusted_chain_ladder(taylor_ashe_triangle, 0.05, 0.05, tail = "inverse power", tail_periods = 50, tail_payments = 1)
     expect_equal(inflation()$total, expected$total)
+    expect_no_match(output$inflation_table$html, "alert-warning")
+    # and by default in the next period too, with a warning
+    suppressWarnings(session$setInputs(tail_payment = "curve"))
+    expect_equal(suppressWarnings(inflation())$total, expected$total)
+    expect_match(output$inflation_table$html, "alert-warning.*therefore paid in the period after")
+    expect_match(ui_text(output$more_stats), "may be too low for the tail", fixed = TRUE)
     # the same inflation in the future as in the past is close to the chain ladder, as the table says
     expect_lt(abs(inflation()$total[["ibnr"]] / cl()$total[["ibnr"]] - 1), 0.03)
     expect_match(ui_text(output$inflation_table), paste("a tail factor of", rsv_ratio(expected$chain_ladder$tail, 4)), fixed = TRUE)
@@ -816,7 +822,7 @@ test_that("a tail curve with claims inflation is fitted to the factors in today'
     session$setInputs(tail_method = "inverse power", inflation_past = 0)
     expect_equal(inflation()$chain_ladder$tail, cl()$tail)
     # the average cost's tail is the same one
-    session$setInputs(example = "quarterly", tail_method = "exponential", inflation_past = 1)
+    session$setInputs(example = "quarterly", tail_method = "exponential", inflation_past = 1, tail_payment = "even")
     expect_lt(inflation()$chain_ladder$tail, cl()$tail)
     expect_equal(average_cost()$total[["ibnr"]],
                  average_cost_reserve(data_input()$counts, triangle(), past = 0.01, future = 0.05, tail = inflation()$chain_ladder$tail,
@@ -827,7 +833,7 @@ test_that("a tail curve with claims inflation is fitted to the factors in today'
     expect_gt(length(shares), 1)
     expect_equal(average_cost()$tail_payments, shares)
     session$setInputs(inflation_past = 0)
-    expect_equal(inflation()$tail_payments, reserving_tail_shares(cl()))
+    expect_equal(inflation()$tail_payments, as.vector(reserving_tail_shares(cl())))
     expect_equal(average_cost()$tail_payments, inflation()$tail_payments)
     expect_equal(discounted()$tail_payments, inflation()$tail_payments)
     session$setInputs(tail_payment = "even", tail_payment_periods = 3)

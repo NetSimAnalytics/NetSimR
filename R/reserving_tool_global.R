@@ -776,7 +776,10 @@ rsv_inflation_tail_note <- function(f) {
     if (f$chain_ladder$tail != 1 && any(f$future != 0)) rsv_tail_payments_note(f$tail_payments))
 }
 
-# The warning over a table of future inflation whose tail's payments grow with time, or NULL.
+# Whether inflation makes the payments of its tail grow, with the curve followed all the same.
+rsv_growing_tail <- function(f) length(f$notes) > 0 && length(f$tail_payments) > 1
+
+# The warning over a table of future inflation whose tail's payments grow with time, or would, or NULL.
 rsv_tail_warning <- function(notes) {
   if (length(notes)) div(class = "alert alert-warning", role = "alert", icon("triangle-exclamation"), " ", notes)
 }

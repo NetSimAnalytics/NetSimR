@@ -37,27 +37,56 @@ test_that("the shares of a tail sum to 1 and follow the curve, an entered factor
   for (tail in list("exponential", "inverse power", "bondy", 1.05, 0.98)) {
     shares <- reserving_tail_shares(chain_ladder(taylor_ashe_triangle, tail = tail))
     expect_equal(sum(shares), 1)
+    expect_identical(attr(shares, "curve"), "falling")
     expect_true(all(shares > 0))
     expect_gt(length(shares), 5)
   }
   cl <- chain_ladder(taylor_ashe_triangle, tail = "exponential", tail_periods = 4)
   f <- cl$tail_curve$fitted(10:13)
-  expect_equal(reserving_tail_shares(cl), c(f[1] - 1, f[1] * (f[2] - 1), f[1] * f[2] * (f[3] - 1), prod(f[1:3]) * (f[4] - 1)) / (prod(f) - 1))
+  expect_equal(as.vector(reserving_tail_shares(cl)), c(f[1] - 1, f[1] * (f[2] - 1), f[1] * f[2] * (f[3] - 1), prod(f[1:3]) * (f[4] - 1)) / (prod(f) - 1))
   expect_identical(reserving_tail_shares(chain_ladder(taylor_ashe_triangle)), 1)
   expect_equal(reserving_tail_shares(cl, 4), rep(0.25, 4))
   expect_equal(reserving_tail_shares(cl, c(0.7, 0.3)), c(0.7, 0.3))
+  # always along the curve, and shares given again as they are
+  always <- reserving_tail_shares(cl, "curve")
+  expect_identical(attr(always, "curve"), "always")
+  expect_equal(as.vector(always), as.vector(reserving_tail_shares(cl)))
+  expect_equal(reserving_tail_shares(NULL, always), always)
+  expect_identical(discount_reserves(cl, 0.03, tail_periods = "curve")$total, discount_reserves(cl, 0.03)$total)
   for (bad in list(0, 1.5, Inf, c(0.5, 0.6), c(1.5, -0.5), "a", numeric(0))) {
     expect_error(inflation_adjusted_chain_ladder(raa_triangle, 0.05, tail = 1.05, tail_payments = bad), "tail_payments must be a whole number of at least 1")
   }
 })
 
-test_that("inflation that makes the payments of a tail grow is told, with the reserve of a tail paid at once", {
-  expect_warning(r <- inflation_adjusted_chain_ladder(taylor_ashe_triangle, 0.05, 0.05, tail = "inverse power"), "grow again with time")
-  at_once <- inflation_adjusted_chain_ladder(taylor_ashe_triangle, 0.05, 0.05, tail = "inverse power", tail_payments = 1)
-  expect_match(r$notes, netsimr_amount(at_once$total[["ibnr"]]), fixed = TRUE)
-  expect_match(r$notes, netsimr_amount(r$total[["ibnr"]]), fixed = TRUE)
-  expect_no_warning(inflation_adjusted_chain_ladder(taylor_ashe_triangle, 0.05, 0, tail = "inverse power"))
-  expect_no_warning(inflation_adjusted_chain_ladder(taylor_ashe_triangle, 0.05, 0.05, tail = "inverse power", tail_payments = 10))
+test_that("a tail whose payments inflation would make grow is paid at once, with a warning, unless its curve is always followed", {
+  inflated <- function(future = 0.05, ...) inflation_adjusted_chain_ladder(taylor_ashe_triangle, 0.05, future, tail = "inverse power", ...)
+  expect_warning(r <- inflated(), "would grow with time. The tail is therefore paid in the period after")
+  expect_warning(always <- inflated(tail_payments = "curve"), "they grow with time")
+  expect_no_warning(at_once <- inflated(tail_payments = 1))
+  expect_equal(r$by_origin, at_once$by_origin)
+  expect_equal(r$total, at_once$total)
+  expect_identical(r$tail_payments, 1)
+  expect_gt(always$total[["ibnr"]], 2 * r$total[["ibnr"]])
+  expect_gt(length(always$tail_payments), 50)
+  for (notes in list(r$notes, always$notes)) for (x in list(at_once, always)) {
+    expect_match(notes, netsimr_amount(x$total[["ibnr"]]), fixed = TRUE)
+  }
+  # the choice of the user is kept, and a curve whose payments fall, also after a year of high inflation
+  expect_no_warning(inflated(tail_payments = 10))
+  expect_no_warning(none <- inflated(0))
+  expect_gt(length(none$tail_payments), 50)
+  expect_no_warning(falls <- inflation_adjusted_chain_ladder(taylor_ashe_triangle, 0.05, c(rep(0.02, 10), 5, 0.02), tail = "exponential"))
+  expect_gt(length(falls$tail_payments), 5)
+  # the average cost methods, with the shares of another chain ladder
+  counts <- replace(taylor_ashe_triangle, !is.na(taylor_ashe_triangle), 50)
+  cost <- function(payments) {
+    average_cost_reserve(counts, taylor_ashe_triangle, past = 0.05, tail = r$chain_ladder$tail, tail_payments = payments)
+  }
+  expect_warning(a <- cost(reserving_tail_shares(r$chain_ladder)), "would grow with time")
+  expect_equal(a$total, cost(1)$total)
+  expect_identical(a$tail_payments, 1)
+  expect_warning(b <- cost(reserving_tail_shares(r$chain_ladder, "curve")), "they grow with time")
+  expect_gt(b$total[["ibnr"]], 2 * a$total[["ibnr"]])
 })
 
 test_that("a long tail's table has one row for its last periods", {

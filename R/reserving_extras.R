@@ -483,11 +483,14 @@ clark_add_zero_origins <- function(fit, C, zero, latest, premium) {
 #'   A tail is paid over the periods after the triangle's last as its curve falls: in
 #'   each, the share of the tail that the curve's factor of that period develops. For a
 #'   tail factor given as a number, the exponential curve through the development factors
-#'   has the shares. \code{tail_payments} sets others. The slower the tail and the higher
-#'   the future inflation, the more this matters: above the rate at which the payments
-#'   fall, as those of an inverse power curve do after some years, they grow with time,
-#'   and the reserve depends mostly on \code{tail_periods}, the periods
-#'   \code{chain_ladder()} extrapolates the curve over. A warning then says so.
+#'   has the shares. \code{tail_payments} sets others.
+#'
+#'   The payments of an inverse power curve fall more and more slowly, so future inflation
+#'   can make them grow with time. The reserve would then depend mostly on
+#'   \code{tail_periods}, the periods \code{chain_ladder()} extrapolates the curve over. By
+#'   default such a tail is all paid in the period after the triangle's last, which may be
+#'   too low a reserve, and a warning says so and gives the reserve with the curve followed.
+#'   \code{tail_payments = "curve"} follows it all the same.
 #' @param triangle A triangle of cumulative claims, as for \code{\link{chain_ladder}};
 #'   paid claims, as incurred claims include case reserves that are not inflated by
 #'   period.
@@ -501,7 +504,8 @@ clark_add_zero_origins <- function(fit, C, zero, latest, premium) {
 #'   such as \code{average} or \code{tail}.
 #' @param tail_payments When the tail is paid: \code{NULL} (the default) for as its curve
 #'   falls, a number of periods to pay it evenly over (1 for all of it in the period after
-#'   the triangle's last), or the share paid in each period.
+#'   the triangle's last), the share paid in each period, or \code{"curve"} for as its
+#'   curve falls even when inflation makes the payments grow.
 #' @return An object of class \code{netsimr_reserve}: a list with \code{by_origin}, a
 #'   data frame with each origin's latest claims, ultimate and IBNR, the IBNR in
 #'   today's money (before future inflation) and the cost of future inflation;
@@ -538,6 +542,6 @@ inflation_adjusted_chain_ladder <- function(triangle, past = 0, future = if (len
              future_inflation = sum(ibnr) - sum(ibnr_today))
   structure(list(method = "Chain ladder for claims inflation", by_origin = by_origin, total = total,
                  chain_ladder = cl, restated = restated, past = now$rates, future = ahead$rates,
-                 tail_payments = shares, notes = ahead$notes),
+                 tail_payments = ahead$shares, notes = ahead$notes),
             class = "netsimr_reserve")
 }

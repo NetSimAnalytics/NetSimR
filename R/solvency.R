@@ -74,7 +74,7 @@ discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5,
   if (!is.numeric(timing) || length(timing) != 1 || !is.finite(timing) || timing < 0 || timing > 1) {
     stop("timing must be a share of a period, from 0 to 1.", call. = FALSE)
   }
-  shares <- reserving_tail_shares(cl, tail_periods, "tail_periods")
+  shares <- as.vector(reserving_tail_shares(cl, tail_periods, "tail_periods"))
   tail_periods <- length(shares)
   full <- cl$full_triangle
   n <- ncol(cl$triangle)

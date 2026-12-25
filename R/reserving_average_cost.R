@@ -24,9 +24,13 @@ reserving_restate <- function(C, latest, past) {
 
 # The future payments of a projection in today's money, `full` (its last column the ultimate, with the
 # tail), inflated from the latest calendar period of the triangle `C` to the period of each. The tail
-# is paid in the `shares` of the periods after the triangle's last. list(ibnr, ibnr_today, rates,
-# notes), with a note when the inflation makes the tail's payments grow.
+# is paid in the `shares` of the periods after the triangle's last (reserving_tail_shares()), but in the
+# next period when they are those of a curve and the inflation would make the payments grow, unless the
+# curve is always followed. list(ibnr, ibnr_today, rates, shares, notes), the shares those used, with a
+# note when the payments of a curve would grow.
 reserving_inflate <- function(full, C, latest, future, shares = 1) {
+  curve <- attr(shares, "curve")
+  shares <- as.vector(shares)
   n <- ncol(C)
   calendar <- reserving_calendar(latest, n)
   newest <- calendar$newest
@@ -45,20 +49,29 @@ reserving_inflate <- function(full, C, latest, future, shares = 1) {
   from_latest <- c(1, cumprod(1 + rates))
   inflated <- increments * from_latest[pmax(calendar - newest, 0) + 1]
   ibnr <- unname(rowSums(inflated, na.rm = TRUE))
-  notes <- character()
-  # the payments of the newest origin's tail, but for the last, which has the rest of the curve; those of
-  # an even spread always grow
+  out <- list(ibnr = ibnr, ibnr_today = unname(rowSums(increments, na.rm = TRUE)), rates = rates, shares = shares, notes = character())
+  # whether the payments of the newest origin's tail grow at its end, where a curve falls the slowest (the
+  # last payment, which has the rest of the curve, aside)
   k <- length(shares)
   paid <- shares * from_latest[calendar[nrow(C), n + seq_len(k)] - newest + 1]
-  if (k > 3 && diff(range(shares)) > 1e-12 && any(full[, n + 1] != within[, n]) && any(diff(paid[-k]) > 0)) {
-    at_once <- reserving_inflate(full, C, latest, future)$ibnr
-    notes <- paste0("The future inflation is above the rate at which the tail's payments fall, so they grow again with time, and the IBNR ",
-                    "depends mostly on the number of periods the tail is extrapolated over. With the tail paid in the period after the ",
-                    "triangle's last the IBNR is ", netsimr_amount(sum(at_once)), ", and not ", netsimr_amount(sum(ibnr)),
-                    ": extrapolate over fewer periods, or choose the periods the tail is paid over.")
-    warning(notes, call. = FALSE)
+  if (!is.null(curve) && k > 3 && any(full[, n + 1] != within[, n]) && paid[k - 1] > paid[k - 2]) {
+    at_once <- reserving_inflate(full, C, latest, future)
+    amounts <- c(at_once = netsimr_amount(sum(at_once$ibnr)), curve = netsimr_amount(sum(ibnr)))
+    grow <- "The future inflation is above the rate at which the tail's payments fall, so "
+    if (curve == "falling") {
+      out <- at_once
+      out$notes <- paste0(grow, "they would grow with time. The tail is therefore paid in the period after the triangle's last: the IBNR, ",
+                          amounts[["at_once"]], ", may be too low. Paid as its curve falls it would be ", amounts[["curve"]],
+                          ", which depends mostly on the number of periods the tail is extrapolated over. ",
+                          "Extrapolate over fewer periods, or choose when the tail is paid.")
+    } else {
+      out$notes <- paste0(grow, "they grow with time, and the IBNR, ", amounts[["curve"]], ", depends mostly on the number of periods ",
+                          "the tail is extrapolated over. With the tail paid in the period after the triangle's last it would be ",
+                          amounts[["at_once"]], ".")
+    }
+    warning(out$notes, call. = FALSE)
   }
-  list(ibnr = ibnr, ibnr_today = unname(rowSums(increments, na.rm = TRUE)), rates = rates, notes = notes)
+  out
 }
 
 #' Reserves from claim counts and average costs
@@ -183,7 +196,7 @@ average_cost_reserve <- function(counts, amounts, method = c("payments per claim
   }
   # (a tail of the average cost is that of the number of claims too)
   beyond <- if (method == "average cost") tail * counts_tail else tail
-  shares <- reserving_tail_shares(if (is.null(tail_payments) && beyond != 1) {
+  shares <- reserving_tail_shares(if (!is.numeric(tail_payments) && beyond != 1) {
     quiet(chain_ladder(restated, average = average, periods = periods, tail = beyond))
   }, tail_payments)
   ahead <- reserving_inflate(full, C, latest, future, shares)
@@ -195,6 +208,6 @@ average_cost_reserve <- function(counts, amounts, method = c("payments per claim
   total <- c(total, cost_per_claim = if (total[["ultimate_claims"]] > 0) total[["ultimate"]] / total[["ultimate_claims"]] else NA_real_)
   structure(list(method = if (method == "average cost") "Average cost per claim" else "Payments per claim", by_origin = by_origin, total = total,
                  per_claim = per_claim, averages = averages, counts = N, restated = restated, full_triangle = full, past = now$rates, future = ahead$rates,
-                 tail_payments = shares, notes = ahead$notes),
+                 tail_payments = ahead$shares, notes = ahead$notes),
             class = "netsimr_reserve")
 }

@@ -128,13 +128,16 @@ reserving_later_factors <- function(cl, periods = 40) {
 # The shares of a tail paid in each period after the triangle's last, which sum to 1: as its curve
 # falls (reserving_later_factors()), or, with `payments`, evenly over that number of periods or in the
 # shares given. All in the next period for a chain ladder whose tail has no curve, or none (NULL).
-# `name` is the argument that errors are about.
+# Those of a curve have the attribute "curve" for reserving_inflate(): "falling" when it is followed only
+# while the payments fall (the default), "always" with `payments` "curve". Such shares can be given again
+# as `payments`. `name` is the argument that errors are about.
 reserving_tail_shares <- function(cl, payments = NULL, name = "tail_payments") {
-  if (!is.null(payments)) {
+  always <- identical(payments, "curve")
+  if (!is.null(payments) && !always) {
     ok <- is.numeric(payments) && length(payments) > 0 && all(is.finite(payments))
     if (ok && length(payments) == 1 && payments >= 1 && payments == round(payments)) return(rep(1 / payments, payments))
     if (ok && length(payments) > 1 && all(payments >= 0) && abs(sum(payments) - 1) < 1e-6) return(payments / sum(payments))
-    stop(name, " must be a whole number of at least 1, or the shares of the tail paid in each period, which sum to 1.", call. = FALSE)
+    stop(name, " must be a whole number of at least 1, the shares of the tail paid in each period, which sum to 1, or \"curve\".", call. = FALSE)
   }
   later <- if (!is.null(cl)) reserving_later_factors(cl, Inf)
   if (is.null(later)) return(1)
@@ -144,7 +147,7 @@ reserving_tail_shares <- function(cl, payments = NULL, name = "tail_payments") {
   shares <- diff(c(1, developed)) / (developed[end] - 1)
   # (the last ten-thousandth of the tail is paid with the period before it)
   kept <- max(1, sum(rev(cumsum(rev(shares))) > 1e-4))
-  c(shares[seq_len(kept - 1)], sum(shares[kept:end]))
+  structure(c(shares[seq_len(kept - 1)], sum(shares[kept:end])), curve = if (always) "always" else "falling")
 }
 
 #' @rdname reserving_valuation

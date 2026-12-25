@@ -600,9 +600,10 @@ Changes in Version 0.4.1
     tail_payments (tail_periods in discount_reserves()) sets other periods,
     and 1 gives the figures of before, as does a settings file of NetReserve
     saved before. NetReserve has the choice on its Development tab. When the
-    inflation makes the payments of a slow tail grow with time, as with an
-    inverse power curve, a warning says so and gives the reserve with the tail
-    paid at once.
+    inflation would make the payments of a slow tail grow with time, as with
+    an inverse power curve, the tail is still paid in the next period, and a
+    warning says so and gives the reserve with the curve followed;
+    tail_payments = "curve" follows it all the same.
   o NetGLM's rate table has more values where a straight line between two
     would misread a curve by over 0.5%, as with bs(), ns() and their
     interactions, mostly among the largest values. The BIC of its stepwise
