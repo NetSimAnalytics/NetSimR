@@ -52,7 +52,8 @@ aggregate_distribution(
 
 - points:
 
-  The number of points of the grid, rounded up to a power of 2.
+  The number of points of the grid, rounded up to a power of 2. By
+  default \\2^{16}\\, and more where a heavy tail needs them.
 
 - upper:
 
@@ -82,9 +83,12 @@ somewhere: at `upper`, or at an amount that one claim of the year passes
 with a probability of about one in a million, and larger claims are
 counted at the end of the grid. The result says how far its mean is from
 the exact mean (`check`), which can be infinite for a heavy tail; more
-`points`, or a smaller `upper`, make the steps finer. More than 50,000
-claims a year in the layer are refused, as the steps would be too coarse
-for them.
+`points`, or a smaller `upper`, make the steps finer. Where a heavy tail
+makes such a grid too long for steps as fine as the smaller claims need,
+it has up to \\2^{19}\\ points (unless `points` is given), and then ends
+at an amount passed with a probability of up to about one in ten
+thousand a year. More than 50,000 claims a year in the layer are
+refused, as the steps would be too coarse for them.
 
 ## See also
 

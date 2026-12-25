@@ -119,8 +119,15 @@ mean vignette examples.
 
 We will only demonstrate simulating from the inverse distribution, the
 probability density and cumulative probability functions’ use is
-simpler. Below we simulate from a sliced distribution, applying an each
-and every loss excess of loss reinsurance structure.
+simpler. The functions
+[`rSlicedLNormPareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedLNormPareto.md)
+and
+[`rSlicedGammaPareto()`](https://netsimr.netsimanalytics.com/reference/rSlicedGammaPareto.md)
+draw claims in the same way:
+`rSlicedLNormPareto(n, mu, sigma, s, alpha)` is
+`qSlicedLNormPareto(runif(n), mu, sigma, s, alpha)`. Below we simulate
+from a sliced distribution, applying an each and every loss excess of
+loss reinsurance structure.
 
 ``` r
 

@@ -63,7 +63,7 @@ An object of class `netsimr_plan_actual`, a list with
   `over` plan, and `chance`, the probability of at least as many years
   over plan if each were as likely to be over as under; the mean
   `on_level_loss_ratio` and the `next_loss_ratio`, for the year after
-  the latest.
+  the latest (`next_year`).
 
 ## Details
 

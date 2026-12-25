@@ -76,10 +76,10 @@ risk_adjustment(
 
 ## Value
 
-A list with the method, the risk adjustment, the confidence level (NA
-without the bootstrap for the cost of capital method), and for the cost
-of capital method the regime, rate, taper and floor, and the projected
-capital, its taper and its discounted cost by period.
+A list with the `method`, the `risk_adjustment`, the `confidence_level`
+(NA without the bootstrap for the cost of capital method), and for the
+cost of capital method the regime, rate, taper and floor, and `run_off`,
+the projected capital, its taper and its discounted cost by period.
 
 ## Details
 
@@ -104,7 +104,7 @@ with a taper of 0.9 down to 25% for long-term (life) business only.
 `coc_rate`, `taper` and `taper_floor` override the regime's values. With
 the bootstrap given too, the confidence level that IFRS 17 asks to
 disclose is the share of the simulated reserves at or below the mean
-plus the risk adjustment.
+plus the risk adjustment, all discounted.
 
 The discounting of the reserves applies to the risk adjustment too: with
 a discounted best estimate

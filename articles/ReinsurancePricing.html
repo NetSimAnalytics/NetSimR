@@ -271,9 +271,11 @@ and the rest by an exposure curve, here Swiss Re’s Y3 curve
 <span><span class="co">## 7  528245.44</span></span>
 <span><span class="co">## 8  254804.03</span></span>
 <span><span class="co">## 9   91030.37</span></span></code></pre>
-<p>The curves run from Y1, for personal lines, where most losses are
-small against the sum insured, to Y4 for large industrial risks; the
-Lloyd’s curve (c = 5) has more total losses still:</p>
+<p>The curves run from Y1, for personal lines, where a loss is often a
+large part of a small sum insured (24% of the losses are total losses),
+to Y4, for large industrial risks, whose losses are mostly small against
+the sum insured (under 1% are total losses). The Lloyd’s curve (c = 5),
+also for industrial risks, has the fewest total losses, 0.1%:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, by <span class="op">=</span> <span class="fl">0.01</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">x</span>, <span class="fu"><a href="../reference/mbbefd_curve.html">swiss_re_curve</a></span><span class="op">(</span><span class="va">x</span>, <span class="st">"Y1"</span><span class="op">)</span>, type <span class="op">=</span> <span class="st">"l"</span>, xlab <span class="op">=</span> <span class="st">"Deductible as a share of the sum insured"</span>,</span>
@@ -394,6 +396,64 @@ working layer, which pays back the limit in 1.3 years. For the
 distribution of the layer’s annual losses and reinstatement premiums,
 simulate the portfolio with <code><a href="../reference/simulate_claims.html">simulate_claims()</a></code>, using the
 Pareto fitted here for the large losses.</p>
+</div>
+<div class="section level2">
+<h2 id="a-catastrophe-layer">7. A catastrophe layer<a class="anchor" aria-label="anchor" href="#a-catastrophe-layer"></a>
+</h2>
+<p>For natural catastrophes the losses come from a catastrophe model, as
+a table of events with their annual rates and losses, or of simulated
+years with their events. <code><a href="../reference/cat_loss_table.html">cat_loss_table()</a></code> reads either one,
+and simulates the years of a table of events.
+<code><a href="../reference/cat_exceedance.html">cat_exceedance()</a></code> gives the loss of each return period, for
+the largest event of the year (OEP) and for its total (AEP):</p>
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">events</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>event <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Windstorm A"</span>, <span class="st">"Windstorm B"</span>, <span class="st">"Flood"</span>, <span class="st">"Earthquake"</span><span class="op">)</span>,</span>
+<span>                     rate <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.04</span>, <span class="fl">0.02</span>, <span class="fl">0.004</span><span class="op">)</span>, mean_loss <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2e6</span>, <span class="fl">1e7</span>, <span class="fl">3e7</span>, <span class="fl">1.5e8</span><span class="op">)</span>,</span>
+<span>                     sd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1e6</span>, <span class="fl">6e6</span>, <span class="fl">2e7</span>, <span class="fl">8e7</span><span class="op">)</span>, exposure <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5e7</span>, <span class="fl">2e8</span>, <span class="fl">5e8</span>, <span class="fl">1e9</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">losses</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cat_loss_table.html">cat_loss_table</a></span><span class="op">(</span><span class="va">events</span>, <span class="st">"elt"</span>, loss <span class="op">=</span> <span class="st">"mean_loss"</span>, rate <span class="op">=</span> <span class="st">"rate"</span>, sd <span class="op">=</span> <span class="st">"sd"</span>,</span>
+<span>                         exposure <span class="op">=</span> <span class="st">"exposure"</span>, years <span class="op">=</span> <span class="fl">20000</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/cat_exceedance.html">cat_exceedance</a></span><span class="op">(</span><span class="va">losses</span>, return_periods <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">50</span>, <span class="fl">100</span>, <span class="fl">200</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Average annual loss 1,775,069 (standard deviation 11,951,011) over 20,000 years</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">##  Return period        OEP        AEP    OEP TVaR    AEP TVaR</span></span>
+<span><span class="co">##             10  2,115,540  2,173,114  16,621,674  16,974,594</span></span>
+<span><span class="co">##             50 19,548,842 20,109,889  57,128,538  58,097,158</span></span>
+<span><span class="co">##            100 34,827,306 35,705,220  88,728,306  89,966,168</span></span>
+<span><span class="co">##            200 57,859,138 58,158,658 132,059,570 134,108,637</span></span></code></pre>
+<p><code><a href="../reference/cat_layer.html">cat_layer()</a></code> prices a layer on each event, here 20
+million excess of 5 million with one reinstatement, and a load of 30% of
+the standard deviation:</p>
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/cat_layer.html">cat_layer</a></span><span class="op">(</span><span class="va">losses</span>, retention <span class="op">=</span> <span class="fl">5e6</span>, limit <span class="op">=</span> <span class="fl">2e7</span>, reinstatements <span class="op">=</span> <span class="fl">1</span>, sd_load <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## Layer 20,000,000 xs 5,000,000, 1 reinstatement</span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">##  Measure                        Value    </span></span>
+<span><span class="co">##  Expected recovery              596,850  </span></span>
+<span><span class="co">##  Standard deviation             3,034,824</span></span>
+<span><span class="co">##  Upfront premium                1,464,058</span></span>
+<span><span class="co">##  Expected reinstatement premium 43,240   </span></span>
+<span><span class="co">##  Rate on line                   7.32%    </span></span>
+<span><span class="co">##  Loss on line                   2.98%    </span></span>
+<span><span class="co">##  Years the layer is reached     5.58%    </span></span>
+<span><span class="co">##  Years it is all used           0.01%</span></span></code></pre>
+</div>
+<div class="section level2">
+<h2 id="the-quotes-of-a-renewal">8. The quotes of a renewal<a class="anchor" aria-label="anchor" href="#the-quotes-of-a-renewal"></a>
+</h2>
+<p><code><a href="../reference/compare_quotes.html">compare_quotes()</a></code> sets the premiums quoted for each layer
+against the technical ones, and against the expiring premiums:</p>
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">quotes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>layer <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"First"</span>, <span class="st">"Second"</span><span class="op">)</span>, deductible <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1e6</span>, <span class="fl">5e6</span><span class="op">)</span>, limit <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4e6</span>, <span class="fl">5e6</span><span class="op">)</span>,</span>
+<span>                     reinstatements <span class="op">=</span> <span class="fl">1</span>, expected_loss <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">expected_loss</span>, <span class="fl">3e5</span><span class="op">)</span>, used <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">used</span>, <span class="fl">0.05</span><span class="op">)</span>,</span>
+<span>                     quoted <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2.6e6</span>, <span class="fl">5.5e5</span><span class="op">)</span>, expiring <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2.4e6</span>, <span class="fl">5e5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/compare_quotes.html">compare_quotes</a></span><span class="op">(</span><span class="va">quotes</span>, loading <span class="op">=</span> <span class="fl">0.25</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##   Layer    Quoted Technical Difference Rate on line Loss on line Margin Change</span></span>
+<span><span class="co">##   First 2,600,000 3,008,724     -13.6%        65.0%        85.9%  13.2%   8.3%</span></span>
+<span><span class="co">##  Second   550,000   380,952      44.4%        11.0%         6.0%  48.1%  10.0%</span></span>
+<span><span class="co">##             View</span></span>
+<span><span class="co">##  below technical</span></span>
+<span><span class="co">##  above technical</span></span></code></pre>
+<p>NetTreaty does both, on its Catastrophe and Renewal tabs.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

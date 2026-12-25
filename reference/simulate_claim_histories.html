@@ -167,7 +167,8 @@ average: one number, or one for each calendar year of reporting.</p></dd>
 
 
 <dt id="arg-loss-ratio">loss_ratio<a class="anchor" aria-label="anchor" href="#arg-loss-ratio"></a></dt>
-<dd><p>The expected loss ratio that the premiums are set for.</p></dd>
+<dd><p>The expected loss ratio that the premiums are set for, with the inflation up to the
+payment of the claims.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
@@ -193,7 +194,7 @@ average: one number, or one for each calendar year of reporting.</p></dd>
   <code>settlement_delay</code>, longer for large claims when <code>size_effect</code> is above 0:
   the mean is multiplied by the claim's size over the median size, to that power (and no
   more than 5 times). It is paid in one or more payments, one of them at settlement, in
-  random shares; the claims sizes are in the money of the start of the first year, and
+  random shares; the claim sizes are in the money of the start of the first year, and
   each payment is inflated to its date.</p>
 <p>The case estimate at reporting is the rest of the claim times <code>case_adequacy</code> and
   a lognormal error with a mean of 1; it moves towards the rest of the claim with each

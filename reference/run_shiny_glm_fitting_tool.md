@@ -1,10 +1,10 @@
 # Run the generalised linear model fitting application
 
-Opens NetGLM, a Shiny application that imports data from a CSV file or a
-database query, fits generalised linear models to it, compares the AIC
-of stored models, suggests terms by stepwise AIC or BIC, charts actual
-against predicted values, validates the model on rows held out for
-testing (deviance per row, Gini coefficient, lift and double lift
+Opens NetGLM, a Shiny application that imports data from a CSV or Excel
+file or a database query, fits generalised linear models to it, compares
+the AIC of stored models, suggests terms by stepwise AIC or BIC, charts
+actual against predicted values, validates the model on rows held out
+for testing (deviance per row, Gini coefficient, lift and double lift
 charts), gives its rate table, refines the relativities into a tariff
 ([`refine_relativities`](https://netsimr.netsimanalytics.com/reference/refine_relativities.md)),
 shows the impact of the new rates on the policies in force
@@ -48,8 +48,8 @@ refused, so a settings file shared between colleagues cannot run code.
 
 [`run_shiny_distribution_fitting_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_distribution_fitting_tool.md)
 and
-[`run_shiny_simulator`](https://netsimr.netsimanalytics.com/reference/run_shiny_simulator.md),
-the package's other applications.
+[`run_shiny_rate_change_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_rate_change_tool.md),
+two of the package's other applications.
 
 ## Examples
 

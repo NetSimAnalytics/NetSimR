@@ -86,7 +86,11 @@ The two adjustments are made separately, from the data as given, as
 Friedland describes. The latest diagonal is unchanged by either. The
 adjusted triangles then go to
 [`chain_ladder`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
-or the other methods.
+or the other methods. In a triangle with more origins than development
+periods, the oldest origins reached the last period before the latest
+diagonal, so their last values are restated like the rest of the past:
+take their claims from the triangles as given (a note names these
+origins).
 
 ## References
 

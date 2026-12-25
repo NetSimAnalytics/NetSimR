@@ -931,13 +931,25 @@ difference of two of actuar’s capped means.</p>
 <span><span class="co">##       15257.2582       15263.7034          30.8543</span></span></code></pre>
 <div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">record</span><span class="op">(</span><span class="st">"Simulation"</span>, <span class="st">"Expected loss of a layer, 20,000 xs 10,000"</span>, <span class="st">"actuar"</span>, <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">layer</span><span class="op">)</span>, <span class="va">expected</span>, <span class="fl">0.01</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/aggregate_distribution.html">aggregate_distribution()</a></code> gives such a distribution
+without simulating it, with a Fourier transform in place of the
+recursion. Its percentiles are compared with the exact ones above, each
+to within the steps of the two grids, and its expected loss of the layer
+with actuar’s capped means:</p>
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">transformed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="../reference/aggregate_distribution.html">aggregate_distribution</a></span><span class="op">(</span><span class="st">"Poisson"</span>, <span class="fl">20</span>, <span class="st">"LogNormal"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                    <span class="fu"><a href="../reference/aggregate_distribution.html">aggregate_distribution</a></span><span class="op">(</span><span class="st">"Negative Binomial"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">2.5</span><span class="op">)</span>, <span class="st">"Gamma"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.8</span>, <span class="fl">5000</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">record</span><span class="op">(</span><span class="st">"Simulation"</span>, <span class="st">"Percentiles of both models without simulation"</span>, <span class="st">"actuar"</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">transformed</span>, <span class="va">quantile</span>, probs <span class="op">=</span> <span class="va">percentiles</span><span class="op">)</span>,</span>
+<span>       <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">poisson</span><span class="op">$</span><span class="va">exact</span>, <span class="va">negative_binomial</span><span class="op">$</span><span class="va">exact</span><span class="op">)</span>, <span class="fl">0.001</span><span class="op">)</span></span>
+<span><span class="fu">record</span><span class="op">(</span><span class="st">"Simulation"</span>, <span class="st">"Expected loss of the layer without simulation"</span>, <span class="st">"actuar"</span>,</span>
+<span>       <span class="fu"><a href="../reference/aggregate_distribution.html">aggregate_distribution</a></span><span class="op">(</span><span class="st">"Poisson"</span>, <span class="fl">20</span>, <span class="st">"LogNormal"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">1</span><span class="op">)</span>, deductible <span class="op">=</span> <span class="fl">1e4</span>, limit <span class="op">=</span> <span class="fl">2e4</span><span class="op">)</span><span class="op">$</span><span class="va">mean</span>, <span class="va">expected</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="credibility-and-tweedie-models">6. Credibility and Tweedie models<a class="anchor" aria-label="anchor" href="#credibility-and-tweedie-models"></a>
 </h2>
 <p>Hachemeister’s bodily injury data, the usual example for credibility,
 against actuar’s <code><a href="https://rdrr.io/r/grDevices/cm.html" class="external-link">cm()</a></code>:</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"hachemeister"</span>, package <span class="op">=</span> <span class="st">"actuar"</span><span class="op">)</span></span>
 <span><span class="va">data</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">hachemeister</span><span class="op">)</span></span>
 <span><span class="va">credibility</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/buhlmann_straub.html">buhlmann_straub</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">data</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"ratio."</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">12</span><span class="op">)</span><span class="op">]</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">data</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"weight."</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">12</span><span class="op">)</span><span class="op">]</span><span class="op">)</span>,</span>
@@ -948,7 +960,7 @@ against actuar’s <code><a href="https://rdrr.io/r/grDevices/cm.html" class="ex
 <span>       <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">reference</span><span class="op">)</span>, <span class="va">reference</span><span class="op">$</span><span class="va">cred</span>, <span class="va">reference</span><span class="op">$</span><span class="va">means</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="../reference/tweedie_family.html">tweedie_family()</a></code> against <a href="https://cran.r-project.org/package=statmod" class="external-link">statmod</a>, for a
 model of the loss cost of the package’s 10,000 motor policies:</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tight</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.control.html" class="external-link">glm.control</a></span><span class="op">(</span>epsilon <span class="op">=</span> <span class="fl">1e-12</span>, maxit <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
 <span><span class="va">model</span> <span class="op">&lt;-</span> <span class="va">claim_cost</span> <span class="op">/</span> <span class="va">exposure</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">region</span> <span class="op">+</span> <span class="va">vehicle</span></span>
 <span><span class="va">ours</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm</a></span><span class="op">(</span><span class="va">model</span>, family <span class="op">=</span> <span class="fu"><a href="../reference/tweedie_family.html">tweedie_family</a></span><span class="op">(</span><span class="fl">1.6</span><span class="op">)</span>, data <span class="op">=</span> <span class="va">motor_policies</span>, weights <span class="op">=</span> <span class="va">exposure</span>, control <span class="op">=</span> <span class="va">tight</span><span class="op">)</span></span>
@@ -968,11 +980,11 @@ last one. When the claims stop developing only at the very end,
 ChainLadder can still add a tail. NetSimR also extrapolates the curve
 from the end of the triangle, and ChainLadder from the last factor above
 1. On the incurred triangle of Quarg and Mack:</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="../reference/chain_ladder.html">chain_ladder</a></span><span class="op">(</span><span class="va">MCLincurred</span><span class="op">)</span><span class="op">$</span><span class="va">factors</span>, <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##    1-2    2-3    3-4    4-5    5-6    6-7 </span></span>
 <span><span class="co">## 1.6521 1.0186 0.9999 1.0111 0.9902 0.9963</span></span></code></pre>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>NetSimR <span class="op">=</span> <span class="fu"><a href="../reference/chain_ladder.html">chain_ladder</a></span><span class="op">(</span><span class="va">MCLincurred</span>, tail <span class="op">=</span> <span class="st">"exponential"</span><span class="op">)</span><span class="op">$</span><span class="va">tail</span>,</span>
 <span>  ChainLadder <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">tail</a></span><span class="op">(</span><span class="fu"><a href="http://mages.github.io/ChainLadder/reference/MackChainLadder.html" class="external-link">MackChainLadder</a></span><span class="op">(</span><span class="va">MCLincurred</span>, tail <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">$</span><span class="va">f</span>, <span class="fl">1</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##     NetSimR ChainLadder </span></span>
@@ -988,7 +1000,7 @@ higher, as shown <a href="#the-bootstrap">above</a>.</p>
 When every claim is above the cap, the capped mean is the cap itself.
 NetSimR gives that; actuar’s <code><a href="https://rdrr.io/pkg/actuar/man/SingleParameterPareto.html" class="external-link">levpareto1()</a></code> gives 0. It
 matters for a layer that starts below the Pareto’s threshold.</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>NetSimR <span class="op">=</span> <span class="fu"><a href="../reference/ParetoCappedMean.html">pareto_capped_mean</a></span><span class="op">(</span><span class="fl">500</span>, <span class="fl">1000</span>, <span class="fl">1.5</span><span class="op">)</span>, actuar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/actuar/man/SingleParameterPareto.html" class="external-link">levpareto1</a></span><span class="op">(</span><span class="fl">500</span>, <span class="fl">1.5</span>, min <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## NetSimR  actuar </span></span>
 <span><span class="co">##     500       0</span></span></code></pre>
@@ -997,13 +1009,13 @@ likelihood estimate, n / sum(log(x / threshold)), is too high on average
 in a small sample. <code><a href="../reference/pareto_rating.html">pareto_rating()</a></code> uses n - 1 in place of
 n, which removes the bias. With few losses the difference is
 noticeable:</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">indexed</span> <span class="op">&lt;-</span> <span class="va">xl_large_losses</span><span class="op">$</span><span class="va">amount</span> <span class="op">*</span> <span class="fl">1.04</span><span class="op">^</span><span class="op">(</span><span class="va">pareto</span><span class="op">$</span><span class="va">rating_year</span> <span class="op">-</span> <span class="va">xl_large_losses</span><span class="op">$</span><span class="va">year</span><span class="op">)</span></span>
 <span><span class="va">large</span> <span class="op">&lt;-</span> <span class="va">indexed</span><span class="op">[</span><span class="va">indexed</span> <span class="op">&gt;</span> <span class="fl">7.5e5</span><span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>losses <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">large</span><span class="op">)</span>, NetSimR <span class="op">=</span> <span class="va">pareto</span><span class="op">$</span><span class="va">alpha</span>, maximum_likelihood <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">large</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">large</span> <span class="op">/</span> <span class="fl">7.5e5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##             losses            NetSimR maximum_likelihood </span></span>
 <span><span class="co">##          34.000000           1.566718           1.614195</span></span></code></pre>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">record</span><span class="op">(</span><span class="st">"Reinsurance"</span>, <span class="st">"Pareto alpha, as (n - 1) / n of the maximum likelihood"</span>, <span class="st">"Closed formula"</span>, <span class="va">pareto</span><span class="op">$</span><span class="va">alpha</span>,</span>
 <span>       <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">large</span><span class="op">)</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">large</span> <span class="op">/</span> <span class="fl">7.5e5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
@@ -1016,8 +1028,9 @@ noticeable:</p>
 such as the Bornhuetter-Ferguson and Cape Cod methods, the
 Berquist-Sherman adjustments, the case outstanding method, the IFRS 17
 claims development table and risk adjustment, the Solvency II premium
-and reserve risk, on-level premiums, the burning cost and the
-portfolio’s copulas. The <a href="https://github.com/NetSimAnalytics/NetSimR/tree/main/tests/testthat" class="external-link">package’s
+and reserve risk, on-level premiums, the burning cost, the average cost
+method, large losses net of reinsurance, catastrophe loss tables,
+refined relativities and the portfolio’s copulas. The <a href="https://github.com/NetSimAnalytics/NetSimR/tree/main/tests/testthat" class="external-link">package’s
 tests</a> check these, and they run on Windows, macOS and Linux for
 every change. They are the package’s own checks, not a comparison with
 someone else’s.</li>
@@ -1331,6 +1344,20 @@ percentile</td>
 <td align="right">0.04%</td>
 </tr>
 <tr class="even">
+<td align="left">Simulation</td>
+<td align="left">Percentiles of both models without simulation</td>
+<td align="left">actuar</td>
+<td align="right">12</td>
+<td align="right">0.05%</td>
+</tr>
+<tr class="odd">
+<td align="left">Simulation</td>
+<td align="left">Expected loss of the layer without simulation</td>
+<td align="left">actuar</td>
+<td align="right">1</td>
+<td align="right">7e-10</td>
+</tr>
+<tr class="even">
 <td align="left">Pricing</td>
 <td align="left">Bühlmann-Straub premiums and credibilities</td>
 <td align="left">actuar</td>
@@ -1353,7 +1380,7 @@ percentile</td>
 </tr>
 </tbody>
 </table>
-<p>That is 42 comparisons of 1,605 figures. 27 of them agree to better
+<p>That is 44 comparisons of 1,618 figures. 28 of them agree to better
 than one part in 100 million.</p>
 <div class="section level3">
 <h3 id="versions">Versions<a class="anchor" aria-label="anchor" href="#versions"></a>

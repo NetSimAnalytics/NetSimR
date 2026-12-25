@@ -14,8 +14,9 @@ easiest:
 1.  Open a tool on the [Try
     online](https://netsimr.netsimanalytics.com/articles/try-online.md)
     page. Your file stays on your computer.
-2.  Choose **Upload** and pick your workbook. The tool reads its **first
-    sheet**, with the column names in the first row.
+2.  Choose **Upload a file** (in NetGLM, **CSV or Excel file**) and pick
+    your workbook. The tool reads its **first sheet**, with the column
+    names in the first row.
 3.  For small tables, such as the premiums and loss ratios in
     NetReserve, copy the column in Excel and paste it into the tool’s
     table.
@@ -46,7 +47,12 @@ writexl::write_xlsx(list(
 ```
 
 - **Your payments are cumulative?** Use `cumulative = TRUE`.
-- **Next quarter**, replace `claims.xlsx` and run it again.
+- **Next time**, replace `claims.xlsx` and run it again.
+- **Part way through a year?** The latest year of development is then
+  incomplete, and yearly factors would mislead.
+  [`claims_triangle()`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md)
+  makes a triangle of accident years by quarter from a listing of
+  payments with their dates.
 - **Keep the output separate** from the workbook you work in: the script
   writes the whole file anew each time.
 

@@ -153,9 +153,10 @@ workbooks</a></td>
 <ol style="list-style-type: decimal">
 <li>Open a tool on the <a href="try-online.html">Try online</a> page.
 Your file stays on your computer.</li>
-<li>Choose <strong>Upload</strong> and pick your workbook. The tool
-reads its <strong>first sheet</strong>, with the column names in the
-first row.</li>
+<li>Choose <strong>Upload a file</strong> (in NetGLM, <strong>CSV or
+Excel file</strong>) and pick your workbook. The tool reads its
+<strong>first sheet</strong>, with the column names in the first
+row.</li>
 <li>For small tables, such as the premiums and loss ratios in
 NetReserve, copy the column in Excel and paste it into the tool’s
 table.</li>
@@ -189,8 +190,13 @@ writes <code>reserves.xlsx</code>. The first sheet needs the columns
 <strong>Your payments are cumulative?</strong> Use
 <code>cumulative = TRUE</code>.</li>
 <li>
-<strong>Next quarter</strong>, replace <code>claims.xlsx</code> and
-run it again.</li>
+<strong>Next time</strong>, replace <code>claims.xlsx</code> and run
+it again.</li>
+<li>
+<strong>Part way through a year?</strong> The latest year of
+development is then incomplete, and yearly factors would mislead.
+<code><a href="../reference/claims_triangle.html">claims_triangle()</a></code> makes a triangle of accident years by
+quarter from a listing of payments with their dates.</li>
 <li>
 <strong>Keep the output separate</strong> from the workbook you work
 in: the script writes the whole file anew each time.</li>

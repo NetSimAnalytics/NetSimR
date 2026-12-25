@@ -83,10 +83,10 @@ the reinstatements, for a premium pro rata to the amount at
 
 The technical premium is the one from which the reinsurer expects its
 recoveries plus the load: the upfront premium \\P\\ solves \\P (1 +
-E\[reinstated share\]) (1 - expenses) = E\[recovery\] + load\\, with the
-load `sd_load` standard deviations of the recovery, or `coc_rate` of the
-capital at `level` (the recovery's TVaR less its mean) when that is
-given.
+E\[reinstated share \times rate\]) (1 - expenses) = E\[recovery\] +
+load\\, with the load `sd_load` standard deviations of the recovery, or
+`coc_rate` of the capital at `level` (the recovery's TVaR less its mean)
+when that is given.
 
 ## See also
 

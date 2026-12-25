@@ -31,12 +31,11 @@ at the console, opens the application; it can also be passed to
 and
 [`technical_premium`](https://netsimr.netsimanalytics.com/reference/technical_premium.md),
 the methods of the application;
-[`run_shiny_simulator`](https://netsimr.netsimanalytics.com/reference/run_shiny_simulator.md),
-[`run_shiny_distribution_fitting_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_distribution_fitting_tool.md),
-[`run_shiny_glm_fitting_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_glm_fitting_tool.md)
+[`compare_reinsurance`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md),
+[`cat_layer`](https://netsimr.netsimanalytics.com/reference/cat_layer.md)
 and
-[`run_shiny_reserving_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_reserving_tool.md),
-the package's other applications.
+[`compare_quotes`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md),
+those of its other tabs; and the package's other applications.
 
 ## Examples
 

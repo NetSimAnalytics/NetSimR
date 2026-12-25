@@ -105,6 +105,43 @@ moves also depends on how far its own mean is from the collective. The
 results match those of the actuar package’s
 [`cm()`](https://rdrr.io/r/grDevices/cm.html).
 
+## From a model to a tariff
+
+Where the policies are rated by a generalised linear model, the tariff
+charged is seldom the model as fitted.
+[`refine_relativities()`](https://netsimr.netsimanalytics.com/reference/refine_relativities.md)
+smooths, limits or sets the relativities of chosen rating factors, and
+fits the rest of the model again around them, so that the total of the
+predictions stays that of the claims:
+
+``` r
+
+frequency <- glm(claim_count ~ offset(log(exposure)) + splines::ns(age, 5) + region + vehicle,
+                 family = poisson(), data = motor_policies)
+tariff <- refine_relativities(frequency, motor_policies, list(
+  age = list(max = 1.8, reason = "No more than 80% above the base"),
+  region = list(set = c(East = 0.9), reason = "Agreed with underwriting")
+))
+tariff$base_rate
+```
+
+    ##    fitted    tariff 
+    ## 0.1446885 0.1408295
+
+``` r
+
+c(claims = sum(motor_policies$claim_count), predicted = sum(predict(tariff, motor_policies)))
+```
+
+    ##    claims predicted 
+    ##      1008      1008
+
+[`rate_impact()`](https://netsimr.netsimanalytics.com/reference/rate_impact.md)
+shows what new premiums do to each policy, with their effect by segment.
+NetGLM
+([`run_shiny_glm_fitting_tool()`](https://netsimr.netsimanalytics.com/reference/run_shiny_glm_fitting_tool.md))
+does both on its Rates and Rate impact tabs.
+
 ## The rate change achieved
 
 After the renewals, the question is what the new rates did. The premium

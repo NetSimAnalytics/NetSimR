@@ -7,9 +7,11 @@ development factors (their average, the calendar periods used, link
 ratios left out, a tail factor or curve), compares the chain ladder,
 Bornhuetter-Ferguson, Benktander and Cape Cod ultimates and loss ratios
 of each origin, and measures the uncertainty of the reserves with Mack's
-standard errors and a bootstrap. From a claims listing it also reserves
-the large claims on their own, gross and net of excess of loss
-reinsurance.
+standard errors and a bootstrap. It also rolls the last valuation
+forward, gives the discounted reserves and risk adjustment of IFRS 17
+and the reserve risk of Solvency II, projects paid and incurred claims
+together (Munich chain ladder), and, from a claims listing, reserves the
+large claims on their own, gross and net of excess of loss reinsurance.
 
 ## Usage
 
@@ -32,10 +34,7 @@ and
 [`bootstrap_chain_ladder`](https://netsimr.netsimanalytics.com/reference/bootstrap_chain_ladder.md),
 the methods of the application;
 [`run_shiny_simulator`](https://netsimr.netsimanalytics.com/reference/run_shiny_simulator.md),
-[`run_shiny_distribution_fitting_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_distribution_fitting_tool.md)
-and
-[`run_shiny_glm_fitting_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_glm_fitting_tool.md),
-the package's other applications.
+whose claim histories it can load, and the package's other applications.
 
 ## Examples
 

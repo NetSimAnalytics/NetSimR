@@ -3,7 +3,9 @@
 Opens NetDisFit, a shiny application that fits frequency and severity
 distributions to an uploaded claims file, compares them with the data,
 and splices Pareto tails onto a LogNormal body or fits a piecewise
-Pareto at chosen slicing points, ready for the NetSimR simulator.
+Pareto at chosen slicing points, ready for the NetSimR simulator. It
+also fits an MBBEFD exposure curve to property losses with their sums
+insured.
 
 ## Usage
 
@@ -23,12 +25,13 @@ at the console, opens the application; it can also be passed to
 and
 [`run_shiny_glm_fitting_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_glm_fitting_tool.md),
 two of the package's other applications;
-[`SlicedLNormParetoMean`](https://netsimr.netsimanalytics.com/reference/SlicedLNormParetoMean.md),
-[`SlicedLNormParetoCappedMean`](https://netsimr.netsimanalytics.com/reference/SlicedLNormParetoCappedMean.md),
-[`SlicedGammaParetoMean`](https://netsimr.netsimanalytics.com/reference/SlicedGammaParetoMean.md)
+[`SlicedLNormParetoMean`](https://netsimr.netsimanalytics.com/reference/SlicedLNormParetoMean.md)
 and
-[`SlicedGammaParetoCappedMean`](https://netsimr.netsimanalytics.com/reference/SlicedGammaParetoCappedMean.md)
-for the moments of the sliced distributions the tool fits.
+[`SlicedLNormParetoCappedMean`](https://netsimr.netsimanalytics.com/reference/SlicedLNormParetoCappedMean.md)
+for the means of a LogNormal body with one Pareto tail, as the tool fits
+it, and
+[`fit_mbbefd`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md)
+for the exposure curves of its Exposure curve tab.
 
 ## Examples
 

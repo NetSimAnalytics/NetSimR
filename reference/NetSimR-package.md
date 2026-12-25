@@ -1,6 +1,6 @@
 # NetSimR: Non-Life Actuarial Pricing, Reserving, Reinsurance and Capital
 
-The NetSimR package provides eight categories of functions:
+The NetSimR package provides these categories of functions:
 
 1.  Capped means, Exposure and ILF curves from various severity
     distributions, and the special functions behind them
@@ -10,20 +10,25 @@ The NetSimR package provides eight categories of functions:
 3.  Sliced distributions
 
 4.  Frequency-severity claims simulation, applying a reinsurance layer
-    to simulated claims, and portfolios of lines joined by a copula
+    to simulated claims, the exact distribution of a year's claims, and
+    portfolios of lines joined by a copula
 
 5.  Claims reserving: chain ladder with Mack's standard errors,
     Bornhuetter-Ferguson, Benktander, Cape Cod, a bootstrap, Clark's
-    growth curves and a chain ladder for claims inflation; IFRS 17
-    discounting and risk adjustment, and the Solvency II standard
+    growth curves, average costs and a chain ladder for claims
+    inflation; checks of the methods on simulated claims; large losses
+    and the net reserve; the roll-forward from the last valuation; IFRS
+    17 discounting and risk adjustment, and the Solvency II standard
     formula's premium and reserve risk
 
 6.  Pricing models: a Tweedie family for generalised linear models, and
-    rate reviews: on-level premiums, the indicated rate change and
-    Buhlmann-Straub credibility
+    rate reviews: on-level premiums, the indicated rate change,
+    Buhlmann-Straub credibility, refined relativities and the effect of
+    new rates on a book
 
 7.  Excess of loss pricing: burning cost, Pareto rating, exposure rating
-    with MBBEFD curves, and the technical premium
+    with MBBEFD curves, catastrophe model output, programmes compared
+    and the technical premium
 
 8.  Shiny apps for simulating claims, fitting distributions, fitting
     GLMs, reserving, reinsurance pricing, portfolio capital and rate
@@ -85,6 +90,10 @@ The NetSimR package provides eight categories of functions:
 [`simulate_claims`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md)
 [`simulate_function`](https://netsimr.netsimanalytics.com/reference/simulate_function.md)
 [`simulate_portfolio`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md)
+[`copula_tail_dependence`](https://netsimr.netsimanalytics.com/reference/copula_tail_dependence.md)
+[`compare_copulas`](https://netsimr.netsimanalytics.com/reference/compare_copulas.md)
+[`aggregate_distribution`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md)
+[`aggregate_tvar`](https://netsimr.netsimanalytics.com/reference/aggregate_tvar.md)
 [`apply_deductible_limit`](https://netsimr.netsimanalytics.com/reference/apply_deductible_limit.md)
 
 ## NetSimR reserving functions
@@ -94,6 +103,7 @@ The NetSimR package provides eight categories of functions:
 [`cape_cod`](https://netsimr.netsimanalytics.com/reference/cape_cod.md)
 [`bootstrap_chain_ladder`](https://netsimr.netsimanalytics.com/reference/bootstrap_chain_ladder.md)
 [`merz_wuthrich`](https://netsimr.netsimanalytics.com/reference/merz_wuthrich.md)
+[`average_cost_reserve`](https://netsimr.netsimanalytics.com/reference/average_cost_reserve.md)
 [`munich_chain_ladder`](https://netsimr.netsimanalytics.com/reference/munich_chain_ladder.md)
 [`actual_vs_expected`](https://netsimr.netsimanalytics.com/reference/actual_vs_expected.md)
 [`clark_growth`](https://netsimr.netsimanalytics.com/reference/clark_growth.md)
@@ -105,10 +115,28 @@ The NetSimR package provides eight categories of functions:
 [`claims_development`](https://netsimr.netsimanalytics.com/reference/claims_development.md)
 [`as_triangle`](https://netsimr.netsimanalytics.com/reference/as_triangle.md)
 [`claims_triangle`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md)
+[`large_losses`](https://netsimr.netsimanalytics.com/reference/large_losses.md)
+[`gross_to_net_reserve`](https://netsimr.netsimanalytics.com/reference/gross_to_net_reserve.md)
+[`roll_forward`](https://netsimr.netsimanalytics.com/reference/roll_forward.md)
+[`reserving_valuation`](https://netsimr.netsimanalytics.com/reference/reserving_valuation.md)
+[`simulate_claim_histories`](https://netsimr.netsimanalytics.com/reference/simulate_claim_histories.md)
+[`compare_reserving_methods`](https://netsimr.netsimanalytics.com/reference/compare_reserving_methods.md)
+[`discount_reserves`](https://netsimr.netsimanalytics.com/reference/discount_reserves.md)
+[`risk_adjustment`](https://netsimr.netsimanalytics.com/reference/risk_adjustment.md)
+[`risk_adjustment_horizons`](https://netsimr.netsimanalytics.com/reference/risk_adjustment_horizons.md)
+[`cost_of_capital_regimes`](https://netsimr.netsimanalytics.com/reference/cost_of_capital_regimes.md)
+[`sii_premium_reserve_risk`](https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.md)
+[`sii_nonlife_segments`](https://netsimr.netsimanalytics.com/reference/sii_nonlife_segments.md)
 
 ## NetSimR pricing model functions
 
 [`tweedie_family`](https://netsimr.netsimanalytics.com/reference/tweedie_family.md)
+[`refine_relativities`](https://netsimr.netsimanalytics.com/reference/refine_relativities.md)
+[`suggest_bands`](https://netsimr.netsimanalytics.com/reference/suggest_bands.md)
+[`rate_impact`](https://netsimr.netsimanalytics.com/reference/rate_impact.md)
+[`on_level_premium`](https://netsimr.netsimanalytics.com/reference/on_level_premium.md)
+[`indicated_rate_change`](https://netsimr.netsimanalytics.com/reference/indicated_rate_change.md)
+[`buhlmann_straub`](https://netsimr.netsimanalytics.com/reference/buhlmann_straub.md)
 [`rate_change`](https://netsimr.netsimanalytics.com/reference/rate_change.md)
 [`plan_against_actual`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md)
 
@@ -119,8 +147,15 @@ The NetSimR package provides eight categories of functions:
 [`property_exposure_rating`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md)
 [`casualty_exposure_rating`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md)
 [`mbbefd_curve`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md)
+[`swiss_re_curve`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md)
 [`fit_mbbefd`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md)
 [`simulate_destruction_rates`](https://netsimr.netsimanalytics.com/reference/simulate_destruction_rates.md)
+[`cat_loss_table`](https://netsimr.netsimanalytics.com/reference/cat_loss_table.md)
+[`cat_exceedance`](https://netsimr.netsimanalytics.com/reference/cat_exceedance.md)
+[`cat_layer`](https://netsimr.netsimanalytics.com/reference/cat_layer.md)
+[`compare_reinsurance`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md)
+[`compare_quotes`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md)
+[`reinstatement_premium`](https://netsimr.netsimanalytics.com/reference/reinstatement_premium.md)
 [`technical_premium`](https://netsimr.netsimanalytics.com/reference/technical_premium.md)
 [`credibility_weight`](https://netsimr.netsimanalytics.com/reference/credibility_weight.md)
 

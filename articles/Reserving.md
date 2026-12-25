@@ -474,7 +474,87 @@ case_outstanding(quarg_mack_paid, quarg_mack_incurred)$total
     ##            ibnr          unpaid 
     ##        4790.225        8959.225
 
-## 7. From one valuation to the next
+## 7. Large losses, gross and net of reinsurance
+
+A few large claims can bend the factors of a whole triangle.
+[`large_losses()`](https://netsimr.netsimanalytics.com/reference/large_losses.md)
+splits a claims listing at a threshold: a triangle with each claim
+capped there, which develops steadily, a triangle of the number of
+claims above it, and the large claims themselves.
+[`gross_to_net_reserve()`](https://netsimr.netsimanalytics.com/reference/gross_to_net_reserve.md)
+then adds the large losses back, those known and those still to emerge,
+and takes the excess of loss layers off each of them. The listing here
+is simulated, claim by claim until the last payment, by
+[`simulate_claim_histories()`](https://netsimr.netsimanalytics.com/reference/simulate_claim_histories.md):
+
+``` r
+
+history <- simulate_claim_histories(years = 8, claims = 200, severity_params = c(8, 1.8), seed = 2)
+split <- large_losses(history$transactions, "loss_date", "transaction_date", "incurred", "claim",
+                      threshold = 1e5, valuation_date = history$valuation_date)
+split$numbers[, 1:8]
+```
+
+    ##      1  2  3  4  5  6  7  8
+    ## 2016 3 10 10 10 10 10 10 10
+    ## 2017 5  7  8  7  7  7  7 NA
+    ## 2018 5  5  5  5  5  5 NA NA
+    ## 2019 3  5  5  5  5 NA NA NA
+    ## 2020 5  8  8  8 NA NA NA NA
+    ## 2021 2  3  3 NA NA NA NA NA
+    ## 2022 2  4 NA NA NA NA NA NA
+    ## 2023 6 NA NA NA NA NA NA NA
+
+``` r
+
+net <- gross_to_net_reserve(split, retention = 250000, limit = 750000, severity_cap = 5e6)
+round(net$total[c("ibnr", "ceded_ibnr", "net_ibnr")])
+```
+
+    ##       ibnr ceded_ibnr   net_ibnr 
+    ##    1275941     134584    1141357
+
+The layers here are claim by claim: reinstatement limits, aggregate
+deductibles and events of several claims are not taken into account.
+
+## 8. Which method suits the claims
+
+With real claims the reserve that was needed is known only years later.
+With simulated ones it is known at once, so a method can be tried on a
+portfolio like yours.
+[`compare_reserving_methods()`](https://netsimr.netsimanalytics.com/reference/compare_reserving_methods.md)
+simulates many and reserves each with every method. Here the claims
+reported in the latest year are settled twice as fast as before:
+
+``` r
+
+compared <- compare_reserving_methods(20, years = 8, claims = 200, seed = 1,
+                                      settlement_speed = c(1, 1, 1, 1, 1, 1, 1, 2))
+compared
+```
+
+    ## 20 simulated portfolios; the mean reserve needed is 1,457,161 
+    ## 
+    ##                 Method   Reserve  Bias Error Too low
+    ##      chain ladder paid 2,482,981 70.4% 77.8%    0.0%
+    ##  chain ladder incurred 1,453,814 -0.2%  9.1%   45.0%
+    ##   bornhuetter-ferguson 1,797,921 23.4% 27.3%   10.0%
+    ##               cape cod 1,876,846 28.8% 32.9%    0.0%
+    ##     payments per claim 1,799,559 23.5% 27.6%    5.0%
+    ##           average cost 2,488,214 70.8% 78.2%    0.0%
+
+The chain ladder of the payments takes the faster payments for larger
+claims, and its reserve is on average 70% too high. That of the incurred
+claims is not misled, as the case estimates did not change. The result
+depends on what is assumed of the claims, so describe your own portfolio
+before you read much into it.
+
+The two methods named after the cost of a claim, in
+[`average_cost_reserve()`](https://netsimr.netsimanalytics.com/reference/average_cost_reserve.md),
+project the number of claims and their average cost apart, with the
+claims inflation.
+
+## 9. From one valuation to the next
 
 At the next valuation the first question is what changed.
 [`reserving_valuation()`](https://netsimr.netsimanalytics.com/reference/reserving_valuation.md)
@@ -542,7 +622,7 @@ saved at the previous valuation. That file, and the report, can also
 record who prepared and reviewed the valuation; both then say when the
 data or the settings changed after it was approved.
 
-## 8. References
+## 10. References
 
 Mack, T. (1993). Distribution-free calculation of the standard error of
 chain ladder reserve estimates. ASTIN Bulletin 23(2), 213-225.

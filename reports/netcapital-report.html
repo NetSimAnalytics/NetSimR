@@ -875,7 +875,12 @@ body {
     return (x + 0).toLocaleString('en-GB', { maximumSignificantDigits: 5 });
   }
 
-  function fmtPct(p, digits) { return fmtNumber(100 * p, digits) + '%'; }
+  /* a share, with more decimals than given for one that they would show as zero */
+  function fmtPct(p, digits) {
+    var size = Math.abs(100 * p);
+    if (size > 0 && size < Math.pow(10, -digits)) digits = Math.min(6, Math.ceil(-Math.log(size) / Math.LN10) + 1);
+    return fmtNumber(100 * p, digits) + '%';
+  }
 
   /* ---------- the ticks of a zoomed axis (the spec's are R's, for the whole range) ---------- */
 
@@ -1014,6 +1019,9 @@ body {
     if (!force && W === box.ichartWidth && dark === box.ichartDark) return;
     box.ichartWidth = W;
     box.ichartDark = dark;
+    /* the legend entry with the keyboard's focus keeps it, and no other element loses its own */
+    var active = document.activeElement;
+    var focused = active && box.ichartLegend.contains(active) ? active.ichartName : null;
     clear(plot);
     clear(box.ichartLegend);
 
@@ -1021,8 +1029,9 @@ body {
        or shows them, and highlights them under the pointer */
     var legend = spec.legend || [];
     var layers = spec.layers || [];
-    var hidden = box.ichartHidden || (box.ichartHidden = {});
-    var named = {}, keys = [];
+    /* (without the names every object has, such as "constructor", which a level may be called) */
+    var hidden = box.ichartHidden || (box.ichartHidden = Object.create(null));
+    var named = Object.create(null), keys = [];
     for (var ki = 0; ki < layers.length; ki++) named[keyOf(layers[ki])] = true;
     for (var li = 0; li < legend.length; li++) {
       var key = htmlEl('span', 'ichart-key', box.ichartLegend), entry = legend[li].name;
@@ -1035,7 +1044,8 @@ body {
       key.setAttribute('aria-pressed', hidden[entry] ? 'false' : 'true');
       key.title = (hidden[entry] ? 'Show ' : 'Hide ') + entry;
       keys.push({ el: key, name: entry });
-      if (box.ichartFocus === entry) key.focus();
+      key.ichartName = entry;
+      if (focused === entry) key.focus();
     }
 
     /* taller on wide screens, so a chart across a wide page is not flat, up to 1.3 times its height */
@@ -1208,7 +1218,8 @@ body {
         d.rects = [];
         var stroke = colour(layer.border, dark);
         for (i = 0; i < layer.x0.length; i++) {
-          if (!isNum(layer.y0[i]) || !isNum(layer.y1[i])) { d.rects.push(null); continue; }
+          /* (a bar outside the part zoomed into would leave a line at its edge) */
+          if (!isNum(layer.y0[i]) || !isNum(layer.y1[i]) || layer.x1[i] <= vx0 || layer.x0[i] >= vx1) { d.rects.push(null); continue; }
           var xa = sx(Math.max(layer.x0[i], vx0)), xb = sx(Math.min(layer.x1[i], vx1));
           var ya = sy(Math.min(Math.max(layer.y0[i], y0), y1)), yb = sy(Math.min(Math.max(layer.y1[i], y0), y1));
           /* a border separates bars while they are wide enough */
@@ -1258,7 +1269,7 @@ body {
       var r = htmlEl('div', 'ichart-tip-row', tip);
       if (layer) swatch(r, type, colour(layer.color, dark), layer.dash, layer.shape);
       htmlEl('span', 'ichart-tip-name', r, name);
-      htmlEl('span', 'ichart-tip-value', r, value);
+      return htmlEl('span', 'ichart-tip-value', r, value);
     }
 
     function xText(v) {
@@ -1324,7 +1335,7 @@ body {
     function showAlong(px) {
       var a = anchorAt(px), k, j;
       htmlEl('div', 'ichart-tip-head', tip, a.head);
-      var seen = {}, rows = 0, lines = 0;
+      var seen = Object.create(null), rows = 0, lines = 0;
       var single = tipping.length === 1 && spec.yname;
       for (k = 0; k < tipping.length; k++) {
         var dd = tipping[k], layer = dd.layer, name = single ? spec.yname : (layer.name || '');
@@ -1335,9 +1346,14 @@ body {
           } else {
             j = layer.step ? stepIndex(dd.px, a.px) : nearest(dd.px, a.px);
           }
-          if (j < 0 || !isNum(layer.y[j]) || seen[name]) continue;
-          seen[name] = true;
-          row('line', layer, name, fmtValue(layer.y[j], spec.yfmt, layer.digits));
+          if (j < 0 || !isNum(layer.y[j])) continue;
+          var valueText = fmtValue(layer.y[j], spec.yfmt, layer.digits);
+          if (seen[name]) {
+            /* two lines of one name are the ends of a band: both values, where both have one */
+            if (Math.abs(dd.px[j] - a.px) < 1 && seen[name].textContent !== valueText) seen[name].textContent += ' to ' + valueText;
+            continue;
+          }
+          seen[name] = row('line', layer, name, valueText);
           rows++;
           lines++;
           if (inY(layer.y[j])) {
@@ -1407,7 +1423,6 @@ body {
     keys.forEach(function (k) {
       function toggle() {
         if (hidden[k.name]) delete hidden[k.name]; else hidden[k.name] = true;
-        box.ichartFocus = document.activeElement === k.el ? k.name : null;
         draw(box, true);
       }
       k.el.addEventListener('mouseenter', function () { if (!hidden[k.name]) highlight(k.name); });
@@ -1603,7 +1618,7 @@ body {
           </div>
         </div>
         <h1>Portfolio Capital Report</h1>
-        <p class="report-date">Generated 25 December 2026, 00:12</p>
+        <p class="report-date">Generated 25 December 2026, 12:45</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1779,8 +1794,99 @@ body {
         <div class="chart-card">
           <h3>TVaR allocated by line</h3>
           <div class="ichart" role="group" aria-label="Each line&#39;s own VaR and its allocated TVaR">
-            <script type="application/json">{"height":378,"xmin":0.4,"xmax":3.6,"ymin":0,"ymax":1712153.68066,"xlog":false,"xcats":["Motor","Property","Liability"],"xgrid":false,"yticks":{"at":[0,500000,1000000,1500000],"labels":["0","500,000","1,000,000","1,500,000"]},"xlabel":"Line","ylabel":"Amount","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"Value at risk on its own, 99.5%","color":{"l":"#15803d59","d":"#4ade808c"},"type":"bar","shape":"dot"},{"name":"Allocated capital (co-TVaR), 99.5%","color":"#3b82f6","type":"point","shape":"dot"}],"layers":[{"type":"rects","name":"Value at risk on its own, 99.5%","color":{"l":"#15803d59","d":"#4ade808c"},"tip":true,"x0":[0.58,1.58,2.58],"x1":[1.42,2.42,3.42],"y0":[0,0,0],"y1":[431722.037696,1122307.1361,1393754.71656],"border_auto":true,"values":[431722.037696,1122307.1361,1393754.71656]},{"type":"line","name":"Allocated capital (co-TVaR), 99.5%","color":"#3b82f6","tip":true,"x":[1,2,3],"y":[310044.11549,1417910.89433,1585327.4821],"width":2.2,"step":false,"markers":true,"msize":0.95}]}</script>
+            <script type="application/json">{"height":378,"xmin":0.4,"xmax":3.6,"ymin":0,"ymax":1712153.68066,"xlog":false,"xcats":["Motor","Property","Liability"],"xgrid":false,"yticks":{"at":[0,500000,1000000,1500000],"labels":["0","500,000","1,000,000","1,500,000"]},"xlabel":"Line","ylabel":"Amount","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"Value at risk on its own, 99.5%","color":{"l":"#15803d59","d":"#4ade808c"},"type":"bar","shape":"dot"},{"name":"Allocated TVaR (co-TVaR), 99.5%","color":"#3b82f6","type":"point","shape":"dot"}],"layers":[{"type":"rects","name":"Value at risk on its own, 99.5%","color":{"l":"#15803d59","d":"#4ade808c"},"tip":true,"x0":[0.58,1.58,2.58],"x1":[1.42,2.42,3.42],"y0":[0,0,0],"y1":[431722.037696,1122307.1361,1393754.71656],"border_auto":true,"values":[431722.037696,1122307.1361,1393754.71656]},{"type":"line","name":"Allocated TVaR (co-TVaR), 99.5%","color":"#3b82f6","tip":true,"x":[1,2,3],"y":[310044.11549,1417910.89433,1585327.4821],"width":2.2,"step":false,"markers":true,"msize":0.95}]}</script>
           </div>
+        </div>
+        <div class="table-card">
+          <h3>Capital by return period, with its simulation error</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Return period</th>
+                <th class="num">VaR</th>
+                <th class="num">95% range of the VaR</th>
+                <th class="num">TVaR</th>
+                <th class="num">Standard error of the TVaR</th>
+                <th class="num">Lines' VaR</th>
+                <th class="num">Diversification</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1 in 5</td>
+                <td class="num">851,966</td>
+                <td class="num">845,231 to 859,774</td>
+                <td class="num">1,185,280</td>
+                <td class="num">9,204</td>
+                <td class="num">896,008</td>
+                <td class="num">4.9%</td>
+              </tr>
+              <tr>
+                <td>1 in 10</td>
+                <td class="num">1,043,314</td>
+                <td class="num">1,031,740 to 1,056,252</td>
+                <td class="num">1,434,335</td>
+                <td class="num">15,979</td>
+                <td class="num">1,150,887</td>
+                <td class="num">9.3%</td>
+              </tr>
+              <tr>
+                <td>1 in 20</td>
+                <td class="num">1,264,923</td>
+                <td class="num">1,245,252 to 1,285,921</td>
+                <td class="num">1,728,725</td>
+                <td class="num">27,807</td>
+                <td class="num">1,444,691</td>
+                <td class="num">12.4%</td>
+              </tr>
+              <tr>
+                <td>1 in 50</td>
+                <td class="num">1,604,795</td>
+                <td class="num">1,560,360 to 1,651,730</td>
+                <td class="num">2,215,821</td>
+                <td class="num">58,746</td>
+                <td class="num">1,922,624</td>
+                <td class="num">16.5%</td>
+              </tr>
+              <tr>
+                <td>1 in 100</td>
+                <td class="num">1,918,019</td>
+                <td class="num">1,843,203 to 1,986,755</td>
+                <td class="num">2,696,379</td>
+                <td class="num">103,980</td>
+                <td class="num">2,392,992</td>
+                <td class="num">19.8%</td>
+              </tr>
+              <tr>
+                <td>1 in 200</td>
+                <td class="num">2,264,892</td>
+                <td class="num">2,199,161 to 2,384,247</td>
+                <td class="num">3,313,282</td>
+                <td class="num">185,845</td>
+                <td class="num">2,947,784</td>
+                <td class="num">23.2%</td>
+              </tr>
+              <tr>
+                <td>1 in 500</td>
+                <td class="num">2,893,649</td>
+                <td class="num">2,716,829 to 3,402,016</td>
+                <td class="num">4,505,538</td>
+                <td class="num">390,560</td>
+                <td class="num">3,853,437</td>
+                <td class="num">24.9%</td>
+              </tr>
+              <tr>
+                <td>1 in 1,000</td>
+                <td class="num">3,943,758</td>
+                <td class="num">3,269,165 to 4,327,735</td>
+                <td class="num">5,724,036</td>
+                <td class="num">598,905</td>
+                <td class="num">4,955,326</td>
+                <td class="num">20.4%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">The range and the standard error are those of the simulation alone, from 20,000 years, taken as independent: not of the lines' parameters or the choice of copula. More simulations narrow them. With a heavy tail the error of a TVaR of few years can be larger than they show.</p>
         </div>
       </section>
       <section id="dependence">
@@ -1919,7 +2025,7 @@ body {
           <h3>Total losses</h3>
           <p class="chart-note">Dashed lines mark the mean and the VaR, the dotted line the TVaR.</p>
           <div class="ichart" role="group" aria-label="Distribution of the portfolio&#39;s total losses">
-            <script type="application/json">{"height":378,"xmin":-320000,"xmax":11020000,"ymin":0,"ymax":3801.6,"xlog":false,"xticks":{"at":[0,2000000,4000000,6000000,8000000,10000000],"labels":["0","2,000,000","4,000,000","6,000,000","8,000,000","10,000,000"]},"xgrid":true,"yticks":{"at":[0,500,1000,1500,2000,2500,3000,3500],"labels":["0","500","1,000","1,500","2,000","2,500","3,000","3,500"]},"xlabel":"Total annual loss","ylabel":"Simulations","xname":"Total annual loss","xfmt":{"type":"num"},"yfmt":{"type":"count"},"legend":[{"name":"Mean 671,257","color":{"l":"#64748b","d":"#94a3b8"},"type":"line","dash":"6 4","shape":"dot"},{"name":"VaR 2,264,892","color":{"l":"#dc2626","d":"#f87171"},"type":"line","dash":"6 4","shape":"dot"},{"name":"TVaR 3,313,282","color":{"l":"#dc2626","d":"#f87171"},"type":"line","dash":"2 3","shape":"dot"}],"layers":[{"type":"rects","name":"Simulations","color":{"l":"#7c3aed","d":"#8b5cf6"},"tip":true,"x0":[100000,200000,300000,400000,500000,600000,700000,800000,900000,1000000,1100000,1200000,1300000,1400000,1500000,1600000,1700000,1800000,1900000,2000000,2100000,2200000,2300000,2400000,2500000,2600000,2700000,2800000,2900000,3000000,3100000,3200000,3300000,3400000,3500000,3600000,3700000,3800000,3900000,4000000,4100000,4200000,4300000,4400000,4500000,4600000,4700000,4800000,4900000,5000000,5100000,5200000,5300000,5400000,5500000,5600000,5700000,5800000,5900000,6000000,6100000,6200000,6300000,6400000,6500000,6600000,6700000,6800000,6900000,7000000,7100000,7200000,7300000,7400000,7500000,7600000,7700000,7800000,7900000,8000000,8100000,8200000,8300000,8400000,8500000,8600000,8700000,8800000,8900000,9000000,9100000,9200000,9300000,9400000,9500000,9600000,9700000,9800000,9900000,10000000,10100000,10200000,10300000,10400000,10500000],"x1":[200000,300000,400000,500000,600000,700000,800000,900000,1000000,1100000,1200000,1300000,1400000,1500000,1600000,1700000,1800000,1900000,2000000,2100000,2200000,2300000,2400000,2500000,2600000,2700000,2800000,2900000,3000000,3100000,3200000,3300000,3400000,3500000,3600000,3700000,3800000,3900000,4000000,4100000,4200000,4300000,4400000,4500000,4600000,4700000,4800000,4900000,5000000,5100000,5200000,5300000,5400000,5500000,5600000,5700000,5800000,5900000,6000000,6100000,6200000,6300000,6400000,6500000,6600000,6700000,6800000,6900000,7000000,7100000,7200000,7300000,7400000,7500000,7600000,7700000,7800000,7900000,8000000,8100000,8200000,8300000,8400000,8500000,8600000,8700000,8800000,8900000,9000000,9100000,9200000,9300000,9400000,9500000,9600000,9700000,9800000,9900000,10000000,10100000,10200000,10300000,10400000,10500000,10600000],"y0":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"y1":[57,819,2290,3520,3495,2857,2152,1424,1067,667,429,323,207,176,106,91,63,50,41,23,23,26,17,10,5,8,8,6,4,1,2,4,1,5,1,1,0,0,1,5,1,1,3,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,1,1,0,1,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1],"border":{"l":"#ffffff","d":"#111a2b"},"border_auto":true},{"type":"vline","key":"Mean 671,257","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"at":[671257.195195],"width":1.5,"dash":"6 4"},{"type":"vline","key":"VaR 2,264,892","color":{"l":"#dc2626","d":"#f87171"},"tip":false,"at":[2264892.33334],"width":1.8,"dash":"6 4"},{"type":"vline","key":"TVaR 3,313,282","color":{"l":"#dc2626","d":"#f87171"},"tip":false,"at":[3313282.49192],"width":1.8,"dash":"2 3"}]}</script>
+            <script type="application/json">{"height":378,"xmin":-60000,"xmax":4260000,"ymin":0,"ymax":2001.24,"xlog":false,"xticks":{"at":[0,1000000,2000000,3000000,4000000],"labels":["0","1,000,000","2,000,000","3,000,000","4,000,000"]},"xgrid":true,"yticks":{"at":[0,500,1000,1500,2000],"labels":["0","500","1,000","1,500","2,000"]},"xlabel":"Total annual loss (15 larger years not drawn)","ylabel":"Simulations","xname":"Total annual loss (15 larger years not drawn)","xfmt":{"type":"num"},"yfmt":{"type":"count"},"legend":[{"name":"Mean 671,257","color":{"l":"#64748b","d":"#94a3b8"},"type":"line","dash":"6 4","shape":"dot"},{"name":"VaR 2,264,892","color":{"l":"#dc2626","d":"#f87171"},"type":"line","dash":"6 4","shape":"dot"},{"name":"TVaR 3,313,282","color":{"l":"#dc2626","d":"#f87171"},"type":"line","dash":"2 3","shape":"dot"}],"layers":[{"type":"rects","name":"Simulations","color":{"l":"#7c3aed","d":"#8b5cf6"},"tip":true,"x0":[100000,150000,200000,250000,300000,350000,400000,450000,500000,550000,600000,650000,700000,750000,800000,850000,900000,950000,1000000,1050000,1100000,1150000,1200000,1250000,1300000,1350000,1400000,1450000,1500000,1550000,1600000,1650000,1700000,1750000,1800000,1850000,1900000,1950000,2000000,2050000,2100000,2150000,2200000,2250000,2300000,2350000,2400000,2450000,2500000,2550000,2600000,2650000,2700000,2750000,2800000,2850000,2900000,2950000,3000000,3050000,3100000,3150000,3200000,3250000,3300000,3350000,3400000,3450000,3500000,3550000,3600000,3650000,3700000,3750000,3800000,3850000,3900000,3950000,4000000,4050000],"x1":[150000,200000,250000,300000,350000,400000,450000,500000,550000,600000,650000,700000,750000,800000,850000,900000,950000,1000000,1050000,1100000,1150000,1200000,1250000,1300000,1350000,1400000,1450000,1500000,1550000,1600000,1650000,1700000,1750000,1800000,1850000,1900000,1950000,2000000,2050000,2100000,2150000,2200000,2250000,2300000,2350000,2400000,2450000,2500000,2550000,2600000,2650000,2700000,2750000,2800000,2850000,2900000,2950000,3000000,3050000,3100000,3150000,3200000,3250000,3300000,3350000,3400000,3450000,3500000,3550000,3600000,3650000,3700000,3750000,3800000,3850000,3900000,3950000,4000000,4050000,4100000],"y0":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"y1":[5,52,214,605,892,1398,1667,1853,1750,1745,1508,1349,1142,1010,777,647,586,481,371,296,233,196,173,150,116,91,98,78,69,37,48,43,40,23,35,15,21,20,8,15,12,11,15,11,8,9,4,6,4,1,4,4,6,2,4,2,3,1,0,1,2,0,0,4,0,1,4,1,1,0,0,1,0,0,0,0,1,0,4,1],"border":{"l":"#ffffff","d":"#111a2b"},"border_auto":true},{"type":"vline","key":"Mean 671,257","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"at":[671257.195195],"width":1.5,"dash":"6 4"},{"type":"vline","key":"VaR 2,264,892","color":{"l":"#dc2626","d":"#f87171"},"tip":false,"at":[2264892.33334],"width":1.8,"dash":"6 4"},{"type":"vline","key":"TVaR 3,313,282","color":{"l":"#dc2626","d":"#f87171"},"tip":false,"at":[3313282.49192],"width":1.8,"dash":"2 3"}]}</script>
           </div>
         </div>
         <div class="chart-card">
@@ -2003,7 +2109,7 @@ sign_results: c("Mean total loss" = 671257.19519511925, "VaR 99.5%" = 2264892.33
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 25 December 2026, 00:12
+         · 25 December 2026, 12:45
       </footer>
     </main>
   </div>

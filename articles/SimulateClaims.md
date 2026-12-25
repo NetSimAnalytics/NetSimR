@@ -491,7 +491,40 @@ drawn in one step, with it every claim is drawn. The Claims Simulator
 app keeps the largest claims, so its results are those of
 `largest_claims = TRUE`.
 
-## 11. Further options
+## 11. The same without simulation
+
+[`aggregate_distribution()`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md)
+works out the distribution of a year’s total claims, or of what a layer
+pays, without drawing any claims. Its percentiles do not move with a
+seed, so they show how far a simulated one is off. Here it takes the
+layer of section 7:
+
+``` r
+
+exact <- aggregate_distribution("Poisson", 3, "LogNormal", c(8, 1.5),
+                                pareto_thresholds = 100000, pareto_alphas = 1.5,
+                                deductible = 20000, limit = 50000, reinstatements = 2)
+levels <- c(0.9, 0.95, 0.99, 0.995)
+round(rbind(exact = quantile(exact, levels), simulated = quantile(layer$total_claims, levels)))
+```
+
+    ##           90.0% 95.0% 99.0% 99.5%
+    ## exact     26507 50000 59293 73714
+    ## simulated 25609 50000 60204 75855
+
+``` r
+
+round(c(exact = exact$mean, simulated = mean(layer$total_claims)))
+```
+
+    ##     exact simulated 
+    ##      6353      6262
+
+Use the simulation for the figures of each year, such as the claims net
+of the layer or the reinstatement premiums, and for
+[`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md).
+
+## 12. Further options
 
 `severity_cap` caps each claim before the layers;
 `truncate_at_zero = TRUE` draws Normal claim sizes from the Normal

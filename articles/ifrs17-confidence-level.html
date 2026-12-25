@@ -152,8 +152,8 @@ reserves.</p>
 <ul>
 <li>
 <strong>At 6% the risk adjustment corresponds to a confidence level
-of 65.9%</strong>: that share of the simulated reserves is at or below
-the mean plus the risk adjustment.</li>
+of 65.9%</strong>: that share of the simulated reserves, discounted, is
+at or below their mean plus the risk adjustment.</li>
 <li>
 <strong>Doubling the rate from 4% to 8% only moves the level from
 60.7% to 70.7%.</strong> For a short-tailed class the capital is held
@@ -171,8 +171,9 @@ simulations, so quote the level to the nearest point.</li>
 <li>
 <strong>Over which horizon?</strong> The bootstrap covers the
 reserves until they are all paid. A capital figure over one year gives
-another level for the same amount. Say which one the disclosure
-uses.</li>
+another level for the same amount:
+<code><a href="../reference/risk_adjustment_horizons.html">risk_adjustment_horizons()</a></code> shows both. Say which one the
+disclosure uses.</li>
 <li>
 <strong>One class is not the company.</strong> The disclosure is for
 the entity, after the diversification between its classes, which lowers

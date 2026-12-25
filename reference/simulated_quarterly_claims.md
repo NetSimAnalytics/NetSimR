@@ -50,7 +50,7 @@ quarter of the past, and 6 columns:
 
 The true ultimate claims of the accident years are 2,597,753, 2,497,620,
 2,985,881, 3,382,681, 2,829,977, 3,291,141, 3,087,424 and 3,566,431.
-There are about 400 claims a year, paid over some years with 4% claims
+There are about 440 claims a year, paid over some years with 4% claims
 inflation a year, and case estimates 5% too high on average. The script
 that made the data is in the package's source, under data-raw.
 
@@ -83,7 +83,7 @@ chain_ladder(paid)$total
 #> 1.819500e+07 7.343903e-01 2.477566e+07 6.580654e+06 7.093922e+05 1.077997e-01 
 #>   process_se parameter_se 
 #> 5.828605e+05 4.043648e+05 
-# the payments expected in the next year, discounted: its development periods are quarters
+# the reserve, discounted: its development periods are quarters of a year
 discount_reserves(paid, yield_curve = 0.03, period = 0.25)$total
 #>      reserve   discounted     discount    mean_term 
 #> 6.580654e+06 6.322823e+06 2.578311e+05 1.371477e+00 

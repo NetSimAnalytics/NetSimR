@@ -489,7 +489,71 @@ reported, as in report-year triangles:</p>
 <span><span class="co">##        4790.225        8959.225</span></span></code></pre>
 </div>
 <div class="section level2">
-<h2 id="from-one-valuation-to-the-next">7. From one valuation to the next<a class="anchor" aria-label="anchor" href="#from-one-valuation-to-the-next"></a>
+<h2 id="large-losses-gross-and-net-of-reinsurance">7. Large losses, gross and net of reinsurance<a class="anchor" aria-label="anchor" href="#large-losses-gross-and-net-of-reinsurance"></a>
+</h2>
+<p>A few large claims can bend the factors of a whole triangle.
+<code><a href="../reference/large_losses.html">large_losses()</a></code> splits a claims listing at a threshold: a
+triangle with each claim capped there, which develops steadily, a
+triangle of the number of claims above it, and the large claims
+themselves. <code><a href="../reference/gross_to_net_reserve.html">gross_to_net_reserve()</a></code> then adds the large
+losses back, those known and those still to emerge, and takes the excess
+of loss layers off each of them. The listing here is simulated, claim by
+claim until the last payment, by
+<code><a href="../reference/simulate_claim_histories.html">simulate_claim_histories()</a></code>:</p>
+<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">history</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulate_claim_histories.html">simulate_claim_histories</a></span><span class="op">(</span>years <span class="op">=</span> <span class="fl">8</span>, claims <span class="op">=</span> <span class="fl">200</span>, severity_params <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">1.8</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">split</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/large_losses.html">large_losses</a></span><span class="op">(</span><span class="va">history</span><span class="op">$</span><span class="va">transactions</span>, <span class="st">"loss_date"</span>, <span class="st">"transaction_date"</span>, <span class="st">"incurred"</span>, <span class="st">"claim"</span>,</span>
+<span>                      threshold <span class="op">=</span> <span class="fl">1e5</span>, valuation_date <span class="op">=</span> <span class="va">history</span><span class="op">$</span><span class="va">valuation_date</span><span class="op">)</span></span>
+<span><span class="va">split</span><span class="op">$</span><span class="va">numbers</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">8</span><span class="op">]</span></span></code></pre></div>
+<pre><code><span><span class="co">##      1  2  3  4  5  6  7  8</span></span>
+<span><span class="co">## 2016 3 10 10 10 10 10 10 10</span></span>
+<span><span class="co">## 2017 5  7  8  7  7  7  7 NA</span></span>
+<span><span class="co">## 2018 5  5  5  5  5  5 NA NA</span></span>
+<span><span class="co">## 2019 3  5  5  5  5 NA NA NA</span></span>
+<span><span class="co">## 2020 5  8  8  8 NA NA NA NA</span></span>
+<span><span class="co">## 2021 2  3  3 NA NA NA NA NA</span></span>
+<span><span class="co">## 2022 2  4 NA NA NA NA NA NA</span></span>
+<span><span class="co">## 2023 6 NA NA NA NA NA NA NA</span></span></code></pre>
+<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">net</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gross_to_net_reserve.html">gross_to_net_reserve</a></span><span class="op">(</span><span class="va">split</span>, retention <span class="op">=</span> <span class="fl">250000</span>, limit <span class="op">=</span> <span class="fl">750000</span>, severity_cap <span class="op">=</span> <span class="fl">5e6</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">net</span><span class="op">$</span><span class="va">total</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ibnr"</span>, <span class="st">"ceded_ibnr"</span>, <span class="st">"net_ibnr"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##       ibnr ceded_ibnr   net_ibnr </span></span>
+<span><span class="co">##    1275941     134584    1141357</span></span></code></pre>
+<p>The layers here are claim by claim: reinstatement limits, aggregate
+deductibles and events of several claims are not taken into account.</p>
+</div>
+<div class="section level2">
+<h2 id="which-method-suits-the-claims">8. Which method suits the claims<a class="anchor" aria-label="anchor" href="#which-method-suits-the-claims"></a>
+</h2>
+<p>With real claims the reserve that was needed is known only years
+later. With simulated ones it is known at once, so a method can be tried
+on a portfolio like yours. <code><a href="../reference/compare_reserving_methods.html">compare_reserving_methods()</a></code>
+simulates many and reserves each with every method. Here the claims
+reported in the latest year are settled twice as fast as before:</p>
+<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">compared</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compare_reserving_methods.html">compare_reserving_methods</a></span><span class="op">(</span><span class="fl">20</span>, years <span class="op">=</span> <span class="fl">8</span>, claims <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>                                      settlement_speed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">compared</span></span></code></pre></div>
+<pre><code><span><span class="co">## 20 simulated portfolios; the mean reserve needed is 1,457,161 </span></span>
+<span><span class="co">## </span></span>
+<span><span class="co">##                 Method   Reserve  Bias Error Too low</span></span>
+<span><span class="co">##      chain ladder paid 2,482,981 70.4% 77.8%    0.0%</span></span>
+<span><span class="co">##  chain ladder incurred 1,453,814 -0.2%  9.1%   45.0%</span></span>
+<span><span class="co">##   bornhuetter-ferguson 1,797,921 23.4% 27.3%   10.0%</span></span>
+<span><span class="co">##               cape cod 1,876,846 28.8% 32.9%    0.0%</span></span>
+<span><span class="co">##     payments per claim 1,799,559 23.5% 27.6%    5.0%</span></span>
+<span><span class="co">##           average cost 2,488,214 70.8% 78.2%    0.0%</span></span></code></pre>
+<p>The chain ladder of the payments takes the faster payments for larger
+claims, and its reserve is on average 70% too high. That of the incurred
+claims is not misled, as the case estimates did not change. The result
+depends on what is assumed of the claims, so describe your own portfolio
+before you read much into it.</p>
+<p>The two methods named after the cost of a claim, in
+<code><a href="../reference/average_cost_reserve.html">average_cost_reserve()</a></code>, project the number of claims and
+their average cost apart, with the claims inflation.</p>
+</div>
+<div class="section level2">
+<h2 id="from-one-valuation-to-the-next">9. From one valuation to the next<a class="anchor" aria-label="anchor" href="#from-one-valuation-to-the-next"></a>
 </h2>
 <p>At the next valuation the first question is what changed.
 <code><a href="../reference/reserving_valuation.html">reserving_valuation()</a></code> records a valuation: the ultimate
@@ -497,7 +561,7 @@ selected for each origin, by its method, and the factors behind it.
 <code><a href="../reference/roll_forward.html">roll_forward()</a></code> compares the next one with it. Here is the
 RAA triangle a year ago, valued with volume-weighted factors, and now,
 with those of the latest five calendar years:</p>
-<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">a_year_ago</span> <span class="op">&lt;-</span> <span class="va">raa_triangle</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">9</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">9</span><span class="op">]</span></span>
 <span><span class="va">a_year_ago</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/row.html" class="external-link">row</a></span><span class="op">(</span><span class="va">a_year_ago</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/col.html" class="external-link">col</a></span><span class="op">(</span><span class="va">a_year_ago</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">10</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
 <span><span class="va">then</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/reserving_valuation.html">reserving_valuation</a></span><span class="op">(</span><span class="va">a_year_ago</span><span class="op">)</span></span>
@@ -524,7 +588,7 @@ projects it forward. The next lines tell what the new diagonal does to
 the factors apart from the choice of five years, and the new origin has
 a line of its own. By origin, <code>z</code> is the difference from the
 expected development over Mack’s standard error:</p>
-<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb58"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">shown</span> <span class="op">&lt;-</span> <span class="va">rolled</span><span class="op">$</span><span class="va">by_origin</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"origin"</span>, <span class="st">"expected"</span>, <span class="st">"actual"</span>, <span class="st">"z"</span>, <span class="st">"previous_ultimate"</span>, <span class="st">"ultimate"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">shown</span><span class="op">[</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">4</span><span class="op">)</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">shown</span><span class="op">[</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">4</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">shown</span><span class="op">$</span><span class="va">z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">shown</span><span class="op">$</span><span class="va">z</span>, <span class="fl">1</span><span class="op">)</span></span>
@@ -546,7 +610,7 @@ also record who prepared and reviewed the valuation; both then say when
 the data or the settings changed after it was approved.</p>
 </div>
 <div class="section level2">
-<h2 id="references">8. References<a class="anchor" aria-label="anchor" href="#references"></a>
+<h2 id="references">10. References<a class="anchor" aria-label="anchor" href="#references"></a>
 </h2>
 <p>Mack, T. (1993). Distribution-free calculation of the standard error
 of chain ladder reserve estimates. ASTIN Bulletin 23(2), 213-225.</p>

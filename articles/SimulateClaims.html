@@ -536,7 +536,31 @@ drawn. The Claims Simulator app keeps the largest claims, so its results
 are those of <code>largest_claims = TRUE</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="further-options">11. Further options<a class="anchor" aria-label="anchor" href="#further-options"></a>
+<h2 id="the-same-without-simulation">11. The same without simulation<a class="anchor" aria-label="anchor" href="#the-same-without-simulation"></a>
+</h2>
+<p><code><a href="../reference/aggregate_distribution.html">aggregate_distribution()</a></code> works out the distribution of a
+year’s total claims, or of what a layer pays, without drawing any
+claims. Its percentiles do not move with a seed, so they show how far a
+simulated one is off. Here it takes the layer of section 7:</p>
+<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">exact</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/aggregate_distribution.html">aggregate_distribution</a></span><span class="op">(</span><span class="st">"Poisson"</span>, <span class="fl">3</span>, <span class="st">"LogNormal"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">1.5</span><span class="op">)</span>,</span>
+<span>                                pareto_thresholds <span class="op">=</span> <span class="fl">100000</span>, pareto_alphas <span class="op">=</span> <span class="fl">1.5</span>,</span>
+<span>                                deductible <span class="op">=</span> <span class="fl">20000</span>, limit <span class="op">=</span> <span class="fl">50000</span>, reinstatements <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">levels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.9</span>, <span class="fl">0.95</span>, <span class="fl">0.99</span>, <span class="fl">0.995</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>exact <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">exact</span>, <span class="va">levels</span><span class="op">)</span>, simulated <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">layer</span><span class="op">$</span><span class="va">total_claims</span>, <span class="va">levels</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##           90.0% 95.0% 99.0% 99.5%</span></span>
+<span><span class="co">## exact     26507 50000 59293 73714</span></span>
+<span><span class="co">## simulated 25609 50000 60204 75855</span></span></code></pre>
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>exact <span class="op">=</span> <span class="va">exact</span><span class="op">$</span><span class="va">mean</span>, simulated <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">layer</span><span class="op">$</span><span class="va">total_claims</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##     exact simulated </span></span>
+<span><span class="co">##      6353      6262</span></span></code></pre>
+<p>Use the simulation for the figures of each year, such as the claims
+net of the layer or the reinstatement premiums, and for
+<code><a href="../reference/simulate_portfolio.html">simulate_portfolio()</a></code>.</p>
+</div>
+<div class="section level2">
+<h2 id="further-options">12. Further options<a class="anchor" aria-label="anchor" href="#further-options"></a>
 </h2>
 <p><code>severity_cap</code> caps each claim before the layers;
 <code>truncate_at_zero = TRUE</code> draws Normal claim sizes from the

@@ -141,7 +141,8 @@ quantiles.</p></dd>
   relativities as an offset. With the canonical link (such as the log link of a Poisson
   model) the total of the predictions is that of the response, as it was before.</p>
 <p>A number between two values of its table has the relativity of the straight line between their
-  logarithms, and one beyond the table that of its first or last value.</p>
+  logarithms, and one beyond the table that of its first or last value. A number that the model has as
+  levels, by <code>factor</code>, has them only at its own values unless it is smoothed.</p>
 <p>A number the model uses only in bands, by <code>cut</code> with its breaks, has a relativity for each band,
   named as in <code>set = c("Over 25 to 40" = 0.9)</code>. To <code>smooth</code> it instead makes a curve of
   its values.</p>

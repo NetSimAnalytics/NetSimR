@@ -130,7 +130,8 @@ before the reinstatement limit.</p></dd>
 
 
 <dt id="arg-points">points<a class="anchor" aria-label="anchor" href="#arg-points"></a></dt>
-<dd><p>The number of points of the grid, rounded up to a power of 2.</p></dd>
+<dd><p>The number of points of the grid, rounded up to a power of 2. By default
+\(2^{16}\), and more where a heavy tail needs them.</p></dd>
 
 
 <dt id="arg-upper">upper<a class="anchor" aria-label="anchor" href="#arg-upper"></a></dt>
@@ -157,7 +158,10 @@ before the reinstatement limit.</p></dd>
   million, and larger claims are counted at the end of the grid. The result says how far
   its mean is from the exact mean (<code>check</code>), which can be infinite for a heavy tail;
   more <code>points</code>, or a smaller
-  <code>upper</code>, make the steps finer. More than 50,000 claims a year in the layer are
+  <code>upper</code>, make the steps finer. Where a heavy tail makes such a grid too long for
+  steps as fine as the smaller claims need, it has up to \(2^{19}\) points (unless
+  <code>points</code> is given), and then ends at an amount passed with a probability of up to
+  about one in ten thousand a year. More than 50,000 claims a year in the layer are
   refused, as the steps would be too coarse for them.</p>
     </div>
     <div class="section level2">

@@ -161,8 +161,8 @@ standard deviation.</p></dd>
   to the amount at <code>reinstatement_rate</code> of the upfront premium.</p>
 <p>The technical premium is the one from which the reinsurer expects its recoveries plus
   the load: the upfront premium \(P\) solves
-  \(P (1 + E[reinstated share]) (1 - expenses) = E[recovery] + load\), with the load
-  <code>sd_load</code> standard deviations of the recovery, or <code>coc_rate</code> of the capital at
+  \(P (1 + E[reinstated share \times rate]) (1 - expenses) = E[recovery] + load\), with
+  the load <code>sd_load</code> standard deviations of the recovery, or <code>coc_rate</code> of the capital at
   <code>level</code> (the recovery's TVaR less its mean) when that is given.</p>
     </div>
     <div class="section level2">

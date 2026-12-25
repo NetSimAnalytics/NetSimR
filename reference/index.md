@@ -21,9 +21,9 @@ Applications that run the package’s models without writing code.
 
 ## Claims simulation and reinsurance
 
-Frequency-severity simulation with Pareto tails, caps and layers, and
-portfolios of lines joined by a copula, and the exact distribution of
-the annual loss to a layer.
+Frequency-severity simulation with Pareto tails, caps and layers,
+portfolios of lines joined by a copula, reinsurance programmes compared,
+and the exact distribution of the annual loss to a layer.
 
 - [`simulate_claims()`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md)
   : Simulate claims with a frequency-severity model
@@ -139,7 +139,8 @@ premium and reserve risk.
 
 Burning cost, Pareto rating, exposure rating with MBBEFD curves (the
 Swiss Re curves, or one fitted to the losses) or a claim size
-distribution, and the technical premium.
+distribution, the technical premium, and several reinsurers’ quotes
+compared.
 
 - [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md)
   : Burning cost of an excess of loss layer

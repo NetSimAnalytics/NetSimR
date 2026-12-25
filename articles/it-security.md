@@ -67,13 +67,17 @@ installed. In both, **the data stays on the user’s computer.**
   settings files. Shiny’s style sheets may also be cached in the user’s
   R folder; the cache holds no data.
 - **Settings files** are plain text, and are read without running any
-  code in them. The GLM tool’s formulas accept only a list of permitted
+  code in them. They can hold figures of the work, such as premiums and
+  ultimates, and the names typed in the sign-off: keep them as you keep
+  the results. The GLM tool’s formulas accept only a list of permitted
   functions.
 - **Databases**: the query box accepts a single SELECT statement.
   Passwords are never saved; the server and user names are saved only if
   a box is ticked. Use an account with read-only access.
 - **Personal data**: the methods need no names, addresses or policy
-  numbers. Leave them out of the files.
+  numbers. Leave them out of the files. The names of who prepared and
+  reviewed the work are optional, and go only into the settings file and
+  the report.
 - **On a shared server**: a company that hosts the tools itself is
   responsible for sign-in, encryption and logs, as for any Shiny
   application. The free tools have no sign-in of their own.

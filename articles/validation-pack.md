@@ -14,8 +14,8 @@ says what has been corrected since.
 
 |  |  |
 |:---|:---|
-| **Compared with other software and published tables** | 42 comparisons of 1,605 figures, all within tolerance; 27 agree to better than one part in 100 million |
-| **Automated tests** | 914 tests with 6,136 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
+| **Automated tests** | 995 tests with 6,526 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -147,6 +147,8 @@ their code, and explains the five cases where the packages differ.
 | Simulation | Share of Poisson-LogNormal years below each percentile | actuar | 6 | 0.17% | 0.50% |
 | Simulation | Share of Negative Binomial-Gamma years below each percentile | actuar | 6 | 0.15% | 0.50% |
 | Simulation | Expected loss of a layer, 20,000 xs 10,000 | actuar | 1 | 0.04% | 1.00% |
+| Simulation | Percentiles of both models without simulation | actuar | 12 | 0.05% | 0.10% |
+| Simulation | Expected loss of the layer without simulation | actuar | 1 | 7e-10 | 1e-08 |
 | Pricing | Bühlmann-Straub premiums and credibilities | actuar | 11 | 0 | 1e-08 |
 | Pricing | Tweedie coefficients | statmod | 7 | 1e-06 | 1e-05 |
 | Pricing | Their standard errors | statmod | 7 | 6e-08 | 1e-05 |
@@ -162,32 +164,41 @@ properties that must hold.
 
 | Method | Function | What the tests check |
 |:---|:---|:---|
+| Triangles from a claims listing | [`claims_triangle()`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md) | The triangle of periods worked out by hand; the latest diagonal is every payment to date |
 | Bornhuetter-Ferguson, Benktander, Cape Cod | [`bornhuetter_ferguson()`](https://netsimr.netsimanalytics.com/reference/bornhuetter_ferguson.md), [`cape_cod()`](https://netsimr.netsimanalytics.com/reference/cape_cod.md) | Their formulas |
 | Berquist-Sherman, case outstanding, Bondy’s tail | [`berquist_sherman()`](https://netsimr.netsimanalytics.com/reference/berquist_sherman.md), [`case_outstanding()`](https://netsimr.netsimanalytics.com/reference/case_outstanding.md), `chain_ladder(tail = "bondy")` | Their formulas on small triangles |
 | Inflation-adjusted chain ladder | [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md) | A small triangle by hand; no inflation gives the chain ladder |
+| Average cost per claim | [`average_cost_reserve()`](https://netsimr.netsimanalytics.com/reference/average_cost_reserve.md) | Payments per claim by hand; with all claims known at once, the simple chain ladder |
+| Large losses, gross and net | [`large_losses()`](https://netsimr.netsimanalytics.com/reference/large_losses.md), [`gross_to_net_reserve()`](https://netsimr.netsimanalytics.com/reference/gross_to_net_reserve.md) | Each claim ceded layer by layer; on simulated claims the reserve is on average the one needed |
+| Simulated claim histories | [`simulate_claim_histories()`](https://netsimr.netsimanalytics.com/reference/simulate_claim_histories.md), [`compare_reserving_methods()`](https://netsimr.netsimanalytics.com/reference/compare_reserving_methods.md) | The triangles are those of the listing; every claim is paid in full |
 | Back-test and roll-forward | [`backtest_development()`](https://netsimr.netsimanalytics.com/reference/backtest_development.md), [`roll_forward()`](https://netsimr.netsimanalytics.com/reference/roll_forward.md) | Figures worked by hand; the steps add up |
 | IFRS 17 claims development | [`claims_development()`](https://netsimr.netsimanalytics.com/reference/claims_development.md) | Each past estimate refitted; the reconciliation adds up |
 | Discounting and risk adjustment | [`discount_reserves()`](https://netsimr.netsimanalytics.com/reference/discount_reserves.md), [`risk_adjustment()`](https://netsimr.netsimanalytics.com/reference/risk_adjustment.md) | Discount factors, percentiles and cost of capital by hand |
+| Risk adjustment by horizon | [`risk_adjustment_horizons()`](https://netsimr.netsimanalytics.com/reference/risk_adjustment_horizons.md) | The levels are those of the distributions; a level gives back its risk adjustment |
 | Solvency II premium and reserve risk | [`sii_premium_reserve_risk()`](https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.md) | The formulas of Articles 115 to 117 and the regulation’s parameters |
 | On-level premium, indicated rate change | [`on_level_premium()`](https://netsimr.netsimanalytics.com/reference/on_level_premium.md), [`indicated_rate_change()`](https://netsimr.netsimanalytics.com/reference/indicated_rate_change.md) | The areas of the parallelogram method |
 | Burning cost, property exposure rating | [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md), [`property_exposure_rating()`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md) | Their formulas |
 | Reinsurance programmes | [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) | What each treaty cedes of each claim |
+| Catastrophe tables | [`cat_loss_table()`](https://netsimr.netsimanalytics.com/reference/cat_loss_table.md), [`cat_exceedance()`](https://netsimr.netsimanalytics.com/reference/cat_exceedance.md), [`cat_layer()`](https://netsimr.netsimanalytics.com/reference/cat_layer.md) | Exceedance curves and reinstatements by hand; events sampled at their rates; the premium balances |
+| Quotes | [`compare_quotes()`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md) | The technical premium’s formula |
 | Portfolio capital | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md) | Each line keeps its distribution; the ranks follow the copula; allocations add up |
+| Copulas compared | [`compare_copulas()`](https://netsimr.netsimanalytics.com/reference/compare_copulas.md), [`copula_tail_dependence()`](https://netsimr.netsimanalytics.com/reference/copula_tail_dependence.md) | The textbook formulas; the draws have the strength asked for |
 | Rate change, plan against actual, rate impact | [`rate_change()`](https://netsimr.netsimanalytics.com/reference/rate_change.md), [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md), [`rate_impact()`](https://netsimr.netsimanalytics.com/reference/rate_impact.md) | An independent calculation; the parts add up |
+| Refined relativities, bands | [`refine_relativities()`](https://netsimr.netsimanalytics.com/reference/refine_relativities.md), [`suggest_bands()`](https://netsimr.netsimanalytics.com/reference/suggest_bands.md) | A model with the relativity as an offset; the total is kept; the splits with the largest fall in deviance |
 | Pure IBNR | [`pure_ibnr_lnorm()`](https://netsimr.netsimanalytics.com/reference/PureIBNRLNorm.md), [`pure_ibnr_gamma()`](https://netsimr.netsimanalytics.com/reference/PureIBNRGamma.md) | The capped mean of the reporting delay |
 
 ## 5. Tests, and how changes are controlled
 
 | Area                                 | Tests | Checks written in them |
 |:-------------------------------------|------:|-----------------------:|
-| Reserving, IFRS 17 and Solvency II   |   121 |                  1,000 |
-| Claim sizes and distribution fitting |   167 |                  1,221 |
-| Simulation and capital               |   195 |                  1,183 |
-| Pricing and rate monitoring          |   133 |                    932 |
-| Reinsurance                          |    44 |                    370 |
-| The tools in a browser               |    54 |                    297 |
-| Reports, charts, settings and other  |   200 |                  1,133 |
-| **In all**                           |   914 |                  6,136 |
+| Reserving, IFRS 17 and Solvency II   |   165 |                  1,250 |
+| Claim sizes and distribution fitting |   182 |                  1,303 |
+| Simulation and capital               |   224 |                  1,313 |
+| Pricing and rate monitoring          |   155 |                  1,042 |
+| Reinsurance                          |    66 |                    505 |
+| The tools in a browser               |    55 |                    303 |
+| Reports, charts, settings and other  |   148 |                    810 |
+| **In all**                           |   995 |                  6,526 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -219,40 +230,75 @@ it is released):
 
 | Where | Results were wrong when |
 |:---|:---|
-| [`as_triangle()`](https://netsimr.netsimanalytics.com/reference/as_triangle.md), NetReserve | Origins were labels or dates as text, such as “Q1 2024” or “30/06/2021”: they were sorted as text, which scrambled the triangle. Also when a period had no rows, or amounts had thousands separators |
+| [`as_triangle()`](https://netsimr.netsimanalytics.com/reference/as_triangle.md), NetReserve | Origins were labels or dates as text, such as “Q1 2024” or “30/06/2021”: they were sorted as text, which scrambled the triangle. Also when a period had no rows, some amounts had thousands separators, or development periods were a factor of numbers, read by their codes |
 | [`as_triangle()`](https://netsimr.netsimanalytics.com/reference/as_triangle.md) | A wide table of incremental amounts had an empty cell on its latest diagonal |
 | [`as_triangle()`](https://netsimr.netsimanalytics.com/reference/as_triangle.md), NetReserve | A table of incremental amounts had origins longer than its development periods, such as years developed by quarter: periods still to come were read as periods without claims, so reserves were too low |
 | [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md) | The same triangles: payments were restated from the wrong calendar periods |
 | [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md) | A fitted tail was asked for and the last two factors showed that development had stopped: the tail was above 1 |
 | [`actual_vs_expected()`](https://netsimr.netsimanalytics.com/reference/actual_vs_expected.md) | The triangle had more origins than development periods |
-| [`discount_reserves()`](https://netsimr.netsimanalytics.com/reference/discount_reserves.md) | A `tail` was given: it was left out |
+| [`discount_reserves()`](https://netsimr.netsimanalytics.com/reference/discount_reserves.md) | A `tail` was given as a whole number, such as 2: it was left out. Any other tail stopped with an error |
 | [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md) | There was a tail, and origins fully developed before the latest diagonal |
 | [`munich_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/munich_chain_ladder.md) | Paid equalled incurred for every origin in a development period: ultimates were missing |
+| [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md), NetReserve | The first development period had a single link ratio, as after link ratios were left out: its sigma was 0, and so could be that of a later period with a single one. The standard errors were too low |
 | [`clark_growth()`](https://netsimr.netsimanalytics.com/reference/clark_growth.md) | The origins were longer than the development periods, such as years developed by quarter: the first periods of an origin, when part of its claims are still to happen, were taken as full ones |
-| [`clark_growth()`](https://netsimr.netsimanalytics.com/reference/clark_growth.md) | The truncation was before the last development period: the oldest origin had a negative reserve |
-| [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md), NetCapital | A line had no losses in most years: its TVaR was its mean. Also when a named correlation matrix was in another order than the lines |
+| [`clark_growth()`](https://netsimr.netsimanalytics.com/reference/clark_growth.md) | The truncation was between the last two development periods, such as 9.5 for a triangle of 10: the oldest origin had a negative reserve |
+| [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md), NetCapital | A line had losses in fewer years than the level leaves, such as 1 in 200 at 99.5%, so that its VaR was 0: its TVaR was its mean. Its share of the capital was right. Also when a named correlation matrix was in another order than the lines |
+| [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md), NetCapital | A line was called “total”: the figures shown for it were those of the portfolio |
 | [`aggregate_distribution()`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md), NetTreaty’s layer without simulation | On the website or in a development version before 25 December 2026: only part of the claims reached the layer. Its expected loss and its percentiles were too low, more so for a high layer and for many claims |
-| [`risk_adjustment_horizons()`](https://netsimr.netsimanalytics.com/reference/risk_adjustment_horizons.md), NetReserve’s confidence level by horizon | On the website or in a development version before 25 December 2026, for a triangle developed by quarter or by month: the row “One year” was over the next development period only, so its confidence level was too high for a year. NetReserve’s other one-year figures had the same name |
+| [`aggregate_distribution()`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md), NetTreaty’s layer without simulation | On the website or in a development version before 26 December 2026: the annual deductible was a whole number of limits, so the years without a loss were too few. Also with a very heavy tail, or a limit very far above the claims, for which the steps were too wide: the percentiles were wrong |
+| [`risk_adjustment_horizons()`](https://netsimr.netsimanalytics.com/reference/risk_adjustment_horizons.md), NetReserve’s confidence level by horizon | On the website or in a development version before 25 December 2026, for a triangle developed by quarter or by month: the row “One year” was over the next development period only, so its confidence level was too high for a year |
+| NetReserve’s one-year view | The triangle was developed by quarter or by month: the figures were over the next development period only, and were called one-year |
 | [`discount_reserves()`](https://netsimr.netsimanalytics.com/reference/discount_reserves.md), NetReserve’s IFRS 17 tab | On the website or in a development version before 25 December 2026: a reserve was given for an origin without claims yet, such as a Bornhuetter-Ferguson one. It was discounted as if paid in the next period, so the discount was too low |
 | [`risk_adjustment()`](https://netsimr.netsimanalytics.com/reference/risk_adjustment.md) | By the cost of capital, for a triangle whose later payments are negative (recoveries, or incurred claims that fall): the capital of those periods was below 0, so the risk adjustment was too low |
 | NetReserve | A settings file with premiums, loss ratios or methods was loaded, and another triangle with the same origins was then chosen or uploaded: it kept those of the file instead of its own |
 | NetReserve | Origins were months, quarters or half-years and the length of a development period was left at a year: the reserves were discounted over too long a time |
-| [`sii_premium_reserve_risk()`](https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.md) | Geographical diversification was given for segments that can’t have it, or undertaking-specific parameters had no names |
+| NetReserve | Claims inflation was used with a fitted tail: the past inflation in the curve was counted twice, so the IBNR was too high. [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md) with the name of a curve was right |
+| NetReserve, claims listing | On the website or in a development version before 26 December 2026: large claims were left out, with both paid and incurred amounts: each left out its own, and the claim counts none. Also in [`claims_triangle()`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md), when claim numbers were blank in a text file: they were taken as one claim |
+| [`sii_premium_reserve_risk()`](https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.md) | Geographical diversification was given for segments that can’t have it, or below 1/18: it was used. Also when undertaking-specific parameters had no names: they were left out |
 | [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md), [`pareto_rating()`](https://netsimr.netsimanalytics.com/reference/pareto_rating.md) | Values by year had no names, and the premium’s years were not in order |
+| [`buhlmann_straub()`](https://netsimr.netsimanalytics.com/reference/buhlmann_straub.md) | A group had periods without weight: they were counted, so the variance within the groups was too low and the credibility too high |
 | [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) | Reinstatements were unlimited: they were not charged |
+| [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) | A part of a programme had a name the function does not know, such as `quotashare`: it was left out |
+| [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md) | The losses had a column named `indexed`: the rate was 0 |
+| [`PureIBNRGamma()`](https://netsimr.netsimanalytics.com/reference/PureIBNRGamma.md), [`PureIBNRLNorm()`](https://netsimr.netsimanalytics.com/reference/PureIBNRLNorm.md) | The expiry date was the last day of cover, as in the help’s example, and not the day after: the claims of that day were left out |
 | NetReserve | The IFRS 17 tab discounted the chain ladder’s reserves even when other methods were selected |
+| NetReserve | Premiums, loss ratios or methods were typed by origin, and a factor or an average was changed afterwards: the typed ones were replaced by the data’s. Also when the loss ratio or the method for all origins was changed after a settings file was loaded |
+| NetReserve | Link ratios were left out: the actual against expected claims and the chain ladder with inflation still used them |
+| NetReserve | The tail was changed after the bootstrap was run: the percentiles were still those with the old tail |
+| NetReserve | The development year was before the accident year in the file, and the suggested columns were kept: the triangle was read the other way round |
+| NetReserve | A settings file was loaded for the triangle already on the page: its link ratios left out, periods and start of the tail were not used |
 | NetGLM | The rate table had variables in an interaction, which were shown at another base than the one stated |
-| NetGLM | Policies had the same prediction, as in a model of rating factors with few levels: the Gini coefficient and the lift chart depended on the order of the file. The Gini of a model that cannot tell the policies apart was not 0 |
+| NetGLM | Policies had the same prediction, as in a model of rating factors with few levels: the lift chart depended on the order of the file. With an exposure, the Gini coefficient was a little too high, and that of a model that cannot tell the policies apart was not 0 |
 | NetGLM | The model used a number in bands, by [`cut()`](https://rdrr.io/r/base/cut.html): the rate table read between points across the limits of the bands. Also a number of a narrow range, such as a latitude, for which the table had only a few values. The predictions and scored files of a fitted model were right |
+| NetGLM | The model had a curve, by `bs()` or `ns()`, above all in an interaction: the rate table, read in straight lines between its values, could be far from the model for the largest values. The predictions and scored files were right |
+| NetGLM | Terms were selected by BIC for a Gamma or gaussian model: the BIC shown was not that of [`BIC()`](https://rdrr.io/r/stats/AIC.html). The terms selected were the same |
 | NetGLM | Terms were selected with a penalty, for a model with `ns()`, `bs()` or [`poly()`](https://rdrr.io/r/stats/poly.html) and rows held out: the test deviance was of other curves than the model’s |
+| NetGLM | Terms were suggested for a model with an [`offset()`](https://rdrr.io/r/stats/offset.html) written in its formula: the suggested formula did not have it. Also when a Tweedie power was not between 1 and 2: 1.5 was used |
 | NetGLM’s pricing workbook, rate table as JSON and rate impact | On the website or in a development version before 25 December 2026. The workbook and the JSON: the offset was already a logarithm, and was multiplied instead of its exponential. The rate impact: the model was fitted again with an exposure in another place (weights or offset) after the policies were loaded |
-| NetDisFit, Sliced and Piecewise tabs | The claims had policy limits: those at a limit counted as losses of that size, so the Pareto tails were too light. The Severity tab allows for limits, and was right |
+| NetGLM’s pricing workbook and refined relativities | On the website or in a development version before 26 December 2026: two levels differed only by capitals, or had \* or ? in them: one had the relativity of the other. Also a code made levels by [`factor()`](https://rdrr.io/r/base/factor.html): a code the model had not seen was given a relativity between its neighbours’ |
+| NetDisFit, Sliced and Piecewise tabs | The claims had policy limits: those at a limit counted as losses of that size, so the Pareto tails were too light. On the Sliced tab the LogNormals and the layer between the slicing points were wrong too. The Severity tab allows for limits, and was right |
 | NetDisFit | A file without a column of policy limits was used after the example with limits: its first column of numbers was taken for them. Also the BIC of a table of counts with weights, which took the rows as the number of observations |
+| NetDisFit | A zero-inflated model was fitted to counts of which one was far above the mean: its AIC was 2e300. Also the mean claim above an amount very far above the scale of a Burr distribution, which was 0 |
+| NetDisFit | The AIC of the Pareto above a threshold was 2 too high: it counted two parameters |
 | NetTreaty | Settings saved on the example were loaded and other losses then uploaded, or the other way round: they were priced on the premiums and factors by year of the first |
+| NetTreaty | A settings file was loaded with its losses or profile already on the page: the columns and first year on the page stayed. Also when an amount in the programmes could not be read, such as 4m: it was taken as empty |
+| NetTreaty’s Renewal tab | On the website or in a development version before 26 December 2026: the history of a layer could show more than its cover |
+| NetTreaty | The past years had different weights, such as their premiums: the reinstatement premium gave them equal weights, unlike the burning cost |
+| NetTreaty | A layer or stop loss of a programme had other figures but no limit: it was left out of the comparison. Also when an uploaded loss ratio was in percent: 55 was read as 5,500% |
 | NetCapital | A settings file was loaded after lines had been taken off the page: a line whose boxes had been there kept its old values. On the website or in a development version before 25 December 2026, also when the number of lines changed beside a catastrophe line, whose correlations moved to another line, or when a pasted correlation matrix was in another order than the lines |
+| NetCapital | A column of uploaded losses was left out, added or moved after correlations were entered: they stayed with the place and not the line |
+| [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md), NetCapital | On the website or in a development version before 26 December 2026: lines had claims in few years. Years without claims counted as bad years of both lines, so the shared bad years were far too many |
 | NetTreaty’s and NetCapital’s catastrophe tables | On the website or in a development version before 25 December 2026: the table’s column of years was not named as one, and the days or another column were taken for it |
+| NetTreaty’s and NetCapital’s catastrophe tables | On the website or in a development version before 26 December 2026: a table had more years than simulations were asked for. The largest years could be left out, so the mean and the TVaR were too low |
 | NetRateChange | On the website or in a development version before 25 December 2026: the new business in the table of price adequacy included policies without a technical premium. Also a column set to None was chosen again when the file was read again |
-| Every tool that reads files | A column of an Excel file was blank for its first 1,000 rows: its later amounts were left out. Also a number such as 0,653 was read as 653 with a decimal point chosen |
+| NetRateChange | On the website or in a development version before 26 December 2026: columns such as Client Country or Model Year were taken for a change of cover or the technical premium, renewals on the first of a month with the month first were all read as January, and a row of totals was counted as a policy |
+| [`simulate_claim_histories()`](https://netsimr.netsimanalytics.com/reference/simulate_claim_histories.md), [`compare_reserving_methods()`](https://netsimr.netsimanalytics.com/reference/compare_reserving_methods.md), the Claims Simulator’s histories | On the website or in a development version before 26 December 2026: there was claims inflation, or claim sizes were Normal: the premiums were too low for the loss ratio stated. When the inflation differed by year, the average cost methods took it half a year out |
+| The Claims Simulator’s report | There were fewer than 768 simulations: the 95% range of the 99.5% value at risk ended at the largest total, which is too low |
+| Every tool that reads files | A column of an Excel file was blank for its first 1,000 rows: its later amounts were read as 1. Also a number such as 0,653 was read as 653 with a decimal point chosen |
+| Every tool that reads files | A text file had a quote mark that is never closed: rows were left out |
+| Every tool that reads files | Claim or policy numbers had 16 digits or more: different ones could become the same. Also when a text file had two unclosed quote marks, such as 5” and 6”: the rows between them were read as one value |
+| Every tool | An amount such as 0,653 was typed or pasted: it was read as 653 |
+| Every tool | An optional amount was typed in a form that can’t be read, such as “50k”: it was taken as none, or as 0 for a volume on NetCapital’s Standard formula tab |
 
 **Corrected in 0.3.1:**
 

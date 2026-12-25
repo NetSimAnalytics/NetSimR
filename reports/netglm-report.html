@@ -875,7 +875,12 @@ body {
     return (x + 0).toLocaleString('en-GB', { maximumSignificantDigits: 5 });
   }
 
-  function fmtPct(p, digits) { return fmtNumber(100 * p, digits) + '%'; }
+  /* a share, with more decimals than given for one that they would show as zero */
+  function fmtPct(p, digits) {
+    var size = Math.abs(100 * p);
+    if (size > 0 && size < Math.pow(10, -digits)) digits = Math.min(6, Math.ceil(-Math.log(size) / Math.LN10) + 1);
+    return fmtNumber(100 * p, digits) + '%';
+  }
 
   /* ---------- the ticks of a zoomed axis (the spec's are R's, for the whole range) ---------- */
 
@@ -1014,6 +1019,9 @@ body {
     if (!force && W === box.ichartWidth && dark === box.ichartDark) return;
     box.ichartWidth = W;
     box.ichartDark = dark;
+    /* the legend entry with the keyboard's focus keeps it, and no other element loses its own */
+    var active = document.activeElement;
+    var focused = active && box.ichartLegend.contains(active) ? active.ichartName : null;
     clear(plot);
     clear(box.ichartLegend);
 
@@ -1021,8 +1029,9 @@ body {
        or shows them, and highlights them under the pointer */
     var legend = spec.legend || [];
     var layers = spec.layers || [];
-    var hidden = box.ichartHidden || (box.ichartHidden = {});
-    var named = {}, keys = [];
+    /* (without the names every object has, such as "constructor", which a level may be called) */
+    var hidden = box.ichartHidden || (box.ichartHidden = Object.create(null));
+    var named = Object.create(null), keys = [];
     for (var ki = 0; ki < layers.length; ki++) named[keyOf(layers[ki])] = true;
     for (var li = 0; li < legend.length; li++) {
       var key = htmlEl('span', 'ichart-key', box.ichartLegend), entry = legend[li].name;
@@ -1035,7 +1044,8 @@ body {
       key.setAttribute('aria-pressed', hidden[entry] ? 'false' : 'true');
       key.title = (hidden[entry] ? 'Show ' : 'Hide ') + entry;
       keys.push({ el: key, name: entry });
-      if (box.ichartFocus === entry) key.focus();
+      key.ichartName = entry;
+      if (focused === entry) key.focus();
     }
 
     /* taller on wide screens, so a chart across a wide page is not flat, up to 1.3 times its height */
@@ -1208,7 +1218,8 @@ body {
         d.rects = [];
         var stroke = colour(layer.border, dark);
         for (i = 0; i < layer.x0.length; i++) {
-          if (!isNum(layer.y0[i]) || !isNum(layer.y1[i])) { d.rects.push(null); continue; }
+          /* (a bar outside the part zoomed into would leave a line at its edge) */
+          if (!isNum(layer.y0[i]) || !isNum(layer.y1[i]) || layer.x1[i] <= vx0 || layer.x0[i] >= vx1) { d.rects.push(null); continue; }
           var xa = sx(Math.max(layer.x0[i], vx0)), xb = sx(Math.min(layer.x1[i], vx1));
           var ya = sy(Math.min(Math.max(layer.y0[i], y0), y1)), yb = sy(Math.min(Math.max(layer.y1[i], y0), y1));
           /* a border separates bars while they are wide enough */
@@ -1258,7 +1269,7 @@ body {
       var r = htmlEl('div', 'ichart-tip-row', tip);
       if (layer) swatch(r, type, colour(layer.color, dark), layer.dash, layer.shape);
       htmlEl('span', 'ichart-tip-name', r, name);
-      htmlEl('span', 'ichart-tip-value', r, value);
+      return htmlEl('span', 'ichart-tip-value', r, value);
     }
 
     function xText(v) {
@@ -1324,7 +1335,7 @@ body {
     function showAlong(px) {
       var a = anchorAt(px), k, j;
       htmlEl('div', 'ichart-tip-head', tip, a.head);
-      var seen = {}, rows = 0, lines = 0;
+      var seen = Object.create(null), rows = 0, lines = 0;
       var single = tipping.length === 1 && spec.yname;
       for (k = 0; k < tipping.length; k++) {
         var dd = tipping[k], layer = dd.layer, name = single ? spec.yname : (layer.name || '');
@@ -1335,9 +1346,14 @@ body {
           } else {
             j = layer.step ? stepIndex(dd.px, a.px) : nearest(dd.px, a.px);
           }
-          if (j < 0 || !isNum(layer.y[j]) || seen[name]) continue;
-          seen[name] = true;
-          row('line', layer, name, fmtValue(layer.y[j], spec.yfmt, layer.digits));
+          if (j < 0 || !isNum(layer.y[j])) continue;
+          var valueText = fmtValue(layer.y[j], spec.yfmt, layer.digits);
+          if (seen[name]) {
+            /* two lines of one name are the ends of a band: both values, where both have one */
+            if (Math.abs(dd.px[j] - a.px) < 1 && seen[name].textContent !== valueText) seen[name].textContent += ' to ' + valueText;
+            continue;
+          }
+          seen[name] = row('line', layer, name, valueText);
           rows++;
           lines++;
           if (inY(layer.y[j])) {
@@ -1407,7 +1423,6 @@ body {
     keys.forEach(function (k) {
       function toggle() {
         if (hidden[k.name]) delete hidden[k.name]; else hidden[k.name] = true;
-        box.ichartFocus = document.activeElement === k.el ? k.name : null;
         draw(box, true);
       }
       k.el.addEventListener('mouseenter', function () { if (!hidden[k.name]) highlight(k.name); });
@@ -1600,7 +1615,7 @@ body {
           </div>
         </div>
         <h1>GLM Report</h1>
-        <p class="report-date">Generated 25 December 2026, 00:12</p>
+        <p class="report-date">Generated 25 December 2026, 12:45</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1761,7 +1776,7 @@ body {
               </tr>
             </tbody>
           </table>
-          <p class="table-note">Relativity: exp(estimate); the intercept's is the base rate, so it has none.</p>
+          <p class="table-note">Relativity: exp(estimate); the intercept, which the others multiply, has none.</p>
         </div>
       </section>
       <section id="rates">
@@ -2031,162 +2046,167 @@ body {
               </thead>
               <tbody>
                 <tr>
-                  <td>2200</td>
+                  <td>2,200</td>
                   <td class="num">—</td>
                   <td class="num">0.7516</td>
                 </tr>
                 <tr>
-                  <td>6140</td>
+                  <td>5,600</td>
                   <td class="num">—</td>
-                  <td class="num">0.8709</td>
+                  <td class="num">0.8594</td>
                 </tr>
                 <tr>
-                  <td>7600</td>
+                  <td>7,300</td>
                   <td class="num">—</td>
-                  <td class="num">0.8979</td>
+                  <td class="num">0.8927</td>
                 </tr>
                 <tr>
-                  <td>8400</td>
+                  <td>8,100</td>
                   <td class="num">—</td>
-                  <td class="num">0.9109</td>
+                  <td class="num">0.9062</td>
                 </tr>
                 <tr>
-                  <td>9300</td>
+                  <td>9,100</td>
                   <td class="num">—</td>
-                  <td class="num">0.9243</td>
+                  <td class="num">0.9214</td>
                 </tr>
                 <tr>
-                  <td>10000</td>
+                  <td>9,800</td>
                   <td class="num">—</td>
-                  <td class="num">0.934</td>
+                  <td class="num">0.9313</td>
                 </tr>
                 <tr>
-                  <td>10600</td>
+                  <td>10,600</td>
                   <td class="num">—</td>
                   <td class="num">0.9418</td>
                 </tr>
                 <tr>
-                  <td>11300</td>
+                  <td>11,100</td>
                   <td class="num">—</td>
-                  <td class="num">0.9505</td>
+                  <td class="num">0.9481</td>
                 </tr>
                 <tr>
-                  <td>11900</td>
+                  <td>11,900</td>
                   <td class="num">—</td>
                   <td class="num">0.9576</td>
                 </tr>
                 <tr>
-                  <td>12700</td>
+                  <td>12,500</td>
                   <td class="num">—</td>
-                  <td class="num">0.9665</td>
+                  <td class="num">0.9643</td>
                 </tr>
                 <tr>
-                  <td>13300</td>
+                  <td>13,300</td>
                   <td class="num">—</td>
                   <td class="num">0.973</td>
                 </tr>
                 <tr>
-                  <td>14000</td>
+                  <td>13,800</td>
                   <td class="num">—</td>
-                  <td class="num">0.9802</td>
+                  <td class="num">0.9781</td>
                 </tr>
                 <tr>
-                  <td>14600</td>
+                  <td>14,600</td>
                   <td class="num">—</td>
                   <td class="num">0.9861</td>
                 </tr>
                 <tr>
-                  <td>15100</td>
+                  <td>15,100</td>
                   <td class="num">—</td>
                   <td class="num">0.9908</td>
                 </tr>
                 <tr>
-                  <td>15900</td>
+                  <td>15,900</td>
                   <td class="num">—</td>
                   <td class="num">0.9982</td>
                 </tr>
                 <tr>
-                  <td>16500</td>
+                  <td>16,100</td>
+                  <td class="num">—</td>
+                  <td class="num">1</td>
+                </tr>
+                <tr>
+                  <td>16,500</td>
                   <td class="num">—</td>
                   <td class="num">1.004</td>
                 </tr>
                 <tr>
-                  <td>17500</td>
+                  <td>17,500</td>
                   <td class="num">—</td>
                   <td class="num">1.012</td>
                 </tr>
                 <tr>
-                  <td>18200</td>
+                  <td>18,200</td>
                   <td class="num">—</td>
                   <td class="num">1.018</td>
                 </tr>
                 <tr>
-                  <td>18900</td>
+                  <td>19,200</td>
                   <td class="num">—</td>
-                  <td class="num">1.023</td>
+                  <td class="num">1.026</td>
                 </tr>
                 <tr>
-                  <td>19900</td>
+                  <td>19,900</td>
                   <td class="num">—</td>
                   <td class="num">1.031</td>
                 </tr>
                 <tr>
-                  <td>20700</td>
+                  <td>20,900</td>
                   <td class="num">—</td>
-                  <td class="num">1.037</td>
+                  <td class="num">1.038</td>
                 </tr>
                 <tr>
-                  <td>21800</td>
+                  <td>21,800</td>
                   <td class="num">—</td>
                   <td class="num">1.044</td>
                 </tr>
                 <tr>
-                  <td>22900</td>
+                  <td>23,300</td>
                   <td class="num">—</td>
-                  <td class="num">1.052</td>
+                  <td class="num">1.054</td>
                 </tr>
                 <tr>
-                  <td>24600</td>
+                  <td>24,600</td>
                   <td class="num">—</td>
                   <td class="num">1.063</td>
                 </tr>
                 <tr>
-                  <td>26000</td>
+                  <td>26,500</td>
                   <td class="num">—</td>
-                  <td class="num">1.071</td>
+                  <td class="num">1.074</td>
                 </tr>
                 <tr>
-                  <td>27600</td>
+                  <td>28,100</td>
                   <td class="num">—</td>
-                  <td class="num">1.08</td>
+                  <td class="num">1.083</td>
                 </tr>
                 <tr>
-                  <td>30200</td>
+                  <td>30,900</td>
                   <td class="num">—</td>
-                  <td class="num">1.094</td>
+                  <td class="num">1.098</td>
                 </tr>
                 <tr>
-                  <td>32900</td>
+                  <td>34,200</td>
                   <td class="num">—</td>
-                  <td class="num">1.108</td>
+                  <td class="num">1.114</td>
                 </tr>
                 <tr>
-                  <td>40900</td>
+                  <td>45,000</td>
                   <td class="num">—</td>
-                  <td class="num">1.143</td>
+                  <td class="num">1.159</td>
                 </tr>
                 <tr>
-                  <td>93100</td>
+                  <td>93,100</td>
                   <td class="num">—</td>
                   <td class="num">1.286</td>
                 </tr>
               </tbody>
             </table>
-            <p class="table-note">Terms: log(vehicle_value). Base: 16100. 30 of its 100 values are shown.</p>
+            <p class="table-note">Terms: log(vehicle_value). Base: 16,100. 31 of its 102 values are shown.</p>
           </div>
           <div class="chart-card">
             <div class="ichart" role="group" aria-label="Relativity of vehicle_value">
-              <script type="application/json">{"height":360,"xmin":-1436,"xmax":96736,"ymin":0,"ymax":1.38914990954,"xlog":false,"xticks":{"at":[0,20000,40000,60000,80000],"labels":["0","20,000","40,000","60,000","80,000"]},"xgrid":true,"yticks":{"at":[0,0.2,0.4,0.6,0.8,1,1.2],"labels":["0","0.2","0.4","0.6","0.8","1","1.2"]},"xlabel":"vehicle_value","ylabel":"Relativity","xname":"vehicle_value","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[],"layers":[{"type":"line","name":"Relativity","color":"#3b82f6","tip":true,"x":[2200,4800,5600,6140,6600,7000,7300,7600,7900,8100,8400,8600,8800,9100,9300,9500,9800,10000,10200,10400,10600,10700,10900,11100,11300,11500,11700,11900,12100,12300,12500,12700,12900,13100,13300,13400,13600,13800,14000,14200,14400,14600,14800,14900,15100,15300,15600,15700,15900,16100,16300,16500,16800,17000,17200,17500,17700,18000,18200,18400,18700,18900,19200,19400,19600,19900,20200,20400,20700,20900,21200,21500,21800,22100,22500,22900,23300,23800,24200,24600,25000,25600,26000,26500,27100,27600,28100,28800,29500,30200,30900,31700,32900,34200,35600,37700,40900,45000,51000,93100],"y":[0.751627803071,0.840631733341,0.859427375205,0.870851883007,0.879923803741,0.887382294289,0.892740173276,0.897912658461,0.902913116238,0.906157132233,0.910896794454,0.91397663928,0.916995733449,0.921415977208,0.924293957144,0.9271194029,0.93126348922,0.933966246152,0.936623092066,0.939235684513,0.941805590725,0.943075003171,0.945583636903,0.948053148681,0.950484837281,0.952879936303,0.955239618508,0.957564999802,0.959857142894,0.962117060664,0.964345719266,0.966544040994,0.968712906926,0.970853159371,0.972965604143,0.974011641008,0.976083810464,0.978130040529,0.980151024878,0.982147429046,0.984119891952,0.986069027315,0.987995424974,0.988950275268,0.99084362312,0.992715611335,0.995484666818,0.996397551987,0.998208479671,1,1.00177255821,1.00352658402,1.0061237782,1.00783325751,1.00952559621,1.01203276775,1.01368383964,1.01613073166,1.01774265749,1.01933948157,1.02170706293,1.02326743959,1.02558169047,1.02710737609,1.02861964822,1.0308634576,1.03307847774,1.03453955473,1.0367083295,1.03813926986,1.04026384223,1.04236281686,1.04443685296,1.04648658398,1.04918280005,1.05183826724,1.05445429728,1.05767077164,1.06020253999,1.06269871411,1.06516036116,1.06879030941,1.07116999683,1.07410089743,1.07755609316,1.08038572311,1.08317178054,1.08700176565,1.09075282774,1.0944284092,1.09803172673,1.1020651705,1.10795481727,1.11413114458,1.12056161689,1.12981247122,1.14309373837,1.15886648108,1.17986118909,1.28624991624],"width":2,"step":false,"markers":false,"msize":0.95}]}</script>
+              <script type="application/json">{"height":360,"xmin":-1436,"xmax":96736,"ymin":0,"ymax":1.38914990954,"xlog":false,"xticks":{"at":[0,20000,40000,60000,80000],"labels":["0","20,000","40,000","60,000","80,000"]},"xgrid":true,"yticks":{"at":[0,0.2,0.4,0.6,0.8,1,1.2],"labels":["0","0.2","0.4","0.6","0.8","1","1.2"]},"xlabel":"vehicle_value","ylabel":"Relativity","xname":"vehicle_value","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[],"layers":[{"type":"line","name":"Relativity","color":"#3b82f6","tip":true,"x":[2200,3300,4800,5600,6140,6600,7000,7300,7600,7900,8100,8400,8600,8800,9100,9300,9500,9800,10000,10200,10400,10600,10700,10900,11100,11300,11500,11700,11900,12100,12300,12500,12700,12900,13100,13300,13400,13600,13800,14000,14200,14400,14600,14800,14900,15100,15300,15600,15700,15900,16100,16300,16500,16800,17000,17200,17500,17700,18000,18200,18400,18700,18900,19200,19400,19600,19900,20200,20400,20700,20900,21200,21500,21800,22100,22500,22900,23300,23800,24200,24600,25000,25600,26000,26500,27100,27600,28100,28800,29500,30200,30900,31700,32900,34200,35600,37700,40900,45000,51000,70700,93100],"y":[0.751627803071,0.796641317455,0.840631733341,0.859427375205,0.870851883007,0.879923803741,0.887382294289,0.892740173276,0.897912658461,0.902913116238,0.906157132233,0.910896794454,0.91397663928,0.916995733449,0.921415977208,0.924293957144,0.9271194029,0.93126348922,0.933966246152,0.936623092066,0.939235684513,0.941805590725,0.943075003171,0.945583636903,0.948053148681,0.950484837281,0.952879936303,0.955239618508,0.957564999802,0.959857142894,0.962117060664,0.964345719266,0.966544040994,0.968712906926,0.970853159371,0.972965604143,0.974011641008,0.976083810464,0.978130040529,0.980151024878,0.982147429046,0.984119891952,0.986069027315,0.987995424974,0.988950275268,0.99084362312,0.992715611335,0.995484666818,0.996397551987,0.998208479671,1,1.00177255821,1.00352658402,1.0061237782,1.00783325751,1.00952559621,1.01203276775,1.01368383964,1.01613073166,1.01774265749,1.01933948157,1.02170706293,1.02326743959,1.02558169047,1.02710737609,1.02861964822,1.0308634576,1.03307847774,1.03453955473,1.0367083295,1.03813926986,1.04026384223,1.04236281686,1.04443685296,1.04648658398,1.04918280005,1.05183826724,1.05445429728,1.05767077164,1.06020253999,1.06269871411,1.06516036116,1.06879030941,1.07116999683,1.07410089743,1.07755609316,1.08038572311,1.08317178054,1.08700176565,1.09075282774,1.0944284092,1.09803172673,1.1020651705,1.10795481727,1.11413114458,1.12056161689,1.12981247122,1.14309373837,1.15886648108,1.17986118909,1.23645679789,1.28624991624],"width":2,"step":false,"markers":false,"msize":0.95}]}</script>
             </div>
           </div>
         </div>
@@ -2272,7 +2292,7 @@ data_fingerprints: c(import = "85d6d187ae0e87ce8417d8da218be8a373e9efad4ae5dec73
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 25 December 2026, 00:12
+         · 25 December 2026, 12:45
       </footer>
     </main>
   </div>

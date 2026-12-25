@@ -40,8 +40,8 @@ marked](ifrs17-confidence-level_files/figure-html/chart-1.png)
 ## How to read it
 
 - **At 6% the risk adjustment corresponds to a confidence level of
-  65.9%**: that share of the simulated reserves is at or below the mean
-  plus the risk adjustment.
+  65.9%**: that share of the simulated reserves, discounted, is at or
+  below their mean plus the risk adjustment.
 - **Doubling the rate from 4% to 8% only moves the level from 60.7% to
   70.7%.** For a short-tailed class the capital is held for a short
   time, so its cost is small beside the uncertainty of the reserves. A
@@ -53,7 +53,9 @@ marked](ifrs17-confidence-level_files/figure-html/chart-1.png)
 
 - **Over which horizon?** The bootstrap covers the reserves until they
   are all paid. A capital figure over one year gives another level for
-  the same amount. Say which one the disclosure uses.
+  the same amount:
+  [`risk_adjustment_horizons()`](https://netsimr.netsimanalytics.com/reference/risk_adjustment_horizons.md)
+  shows both. Say which one the disclosure uses.
 - **One class is not the company.** The disclosure is for the entity,
   after the diversification between its classes, which lowers the
   uncertainty of the total. The levels of the classes can’t be averaged

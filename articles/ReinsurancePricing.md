@@ -184,9 +184,11 @@ exposure$bands[, c("band", "sum_insured", "deductible_share", "exhaustion_share"
     ## 8  254804.03
     ## 9   91030.37
 
-The curves run from Y1, for personal lines, where most losses are small
-against the sum insured, to Y4 for large industrial risks; the Lloyd’s
-curve (c = 5) has more total losses still:
+The curves run from Y1, for personal lines, where a loss is often a
+large part of a small sum insured (24% of the losses are total losses),
+to Y4, for large industrial risks, whose losses are mostly small against
+the sum insured (under 1% are total losses). The Lloyd’s curve (c = 5),
+also for industrial risks, has the fewest total losses, 0.1%:
 
 ``` r
 
@@ -344,3 +346,76 @@ distribution of the layer’s annual losses and reinstatement premiums,
 simulate the portfolio with
 [`simulate_claims()`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md),
 using the Pareto fitted here for the large losses.
+
+## 7. A catastrophe layer
+
+For natural catastrophes the losses come from a catastrophe model, as a
+table of events with their annual rates and losses, or of simulated
+years with their events.
+[`cat_loss_table()`](https://netsimr.netsimanalytics.com/reference/cat_loss_table.md)
+reads either one, and simulates the years of a table of events.
+[`cat_exceedance()`](https://netsimr.netsimanalytics.com/reference/cat_exceedance.md)
+gives the loss of each return period, for the largest event of the year
+(OEP) and for its total (AEP):
+
+``` r
+
+events <- data.frame(event = c("Windstorm A", "Windstorm B", "Flood", "Earthquake"),
+                     rate = c(0.1, 0.04, 0.02, 0.004), mean_loss = c(2e6, 1e7, 3e7, 1.5e8),
+                     sd = c(1e6, 6e6, 2e7, 8e7), exposure = c(5e7, 2e8, 5e8, 1e9))
+losses <- cat_loss_table(events, "elt", loss = "mean_loss", rate = "rate", sd = "sd",
+                         exposure = "exposure", years = 20000, seed = 1)
+cat_exceedance(losses, return_periods = c(10, 50, 100, 200))
+```
+
+    ## Average annual loss 1,775,069 (standard deviation 11,951,011) over 20,000 years
+    ## 
+    ##  Return period        OEP        AEP    OEP TVaR    AEP TVaR
+    ##             10  2,115,540  2,173,114  16,621,674  16,974,594
+    ##             50 19,548,842 20,109,889  57,128,538  58,097,158
+    ##            100 34,827,306 35,705,220  88,728,306  89,966,168
+    ##            200 57,859,138 58,158,658 132,059,570 134,108,637
+
+[`cat_layer()`](https://netsimr.netsimanalytics.com/reference/cat_layer.md)
+prices a layer on each event, here 20 million excess of 5 million with
+one reinstatement, and a load of 30% of the standard deviation:
+
+``` r
+
+cat_layer(losses, retention = 5e6, limit = 2e7, reinstatements = 1, sd_load = 0.3)
+```
+
+    ## Layer 20,000,000 xs 5,000,000, 1 reinstatement
+    ## 
+    ##  Measure                        Value    
+    ##  Expected recovery              596,850  
+    ##  Standard deviation             3,034,824
+    ##  Upfront premium                1,464,058
+    ##  Expected reinstatement premium 43,240   
+    ##  Rate on line                   7.32%    
+    ##  Loss on line                   2.98%    
+    ##  Years the layer is reached     5.58%    
+    ##  Years it is all used           0.01%
+
+## 8. The quotes of a renewal
+
+[`compare_quotes()`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md)
+sets the premiums quoted for each layer against the technical ones, and
+against the expiring premiums:
+
+``` r
+
+quotes <- data.frame(layer = c("First", "Second"), deductible = c(1e6, 5e6), limit = c(4e6, 5e6),
+                     reinstatements = 1, expected_loss = c(expected_loss, 3e5), used = c(used, 0.05),
+                     quoted = c(2.6e6, 5.5e5), expiring = c(2.4e6, 5e5))
+compare_quotes(quotes, loading = 0.25)
+```
+
+    ##   Layer    Quoted Technical Difference Rate on line Loss on line Margin Change
+    ##   First 2,600,000 3,008,724     -13.6%        65.0%        85.9%  13.2%   8.3%
+    ##  Second   550,000   380,952      44.4%        11.0%         6.0%  48.1%  10.0%
+    ##             View
+    ##  below technical
+    ##  above technical
+
+NetTreaty does both, on its Catastrophe and Renewal tabs.

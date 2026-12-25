@@ -24,7 +24,9 @@ checked](#your-data-stays-on-your-computer).
 ### NetSimulator Claims & reinsurance simulator
 
 Frequency-severity simulation with Pareto tails, caps and reinsurance
-layers, with return periods, run comparison and a report.
+layers, with return periods, run comparison and a report. It also
+simulates claims from their loss to their last payment, for triangles
+whose true reserve is known.
 
 [Open NetSimulator](https://netsimr.netsimanalytics.com/apps/simulator/)
 
@@ -39,7 +41,8 @@ and open them with Load settings.
 Fit claim counts and sizes, including claims above a reporting threshold
 or at their policy limits; compare the fits with Q-Q, P-P and Hill plots
 and their tail expectations, and send them to the simulator and the
-reinsurance pricing tool, with a report.
+reinsurance pricing tool, with a report. Fit an exposure curve to
+property losses too.
 
 [Open NetDisFit](https://netsimr.netsimanalytics.com/apps/distribution/)
 
@@ -47,15 +50,18 @@ reinsurance pricing tool, with a report.
 
 Fit generalised linear models to a CSV or Excel file, with splines and
 bands; let stepwise selection or the lasso suggest the terms, test them
-on held-out rows, and download the rate table and a report.
+on held-out rows, smooth or limit the relativities, see what the new
+rates do to each policy, and download the rate table and a report.
 
 [Open NetGLM](https://netsimr.netsimanalytics.com/apps/glm/)
 
 ### NetReserve Claims reserving
 
 The chain ladder with Mack's standard errors, Bornhuetter-Ferguson, Cape
-Cod, the bootstrap and the Munich chain ladder, with discounting and the
-risk adjustment for IFRS 17 and Solvency II, and a report.
+Cod, the bootstrap and the Munich chain ladder, large losses net of
+their reinsurance and the change since the last valuation, with
+discounting and the risk adjustment for IFRS 17 and Solvency II, and a
+report.
 
 [Open NetReserve](https://netsimr.netsimanalytics.com/apps/reserving/)
 
@@ -64,7 +70,8 @@ risk adjustment for IFRS 17 and Solvency II, and a report.
 Price an excess of loss layer with the burning cost, a Pareto model and
 exposure curves, blend them, and compare quota share, surplus, excess of
 loss and stop loss programmes by their cost and the capital they save,
-with a report.
+with a report. Price a catastrophe layer on a model's loss table, and
+set the quotes of a renewal against their technical premiums.
 
 [Open NetTreaty](https://netsimr.netsimanalytics.com/apps/reinsurance/)
 
@@ -200,16 +207,17 @@ exact about.
   values was opened and fitted in NetDisFit on this website, while the
   browser logged every request it made to the network. The file’s name
   and its values were in none of them.
+- **In R, the same holds.** Installed from CRAN, the tools run in R on
+  your own computer, need no internet connection and make no request to
+  any other server, and count nothing. The GLM tool’s database source
+  connects only to the database you name. If your company’s rules
+  exclude any web tool, this is the way to use them.
 
 If your IT, security or legal team has to approve the tools, send them
 the [fact
 sheet](https://netsimr.netsimanalytics.com/articles/it-security.md):
 what is installed, what connects to the network, and what the licence
-means for a company. - **In R, the same holds.** Installed from CRAN,
-the tools run in R on your own computer, need no internet connection and
-make no request to any other server, and count nothing. The GLM tool’s
-database source connects only to the database you name. If your
-company’s rules exclude any web tool, this is the way to use them.
+means for a company.
 
 The package’s code, and the workflow that builds this website from it,
 are public on [GitHub](https://github.com/NetSimAnalytics/NetSimR).

@@ -551,6 +551,22 @@ c(simulated = mean(layer), expected = expected, simulation_error = sd(layer) / s
 record("Simulation", "Expected loss of a layer, 20,000 xs 10,000", "actuar", mean(layer), expected, 0.01)
 ```
 
+[`aggregate_distribution()`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md)
+gives such a distribution without simulating it, with a Fourier
+transform in place of the recursion. Its percentiles are compared with
+the exact ones above, each to within the steps of the two grids, and its
+expected loss of the layer with actuar’s capped means:
+
+``` r
+
+transformed <- list(aggregate_distribution("Poisson", 20, "LogNormal", c(8, 1)),
+                    aggregate_distribution("Negative Binomial", c(4, 2.5), "Gamma", c(0.8, 5000)))
+record("Simulation", "Percentiles of both models without simulation", "actuar", lapply(transformed, quantile, probs = percentiles),
+       list(poisson$exact, negative_binomial$exact), 0.001)
+record("Simulation", "Expected loss of the layer without simulation", "actuar",
+       aggregate_distribution("Poisson", 20, "LogNormal", c(8, 1), deductible = 1e4, limit = 2e4)$mean, expected)
+```
+
 ## 6. Credibility and Tweedie models
 
 Hachemeister’s bodily injury data, the usual example for credibility,
@@ -665,8 +681,9 @@ record("Reinsurance", "Pareto alpha, as (n - 1) / n of the maximum likelihood", 
   Bornhuetter-Ferguson and Cape Cod methods, the Berquist-Sherman
   adjustments, the case outstanding method, the IFRS 17 claims
   development table and risk adjustment, the Solvency II premium and
-  reserve risk, on-level premiums, the burning cost and the portfolio’s
-  copulas. The [package’s
+  reserve risk, on-level premiums, the burning cost, the average cost
+  method, large losses net of reinsurance, catastrophe loss tables,
+  refined relativities and the portfolio’s copulas. The [package’s
   tests](https://github.com/NetSimAnalytics/NetSimR/tree/main/tests/testthat)
   check these, and they run on Windows, macOS and Linux for every
   change. They are the package’s own checks, not a comparison with
@@ -726,11 +743,13 @@ it](https://github.com/NetSimAnalytics/NetSimR/issues).
 | Simulation | Share of Poisson-LogNormal years below each percentile | actuar | 6 | 0.17% |
 | Simulation | Share of Negative Binomial-Gamma years below each percentile | actuar | 6 | 0.15% |
 | Simulation | Expected loss of a layer, 20,000 xs 10,000 | actuar | 1 | 0.04% |
+| Simulation | Percentiles of both models without simulation | actuar | 12 | 0.05% |
+| Simulation | Expected loss of the layer without simulation | actuar | 1 | 7e-10 |
 | Pricing | Bühlmann-Straub premiums and credibilities | actuar | 11 | 0 |
 | Pricing | Tweedie coefficients | statmod | 7 | 1e-06 |
 | Pricing | Their standard errors | statmod | 7 | 6e-08 |
 
-That is 42 comparisons of 1,605 figures. 27 of them agree to better than
+That is 44 comparisons of 1,618 figures. 28 of them agree to better than
 one part in 100 million.
 
 ### Versions

@@ -1,7 +1,8 @@
 # User interface of the Shiny GLM fitting tool
 
 Builds the pages of the GLM fitting tool: Welcome, Data, Model, Actual
-vs predicted, Validation and Save & load, with the theme switch.
+vs predicted, Validation, Rates, Rate impact, Model card and Save &
+load, with the theme switch.
 
 ## Usage
 

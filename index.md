@@ -50,29 +50,35 @@ remotes::install_github("NetSimAnalytics/NetSimR")
 - **Capped means, exposure curves and increased limit factors (ILFs)**
   for LogNormal, Gamma, Pareto, sliced LogNormal-Pareto and sliced
   Gamma-Pareto claim sizes.
-- **Sliced distributions**: mean, density, cdf and quantile function of
-  the sliced LogNormal-Pareto and Gamma-Pareto distributions.
+- **Sliced distributions**: mean, density, cdf, quantile function and
+  random draws of the sliced LogNormal-Pareto and Gamma-Pareto
+  distributions.
 - **Pure IBNR exposure** from a LogNormal or Gamma reporting delay.
 - **Claims simulation** with a frequency-severity model, Pareto tail
   slices, a severity cap, each-and-every-loss layers with reinstatements
   and their premiums, aggregate layers, and each period’s largest claim
   (OEP), run in parallel when that is faster; portfolios of several
   lines joined by a Gaussian, t, Gumbel or survival Clayton copula, with
-  VaR, TVaR, diversification and capital allocation.
+  VaR, TVaR, diversification and capital allocation; and the exact
+  distribution of a year’s claims to a layer, with no simulation error.
 - **Claims reserving**: the chain ladder with Mack’s standard errors and
   tail factors, Bornhuetter-Ferguson, Benktander and Cape Cod, a
   bootstrap of the reserves’ distribution, the one-year view
   (Merz-Wuthrich), the Munich chain ladder of paid and incurred claims,
   Clark’s growth curves, a chain ladder for claims inflation, actual
-  against expected development, and the roll-forward from the previous
-  valuation, step by step.
+  against expected development, the roll-forward from the previous
+  valuation, step by step, the average cost per claim, and large losses
+  reserved net of their reinsurance layers; and claims simulated from
+  loss to last payment, to check the methods where the true reserve is
+  known.
 - **IFRS 17 and Solvency II**: reserves discounted with a yield curve,
   the risk adjustment by percentile or cost of capital, and the standard
   formula’s non-life premium and reserve risk.
 - **Pricing models and rate reviews**: a Tweedie family for GLMs of the
   loss cost, on-level premiums by the parallelogram method, the
-  indicated rate change, its impact on each policy with caps and floors,
-  and Buhlmann-Straub credibility.
+  indicated rate change, relativities smoothed or grouped into a tariff,
+  the impact of new rates on each policy with caps and floors, and
+  Buhlmann-Straub credibility.
 - **Rate monitoring**: the risk-adjusted rate change (RARC) of a book of
   renewals, with changes of exposure, limit and deductible taken out,
   the price adequacy against the technical premium, and the plan against
@@ -82,8 +88,11 @@ remotes::install_github("NetSimAnalytics/NetSimR")
 - **Excess of loss pricing**: the burning cost with indexation,
   development and aggregate terms, a Pareto model of the large losses,
   exposure rating with the Swiss Re and Lloyd’s (MBBEFD) curves or a
-  claim size distribution, credibility blending and the technical
-  premium with reinstatements.
+  claim size distribution, credibility blending, the technical premium
+  with reinstatements, and several reinsurers’ quotes compared.
+- **Catastrophe model output**: event and year loss tables, their
+  exceedance curves (OEP and AEP), and an occurrence layer priced on
+  them.
 - **Seven Shiny tools**: NetSimulator, a claims simulator with reports
   and run comparison; NetDisFit, a distribution fitting tool for claim
   counts and sizes, including claims reported only above a threshold or

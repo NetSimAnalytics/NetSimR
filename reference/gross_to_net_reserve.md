@@ -100,5 +100,5 @@ split <- large_losses(claims$transactions, "loss_date", "transaction_date", "inc
 net <- gross_to_net_reserve(split, retention = 250000, limit = 750000, severity_cap = 5e6)
 net$total[c("ibnr", "ceded_ibnr", "net_ibnr")]
 #>       ibnr ceded_ibnr   net_ibnr 
-#>  1275941.1   134583.6  1141357.4 
+#>  1275941.0   134583.6  1141357.4 
 ```
