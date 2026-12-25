@@ -329,9 +329,12 @@ glm_server_combined <- function(input, output, session, tool) {
     req(name %in% names(rates$factors))
     cells <- glm_combined_cells(rates, name)
     base <- attr(cells, "base")
+    f <- rates$factors[[name]]
+    curved <- any(vapply(f[setdiff(glm_factor_variables(f), rates$codes)], is.numeric, logical(1)))
     netsimr_html_table(names(cells), lapply(seq_len(nrow(cells)), function(i) as.list(cells[i, ])), best = base, best_label = "Base", class = "dft-table-scroll",
                        note = paste0("A policy's claims cost is the base rate times the relativity of every factor", glm_times_exposure(rates$spec),
-                                     ". The base values are those of ", rates$labels[1], "."))
+                                     ". The base values are those of ", rates$labels[1], ".",
+                                     if (curved) " At a value outside a model's own data, its relativity is that of the nearest value in them."))
   })
 
   downloadable <- function() {
