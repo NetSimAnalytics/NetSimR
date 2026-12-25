@@ -21,7 +21,7 @@ glm_formula_chips_js <- "
 #' User interface of the Shiny GLM fitting tool
 #'
 #' @description Builds the pages of the GLM fitting tool: Welcome, Data, Model,
-#'   Actual vs predicted, Validation and Save & load, with the theme switch.
+#'   Actual vs predicted, Validation, Rates, Rate impact, Model card and Save & load, with the theme switch.
 #'
 #' @details A function of the request, so that it is built when the app starts,
 #'   after every helper of the package is defined.

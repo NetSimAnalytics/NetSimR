@@ -3,15 +3,16 @@
 #' @description Opens NetDisFit, a shiny application that fits frequency and
 #'   severity distributions to an uploaded claims file, compares them with the
 #'   data, and splices Pareto tails onto a LogNormal body or fits a piecewise
-#'   Pareto at chosen slicing points, ready for the NetSimR simulator.
+#'   Pareto at chosen slicing points, ready for the NetSimR simulator. It also fits an
+#'   MBBEFD exposure curve to property losses with their sums insured.
 #' @return A shiny app object. Printing it, as happens when the function is
 #'   called at the console, opens the application; it can also be passed to
 #'   \code{shiny::runApp()}.
 #' @seealso \code{\link{run_shiny_simulator}} and
 #'   \code{\link{run_shiny_glm_fitting_tool}}, two of the package's other applications;
-#'   \code{\link{SlicedLNormParetoMean}}, \code{\link{SlicedLNormParetoCappedMean}},
-#'   \code{\link{SlicedGammaParetoMean}} and \code{\link{SlicedGammaParetoCappedMean}}
-#'   for the moments of the sliced distributions the tool fits.
+#'   \code{\link{SlicedLNormParetoMean}} and \code{\link{SlicedLNormParetoCappedMean}}
+#'   for the means of a LogNormal body with one Pareto tail, as the tool fits it, and
+#'   \code{\link{fit_mbbefd}} for the exposure curves of its Exposure curve tab.
 #' @export
 #' @examples
 #' if (interactive()) {

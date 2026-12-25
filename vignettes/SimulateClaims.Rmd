@@ -265,6 +265,21 @@ parallel::stopCluster(workers)
 
 Results with a seed depend on `chunk_size`, which by default is chosen from the expected number of claims (about a million claims per chunk). Keep it the same to reproduce a run exactly. They also depend on `largest_claims` for a Gamma, Exponential or Normal severity with no layer, cap, slices or truncation: without it each simulation's total is drawn in one step, with it every claim is drawn. The Claims Simulator app keeps the largest claims, so its results are those of `largest_claims = TRUE`.
 
-## 11. Further options
+## 11. The same without simulation
+
+`aggregate_distribution()` works out the distribution of a year's total claims, or of what a layer pays, without drawing any claims. Its percentiles do not move with a seed, so they show how far a simulated one is off. Here it takes the layer of section 7:
+
+```{r aggregate distribution}
+exact <- aggregate_distribution("Poisson", 3, "LogNormal", c(8, 1.5),
+                                pareto_thresholds = 100000, pareto_alphas = 1.5,
+                                deductible = 20000, limit = 50000, reinstatements = 2)
+levels <- c(0.9, 0.95, 0.99, 0.995)
+round(rbind(exact = quantile(exact, levels), simulated = quantile(layer$total_claims, levels)))
+round(c(exact = exact$mean, simulated = mean(layer$total_claims)))
+```
+
+Use the simulation for the figures of each year, such as the claims net of the layer or the reinstatement premiums, and for `simulate_portfolio()`.
+
+## 12. Further options
 
 `severity_cap` caps each claim before the layers; `truncate_at_zero = TRUE` draws Normal claim sizes from the Normal distribution truncated at zero; `progress` takes a function that is called after each chunk. `?simulate_claims` and `?simulate_function` describe every argument, and `run_shiny_simulator()` runs the same model in an app with a full report of each run.

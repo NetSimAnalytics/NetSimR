@@ -190,8 +190,8 @@ print.netsimr_exceedance <- function(x, ...) {
 #'
 #'   The technical premium is the one from which the reinsurer expects its recoveries plus
 #'   the load: the upfront premium \eqn{P} solves
-#'   \eqn{P (1 + E[reinstated share]) (1 - expenses) = E[recovery] + load}, with the load
-#'   \code{sd_load} standard deviations of the recovery, or \code{coc_rate} of the capital at
+#'   \eqn{P (1 + E[reinstated share \times rate]) (1 - expenses) = E[recovery] + load}, with
+#'   the load \code{sd_load} standard deviations of the recovery, or \code{coc_rate} of the capital at
 #'   \code{level} (the recovery's TVaR less its mean) when that is given.
 #' @param ylt A \code{\link{cat_loss_table}} result.
 #' @param retention,limit The retention and limit of each event.

@@ -42,28 +42,28 @@ The seven Shiny tools of NetSimR run right here, in your browser, with
 <div class="netsimr-tools">
   <div class="netsimr-tool">
     <h3>NetSimulator <span class="netsimr-tool-kind">Claims &amp; reinsurance simulator</span></h3>
-    <p>Frequency-severity simulation with Pareto tails, caps and reinsurance layers, with return periods, run comparison and a report.</p>
+    <p>Frequency-severity simulation with Pareto tails, caps and reinsurance layers, with return periods, run comparison and a report. It also simulates claims from their loss to their last payment, for triangles whose true reserve is known.</p>
     <a class="btn btn-primary" href="../apps/simulator/" target="_blank" rel="noopener">Open NetSimulator</a>
     <p class="small mb-0">Example: a motor excess of loss layer, 1m xs 1m with two reinstatements. <a href="https://www.youtube.com/watch?v=7emgGps20Eo">Watch it priced in two minutes</a>, or <a href="../examples/motor-xol-layer-settings.txt" download>download its settings</a> and open them with Load settings.</p>
   </div>
   <div class="netsimr-tool">
     <h3>NetDisFit <span class="netsimr-tool-kind">Distribution fitting</span></h3>
-    <p>Fit claim counts and sizes, including claims above a reporting threshold or at their policy limits; compare the fits with Q-Q, P-P and Hill plots and their tail expectations, and send them to the simulator and the reinsurance pricing tool, with a report.</p>
+    <p>Fit claim counts and sizes, including claims above a reporting threshold or at their policy limits; compare the fits with Q-Q, P-P and Hill plots and their tail expectations, and send them to the simulator and the reinsurance pricing tool, with a report. Fit an exposure curve to property losses too.</p>
     <a class="btn btn-primary" href="../apps/distribution/" target="_blank" rel="noopener">Open NetDisFit</a>
   </div>
   <div class="netsimr-tool">
     <h3>NetGLM <span class="netsimr-tool-kind">GLM fitting</span></h3>
-    <p>Fit generalised linear models to a CSV or Excel file, with splines and bands; let stepwise selection or the lasso suggest the terms, test them on held-out rows, and download the rate table and a report.</p>
+    <p>Fit generalised linear models to a CSV or Excel file, with splines and bands; let stepwise selection or the lasso suggest the terms, test them on held-out rows, smooth or limit the relativities, see what the new rates do to each policy, and download the rate table and a report.</p>
     <a class="btn btn-primary" href="../apps/glm/" target="_blank" rel="noopener">Open NetGLM</a>
   </div>
   <div class="netsimr-tool">
     <h3>NetReserve <span class="netsimr-tool-kind">Claims reserving</span></h3>
-    <p>The chain ladder with Mack's standard errors, Bornhuetter-Ferguson, Cape Cod, the bootstrap and the Munich chain ladder, with discounting and the risk adjustment for IFRS 17 and Solvency II, and a report.</p>
+    <p>The chain ladder with Mack's standard errors, Bornhuetter-Ferguson, Cape Cod, the bootstrap and the Munich chain ladder, large losses net of their reinsurance and the change since the last valuation, with discounting and the risk adjustment for IFRS 17 and Solvency II, and a report.</p>
     <a class="btn btn-primary" href="../apps/reserving/" target="_blank" rel="noopener">Open NetReserve</a>
   </div>
   <div class="netsimr-tool">
     <h3>NetTreaty <span class="netsimr-tool-kind">Reinsurance pricing</span></h3>
-    <p>Price an excess of loss layer with the burning cost, a Pareto model and exposure curves, blend them, and compare quota share, surplus, excess of loss and stop loss programmes by their cost and the capital they save, with a report.</p>
+    <p>Price an excess of loss layer with the burning cost, a Pareto model and exposure curves, blend them, and compare quota share, surplus, excess of loss and stop loss programmes by their cost and the capital they save, with a report. Price a catastrophe layer on a model's loss table, and set the quotes of a renewal against their technical premiums.</p>
     <a class="btn btn-primary" href="../apps/reinsurance/" target="_blank" rel="noopener">Open NetTreaty</a>
   </div>
   <div class="netsimr-tool">
@@ -147,14 +147,14 @@ Claims, policies and triangles are confidential, so this is worth being exact ab
 - **How it was checked.** In November 2026 a file of claims with marked values was opened and
   fitted in NetDisFit on this website, while the browser logged every request it made to the
   network. The file's name and its values were in none of them.
-
-If your IT, security or legal team has to approve the tools, send them the
-[fact sheet](it-security.html): what is installed, what connects to the network, and what the
-licence means for a company.
 - **In R, the same holds.** Installed from CRAN, the tools run in R on your own computer, need no
   internet connection and make no request to any other server, and count nothing. The GLM tool's
   database source connects only to the database you name. If your company's rules exclude any
   web tool, this is the way to use them.
+
+If your IT, security or legal team has to approve the tools, send them the
+[fact sheet](it-security.html): what is installed, what connects to the network, and what the
+licence means for a company.
 
 The package's code, and the workflow that builds this website from it, are public on
 [GitHub](https://github.com/NetSimAnalytics/NetSimR).

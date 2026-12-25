@@ -61,6 +61,23 @@ bs$by_group
 
 The scheme with the least premium gets the least credibility, so its estimate closes the largest share of its gap to the collective loss ratio of `r round(100 * bs$collective_mean, 1)`%: `r round(100 * (1 - min(bs$by_group$credibility)))`%, one minus its credibility. How far each estimate moves also depends on how far its own mean is from the collective. The results match those of the actuar package's `cm()`.
 
+## From a model to a tariff
+
+Where the policies are rated by a generalised linear model, the tariff charged is seldom the model as fitted. `refine_relativities()` smooths, limits or sets the relativities of chosen rating factors, and fits the rest of the model again around them, so that the total of the predictions stays that of the claims:
+
+```{r tariff}
+frequency <- glm(claim_count ~ offset(log(exposure)) + splines::ns(age, 5) + region + vehicle,
+                 family = poisson(), data = motor_policies)
+tariff <- refine_relativities(frequency, motor_policies, list(
+  age = list(max = 1.8, reason = "No more than 80% above the base"),
+  region = list(set = c(East = 0.9), reason = "Agreed with underwriting")
+))
+tariff$base_rate
+c(claims = sum(motor_policies$claim_count), predicted = sum(predict(tariff, motor_policies)))
+```
+
+`rate_impact()` shows what new premiums do to each policy, with their effect by segment. NetGLM (`run_shiny_glm_fitting_tool()`) does both on its Rates and Rate impact tabs.
+
 ## The rate change achieved
 
 After the renewals, the question is what the new rates did. The premium of a renewed policy also moves with its exposure, limit and deductible, so `rate_change()` takes those out: what is left is the risk-adjusted rate change. A change of cover is valued by class, here with the Swiss Re Y3 exposure curve for property, 20% more for each doubling of the limit for liability, and a LogNormal claim size for cyber:

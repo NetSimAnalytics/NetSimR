@@ -356,7 +356,7 @@ print.netsimr_rate_change <- function(x, ...) {
 #'     ratio, their difference, the number of \code{years}, those \code{over} plan, and
 #'     \code{chance}, the probability of at least as many years over plan if each were as likely
 #'     to be over as under; the mean \code{on_level_loss_ratio} and the \code{next_loss_ratio}, for
-#'     the year after the latest.}
+#'     the year after the latest (\code{next_year}).}
 #' @details With the planned rate change \eqn{p} and the achieved one \eqn{r}, the loss ratio
 #'   planned would have been \eqn{plan (1 + p) / (1 + r)}: the rate effect is that less the plan,
 #'   the claims effect the rest. The on-level loss ratio of year \eqn{y} is the actual one times

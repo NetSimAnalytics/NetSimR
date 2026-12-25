@@ -89,6 +89,7 @@ Multiplying the above with claim frequency would provide the expected claims cos
 
 ### 4.2 Sliced distribution simulations
 We will only demonstrate simulating from the inverse distribution, the probability density and cumulative probability functions' use is simpler.
+The functions `rSlicedLNormPareto()` and `rSlicedGammaPareto()` draw claims in the same way: `rSlicedLNormPareto(n, mu, sigma, s, alpha)` is `qSlicedLNormPareto(runif(n), mu, sigma, s, alpha)`.
 Below we simulate from a sliced distribution, applying an each and every loss excess of loss reinsurance structure.
 ```{r sliced distribution simulation}
 #set seed
