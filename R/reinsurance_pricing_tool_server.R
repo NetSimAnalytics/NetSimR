@@ -367,7 +367,7 @@ xlp_server_experience <- function(input, output, session, tool) {
       netsimr_stat_tile("Burning cost", netsimr_percent(b$rate, 2), icon_name = "fire", accent = TRUE, note = "Of subject premium"),
       netsimr_stat_tile("Expected layer loss", netsimr_amount(b$expected_loss), icon_name = "coins", note = "Burning cost"),
       netsimr_stat_tile("Pareto", if (pareto_ok) netsimr_percent(p$rate, 2) else netsimr_dash, icon_name = "chart-line",
-                    note = if (pareto_ok) paste0("Alpha ", formatC(p$alpha, format = "f", digits = 2)) else "Not available")
+                    note = if (pareto_ok) paste0("Alpha ", formatC(p$alpha, format = "f", digits = 2), if (xlp_annual_terms(layer())) "; before the annual terms") else "Not available")
     )
   })
 
@@ -459,11 +459,11 @@ xlp_server_experience <- function(input, output, session, tool) {
 
   output$download_burning_cost <- downloadHandler(
     filename = function() "burning_cost_by_year.csv",
-    content = function(file) utils::write.csv(csv_safe(bc()$by_year), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(bc()$by_year, file)
   )
   output$download_losses <- downloadHandler(
     filename = function() "indexed_losses.csv",
-    content = function(file) utils::write.csv(csv_safe(bc()$losses), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(bc()$losses, file)
   )
 
   list(bc_for = bc_for, pareto_for = pareto_for, read_upload = read_upload, keep_column = keep_column, loss_upload = loss_upload, losses = losses,
@@ -523,13 +523,11 @@ xlp_server_exposure <- function(input, output, session, tool) {
   observeEvent(input$severity, {
     s <- xlp_severities[[input$severity]]
     if (is.null(s)) return()
-    if (own_updates$is_echo("severity", input$severity)) {
-      updateNumericInput(session, "severity_p1", label = s$params[1])
-      if (length(s$params) > 1) updateNumericInput(session, "severity_p2", label = s$params[2])
-      return()
+    # (a settings file sets the values itself)
+    from_file <- own_updates$is_echo("severity", input$severity)
+    for (j in seq_along(s$params)) {
+      updateNumericInput(session, paste0("severity_p", j), label = s$params[j], value = if (!from_file) s$defaults[j])
     }
-    updateNumericInput(session, "severity_p1", label = s$params[1], value = s$defaults[1])
-    if (length(s$params) > 1) updateNumericInput(session, "severity_p2", label = s$params[2], value = s$defaults[2])
   }, ignoreInit = TRUE)
 
   curve <- reactive({
@@ -552,10 +550,10 @@ xlp_server_exposure <- function(input, output, session, tool) {
     id <- or_default(input$severity, "LogNormal")
     s <- xlp_severities[[id]]
     validate(need(!is.null(s), "Choose a claim size distribution."))
-    params <- c(number(input$severity_p1), if (length(s$params) > 1) number(input$severity_p2))
+    params <- vapply(seq_along(s$params), function(j) number(input[[paste0("severity_p", j)]]), numeric(1))
     validate(need(all(is.finite(params)), "Enter the parameters of the claim size distribution."))
     tail <- NULL
-    if (isTRUE(input$severity_tail)) {
+    if (isTRUE(input$severity_tail) && id != "Riebesell") {
       threshold <- number(input$severity_tail_threshold)
       alpha <- number(input$severity_tail_alpha)
       validate(need(is.finite(threshold) && threshold > 0, "Enter the tail threshold, above 0."),
@@ -593,7 +591,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
                     note = paste("Of a premium of", netsimr_amount(e$subject_premium))),
       netsimr_stat_tile("Exposure rate", netsimr_percent(e$rate, 2), icon_name = "percent", accent = TRUE, note = "Of subject premium"),
       netsimr_stat_tile("Expected layer loss", netsimr_amount(e$rate * r$premium), icon_name = "flag-checkered",
-                    note = paste("At the rating year's premium of", netsimr_amount(r$premium)))
+                    note = paste0("At the rating year's premium of ", netsimr_amount(r$premium), if (xlp_annual_terms(layer())) ", before the annual terms"))
     )
   })
 
@@ -628,7 +626,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
         paste0("Layer, of sum insured: the layer's deductible and top as shares of the band's sum insured; the layer",
                " share is the exposure curve's increase between them (", e$curve$label, ").")
       } else {
-        paste0("The layer share is the layer's part of the limited expected value of a claim up to the policy limit (",
+        paste0("The layer share is the layer's part of the ", if (identical(e$severity$id, "Riebesell")) "factor of" else "limited expected value of a claim up to", " the policy limit (",
                xlp_severity_text(e$severity), ").")
       },
       profile()$description
@@ -663,7 +661,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
 
   output$download_exposure <- downloadHandler(
     filename = function() "exposure_rating.csv",
-    content = function(file) utils::write.csv(csv_safe(xlp_exposure_download(exposure())), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(xlp_exposure_download(exposure()), file)
   )
 
   list(profile_upload = profile_upload, profile = profile, curve = curve, severity = severity,
@@ -688,40 +686,47 @@ xlp_server_pricing <- function(input, output, session, tool) {
       result <- tryCatch(expr, error = function(e) e)
       if (inherits(result, "error")) list(rate = NA_real_, note = conditionMessage(result)) else result
     }
-    # a rate whose expected loss is more than the layer pays in a year is not a price for it: the
-    # exposure and Pareto rates do not allow for the limit of the reinstatements
-    payable <- function(rate) {
-      terms <- if (is.null(lay)) layer() else lay
-      premium <- rating()$premium
-      most <- (1 + terms$reinstatements) * terms$limit
-      if (is.finite(rate) && rate * premium > most) {
-        stop("Its expected loss of ", netsimr_amount(rate * premium), " is more than the layer can pay in a year with its reinstatements (",
-             netsimr_amount(most), "): the losses would use up the cover. Raise the deductible or the reinstatements.", call. = FALSE)
+    terms <- if (is.null(lay)) layer() else lay
+    premium <- rating()$premium
+    # the exposure and the Pareto ratings are before the annual terms: the rate after them, with the
+    # reinstated cover used, from the distribution of the layer's losses in a year. (The burning cost
+    # applies them to each past year.)
+    after_terms <- function(x) {
+      if (!xlp_annual_terms(terms)) {
+        return(list(rate = x$rate, before = x$rate, used = if (terms$reinstatements > 0) x$rate * premium / terms$limit else 0))
       }
-      rate
+      a <- annual_layer_loss(x, terms$aggregate_deductible, terms$aggregate_limit, premium)
+      list(rate = a$rate, before = x$rate, used = a$reinstated)
     }
+    # (the burning cost's terms are on the past years as they were: those of a much smaller book, brought
+    # to the rating year's premium, can come to more than the layer pays)
+    most <- (1 + terms$reinstatements) * terms$limit
     burning <- rate_of({
       b <- bc()
-      list(rate = payable(b$rate), n = b$n_layer_losses, note = NULL)
+      if (is.finite(b$rate) && b$rate * premium > most * (1 + 1e-9)) {
+        stop("Its expected loss of ", netsimr_amount(b$rate * premium), " is more than the layer can pay in a year with its reinstatements (", netsimr_amount(most),
+             "): the past years, at the rating year's premium, would use up the cover. The Pareto and the exposure rates allow for that.", call. = FALSE)
+      }
+      list(rate = b$rate, used = reinstated_share(b$rate * premium, terms, past_years_of(b)), n = b$n_layer_losses, note = NULL)
     })
     par <- rate_of({
       p <- pareto()
       if (inherits(p, "error")) stop(conditionMessage(p))
-      list(rate = payable(p$rate), n = p$n, note = NULL)
+      c(after_terms(p), list(n = p$n, note = NULL))
     })
-    expo <- rate_of(list(rate = payable(exposure()$rate), note = NULL))
+    expo <- rate_of(c(after_terms(exposure()), list(note = NULL)))
     method <- or_default(input$experience_method, "burning_cost")
     experience_rate <- if (identical(method, "pareto")) par else burning
     weight <- or_default(input$experience_weight, 50) / 100
     blended <- if (is.finite(experience_rate$rate) && is.finite(expo$rate)) {
-      list(rate = weight * experience_rate$rate + (1 - weight) * expo$rate, note = NULL)
+      list(rate = weight * experience_rate$rate + (1 - weight) * expo$rate, used = weight * experience_rate$used + (1 - weight) * expo$used, note = NULL)
     } else if (is.finite(experience_rate$rate)) {
       # (the weight said everywhere is the one used: all of the rating that is available)
       weight <- 1
-      list(rate = experience_rate$rate, note = "The exposure rating is not available, so the blend is the experience rate.")
+      list(rate = experience_rate$rate, used = experience_rate$used, note = "The exposure rating is not available, so the blend is the experience rate.")
     } else if (is.finite(expo$rate)) {
       weight <- 0
-      list(rate = expo$rate, note = "The experience rating is not available, so the blend is the exposure rate.")
+      list(rate = expo$rate, used = expo$used, note = "The experience rating is not available, so the blend is the exposure rate.")
     } else {
       list(rate = NA_real_, note = "Neither rating is available.")
     }
@@ -732,7 +737,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
   method_rates <- reactive(method_rates_for(NULL, bc, pareto, exposure))
 
   # the past years' layer losses at the rating year's premium, from the burning cost, or NULL:
-  # they give the reinstated cover each method can expect to use
+  # they give the reinstated cover the burning cost can expect to use
   past_years_of <- function(b) {
     if (is.null(b) || !(b$expected_loss > 0)) return(NULL)
     used <- b$by_year[b$by_year$included, ]
@@ -741,7 +746,6 @@ xlp_server_pricing <- function(input, output, session, tool) {
     list(losses = used$at_rating_premium, weights = weights,
          expected_loss = stats::weighted.mean(used$at_rating_premium, weights))
   }
-  past_years <- reactive(past_years_of(tryCatch(bc(), error = function(e) NULL)))
 
   # the expected reinstated cover as a share of the limit, for an expected loss: the past
   # years' layer losses scaled so that their (weighted) mean is that expected loss, each
@@ -760,7 +764,6 @@ xlp_server_pricing <- function(input, output, session, tool) {
     m <- method_rates()
     lay <- layer()
     r <- rating()
-    years <- past_years()
     methods <- c("Burning cost", "Pareto", "Exposure", "Blended")
     rows <- lapply(methods, function(name) {
       rate <- m[[name]]$rate
@@ -771,7 +774,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
       }
       el <- rate * r$premium
       tp <- technical_premium(el, lay$limit, loading = r$loading, reinstatements = lay$reinstatements,
-                              reinstatement_rate = lay$reinstatement_rate, used = reinstated_share(el, lay, years))
+                              reinstatement_rate = lay$reinstatement_rate, used = m[[name]]$used)
       data.frame(method = name, rate = rate, expected_loss = el, total_premium = tp$total_premium,
                  upfront_premium = tp$upfront_premium, reinstatement_premium = tp$reinstatement_premium,
                  rate_on_line = tp$rate_on_line, payback = tp$payback, note = or_default(m[[name]]$note, ""))
@@ -779,7 +782,8 @@ xlp_server_pricing <- function(input, output, session, tool) {
     out <- do.call(rbind, rows)
     attr(out, "experience") <- m$experience
     attr(out, "weight") <- m$weight
-    attr(out, "reinstated_from_years") <- !is.null(years)
+    # what the annual terms take off the rates that are before them
+    attr(out, "terms_take") <- vapply(m[c("Pareto", "Exposure")], function(x) if (is.finite(x$rate) && x$before > 0) 1 - x$rate / x$before else NA_real_, numeric(1))
     out
   })
 
@@ -834,8 +838,14 @@ xlp_server_pricing <- function(input, output, session, tool) {
     c(if (any(with_note)) paste0(p$method[with_note], ": ", p$note[with_note]),
       paste0("Blended: ", round(100 * attr(p, "weight")), "% ", attr(p, "experience"), " and ",
              round(100 * (1 - attr(p, "weight"))), "% exposure."),
-      if (is.finite(lay$aggregate_limit) || lay$aggregate_deductible > 0) {
-        "The aggregate terms apply to the burning cost only; the Pareto and exposure rates are before them."
+      if (xlp_annual_terms(lay)) {
+        take <- attr(p, "terms_take")
+        take <- take[is.finite(take)]
+        paste0("The annual terms (", paste(c(if (lay$aggregate_deductible > 0) paste("a deductible of", netsimr_amount(lay$aggregate_deductible)),
+                                             if (is.finite(lay$aggregate_limit)) paste("at most", netsimr_amount(lay$aggregate_limit), "a year")), collapse = ", "),
+               ") apply to every method: to each past year of the burning cost",
+               if (length(take)) paste0(", and to the year's losses that the ", paste(c(Pareto = "Pareto", Exposure = "exposure")[names(take)], collapse = " and the "),
+                                        if (length(take) > 1) " ratings expect, one" else " rating expects, one by one at a constant rate, where they take off ", paste(netsimr_percent(take, 1), collapse = " and ")), ".")
       })
   }
 
@@ -846,11 +856,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
     reinstatement_note <- if (lay$reinstatements > 0) {
       paste0("The reinstatement premium is the expected reinstated cover, at ", netsimr_percent_typed(lay$reinstatement_rate),
              " of the upfront premium; the cover each method expects to use is ",
-             if (isTRUE(attr(p, "reinstated_from_years"))) {
-               "that of the past years' layer losses at the rating year's premium, scaled to its expected loss."
-             } else {
-               "its expected loss over the limit, as the burning cost's years are not available."
-             })
+             "that of the past years for the burning cost, of the distribution of the year's losses for the Pareto and the exposure rates, and their mix for the blend.")
     }
     list(header = c("Method", "Rate", "Expected loss", "Upfront premium", "Reinstatement premium", "Rate on line"),
          rows = pricing_rows(p), note = c(
@@ -886,7 +892,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
       p$deductible <- lay$deductible
       p$limit <- lay$limit
       p$rating_premium <- rating()$premium
-      utils::write.csv(csv_safe(p), file, row.names = FALSE)
+      netsimr_write_csv(p, file)
     }
   )
 
@@ -905,7 +911,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
     )
   })
 
-  list(method_rates = method_rates, method_rates_for = method_rates_for, past_years = past_years, past_years_of = past_years_of, reinstated_share = reinstated_share,
+  list(method_rates = method_rates, method_rates_for = method_rates_for, past_years_of = past_years_of, reinstated_share = reinstated_share,
        pricing = pricing, pricing_rows = pricing_rows, pricing_notes = pricing_notes,
        pricing_table = pricing_table)
 }
@@ -932,6 +938,9 @@ xlp_server_programmes <- function(input, output, session, tool) {
     qs = c(30, NA, NA, 20, NA), commission = c(25, NA, NA, 25, 30),
     xl_deductible = c(NA, 1e6, NA, 1e6, NA), xl_limit = c(NA, 4e6, NA, 4e6, NA), xl_reinstatements = c(NA, 1, NA, 1, NA),
     xl_premium = NA_real_, sl_attachment = c(NA, NA, 45e6, NA, NA), sl_limit = c(NA, NA, 30e6, NA, NA), sl_premium = NA_real_,
+    # (the further terms, in a grid of their own that starts empty)
+    ss_high = NA_real_, ss_high_at = NA_real_, ss_low = NA_real_, ss_low_at = NA_real_, pc_share = NA_real_, pc_expenses = NA_real_,
+    lc_from = NA_real_, lc_to = NA_real_, lc_share = NA_real_, lr_cap = NA_real_, xl_aad = NA_real_, xl_time = 0,
     stringsAsFactors = FALSE
   )
   prog_fields <- names(prog_defaults)
@@ -940,7 +949,8 @@ xlp_server_programmes <- function(input, output, session, tool) {
   loaded_programmes <- reactiveVal(NULL)
   prog_value <- function(field, i) {
     x <- input[[prog_id(field, i)]]
-    if (!is.null(x)) return(x)
+    # (a select gives its number as text)
+    if (!is.null(x)) return(if (field == "xl_time") as.numeric(x) else x)
     saved <- loaded_programmes()
     if (!is.null(saved) && !is.null(saved[[field]])) return(saved[[field]][i])
     prog_defaults[[field]][i]
@@ -950,23 +960,43 @@ xlp_server_programmes <- function(input, output, session, tool) {
     head <- function(x) div(class = "dft-grid-head", x)
     columns <- c("Programme", "Surplus retention", "Lines", "QS %", "Comm. %", "Layer deductible", "Layer limit", "Reinst.",
                  "Layer premium", "Stop loss attachment", "Stop loss limit", "Stop loss premium")
+    amount_in <- function(i) function(field, label) {
+      netsimr_hidden_label(netsimr_amount_input(prog_id(field, i), paste(label, "of programme", i), value = prog_value(field, i), min = 0))
+    }
+    percent_in <- function(i) function(field, label, step = 5) {
+      netsimr_hidden_label(numericInput(prog_id(field, i), paste(label, "of programme", i), value = prog_value(field, i), min = 0, step = step, width = "100%"))
+    }
+    # a row of a grid on a wide screen; a card on a phone, each input under its column's name
+    row_of <- function(inputs, columns) {
+      div(class = "xlp-prog-row", Map(function(input, label) div(class = "xlp-prog-cell", `data-label` = label, input), inputs, columns))
+    }
     cells <- isolate(lapply(prog_rows, function(i) {
-      amount <- function(field, label) netsimr_hidden_label(netsimr_amount_input(prog_id(field, i), paste(label, "of programme", i),
-                                                                         value = prog_value(field, i), min = 0))
-      number_in <- function(field, label, step) netsimr_hidden_label(numericInput(prog_id(field, i), paste(label, "of programme", i),
-                                                                              value = prog_value(field, i), min = 0, step = step,
-                                                                              width = "100%"))
-      inputs <- list(
+      amount <- amount_in(i)
+      number_in <- percent_in(i)
+      row_of(list(
         netsimr_hidden_label(textInput(prog_id("name", i), paste("Name of programme", i), value = prog_value("name", i), width = "100%")),
         amount("surplus_retention", "Surplus retention"), number_in("surplus_lines", "Surplus lines", 1),
         number_in("qs", "Quota share (%)", 5), number_in("commission", "Commission (%)", 1),
         amount("xl_deductible", "Layer deductible"), amount("xl_limit", "Layer limit"),
         number_in("xl_reinstatements", "Reinstatements", 1), amount("xl_premium", "Layer premium"),
         amount("sl_attachment", "Stop loss attachment"), amount("sl_limit", "Stop loss limit"), amount("sl_premium", "Stop loss premium")
-      )
-      # a row of the grid on a wide screen; a card on a phone, each input under its column's name
-      div(class = "xlp-prog-row", Map(function(input, label) div(class = "xlp-prog-cell", `data-label` = label, input),
-                                      inputs, columns))
+      ), columns)
+    }))
+    term_columns <- c("Programme", "Highest comm. %", "Up to loss ratio %", "Lowest comm. %", "From loss ratio %", "Profit comm. %", "Expenses %",
+                      "Corridor from %", "Corridor to %", "Kept in it %", "Loss ratio cap %", "Layer agg. deductible", "Reinst. paid by")
+    terms <- isolate(lapply(prog_rows, function(i) {
+      percent <- percent_in(i)
+      row_of(list(
+        div(class = "xlp-prog-name", textOutput(prog_id("label", i), inline = TRUE)),
+        percent("ss_high", "Highest sliding commission (%)", 1), percent("ss_high_at", "Loss ratio up to which it is paid (%)"),
+        percent("ss_low", "Lowest sliding commission (%)", 1), percent("ss_low_at", "Loss ratio from which it is paid (%)"),
+        percent("pc_share", "Profit commission (%)"), percent("pc_expenses", "Reinsurer's expenses in the profit commission (%)", 1),
+        percent("lc_from", "Loss corridor from a loss ratio of (%)"), percent("lc_to", "Loss corridor to a loss ratio of (%)"),
+        percent("lc_share", "Share kept in the loss corridor (%)"), percent("lr_cap", "Loss ratio cap (%)"),
+        amount_in(i)("xl_aad", "Layer annual aggregate deductible"),
+        netsimr_hidden_label(selectInput(prog_id("xl_time", i), paste("Reinstatements paid by, of programme", i), c("Amount" = "0", "Amount and time" = "1"),
+                                         selected = if (isTRUE(number(prog_value("xl_time", i)) == 1)) "1" else "0", selectize = FALSE, width = "100%"))
+      ), term_columns)
     }))
     tagList(
       div(class = "xlp-year-wrap",
@@ -982,9 +1012,60 @@ xlp_server_programmes <- function(input, output, session, tool) {
       netsimr_help("A surplus treaty cedes of each risk the part of its sum insured above the retention, up to the lines (each a",
                "retention), and that share of its premium and claims. Its risks are the Exposure tab's risk profile: a claim",
                "falls on a band with the chance of the band's share of the premium, whatever the claim's size. The",
-               "commission is the quota share's and the surplus treaty's.")
+               "commission is the quota share's and the surplus treaty's."),
+      tags$details(
+        class = "xlp-more-terms", open = if (isolate(any_terms())) NA,
+        tags$summary("Further terms: sliding and profit commissions, loss corridors, aggregate deductibles"),
+        div(class = "xlp-year-wrap mt-2",
+            div(class = "xlp-year-grid xlp-prog-grid",
+                style = "grid-template-columns: minmax(13rem, 1.6fr) repeat(10, minmax(5.2rem, 0.7fr)) minmax(7rem, 1fr) minmax(8.5rem, 1fr); min-width: 1420px;",
+                lapply(term_columns, head), terms)),
+        netsimr_help("The commissions, the corridor and the cap are of the quota share and the surplus treaty, each on its own loss ratio. A sliding",
+                     "commission takes the place of the commission above: the highest up to its loss ratio, the lowest from its own, and in a straight",
+                     "line between. The profit commission is a share of what is left of the ceded premium after the losses, the commission and the",
+                     "reinsurer's expenses, with no loss carried forward."),
+        netsimr_help("In the loss corridor you keep the share given (all of it when left empty) of the ceded losses between the two loss ratios, and above",
+                     "the cap all of them. The layer's aggregate deductible comes off its recoveries of the year. Reinstatements paid by amount and time",
+                     "cost less the later in the year the loss.")
+      )
     )
   })
+  for (i in prog_rows) local({
+    j <- i
+    output[[prog_id("label", j)]] <- renderText({
+      name <- trimws(as.character(or_default(prog_value("name", j), "")))
+      if (nzchar(name)) name else netsimr_dash
+    })
+    outputOptions(output, prog_id("label", j), suspendWhenHidden = FALSE)
+  })
+
+  # the further terms of a programme, in the parts of compare_reinsurance(): those of its quota share and its
+  # surplus treaty
+  term_fields <- c("ss_high", "ss_high_at", "ss_low", "ss_low_at", "pc_share", "pc_expenses", "lc_from", "lc_to", "lc_share", "lr_cap", "xl_aad", "xl_time")
+  any_terms <- function() {
+    saved <- loaded_programmes()
+    any(vapply(term_fields, function(f) any(vapply(prog_rows, function(i) isTRUE(number(if (is.null(saved)) prog_value(f, i) else saved[[f]][i]) > 0), logical(1))), logical(1)))
+  }
+  treaty_terms <- function(v, name) {
+    given <- function(fields) vapply(fields, function(f) is.finite(v(f)), logical(1))
+    scale <- given(c("ss_high", "ss_high_at", "ss_low", "ss_low_at"))
+    corridor <- given(c("lc_from", "lc_to"))
+    share <- function(field, otherwise) if (is.finite(v(field))) v(field) / 100 else otherwise
+    percents <- setdiff(term_fields, c("xl_aad", "xl_time", "ss_high_at", "ss_low_at", "lc_from", "lc_to", "lr_cap"))
+    validate(need(all(vapply(percents, function(f) !is.finite(v(f)) || v(f) <= 100, logical(1))), paste0("The commissions and shares of '", name, "' must be at most 100%.")),
+             need(all(scale) || !any(scale), paste0("Enter both commissions of the sliding scale of '", name, "' and the loss ratio of each, or clear them.")),
+             need(!all(scale) || (v("ss_low_at") > v("ss_high_at") && v("ss_low") <= v("ss_high")),
+                  paste0("The sliding scale of '", name, "' must fall from its highest commission at a loss ratio to its lowest at a higher one.")),
+             need(all(corridor) || !(any(corridor) || is.finite(v("lc_share"))), paste0("Enter the loss ratios the corridor of '", name, "' starts and ends at, or clear it.")),
+             need(!all(corridor) || v("lc_to") > v("lc_from"), paste0("The loss corridor of '", name, "' must end above its start.")),
+             need(!is.finite(v("pc_expenses")) || is.finite(v("pc_share")), paste0("Enter the profit commission of '", name, "', or clear the reinsurer's expenses.")),
+             need(!is.finite(v("lr_cap")) || v("lr_cap") > 0, paste0("The loss ratio cap of '", name, "' must be above 0%.")))
+    c(if (all(scale)) list(sliding_scale = list(loss_ratio = c(v("ss_high_at"), v("ss_low_at")) / 100, commission = c(v("ss_high"), v("ss_low")) / 100)) else
+        list(commission = share("commission", 0)),
+      if (is.finite(v("pc_share"))) list(profit_commission = list(share = share("pc_share", 0), expenses = share("pc_expenses", 0))),
+      if (all(corridor)) list(loss_corridor = list(from = v("lc_from") / 100, to = v("lc_to") / 100, share = share("lc_share", 1))),
+      if (is.finite(v("lr_cap"))) list(loss_ratio_cap = v("lr_cap") / 100))
+  }
 
   # the programmes of compare_reinsurance() from the grid
   programme_list <- reactive({
@@ -996,7 +1077,7 @@ xlp_server_programmes <- function(input, output, session, tool) {
       p <- list()
       # (an amount that cannot be read is not an empty one: a deductible would be 0 and a premium priced)
       amounts <- c(surplus_retention = "surplus retention", xl_deductible = "layer deductible", xl_limit = "layer limit", xl_premium = "layer premium",
-                   sl_attachment = "stop loss attachment", sl_limit = "stop loss limit", sl_premium = "stop loss premium")
+                   xl_aad = "layer aggregate deductible", sl_attachment = "stop loss attachment", sl_limit = "stop loss limit", sl_premium = "stop loss premium")
       do.call(validate, lapply(names(amounts), function(f) netsimr_need_amount(input, prog_id(f, i), paste0("the ", amounts[[f]], " of '", name, "'"))))
       # a layer or a stop loss needs its limit: its other figures alone are not left out unsaid
       given <- function(fields) any(vapply(fields, function(f) is.finite(v(f)), logical(1)))
@@ -1004,19 +1085,21 @@ xlp_server_programmes <- function(input, output, session, tool) {
       validate(need(!any(negative), paste0("The figures of '", name, "' must be at least 0.")),
                need(!given("surplus_lines") || (is.finite(v("surplus_retention")) && v("surplus_retention") > 0),
                     paste0("Enter the retention of the surplus treaty of '", name, "', above 0, or clear its lines.")),
-               need(!given(c("xl_deductible", "xl_reinstatements", "xl_premium")) || (is.finite(v("xl_limit")) && v("xl_limit") > 0),
+               need(!given(c("xl_deductible", "xl_reinstatements", "xl_premium", "xl_aad")) || (is.finite(v("xl_limit")) && v("xl_limit") > 0),
                     paste0("Enter the limit of the layer of '", name, "', above 0, or clear its other figures.")),
                need(!given(c("sl_attachment", "sl_premium")) || (is.finite(v("sl_limit")) && v("sl_limit") > 0),
-                    paste0("Enter the limit of the stop loss of '", name, "', above 0, or clear its other figures.")))
+                    paste0("Enter the limit of the stop loss of '", name, "', above 0, or clear its other figures.")),
+               need(!given(c("ss_high", "ss_high_at", "ss_low", "ss_low_at", "pc_share", "pc_expenses", "lc_from", "lc_to", "lc_share", "lr_cap")) || isTRUE(v("qs") > 0) || isTRUE(v("surplus_retention") > 0),
+                    paste0("The commission terms of '", name, "' need a quota share or a surplus treaty: enter one, or clear them.")))
+      terms <- treaty_terms(v, name)
       if (is.finite(v("surplus_retention")) && v("surplus_retention") > 0) {
         validate(need(is.finite(v("surplus_lines")) && v("surplus_lines") > 0,
                       paste0("Enter the lines of the surplus treaty of '", name, "', above 0.")))
         # the risks of the Exposure tab's profile, each band with its share of the premium
         risks <- profile()$profile
         sizes <- or_default(risks$sum_insured, risks$policy_limit)
-        p$surplus <- list(retention = v("surplus_retention"), lines = v("surplus_lines"), sum_insured = sizes,
-                          weights = if (sum(risks$premium) > 0) risks$premium,
-                          commission = if (is.finite(v("commission"))) v("commission") / 100 else 0)
+        p$surplus <- c(list(retention = v("surplus_retention"), lines = v("surplus_lines"), sum_insured = sizes,
+                            weights = if (sum(risks$premium) > 0) risks$premium), terms)
       }
       validate(need(!is.finite(v("commission")) || (v("commission") >= 0 && v("commission") <= 100),
                     paste0("The commission of '", name, "' must be from 0% to 100%.")),
@@ -1024,14 +1107,15 @@ xlp_server_programmes <- function(input, output, session, tool) {
                     paste0("The reinstatements of the layer of '", name, "' must be a whole number of at least 0.")))
       if (is.finite(v("qs")) && v("qs") > 0) {
         validate(need(v("qs") <= 100, paste0("The quota share of '", name, "' must be at most 100%.")))
-        p$quota_share <- v("qs") / 100
-        p$commission <- if (is.finite(v("commission"))) v("commission") / 100 else 0
+        p <- c(p, list(quota_share = v("qs") / 100), terms)
       }
       if (is.finite(v("xl_limit")) && v("xl_limit") > 0) {
         p$xl <- list(deductible = if (is.finite(v("xl_deductible"))) v("xl_deductible") else 0, limit = v("xl_limit"),
                      reinstatements = if (is.finite(v("xl_reinstatements"))) v("xl_reinstatements") else Inf,
                      reinstatement_rate = layer()$reinstatement_rate)
         if (is.finite(v("xl_premium"))) p$xl$premium <- v("xl_premium")
+        if (isTRUE(v("xl_aad") > 0)) p$xl$aggregate_deductible <- v("xl_aad")
+        if (isTRUE(v("xl_time") == 1)) p$xl$reinstatement_time <- TRUE
       }
       if (is.finite(v("sl_limit")) && v("sl_limit") > 0) {
         p$stop_loss <- list(attachment = if (is.finite(v("sl_attachment"))) v("sl_attachment") else 0, limit = v("sl_limit"))
@@ -1214,7 +1298,10 @@ xlp_server_programmes <- function(input, output, session, tool) {
                             " reinsurance costs."))
   }
 
-  output$programme_table <- renderUI(do.call(netsimr_table, programme_table()))
+  output$programme_table <- renderUI(tagList(
+    do.call(netsimr_table, programme_table()),
+    if (!is.null(xlp_treaty_table(current_programmes()))) div(class = "mt-4", do.call(netsimr_table, xlp_treaty_table(current_programmes())))
+  ))
 
   add_chart("programme_plot", function(in_dark) {
     s <- current_programmes()$summary
@@ -1236,7 +1323,7 @@ xlp_server_programmes <- function(input, output, session, tool) {
 
   output$download_programmes <- downloadHandler(
     filename = function() "reinsurance_programmes.csv",
-    content = function(file) utils::write.csv(csv_safe(current_programmes()$summary), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(current_programmes()$summary, file)
   )
 
   list(prog_defaults = prog_defaults, prog_fields = prog_fields, prog_rows = prog_rows, prog_id = prog_id,
@@ -1297,6 +1384,7 @@ xlp_server_report <- function(input, output, session, tool) {
         `Pareto by year` = if (!is.null(pr)) pr$by_year,
         `Exposure rating` = quiet(xlp_exposure_download(exposure())),
         Programmes = if (!is.null(cmp)) cmp$summary,
+        `Treaties of the programmes` = if (!is.null(cmp)) cmp$treaties,
         `Layer without simulation` = if (!is.null(cmp)) quiet({
           a <- tool$exact_layer()
           levels <- c(0.8, 0.9, 0.95, 0.99, 0.995, 0.999)
@@ -1432,7 +1520,7 @@ xlp_server_report <- function(input, output, session, tool) {
                    `Burning cost` = list(value = netsimr_percent(b$rate, 2), note = "Of subject premium"),
                    `Expected layer loss` = list(value = netsimr_amount(b$expected_loss), note = "Burning cost"),
                    Pareto = list(value = if (!is.null(pa)) netsimr_percent(pa$rate, 2) else netsimr_dash,
-                                 note = if (!is.null(pa)) paste0("Alpha ", formatC(pa$alpha, format = "f", digits = 2)) else "Not available")),
+                                 note = if (!is.null(pa)) paste0("Alpha ", formatC(pa$alpha, format = "f", digits = 2), if (xlp_annual_terms(lay)) "; before the annual terms") else "Not available")),
       tables = list(list(table = bc_table(), title = "Burning cost by year")),
       charts = list(figure("burning_cost_plot", "Burning cost by year", wide = TRUE),
                     figure("losses_plot", "Large losses against the layer", wide = TRUE),
@@ -1445,7 +1533,7 @@ xlp_server_report <- function(input, output, session, tool) {
                                               if (property) e$curve$label else xlp_severity_text(e$severity))),
                    `Ground-up loss` = list(value = netsimr_amount(e$ground_up_loss), note = paste("Of a premium of", netsimr_amount(e$subject_premium))),
                    `Exposure rate` = list(value = netsimr_percent(e$rate, 2), note = "Of subject premium"),
-                   `Expected layer loss` = list(value = netsimr_amount(e$rate * rt$premium), note = "At the rating year's premium")),
+                   `Expected layer loss` = list(value = netsimr_amount(e$rate * rt$premium), note = paste0("At the rating year's premium", if (xlp_annual_terms(lay)) ", before the annual terms"))),
       tables = list(list(table = exposure_table(), title = "Bands of the risk profile")),
       charts = list(figure("band_plot", "Expected layer loss by band"),
                     figure("curve_plot", if (property) "Exposure curve" else "Limited expected value"))
@@ -1462,6 +1550,7 @@ xlp_server_report <- function(input, output, session, tool) {
                      `Subject premium` = list(value = netsimr_amount(cmp$premium), note = paste(count(cmp$n), "simulated years"))),
         tables = c(list(list(table = programme_table(), title = "Programmes"),
                         list(table = xlp_programme_terms_table(cmp), title = "Terms of the programmes")),
+                   if (!is.null(xlp_treaty_table(cmp))) list(list(table = xlp_treaty_table(cmp), title = "Commissions and loss ratios of the treaties")),
                    if (!is.null(quiet(tool$exact_layer()))) list(list(table = tool$exact_table(), title = "The layer priced, without simulation"))),
         charts = list(figure("programme_plot", "Capital and margin", wide = TRUE),
                       figure("programme_return_plot", "Net result by return period", wide = TRUE))
@@ -1544,6 +1633,9 @@ xlp_server_settings <- function(input, output, session, tool) {
     # (a work that uses neither the Catastrophe nor the Renewal tab is the work it was before them)
     compared = function(values) {
       values <- settings_without_part(values, "cat_", !identical(or_default(values$cat_source, "none"), "none"))
+      # (a third parameter counts for the distributions that have one, and reinstatements by amount are as before)
+      if (length(xlp_severities[[or_default(values$severity, "LogNormal")]]$params) < 3) values$severity_p3 <- NULL
+      if (all(values$prog_xl_times %in% c(0, NA))) values$prog_xl_times <- NULL
       as_given <- all(vapply(rnw_fields, function(field) settings_same(values[[rnw_keys[[field]]]], rnw_defaults[[field]]), logical(1))) || is.null(values$rnw_names)
       settings_without_part(values, "rnw_", !as_given || nzchar(or_default(values$rnw_text, "")))
     },
@@ -1650,8 +1742,9 @@ xlp_server_settings <- function(input, output, session, tool) {
     if (length(grid) > 0) {
       loaded_programmes(grid)
       for (field in names(grid)) for (i in prog_rows) {
-        if (field == "name") updateTextInput(session, prog_id(field, i), value = grid[[field]][i]) else
-          updateNumericInput(session, prog_id(field, i), value = grid[[field]][i])
+        switch(field, name = updateTextInput(session, prog_id(field, i), value = grid[[field]][i]),
+               xl_time = updateSelectInput(session, prog_id(field, i), selected = if (isTRUE(grid[[field]][i] == 1)) "1" else "0"),
+               updateNumericInput(session, prog_id(field, i), value = grid[[field]][i]))
       }
     }
     uploads <- c(if (identical(v$loss_source, "upload")) "the losses", if (identical(v$profile_source, "upload")) "the risk profile",

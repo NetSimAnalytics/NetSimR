@@ -5,7 +5,7 @@
 \alias{print.netsimr_rate_change}
 \title{The risk-adjusted rate change and price adequacy of a book of renewals}
 \usage{
-rate_change(renewals, terms = NULL, by = NULL)
+rate_change(renewals, terms = NULL, by = NULL, exchange_rates = NULL)
 
 \method{print}{netsimr_rate_change}(x, ...)
 }
@@ -13,8 +13,13 @@ rate_change(renewals, terms = NULL, by = NULL)
 \item{renewals}{A data frame with a row per policy and the columns
 \describe{
   \item{\code{expiring_premium}, \code{renewing_premium}}{the premium of last year and of
-    this year, for the same share and term. Without the first the policy is new; without
-    the second it lapsed.}
+    this year. Without the first the policy is new; without the second it lapsed. They are
+    for the same share and term, unless the next columns say how these changed.}
+  \item{\code{expiring_share}, \code{renewing_share}}{optional: your share of the policy, such
+    as the signed line, when the premiums are of that share. Shares or percentages, the same
+    in both years.}
+  \item{\code{expiring_term}, \code{renewing_term}}{optional: the length of the policy, in
+    months or any other unit, the same in both years.}
   \item{\code{expiring_exposure}, \code{renewing_exposure}}{optional: the exposure, such as
     the sum insured, the turnover or the number of vehicles. In property classes valued
     with an exposure curve it is the sum insured (or the maximum possible loss).}
@@ -26,6 +31,8 @@ rate_change(renewals, terms = NULL, by = NULL)
     of the premium: -0.03 for an exclusion worth 3\% less. Empty for none.}
   \item{\code{technical_premium}}{optional: this year's premium by the pricing model.}
   \item{\code{class}}{optional: the class of business, which \code{terms} can name.}
+  \item{\code{currency}}{the currency of the policy's amounts, needed with
+    \code{exchange_rates}.}
 }
 Any other column is kept, and can be named in \code{by}.}
 
@@ -39,6 +46,11 @@ these named by \code{class}. \code{NULL}, or a class left out, for none.}
 
 \item{by}{The names of the columns to show the figures by.}
 
+\item{exchange_rates}{For policies in several currencies, what one unit of each is worth in the
+currency of the results, named by the values of the column \code{currency}: \code{c(GBP = 1,
+EUR = 0.85)}. Both years are converted at the same rate, so that a move of the currencies is
+not taken for one of the premium. \code{NULL} (the default) when all are in one.}
+
 \item{x}{The result of \code{rate_change()}.}
 
 \item{...}{Not used.}
@@ -46,11 +58,13 @@ these named by \code{class}. \code{NULL}, or a class left out, for none.}
 \value{
 An object of class \code{netsimr_rate_change}, a list with
   \item{policies}{the renewals with, for each, its \code{status} (\code{"renewed"},
-    \code{"new"}, \code{"lapsed"} or \code{"left out"}); the amounts that its exposure, limit,
+    \code{"new"}, \code{"lapsed"} or \code{"left out"}); the amounts that its share and term
+    (\code{share_effect}), exposure, limit,
     deductible and other changes add to the expiring premium; the \code{as_if_premium}, their
     sum, which is the premium at last year's rate for this year's risk; the
     \code{rate_change}, the \code{adequacy}, and the \code{problem} of a policy without a rate
-    change.}
+    change. With \code{exchange_rates} the premiums, limits, deductibles and exposures are in the
+    currency of the results, and \code{exchange_rate} has the rate used.}
   \item{total}{one row with the counts, the premiums, the amounts of each step, the
     premium change, the rate change, the retention, and the price adequacy with the share of
     the premium written below the technical premium and the policies without one
@@ -68,9 +82,9 @@ Splits the change of the premium of each renewed policy into what the risk
 }
 \details{
 For each renewed policy
-  \deqn{RARC = \frac{\textrm{renewing premium}}{\textrm{expiring premium} \times E \times L
-    \times D \times (1 + o)} - 1}
-  where \eqn{E} is the ratio of the exposures, \eqn{L} and \eqn{D} the ratios of the value of
+  \deqn{RARC = \frac{\textrm{renewing premium}}{\textrm{expiring premium} \times S \times E
+    \times L \times D \times (1 + o)} - 1}
+  where \eqn{S} is the ratio of the shares times that of the terms, \eqn{E} the ratio of the exposures, \eqn{L} and \eqn{D} the ratios of the value of
   the cover after and before the change of the limit and then of the deductible, and \eqn{o}
   the other changes. A cover of \eqn{l} in excess of \eqn{d} is worth \eqn{G((d + l) / M) -
   G(d / M)} of a sum insured \eqn{M} with an exposure curve, \eqn{(d + l)^a - d^a} with

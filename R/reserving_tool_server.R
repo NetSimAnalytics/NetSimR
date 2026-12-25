@@ -868,15 +868,14 @@ rsv_server_ultimates <- function(input, output, session, tool) {
     content = function(file) {
       r <- results()
       r$cdf <- 1 / r$developed
-      utils::write.csv(csv_safe(r), file, row.names = FALSE)
+      netsimr_write_csv(r, file)
     }
   )
   output$download_triangle <- downloadHandler(
     filename = function() "projected_triangle.csv",
     content = function(file) {
       full <- cl()$full_triangle
-      utils::write.csv(csv_safe(data.frame(origin = rownames(full), full, check.names = FALSE, stringsAsFactors = FALSE)),
-                       file, row.names = FALSE)
+      netsimr_write_csv(data.frame(origin = rownames(full), full, check.names = FALSE, stringsAsFactors = FALSE), file)
     }
   )
 
@@ -1011,7 +1010,7 @@ rsv_server_roll_forward <- function(input, output, session, tool) {
                                              alt = "Ultimate of each origin at the previous valuation and at this one")
   output$download_roll <- downloadHandler(
     filename = function() "roll_forward.csv",
-    content = function(file) utils::write.csv(csv_safe(rolled()$by_origin), file, row.names = FALSE, na = "")
+    content = function(file) netsimr_write_csv(rolled()$by_origin, file, na = "")
   )
 
   list(valuation = valuation, from_file = from_file, rolled = rolled)
@@ -1306,7 +1305,7 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
     content = function(file) {
       b <- current_boot()
       out <- data.frame(simulation = seq_along(b$total_reserves), b$reserves, total = b$total_reserves, check.names = FALSE)
-      utils::write.csv(csv_safe(out), file, row.names = FALSE)
+      netsimr_write_csv(out, file)
     }
   )
 
@@ -1332,13 +1331,11 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
 
   # the spot rates typed, as shares
   yield_curve <- reactive({
-    text <- or_default(input$yield_curve, "0")
     # every entry is a rate, in its place: one that is not a number (or is left empty between
     # commas) would move the later rates to the wrong terms, so it is refused; a % sign is fine
-    parts <- trimws(strsplit(gsub(";", ",", text), ",")[[1]])
-    while (length(parts) > 0 && !nzchar(parts[length(parts)])) parts <- parts[-length(parts)]
-    rates <- suppressWarnings(as.numeric(sub("\\s*%$", "", parts)))
-    bad <- parts[is.na(rates)]
+    entered <- netsimr_number_list(or_default(input$yield_curve, "0"))
+    rates <- entered$values
+    bad <- entered$parts[is.na(rates)]
     validate(need(length(bad) == 0, paste0("Spot rate ", which(is.na(rates))[1], " (", if (length(bad) && nzchar(bad[1])) dQuote(bad[1], FALSE) else "empty",
                                            ") is not a number: enter the spot rates in %, separated by commas, such as 3.0, 3.2, 3.4.")),
              need(length(rates) > 0 && all(is.finite(rates)) && all(rates > -100),
@@ -1526,7 +1523,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
   })
   output$download_claims_dev <- downloadHandler(
     filename = function() "claims_development.csv",
-    content = function(file) utils::write.csv(csv_safe(claims_dev()$table), file, row.names = FALSE, na = "")
+    content = function(file) netsimr_write_csv(claims_dev()$table, file, na = "")
   )
 
   list(yield_curve = yield_curve, discounted = discounted, sii_reserve = sii_reserve, ra = ra, horizons = horizons, claims_dev = claims_dev)
@@ -1638,7 +1635,7 @@ rsv_server_paid_incurred <- function(input, output, session, tool) {
   })
   output$download_munich <- downloadHandler(
     filename = function() "paid_incurred.csv",
-    content = function(file) utils::write.csv(csv_safe(munich()$by_origin), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(munich()$by_origin, file)
   )
 
   list(munich = munich, munich_colours = munich_colours, case_os = case_os)

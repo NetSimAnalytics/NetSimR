@@ -29,6 +29,7 @@ credibility_weight(25, full = 100)
 }
 \seealso{
 Other reinsurance pricing functions:
+\code{\link[=annual_layer_loss]{annual_layer_loss()}},
 \code{\link[=burning_cost]{burning_cost()}},
 \code{\link[=fit_mbbefd]{fit_mbbefd()}},
 \code{\link[=mbbefd_curve]{mbbefd_curve()}},

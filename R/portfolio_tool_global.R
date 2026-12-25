@@ -187,7 +187,7 @@ pfo_settings_version <- 1L
 pfo_settings_inputs <- c(
   line_source = "radio", n_lines = "numeric", upload_header = "switch", upload_sep = "radio", upload_dec = "radio",
   copula = "radio", copula_df = "numeric", corr_mode = "radio", corr_all = "numeric", n_sims = "numeric",
-  level = "select", seed = "numeric", cat_name = "text", cat_settings_inputs
+  level = "select", seed = "numeric", allocation_measure = "radio", cat_name = "text", cat_settings_inputs
 )
 
 # The copulas the tool offers, and the name of one in a sentence or a tile

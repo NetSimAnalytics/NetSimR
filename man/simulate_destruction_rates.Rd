@@ -28,6 +28,7 @@ mean(x == 1)  # about 1 / g = 0.033
 \code{\link{fit_mbbefd}}, \code{\link{mbbefd_curve}}.
 
 Other reinsurance pricing functions:
+\code{\link[=annual_layer_loss]{annual_layer_loss()}},
 \code{\link[=burning_cost]{burning_cost()}},
 \code{\link[=credibility_weight]{credibility_weight()}},
 \code{\link[=fit_mbbefd]{fit_mbbefd()}},

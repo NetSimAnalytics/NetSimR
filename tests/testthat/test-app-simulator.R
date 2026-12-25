@@ -163,6 +163,10 @@ test_that("simulator settings saved to a text file load back, and an .rds file i
                    list(lamda = 5, numberOfSimulations = 50000, seedValue = 1,
                         reinsuranceStructureEEL = "Limited Layer", reinsuranceStructureReinstatementLimit = 2))
   app_set(app, numberOfSimulations = 12345, lamda = 6.5, seedValue = 2024)
+  #and those of the claim histories, whose claim size puts its own parameters in two of them
+  app_set(app, `histories-severity` = "Pareto")
+  app_wait_for_inputs(app, list(`histories-s1` = 1.8, `histories-s2` = 3000), "the parameters of the Pareto")
+  app_set(app, `histories-s1` = 2.4, `histories-s2` = 5000, `histories-years` = 8)
 
   #the settings are saved as text
   saved <- app_download(app, "settingsIO_save")
@@ -178,10 +182,14 @@ test_that("simulator settings saved to a text file load back, and an .rds file i
   expect_equal(before$numberOfSimulations, 12345)
   expect_equal(before$lamda, 6.5)
   expect_equal(before$seedValue, 2024)
+  expect_equal(before[c("histories-severity", "histories-s1", "histories-s2")],
+               list(`histories-severity` = "Pareto", `histories-s1` = 2.4, `histories-s2` = 5000))
 
   #other settings, then the saved file restores every input
   sim_load_example(app, "Property: aggregate cover",
                    list(freqDistr = "Negative_Binomial", sevDistr = "Gamma", reinsuranceStructureAL = "Limited Layer"))
+  app_set(app, `histories-severity` = "Gamma", `histories-years` = 12)
+  app_wait_for_inputs(app, list(`histories-s1` = 2, `histories-s2` = 3000), "the parameters of the Gamma")
   app_upload(app, "settingsIO_load", saved)
   app_wait_for_notification(app, "Settings loaded from 'claims_simulator_settings.txt'")
   app_wait_for_inputs(app, before, "the saved settings to be restored")

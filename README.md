@@ -68,9 +68,14 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   change, relativities smoothed or grouped into a tariff, the impact of new rates on
   each policy with caps and floors, and Buhlmann-Straub credibility.
 - **Rate monitoring**: the risk-adjusted rate change (RARC) of a book of
-  renewals, with changes of exposure, limit and deductible taken out, the price
-  adequacy against the technical premium, and the plan against actual.
-- **Reinsurance programmes** compared by their cost and the capital they save.
+  renewals, with changes of share, exposure, limit and deductible taken out, the
+  rate index over the years, the price adequacy against the technical premium, and
+  the plan against actual.
+- **Reinsurance programmes** compared by their cost and the capital they save, with
+  sliding and profit commissions, loss corridors and reinstatements by time.
+- **Increased limits factors** and limited expected values of a claim size
+  distribution, and the **capital of a portfolio** shared between its lines by five
+  methods.
 - **Excess of loss pricing**: the burning cost with indexation, development
   and aggregate terms, a Pareto model of the large losses, exposure rating
   with the Swiss Re and Lloyd's (MBBEFD) curves or a claim size distribution,

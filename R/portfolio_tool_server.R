@@ -533,6 +533,13 @@ pfo_server_capital <- function(input, output, session, tool) {
     pfo_rank_chart(p$losses[[x]], p$losses[[y]], x, y, dark)
   }, alt = "The ranks of two lines' simulated losses, one point per simulated year")
 
+  # the same capital shared by each method
+  allocation <- reactive({
+    measure <- if (identical(input$allocation_measure, "var")) "var" else "tvar"
+    pfo_allocation(current()$portfolio, measure)
+  })
+  output$allocation_table <- renderUI(do.call(netsimr_table, pfo_allocation_table(allocation())))
+
   output$return_table <- renderUI(do.call(netsimr_table, pfo_return_table(current()$portfolio)))
   output$dependence_table <- renderUI(do.call(netsimr_table, pfo_dependence_table(current()$portfolio)))
 
@@ -564,18 +571,17 @@ pfo_server_capital <- function(input, output, session, tool) {
       r <- current()
       out <- r$portfolio$summary
       out <- cbind(out, pfo_run_settings(r))
-      utils::write.csv(csv_safe(out), file, row.names = FALSE)
+      netsimr_write_csv(out, file)
     }
   )
   output$download_losses <- downloadHandler(
     filename = function() "portfolio_losses.csv",
     content = function(file) {
       p <- current()$portfolio
-      utils::write.csv(csv_safe(data.frame(simulation = seq_len(nrow(p$losses)), p$losses, check.names = FALSE)), file,
-                       row.names = FALSE)
+      netsimr_write_csv(data.frame(simulation = seq_len(nrow(p$losses)), p$losses, check.names = FALSE), file)
     }
   )
-  list(run_spec = run_spec, result = result, current = current, stale = stale, copulas_compared = copulas_compared)
+  list(run_spec = run_spec, result = result, current = current, stale = stale, allocation = allocation, copulas_compared = copulas_compared)
 }
 
 # The Standard formula tab of the portfolio tool: its outputs and observers. `tool` holds what the
@@ -698,7 +704,7 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
   output$download_sf <- downloadHandler(
     filename = function() "standard_formula.csv",
     content = function(file) {
-      utils::write.csv(csv_safe(pfo_sf_download(sf_result())), file, row.names = FALSE)
+      netsimr_write_csv(pfo_sf_download(sf_result()), file)
     }
   )
 
@@ -716,6 +722,7 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
         Summary = summary,
         Lines = pfo_line_rows(r$spec, setdiff(p$summary$line, "total")),
         Diversification = data.frame(measure = names(p$diversification), value = unname(p$diversification)),
+        `Allocation methods` = tool$allocation()$amounts,
         `Return periods` = pfo_return_periods(p),
         Correlation = data.frame(line = rownames(R), R, check.names = FALSE),
         Dependence = p$dependence,
@@ -737,7 +744,7 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
       standard <- grepl("^sf_", names(current_values))
       with$settings <- c(with$settings[!grepl("^sf_", names(with$settings))], current_values[standard])
       write_portfolio_report(file, r$portfolio, r$spec, sf = quiet(sf_result()), sign_off = tool$sign_off$report(with),
-                             copulas = quiet(tool$copulas_compared()))
+                             copulas = quiet(tool$copulas_compared()), allocation = quiet(tool$allocation()))
     }
   )
 
@@ -799,7 +806,11 @@ pfo_server_settings <- function(input, output, session, tool) {
   sign_off$setup(
     pfo_settings_tool, pfo_settings_version, "portfolio_settings.txt", settings_values,
     # (a work without a catastrophe line is the work it was before the tool had one)
-    compared = function(values) settings_without_part(values, "cat_", !identical(or_default(values$cat_source, "none"), "none")),
+    compared = function(values) {
+      # (nor does the measure of the methods of allocation count while it is the TVaR they start with)
+      values <- settings_without_part(values, "allocation_", !identical(or_default(values$allocation_measure, "tvar"), "tvar"))
+      settings_without_part(values, "cat_", !identical(or_default(values$cat_source, "none"), "none"))
+    },
     files = function() c(if (identical(input$line_source, "upload")) list(upload_file = input$upload_file),
                          if (identical(input$cat_source, "upload")) list(cat_file = input$cat_file)),
     results = function() {

@@ -200,7 +200,7 @@ xlp_server_renewal <- function(input, output, session, tool) {
       validate(need(is.finite(m$Blended$rate), paste0("Neither the experience nor the exposure can rate '", lay$name, "': check their tabs.")))
       burning <- quiet(tool$bc_for(lay))
       el <- m$Blended$rate * r$premium
-      list(expected_loss = el, used = tool$reinstated_share(el, lay, tool$past_years_of(burning)), note = m$Blended$note,
+      list(expected_loss = el, used = m$Blended$used, note = m$Blended$note,
            # (what the layer would have paid of each year's losses at the rating year's premium is at most its cover)
            history = if (!is.null(burning)) with(burning$by_year, data.frame(
              year = year, loss = pmin(developed_losses * r$premium / onlevel_premium, lay$aggregate_limit), included = included)))
@@ -245,7 +245,7 @@ xlp_server_renewal <- function(input, output, session, tool) {
   )
   output$download_renewal_csv <- downloadHandler(
     filename = function() "reinsurance_quotes.csv",
-    content = function(file) utils::write.csv(csv_safe(as.data.frame(unclass(renewal()$quotes))), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(as.data.frame(unclass(renewal()$quotes)), file)
   )
   # how the technical prices were made
   rnw_basis <- function() {

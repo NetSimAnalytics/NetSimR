@@ -323,7 +323,7 @@ glm_server_card <- function(input, output, session, tool) {
   })
   output$download_comparison <- downloadHandler(
     filename = function() "rates_against_previous.csv",
-    content = function(file) utils::write.csv(csv_safe(comparison()$table), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(comparison()$table, file)
   )
   output$card_experience_note <- renderUI(p(class = "dft-table-note", glm_experience_note(experience_total(), rate_table(), experience()$name)))
   output$card_experience_plot <- netsimr_chart(function(dark) glm_experience_chart(experience_table()$table, experience_table()$name, dark),

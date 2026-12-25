@@ -59,6 +59,7 @@ plan
 plan$all_years[, c("year", "plan_loss_ratio", "actual_loss_ratio", "rate_effect", "claims_effect")]
 }
 \seealso{
-\code{\link{rate_change}} for the rate change achieved, \code{\link{on_level_premium}} and
+\code{\link{rate_change}} for the rate change achieved, \code{\link{rate_index}} for the
+  changes of several years together, \code{\link{on_level_premium}} and
   \code{\link{indicated_rate_change}}.
 }

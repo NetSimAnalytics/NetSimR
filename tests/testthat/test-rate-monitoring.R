@@ -152,3 +152,75 @@ test_that("the policies left out have the expiring premium they had", {
   expect_equal(r$problems$policies, 3)
   expect_equal(r$problems$expiring_premium, 1000)
 })
+
+test_that("a change of the share or the term is a step of its own, and no change of the rate", {
+  whole <- data.frame(expiring_premium = c(100, 200), renewing_premium = c(110, 230), expiring_exposure = c(10, 20), renewing_exposure = c(11, 20))
+  # the same policies with half the share of the first, and the second for 18 months in place of 12
+  ours <- transform(whole, renewing_premium = renewing_premium * c(0.5, 1.5), expiring_share = c(0.2, 10), renewing_share = c(0.1, 10),
+                    expiring_term = 12, renewing_term = c(12, 18))
+  a <- rate_change(whole)
+  b <- rate_change(ours)
+  expect_equal(b$policies$rate_change, a$policies$rate_change)
+  expect_equal(b$total$share_effect, -50 + 100)
+  expect_equal(b$total$expiring_premium + b$total$share_effect + b$total$exposure_effect, b$total$as_if_premium)
+  expect_identical(rate_change_steps(b$total)$step[2], "Share and term")
+  expect_equal(sum(rate_change_steps(b$total)$amount[2:7]), b$total$renewing_premium - b$total$expiring_premium)
+  expect_false("Share and term" %in% rate_change_steps(a$total)$step)
+  ours$renewing_share[1] <- NA
+  ours$renewing_term[2] <- 0
+  expect_setequal(rate_change(ours)$problems$problem, c("a share is missing", "a term is not above 0"))
+  expect_error(rate_change(ours[names(ours) != "renewing_term"]), "the term of one year only")
+})
+
+test_that("policies in several currencies are converted at one rate for both years", {
+  book <- data.frame(expiring_premium = c(100, 200, 300), renewing_premium = c(110, 190, 330), expiring_limit = c(1e6, 2e6, 1e6), renewing_limit = c(2e6, 2e6, 1e6),
+                     technical_premium = c(100, 200, 330), currency = c("GBP", "EUR", "USD"))
+  terms <- list(severity = "LogNormal", severity_params = c(11, 2))
+  expect_warning(rate_change(book, terms), "in 3 currencies")
+  expect_no_warning(rate_change(book[1:2, names(book) != "currency"], terms))
+  rates <- c(EUR = 0.8, GBP = 1, USD = 0.75)
+  r <- rate_change(book, terms, exchange_rates = rates)
+  by_hand <- book
+  for (name in setdiff(names(book), "currency")) by_hand[[name]] <- book[[name]] * c(1, 0.8, 0.75)
+  expect_equal(r$total, rate_change(by_hand[names(book) != "currency"], terms)$total)
+  expect_equal(r$policies$renewing_premium, by_hand$renewing_premium)
+  expect_equal(r$policies$exchange_rate, c(1, 0.8, 0.75))
+  # one without a rate is in no figure
+  r <- rate_change(book, terms, exchange_rates = rates[1:2])
+  expect_identical(r$policies$status[3], "left out")
+  expect_equal(r$total$renewing_premium, 110 + 0.8 * 190)
+  expect_equal(r$total$priced_premium, 110 + 0.8 * 190)
+  expect_match(r$problems$problem, "no exchange rate")
+  expect_error(rate_change(book, exchange_rates = c(1, 2)), "named by its currency")
+  expect_error(rate_change(book, exchange_rates = c(GBP = 0)), "above 0")
+  expect_error(rate_change(book[names(book) != "currency"], exchange_rates = rates), "needs the column currency")
+})
+
+test_that("the rate index chains the rate changes, of each class and of all by their premium", {
+  d <- data.frame(year = c(2020:2022, 2021:2022), class = rep(c("A", "B"), c(3, 2)), premium = c(100, 110, 121, 50, 60),
+                  actual_rate_change = c(0.5, 0.1, -0.05, NA, 0.2), plan_rate_change = c(NA, 0.05, 0, NA, 0.1))
+  x <- rate_index(d, trend = 0.03)
+  a <- x[x$class == "A", ]
+  expect_equal(a$index, 100 * c(1, 1.1, 1.1 * 0.95))
+  expect_equal(a$plan_index, 100 * c(1, 1.05, 1.05))
+  expect_equal(a$real_index, a$index / 1.03^(0:2))
+  # a class that starts later is 100 in its first year, and is not in that year's total
+  expect_equal(x$index[x$class == "B"], c(100, 120))
+  total <- x[x$class == "Total", ]
+  last_year <- 121 / 0.95 + 60 / 1.2
+  expect_equal(total$rate_change, c(0.5, 0.1, (121 + 60) / last_year - 1))
+  expect_equal(total$plan_index[3] / total$plan_index[2], (121 / 0.95 * 1 + 60 / 1.2 * 1.1) / last_year)
+  # another base year moves the level only
+  b <- rate_index(d, base_year = 2021)
+  expect_equal(b$index[b$class == "A"], a$index / 1.1)
+  # it is the on-level factor of plan_against_actual()
+  h <- plan_against_actual(plan_history)$by_year
+  i <- rate_index(h)
+  expect_equal(h$on_level_loss_ratio, h$actual_loss_ratio * i$index[i$class != "Total"] / rep(i$index[i$class != "Total" & i$year == 2025], each = 9))
+  # no index after a year without its change
+  d$actual_rate_change[2] <- NA
+  expect_identical(is.na(rate_index(d[1:3, ])$index), c(FALSE, TRUE, TRUE))
+  expect_error(rate_index(d[-2, ]), "must follow each other")
+  expect_error(rate_index(d[names(d) != "premium"]), "needs the column premium")
+  expect_error(rate_index(d, base_year = 1999), "base_year")
+})

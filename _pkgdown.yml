@@ -111,6 +111,7 @@ reference:
   - aggregate_distribution
   - quantile.netsimr_aggregate
   - aggregate_tvar
+  - allocate_capital
 - title: Claims reserving
   desc: Chain ladder with Mack's standard errors and tests, back-tests of the factor choices, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, case outstanding development, Berquist-Sherman adjustments, Clark's growth curves, inflation, actual vs expected, the roll-forward from the previous valuation, average costs, large losses net of reinsurance, and simulated claim histories whose true reserve is known.
   contents:
@@ -152,6 +153,7 @@ reference:
   - burning_cost
   - pareto_rating
   - property_exposure_rating
+  - annual_layer_loss
   - mbbefd_curve
   - fit_mbbefd
   - simulate_destruction_rates
@@ -175,6 +177,7 @@ reference:
   - rate_impact
   - buhlmann_straub
   - rate_change
+  - rate_index
   - plan_against_actual
 - title: Capped means
   contents:
@@ -186,6 +189,7 @@ reference:
   - SlicedLNormParetoCappedMean
 - title: Exposure curves and increased limit factors
   contents:
+  - limited_expected_value
   - starts_with("ExposureCurve")
   - starts_with("ILF")
 - title: Sliced distributions

@@ -231,7 +231,7 @@ rsv_server_large <- function(input, output, session, tool) {
   output$large_plot <- netsimr_chart(function(dark) rsv_net_chart(net(), dark), alt = "Gross and net IBNR of each origin")
   output$download_large <- downloadHandler(
     filename = function() "gross_to_net.csv",
-    content = function(file) utils::write.csv(csv_safe(net()$by_origin), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(net()$by_origin, file)
   )
   outputOptions(output, "large_stats", suspendWhenHidden = FALSE)
   list(large_split = split, net = net)

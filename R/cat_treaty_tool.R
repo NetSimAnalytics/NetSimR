@@ -89,11 +89,11 @@ xlp_server_catastrophe <- function(input, output, session, tool) {
 
   output$download_cat_years <- downloadHandler(
     filename = function() "catastrophe_years.csv",
-    content = function(file) utils::write.csv(cat_priced()$annual, file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(cat_priced()$annual, file)
   )
   output$download_cat_curve <- downloadHandler(
     filename = function() "exceedance_curves.csv",
-    content = function(file) utils::write.csv(cat_curve()$curve, file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(cat_curve()$curve, file)
   )
 
   # the terms of the layer priced, for the settings of the report and the workbook

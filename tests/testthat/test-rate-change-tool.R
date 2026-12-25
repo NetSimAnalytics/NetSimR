@@ -25,7 +25,17 @@ test_that("the columns of a file are guessed from their names", {
   expect_identical(g$other_change, "")
   #the example's own names are found, each in its place
   own <- rch_guess_columns(names(renewal_book))
-  expect_identical(unname(own), names(own))
+  in_book <- setdiff(names(own), c("expiring_share", "renewing_share", "expiring_term", "renewing_term", "currency"))
+  expect_identical(unname(own[in_book]), in_book)
+  expect_true(all(own[setdiff(names(own), in_book)] == ""))
+  more <- guess("Expiring GWP", "Renewing GWP", "Expiring signed line %", "Renewing signed line %", "Expiring term (months)", "Renewing term (months)",
+                "Premium CCY", "Market share", "Terms and conditions", "CCY")
+  expect_identical(more$expiring_share, "Expiring signed line %")
+  expect_identical(more$renewing_share, "Renewing signed line %")
+  expect_identical(more$expiring_term, "Expiring term (months)")
+  expect_identical(more$renewing_term, "Renewing term (months)")
+  expect_identical(more$currency, "CCY")
+  expect_identical(more$other_change, "Terms and conditions")
   own <- rch_guess_plan_columns(names(plan_history))
   expect_identical(unname(own), names(own))
 })
@@ -534,4 +544,66 @@ test_that("the steps in amounts have their signs, also in millions", {
   steps <- function(...) rch_steps_cells(rate_change(data.frame(...))$total)$Amount
   expect_identical(steps(expiring_premium = 1.5, renewing_premium = 1.8), c("1.50", "0.00", "0.00", "0.00", "0.00", "+0.30", "1.80"))
   expect_identical(steps(expiring_premium = 1500, renewing_premium = 1400)[6], "-100")
+})
+
+test_that("shares, terms and currencies are read, converted, saved and loaded back", {
+  set.seed(1)
+  book <- renewal_book[1:120, setdiff(names(renewal_book), c("expiring_limit", "renewing_limit", "expiring_deductible", "renewing_deductible"))]
+  book$expiring_share <- "50%"
+  book$renewing_share <- ifelse(seq_len(120) %% 2 == 0, "25%", "50%")
+  book$expiring_term <- 12
+  book$renewing_term <- 12
+  book$currency <- rep(c("GBP", "EUR", "GBP"), 40)
+  file <- rch_csv(book, na = "")
+  numbers <- transform(book, expiring_share = 0.5, renewing_share = ifelse(seq_len(120) %% 2 == 0, 0.25, 0.5))
+  direct <- rate_change(numbers, exchange_rates = c(GBP = 1, EUR = 0.85))
+  saved <- NULL
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, file)
+    expect_error(result(), "exchange rate of EUR")
+    expect_match(output$exchange_inputs$html, "1 EUR is")
+    do.call(session$setInputs, stats::setNames(list(0.85), rch_exchange_id("EUR")))
+    expect_equal(result()$total, direct$total)
+    expect_match(output$steps_table$html, "Share and term")
+    expect_true("currency" %in% segments())
+    expect_named(utils::read.csv(output$download_policies)[1, c("share_effect", "exchange_rate")], c("share_effect", "exchange_rate"))
+    report <- paste(readLines(output$download_report, warn = FALSE, encoding = "UTF-8"), collapse = " ")
+    expect_match(report, "Exchange rates")
+    saved <<- settings_values()
+    session$setInputs(col_renewing_share = "")
+    expect_error(result(), "share of both years")
+  })
+  path <- tempfile(fileext = ".txt")
+  on.exit(unlink(path), add = TRUE)
+  write_settings_file(saved, path, rch_settings_tool, rch_settings_version)
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, file)
+    session$setInputs(load_settings = list(datapath = path, name = "s.txt"))
+    expect_equal(result()$total, direct$total)
+  })
+  # a file of before the choice does not take the columns, whose figures it had without them
+  saved$columns <- saved$columns[!names(saved$columns) %in% c("expiring_share", "renewing_share", "expiring_term", "renewing_term", "currency")]
+  write_settings_file(saved[!startsWith(names(saved), "exchange_")], path, rch_settings_tool, rch_settings_version)
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, file)
+    session$setInputs(load_settings = list(datapath = path, name = "s.txt"))
+    expect_identical(columns()[["currency"]], "")
+    expect_equal(result()$total, rate_change(book[!grepl("share|term|currency", names(book))])$total)
+  })
+})
+
+test_that("the rate index is on the page, in the report and in the workbook", {
+  shiny::testServer(rate_change_tool_Server, {
+    session$setInputs(source = "upload", plan_source = "example", plan_trend = 4, plan_next = 0, sign_status = "draft")
+    expect_equal(index(), rate_index(plan_history, trend = 0.04))
+    expect_match(output$index_table$html, "After the claims trend, total")
+    expect_match(paste(readLines(output$download_plan_report, warn = FALSE, encoding = "UTF-8"), collapse = " "), "The index by year")
+  })
+  one <- rate_index(plan_history[plan_history$class == "Cyber", ], trend = 0.04)
+  expect_named(rch_index_cells(one), c("Underwriting year", "Rate change", "Index", "Planned", "After the claims trend"))
+  chart <- rch_index_chart(one)
+  expect_identical(vapply(chart$legend, `[[`, "", "label"), c("Planned", "After the claims trend", "Rates"))
+  expect_true(chart$ylim[1] > 0)
+  several <- rch_index_chart(rate_index(plan_history))
+  expect_identical(vapply(several$legend, `[[`, "", "label"), c("Property", "Liability", "Cyber", "Total"))
 })

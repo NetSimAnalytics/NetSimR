@@ -89,7 +89,7 @@ distribution_fitting_tool_Server <- function(input, output, session) {
   charts <- chart_set$charts
   add_chart <- function(id, button, what, draw, alt) {
     chart_set$add(id, draw, alt, page_draw = function(dark) {
-      need_run(button, what)
+      if (!is.null(button)) need_run(button, what)
       draw(dark)
     })
   }
@@ -116,6 +116,7 @@ distribution_fitting_tool_Server <- function(input, output, session) {
   tool <- c(tool, dft_server_piecewise(input, output, session, tool))
   tool <- c(tool, dft_server_exposure(input, output, session, tool))
   tool <- c(tool, dft_server_export(input, output, session, tool))
+  tool <- c(tool, dft_server_limits(input, output, session, tool))
   tool <- c(tool, dft_server_settings(input, output, session, tool))
   tool <- c(tool, dft_server_report(input, output, session, tool))
   # every reactive of the tabs under its own name here too, where tests of the server find it
@@ -1462,11 +1463,11 @@ dft_server_export <- function(input, output, session, tool) {
   slicing_points <- tool$slicing_points
 
   # the run of a model's tab, with a message naming the tab when it has not been run
-  need_tab_run <- function(button, tab, model) {
+  need_tab_run <- function(button, tab, model, use = "send") {
     validate(
       need(has_data(), "Upload a data file on the Data tab first, or choose an example."),
-      need(isTruthy(input[[button]]), paste0("Run the analysis on the ", tab, " tab to send its ", model, " fit.")),
-      need(current_run(button), paste0(tool$changed_since(button), " since the ", tab, " tab was run: run it again to send its ",
+      need(isTruthy(input[[button]]), paste0("Run the analysis on the ", tab, " tab to ", use, " its ", model, " fit.")),
+      need(current_run(button), paste0(tool$changed_since(button), " since the ", tab, " tab was run: run it again to ", use, " its ",
                                        model, " fit."))
     )
   }
@@ -1497,10 +1498,13 @@ dft_server_export <- function(input, output, session, tool) {
   # the severity chosen on the tab, with its slices; NULL to leave the simulator's
   export_severity <- reactive({
     model <- or_default(input$export_severity, "none")
-    if (identical(model, "none")) return(NULL)
+    if (!identical(model, "none")) fitted_severity(model, "send")
+  })
+  # the fit of a model of the claim sizes, with its slices; `use` says in its messages what it is for
+  fitted_severity <- function(model, use) {
     tab <- dft_export_severity_models[[model]]
     if (tab == "severity") {
-      need_tab_run("execute_sev_analysis", "Severity", model)
+      need_tab_run("execute_sev_analysis", "Severity", model, use)
       fit <- sev_models()[[match(model, c("Normal", "LogNormal", "Exponential", "Gamma", "Pareto", "Weibull", "Burr",
                                           "Generalised Pareto"))]]
       p <- fit$params
@@ -1520,7 +1524,7 @@ dft_server_export <- function(input, output, session, tool) {
       )))
     }
     if (tab == "sliced") {
-      need_tab_run("execute_sliced_sev_analysis", "Sliced severity", model)
+      need_tab_run("execute_sliced_sev_analysis", "Sliced severity", model, use)
       points <- slicing_points()
       body <- slc_sev_censored_lnorm_fit()$par
       validate(need(!anyNA(body), "The LogNormal body failed to fit on the Sliced severity tab."))
@@ -1531,10 +1535,10 @@ dft_server_export <- function(input, output, session, tool) {
       }
       return(list(model = "LogNormal", mu = body[1], sigma = body[2], slices = slices))
     }
-    need_tab_run("execute_piecewise_sev_analysis", "Piecewise Pareto", model)
+    need_tab_run("execute_piecewise_sev_analysis", "Piecewise Pareto", model, use)
     piecewise_ready()
     dft_piecewise_severity(piecwise_pareto_mu(), piecwise_pareto_alpha())
-  })
+  }
 
   # whether the counts are of the claims above the threshold: as the switch says, or a settings file loaded
   # since. The page has the switch only with a severity fitted above a threshold, so the file's waits for it
@@ -1609,9 +1613,95 @@ dft_server_export <- function(input, output, session, tool) {
     }
   )
 
-  list(need_tab_run = need_tab_run, export_frequency = export_frequency, export_severity = export_severity,
+  list(need_tab_run = need_tab_run, fitted_severity = fitted_severity, export_frequency = export_frequency, export_severity = export_severity,
        export_share = export_share, export_values = export_values, counts_above = counts_above,
        load_counts_above = load_counts_above)
+}
+
+# The Limits factors tab of the distribution fitting tool: the limited expected values and increased limits
+# factors of a fitted severity, beside those of the claims. `tool` holds what the earlier tabs define.
+dft_server_limits <- function(input, output, session, tool) {
+  # the claims the model was fitted to; those above a reporting threshold say nothing of the smaller
+  # ones, which a fit from zero has, so they have no figures of their own beside it
+  ilf_claims <- function(model) {
+    s <- switch(dft_export_severity_models[[model]], severity = tool$sev_input(), sliced = tool$sliced_input(), piecewise = tool$piecewise_input())
+    above_only <- model %in% c("Pareto", "Generalised Pareto")
+    list(claims = s$claims, censored = s$censored, column = s$column, threshold = or_default(s$threshold, 0),
+         comparable = or_default(s$threshold, 0) == 0 || above_only)
+  }
+  ilf <- reactive({
+    model <- or_default(input$ilf_model, "LogNormal")
+    validate(need(model %in% dft_limits_models, "Choose a model of the claim sizes."))
+    severity <- tool$fitted_severity(model, "use")
+    data <- ilf_claims(model)
+    typed <- netsimr_amount_list(input$ilf_limits)
+    validate(need(length(typed$bad) == 0, paste0("Enter the limits as amounts above 0, with a semicolon between them: '", typed$bad[1], "' is not one.")),
+             netsimr_need_amount(input, "ilf_basic", "the basic limit"), netsimr_need_amount(input, "ilf_expense", "the expense per claim"))
+    limits <- if (length(typed$values)) typed$values else dft_round_limits(data$claims)
+    validate(need(length(limits) <= 50, "Enter at most 50 limits."))
+    basic <- netsimr_input_number(input$ilf_basic)
+    if (is.na(basic)) basic <- limits[1]
+    expense <- netsimr_input_number(input$ilf_expense)
+    if (is.na(expense)) expense <- 0
+    validate(need(basic > 0, "The basic limit must be above 0."), need(expense >= 0, "The expense per claim must be 0 or above."))
+    given <- dft_severity_arguments(severity)
+    factors <- function(at) do.call(increased_limits_factors, c(list(at, basic, claim_expense = expense), given))
+    table <- netsimr_checked(factors(union(limits, basic)))
+    of_claims <- function(at) {
+      if (!data$comparable) return(rep(NA_real_, length(at)))
+      (dft_empirical_lev(at, data$claims, data$censored) + expense) / (dft_empirical_lev(basic, data$claims, data$censored) + expense)
+    }
+    table$claims_limited_expected_value <- if (data$comparable) dft_empirical_lev(table$limit, data$claims, data$censored) else NA_real_
+    table$claims_share_above <- if (data$comparable) dft_empirical_above(table$limit, data$claims, data$censored) else NA_real_
+    table$claims_factor <- of_claims(table$limit)
+    list(table = table, basic = basic, expense = expense, model = model, data = data, factors = factors, of_claims = of_claims,
+         mean = netsimr_checked(do.call(limited_expected_value, c(list(Inf), given))))
+  })
+  ilf_table <- function() {
+    r <- ilf()
+    t <- r$table
+    amounts <- t$limited_expected_value
+    dash <- function(x, text) ifelse(is.finite(x), text, netsimr_dash)
+    rows <- lapply(seq_len(nrow(t)), function(i) {
+      list(netsimr_amount(t$limit[i], scale = t$limit), netsimr_amount(amounts[i], scale = amounts),
+           dash(t$claims_limited_expected_value[i], netsimr_amount(t$claims_limited_expected_value[i], scale = amounts)),
+           netsimr_percent(t$share_above[i], 2), dash(t$claims_share_above[i], netsimr_percent(t$claims_share_above[i], 2)),
+           netsimr_fmt_fixed(t$factor[i]), dash(t$claims_factor[i], netsimr_fmt_fixed(t$claims_factor[i])), netsimr_fmt_fixed(t$layer_factor[i]))
+    })
+    beyond <- sum(t$limit > max(r$data$claims))
+    list(
+      header = c("Limit", "Mean claim\nup to it", "Of the claims\nthemselves", "Share of\nclaims above", "Share above,\nof the claims", "Factor",
+                 "Factor, of\nthe claims", "Of the layer from\nthe limit before"),
+      rows = rows, best = match(r$basic, t$limit), best_label = "Basic",
+      note = paste(c(
+        paste0("The ", r$model, " fitted to ", r$data$column, ". A limit's factor is the mean claim up to it, its limited expected value,",
+               if (r$expense > 0) paste0(" plus ", netsimr_amount(r$expense), " of expenses a claim,"), " over that of the basic limit of ", netsimr_amount(r$basic), "."),
+        if (is.finite(r$mean)) paste0("Without a limit the mean claim is ", netsimr_amount(r$mean, scale = amounts), ", a factor of ",
+                                      netsimr_fmt_fixed((r$mean + r$expense) / (amounts[match(r$basic, t$limit)] + r$expense)), ".") else
+                                        "Without a limit the mean claim is infinite, so there is no factor for unlimited cover.",
+        if (r$data$threshold > 0 && !r$data$comparable) paste0("The claims are only known above ", netsimr_amount(r$data$threshold), ", so they have no figures of their own beside a fit from zero."),
+        if (r$data$threshold > 0 && r$data$comparable) paste0("Of the claims above ", netsimr_amount(r$data$threshold), " only: price the cover in excess of it, not the whole."),
+        if (any(r$data$censored) && r$data$comparable) "The claims' figures allow for those at their policy limits (Kaplan-Meier), and stop at the largest.",
+        if (beyond > 0) paste0(if (beyond == 1) "One limit is" else paste(beyond, "limits are"), " above the largest claim: there the factor rests on the fitted tail alone.")
+      ), collapse = " "))
+  }
+  output$ilf_table <- renderUI(do.call(netsimr_html_table, ilf_table()))
+  tool$add_chart("ilf_plot", NULL, NULL, function(dark) {
+    r <- ilf()
+    at <- exp(seq(log(min(r$table$limit)), log(max(r$table$limit)), length.out = 200))
+    at <- sort(unique(c(at, r$table$limit)))
+    claims <- r$of_claims(at)
+    known <- is.finite(claims)
+    netsimr_line_chart(c(
+      if (sum(known) > 1) list(list(x = at[known], y = claims[known], name = "Claims", colour = "empirical")),
+      list(list(x = at, y = r$factors(at)$factor, name = r$model, colour = netsimr_palette[1]))
+    ), "Policy limit", "Increased limits factor", dark, x_log = isTRUE(input$ilf_log_scale), vlines = r$basic)
+  }, alt = "The increased limits factors by policy limit, of the fitted severity and of the claims")
+  output$download_ilf <- downloadHandler(
+    filename = function() "increased_limits_factors.csv",
+    content = function(file) netsimr_write_csv(ilf()$table, file, na = "")
+  )
+  list(ilf = ilf, ilf_table = ilf_table)
 }
 
 # The settings file tab of the distribution fitting tool: its outputs and observers. `tool` holds what the
@@ -1643,6 +1733,10 @@ dft_server_settings <- function(input, output, session, tool) {
   sign_off$setup(
     dft_settings_tool, dft_settings_version, "distribution_fitting_settings.txt", settings_values,
     files = function() if (!identical(input$data_source, "example")) list(file1 = input$file1) else list(),
+    # (the Limits factors tab counts once limits are asked for: its report section is then written)
+    compared = function(values) {
+      settings_without_part(values, "ilf_", nzchar(trimws(or_default(values$ilf_limits, ""))) || length(values$ilf_basic) == 1 && !is.na(values$ilf_basic))
+    },
     # (an analysis run on data replaced since has no results of this work)
     results = function() {
       counts <- if (current_run("execute_freq_analysis")) quiet(tool$freq_moments())
@@ -1854,6 +1948,19 @@ dft_server_report <- function(input, output, session, tool) {
                      `Nearest Swiss Re c` = netsimr_fmt(fit$swiss_re$c, 3)),
         table = exposure_table(),
         charts = list(figure("exposure_curve_plot", "Exposure curve"), figure("destruction_cdf_plot", "Destruction rates", destruction_note()))
+      )
+    })
+
+    # (the factors of the limits asked for; those the tab starts with are only an example)
+    if (length(netsimr_amount_list(input$ilf_limits)$values) || is.finite(netsimr_input_number(input$ilf_basic))) r$limits <- quiet({
+      f <- tool$ilf()
+      top <- f$table[nrow(f$table), ]
+      list(
+        settings = list(Model = f$model, `Claim sizes` = f$data$column, `Basic limit` = netsimr_amount(f$basic),
+                        `Expense per claim` = if (f$expense > 0) netsimr_amount(f$expense) else "None"),
+        headline = list(label = "Largest limit's factor", value = netsimr_fmt_fixed(top$factor), note = paste(netsimr_amount(top$limit), "against", netsimr_amount(f$basic))),
+        table = tool$ilf_table(),
+        charts = list(c(figure("ilf_plot", "Factors by limit"), wide = TRUE))
       )
     })
     r

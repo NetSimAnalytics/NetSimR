@@ -502,3 +502,56 @@ glm_family_links <- list(
 # deparse() escapes the backslashes and backticks in it, so no column name, such as one ending
 # in a backslash, can close the backticks and add terms of its own to the formula.
 glm_term <- function(column) if (identical(make.names(column), column)) column else deparse(as.name(column), backtick = TRUE)
+
+# Whether each term of a model is worth its parameters: the model against the one without the term, the
+# others fitted again. A term inside an interaction is tested with it, as a model with age:region has a
+# meaning only with age and region. Where the family fixes the dispersion (Poisson and binomial) the rise
+# of the deviance is compared with the chi-squared distribution, and elsewhere, by its ratio to the Pearson
+# dispersion, with the F. Counts that spread more than a Poisson's make the first too sure, so a Poisson
+# model has the F as well (`p_dispersed`), at a dispersion of 1 or more.
+#
+# Returns a list: `table`, a row per term tested (term, parameters, deviance, its rise without the term,
+# statistic, p_value, p_dispersed), `within`, the terms tested only as part of an interaction, `test`,
+# "chi-squared" or "F", and `dispersion`.
+glm_term_tests <- function(model) {
+  labels <- attr(stats::terms(model), "term.labels")
+  tested <- if (length(labels)) stats::drop.scope(model) else character(0)
+  fixed <- model$family$family %in% c("poisson", "binomial")
+  left <- model$df.residual
+  dispersion <- if (left > 0) sum(stats::residuals(model, type = "pearson")^2, na.rm = TRUE) / left else NA_real_
+  dropped <- if (length(tested)) suppressWarnings(stats::drop1(model, scope = tested, test = "none"))[-1, , drop = FALSE]
+  parameters <- as.numeric(dropped$Df)
+  rise <- if (length(tested)) pmax(dropped$Deviance - model$deviance, 0) else numeric(0)
+  # (a term aliased with the others has no parameters of its own)
+  own <- parameters > 0
+  against_f <- function(phi) ifelse(own & is.finite(phi) & phi > 0, stats::pf(rise / parameters / phi, parameters, left, lower.tail = FALSE), NA_real_)
+  table <- data.frame(term = tested, parameters = parameters, deviance = rise,
+                      statistic = if (fixed) rise else ifelse(own, rise / parameters / dispersion, NA_real_),
+                      p_value = if (fixed) ifelse(own, stats::pchisq(rise, parameters, lower.tail = FALSE), NA_real_) else against_f(dispersion),
+                      p_dispersed = if (identical(model$family$family, "poisson")) against_f(max(dispersion, 1)) else rep(NA_real_, length(tested)),
+                      stringsAsFactors = FALSE)
+  list(table = table, within = setdiff(labels, tested), test = if (fixed) "chi-squared" else "F", dispersion = dispersion)
+}
+
+# The tests as the page and the report show them, and the note below them.
+glm_term_test_cells <- function(tests) {
+  t <- tests$table
+  p <- function(x) ifelse(is.finite(x), format.pval(x, digits = 3, eps = 1e-4), netsimr_dash)
+  out <- data.frame(Term = t$term, Parameters = format(t$parameters), `Deviance it explains` = netsimr_fmt(t$deviance, 5), check.names = FALSE, stringsAsFactors = FALSE)
+  if (tests$test == "F") out$F <- ifelse(is.finite(t$statistic), netsimr_fmt(t$statistic, 4), netsimr_dash)
+  out$`p-value` <- p(t$p_value)
+  if (any(is.finite(t$p_dispersed))) out$`p-value, dispersion allowed for` <- p(t$p_dispersed)
+  out
+}
+glm_term_test_note <- function(tests) {
+  t <- tests$table
+  weak <- t$term[(if (any(is.finite(t$p_dispersed))) t$p_dispersed else t$p_value) > 0.05]
+  weak <- weak[!is.na(weak)]
+  paste(c(
+    paste0("Each term against the model without it, the others fitted again (", if (tests$test == "F") "an F test" else "a chi-squared test of the deviance", ")."),
+    if (any(is.finite(t$p_dispersed))) paste0("The last column allows for counts that spread more than a Poisson's (a Pearson dispersion of ", netsimr_fmt(tests$dispersion, 3),
+                                              ", at least 1)."),
+    if (length(weak)) paste0("Not significant at 5%: ", paste(weak, collapse = ", "), "."),
+    if (length(tests$within)) paste0("Part of an interaction, and tested with it: ", paste(tests$within, collapse = ", "), "."),
+    "With many policies almost any term is significant: weigh the deviance too, and the test rows on the Validation tab."), collapse = " ")
+}

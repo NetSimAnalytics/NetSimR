@@ -66,6 +66,7 @@ technical_premium(bc$expected_loss, 4e6, loading = 0.25, reinstatements = 1, use
 }
 \seealso{
 Other reinsurance pricing functions:
+\code{\link[=annual_layer_loss]{annual_layer_loss()}},
 \code{\link[=burning_cost]{burning_cost()}},
 \code{\link[=credibility_weight]{credibility_weight()}},
 \code{\link[=fit_mbbefd]{fit_mbbefd()}},

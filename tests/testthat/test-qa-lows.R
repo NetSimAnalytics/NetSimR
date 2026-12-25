@@ -172,7 +172,7 @@ test_that("compare_reinsurance() refuses commissions outside 0 to 1, fractional 
   run <- function(p) compare_reinsurance("Poisson", 3, "LogNormal", c(13, 1), list(A = p), premium = 6e7, n = 200, seed = 1)
   expect_error(run(list(quota_share = 0.3, commission = 1.5)), "commission of 'A' must be a share from 0 to 1")
   expect_error(run(list(quota_share = 0.3, commission = -0.5)), "commission of 'A'")
-  expect_error(run(list(surplus = list(retention = 1e6, lines = 4, sum_insured = c(1e6, 5e6), commission = 2))), "surplus commission")
+  expect_error(run(list(surplus = list(retention = 1e6, lines = 4, sum_insured = c(1e6, 5e6), commission = 2))), "commission of the surplus treaty")
   expect_error(run(list(xl = list(deductible = 1e6, limit = 4e6, reinstatements = 0.5))), "whole number")
   expect_error(run(list(xl = list(deductible = 1e6, limit = 4e6, premium = -1))), "layer premium of 'A' must be at least 0")
   expect_error(run(list(xl = list(deductible = 1e6, limit = 4e6, reinstatement_rate = NA))), "reinstatement rate of 'A'")

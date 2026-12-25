@@ -251,10 +251,10 @@ netsimr_compare_server <- function(input, output, session, about, current) {
       c <- comparison()
       validate(need(!is.null(c), "Choose the settings file of the earlier work first."))
       results <- c$results
-      utils::write.csv(csv_safe(rbind(
+      netsimr_write_csv(rbind(
         data.frame(kind = rep("setting", nrow(c$changes)), name = c$changes$setting, item = c$changes$item, before = c$changes$before, after = c$changes$after, stringsAsFactors = FALSE),
         data.frame(kind = rep("result", nrow(results)), name = results$result, item = rep("", nrow(results)), before = as.character(results$before),
-                   after = as.character(results$after), stringsAsFactors = FALSE))), file, row.names = FALSE)
+                   after = as.character(results$after), stringsAsFactors = FALSE)), file)
     }
   )
   list(comparison = comparison)

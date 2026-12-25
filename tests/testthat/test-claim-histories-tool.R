@@ -111,3 +111,31 @@ test_that("a largest claim that cannot be used is asked for again, and methods w
     expect_match(output$methods$html, netsimr_dash, fixed = TRUE)
   }, args = list(id = "histories"))
 })
+
+test_that("the simulator's settings file holds the tab's settings, and the sign-off leaves them out", {
+  skip_server_on_cran()
+  # the ids of the tab's inputs, but for its buttons
+  page <- as.character(sim_histories_tab_ui("histories"))
+  ids <- unique(sub('id="', "", regmatches(page, gregexpr('id="histories-[a-z_0-9]+', page))[[1]], fixed = TRUE))
+  not_settings <- c("run", "test", "triangles", "stats", "by_year", "paid", "incurred", "counts", "methods", "download_listing", "download_excel")
+  expect_setequal(ids, c(names(sim_history_settings), paste0("histories-", not_settings)))
+
+  values <- list("histories-years" = 8, "histories-severity" = "Pareto", "histories-s1" = 2.2, "histories-s2" = 5000, "histories-cap" = 1e6,
+                 "histories-size_effect" = FALSE, "histories-change" = "case", "histories-change_year" = 2020, "histories-seed" = NA_real_)
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file), add = TRUE)
+  sim_settings_write(c(list(freqDistr = "Poisson", lamda = 4), values), file)
+  back <- sim_settings_read(file)$inputs
+  expect_equal(back[names(values)], values[names(values)])
+  expect_true(sim_settings_validate(back))
+  plan <- sim_settings_plan(back)
+  names(plan) <- vapply(plan, `[[`, character(1), "id")
+  expect_true(all(names(values) %in% names(plan)))
+  # the parameters wait for the claim size, whose choice sets its own
+  expect_false(plan[["histories-s1"]]$gate(list("histories-severity" = "LogNormal")))
+  expect_true(plan[["histories-s1"]]$gate(list("histories-severity" = "Pareto")))
+  expect_null(plan[["histories-years"]]$gate)
+  expect_named(sim_settings_used(back), c("freqDistr", "lamda"))
+  back[["histories-severity"]] <- "Cauchy"
+  expect_match(sim_settings_validate(back), "unknown claim size of the claim histories")
+})

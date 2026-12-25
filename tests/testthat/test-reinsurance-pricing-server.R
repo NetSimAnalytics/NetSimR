@@ -168,15 +168,18 @@ test_that("the pricing blends the rates and gives the technical premium", {
     xlp_page_inputs(session)
     p <- pricing()
     bc_rate <- xlp_example_burning_cost()$rate
-    exposure_rate <- property_exposure_rating(xl_property_profile, 1e6, 4e6, "Y3", 0.55)$rate
+    #the exposure rate after the limit of one reinstatement, by the distribution of the year's losses
+    annual <- annual_layer_loss(property_exposure_rating(xl_property_profile, 1e6, 4e6, "Y3", 0.55), aggregate_limit = 8e6, rating_premium = 6e7)
+    exposure_rate <- annual$rate
+    expect_lt(exposure_rate, annual$rate_before)
+    expect_equal(p$rate[p$method == "Exposure"], exposure_rate)
     expect_equal(p$rate[p$method == "Blended"], 0.5 * bc_rate + 0.5 * exposure_rate)
     blended_loss <- (0.5 * bc_rate + 0.5 * exposure_rate) * 6e7
-    #the reinstated cover from the burning cost's years at the rating premium, scaled to the expected loss,
-    #each year weighted by its on-level premium as the burning cost weighs it
+    #the reinstated cover from the burning cost's years at the rating premium, each year weighted by its
+    #on-level premium as the burning cost weighs it, mixed with that of the exposure rating's year
     years <- xlp_example_burning_cost()$by_year
     w <- years$onlevel_premium
-    used <- stats::weighted.mean(pmin(years$at_rating_premium * blended_loss / stats::weighted.mean(years$at_rating_premium, w),
-                                      4e6), w) / 4e6
+    used <- 0.5 * stats::weighted.mean(pmin(years$at_rating_premium, 4e6), w) / 4e6 + 0.5 * annual$reinstated
     tp <- technical_premium(blended_loss, 4e6, loading = 0.25, reinstatements = 1, reinstatement_rate = 1, used = used)
     expect_equal(p$upfront_premium[p$method == "Blended"], tp$upfront_premium)
     expect_lt(used, blended_loss / 4e6)
@@ -187,6 +190,11 @@ test_that("the pricing blends the rates and gives the technical premium", {
     session$setInputs(reinstatements = 1)
     expect_match(xlp_ui_text(output$pricing_stats), netsimr_amount(tp$upfront_premium), fixed = TRUE)
     expect_match(xlp_ui_text(output$pricing_table), "Reinstatement premium")
+    expect_match(xlp_ui_text(output$pricing_table), "apply to every method")
+    #without annual terms every rate is the rating's own
+    session$setInputs(reinstatements = NA)
+    expect_equal(pricing()$rate[p$method == "Exposure"], annual$rate_before)
+    session$setInputs(reinstatements = 1)
     expect_match(xlp_ui_text(output$glance_table), "Burning cost")
     expect_match(xlp_ui_text(output$layer_stats), "4,000,000 xs 1,000,000")
     #the Pareto as the experience, all weight on it
@@ -330,7 +338,7 @@ test_that("the reinstated share scales the past years to the method's expected l
     xlp_page_inputs(session)
     do.call(session$setInputs, stats::setNames(list(5e6), year_id("premium", 1)))
     b <- bc()
-    years <- past_years()
+    years <- past_years_of(b)
     expect_equal(stats::weighted.mean(years$losses, years$weights), b$expected_loss)
     # scaled to the expected loss, the uncapped years average it
     big <- list(reinstatements = 1e6, limit = layer()$limit)
@@ -410,7 +418,7 @@ test_that("NetTreaty rates the layer with a curve file from NetDisFit", {
   })
 })
 
-test_that("a rate that is more than the layer can pay in a year is left out, with the reason", {
+test_that("a rate that is more than the layer can pay in a year is limited to its cover", {
   skip_server_on_cran()
   shiny::testServer(reinsurance_pricing_tool_Server, {
     xlp_page_inputs(session)
@@ -418,9 +426,9 @@ test_that("a rate that is more than the layer can pay in a year is left out, wit
     #from the ground up the exposure rate costs more than the cover of two limits
     session$setInputs(deductible = 0)
     p <- pricing()
-    expect_true(is.na(p$rate[p$method == "Exposure"]))
-    expect_match(p$note[p$method == "Exposure"], "more than the layer can pay in a year")
-    expect_match(xlp_ui_text(output$pricing_table), "more than the layer can pay in a year")
+    expect_gt(exposure()$rate * 6e7, 8e6)
+    expect_lte(p$expected_loss[p$method == "Exposure"], 8e6)
+    expect_gt(p$expected_loss[p$method == "Exposure"], 7.5e6)
     expect_no_error(output$pricing_stats)
     expect_no_error(output$method_plot)
     #unlimited reinstatements pay it
@@ -686,4 +694,90 @@ test_that("a profile or losses of thousands of rows show the largest, and the to
   observed <- Filter(function(l) identical(l$name, "Losses (share above)"), chart$layers)[[1]]
   expect_lt(length(observed$x), 3002)
   expect_equal(observed$y[match(c(1001000, 6000000), observed$x)], c(4999 / 5000, 0))
+})
+
+test_that("the casualty rating takes the distributions of three parameters and the Riebesell curve", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(profile_example = "casualty", severity = "Burr", severity_p1 = 1.8, severity_p2 = 0.9, severity_p3 = 1e5)
+    expected <- function(...) casualty_exposure_rating(xl_casualty_profile, 1e6, 4e6, ..., loss_ratio = 0.55)$rate
+    expect_equal(exposure()$rate, expected("Burr", c(1.8, 0.9, 1e5)))
+    session$setInputs(severity = "Generalised_Pareto", severity_p1 = 0, severity_p2 = 6e4, severity_p3 = 0.6)
+    expect_equal(exposure()$rate, expected("Generalised Pareto", c(0, 6e4, 0.6)))
+    expect_no_error(output$curve_plot)
+    #the Riebesell curve has no tail, whatever the switch it hides says
+    session$setInputs(severity = "Riebesell", severity_p1 = 0.2, severity_tail = TRUE, severity_tail_threshold = 5e5, severity_tail_alpha = 1.5)
+    expect_equal(exposure()$rate, expected("Riebesell", 0.2))
+    expect_match(xlp_ui_text(output$exposure_table), "part of the factor of the policy limit")
+    expect_no_error(output$curve_plot)
+    expect_true(all(is.finite(pricing()$rate)))
+    session$setInputs(severity_p1 = 1.2)
+    expect_error(exposure(), "above 0 and below 1")
+  })
+  #every distribution of the page starts with parameters it takes
+  for (id in names(xlp_severities)) {
+    s <- xlp_severities[[id]]
+    expect_length(s$params, length(s$defaults))
+    rate <- casualty_exposure_rating(xl_casualty_profile, 1e6, 4e6, id, s$defaults, loss_ratio = 0.55)$rate
+    expect_true(rate > 0 && rate < 0.55, info = id)
+  }
+})
+
+test_that("the programmes' further terms reach the comparison, its tables and the settings file", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(prog_frequency = "Poisson", prog_severity = "LogNormal", prog_f1 = 200, prog_s1 = 11, prog_s2 = 1.5,
+                      prog_n = 2000, prog_level = "0.995", prog_loading = 25, prog_coc = 10, prog_seed = 1)
+    plain <- programme_list()
+    expect_identical(plain[["Quota share 30%"]], list(quota_share = 0.3, commission = 0.25))
+    session$setInputs(prog_ss_high_1 = 35, prog_ss_high_at_1 = 50, prog_ss_low_1 = 25)
+    expect_error(programme_list(), "both commissions of the sliding scale")
+    session$setInputs(prog_ss_low_at_1 = 45)
+    expect_error(programme_list(), "must fall from its highest")
+    session$setInputs(prog_ss_low_at_1 = 65, prog_pc_share_5 = 20, prog_pc_expenses_5 = 5, prog_lc_from_1 = 80)
+    expect_error(programme_list(), "starts and ends at")
+    session$setInputs(prog_lc_to_1 = 90, prog_lr_cap_1 = 120, prog_xl_aad_2 = 1e6, prog_xl_time_2 = "1")
+    p <- programme_list()
+    expect_equal(p[[1]], list(quota_share = 0.3, sliding_scale = list(loss_ratio = c(0.5, 0.65), commission = c(0.35, 0.25)),
+                              loss_corridor = list(from = 0.8, to = 0.9, share = 1), loss_ratio_cap = 1.2))
+    expect_equal(p[["Surplus 4 lines"]]$surplus$profit_commission, list(share = 0.2, expenses = 0.05))
+    expect_true(p[[2]]$xl$reinstatement_time)
+    expect_equal(p[[2]]$xl$aggregate_deductible, 1e6)
+    session$setInputs(prog_pc_share_3 = 10)
+    expect_error(programme_list(), "need a quota share or a surplus treaty")
+    session$setInputs(prog_pc_share_3 = NA, run_programmes = 1)
+    cmp <- current_programmes()
+    direct <- do.call(compare_reinsurance, c(list("Poisson", 200, "LogNormal", c(11, 1.5), p, premium = 6e7, n = 2000, seed = 1)))
+    expect_equal(cmp$summary, direct$summary)
+    page <- xlp_ui_text(output$programme_table)
+    expect_match(page, "Paid by the reinsurer")
+    expect_match(page, "25.0% to 35.0%", fixed = TRUE)
+    terms <- unlist(xlp_programme_terms_table(cmp)$rows)
+    expect_true(any(grepl("commission sliding from 35% up to a loss ratio of 50% to 25% from 65%", terms, fixed = TRUE)))
+    expect_true(any(grepl("pro rata to amount and time, annual aggregate deductible 1,000,000", terms, fixed = TRUE)))
+    file <- output$save_settings
+    v <- read_settings_file(file, xlp_settings_tool)$values
+    expect_equal(v$prog_ss_highs, c(35, NA, NA, NA, NA))
+    expect_equal(v$prog_xl_times, c(0, 1, 0, 0, 0))
+    #a file loaded into a page of its own brings them back
+    expect_match(output$programme_inputs$html, "Further terms")
+  })
+})
+
+test_that("a burning cost above the layer's cover is left out with the reason, and the other methods still price", {
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session, rating_premium = 2.5e8)
+    p <- pricing()
+    expect_true(is.na(p$rate[p$method == "Burning cost"]))
+    expect_match(p$note[p$method == "Burning cost"], "more than the layer can pay in a year")
+    expect_true(all(is.finite(p$rate[p$method != "Burning cost"])))
+    expect_equal(p$rate[p$method == "Blended"], p$rate[p$method == "Exposure"])
+    expect_lte(max(p$expected_loss, na.rm = TRUE), 8e6 * (1 + 1e-9))
+    expect_match(xlp_ui_text(output$pricing_table), "would use up the cover")
+    #a layer without reinstatement limits has no such cap
+    session$setInputs(reinstatements = NA)
+    expect_true(all(is.finite(pricing()$rate)))
+  })
 })

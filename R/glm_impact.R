@@ -353,7 +353,7 @@ glm_server_impact <- function(input, output, session, tool) {
   })
   output$download_impact <- downloadHandler(
     filename = function() "rate_impact_policies.csv",
-    content = function(file) utils::write.csv(csv_safe(glm_impact_export(inforce()$data, impact())), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(glm_impact_export(inforce()$data, impact()), file)
   )
 
   # the segments of the workbook and the report: the model's columns and the chosen one

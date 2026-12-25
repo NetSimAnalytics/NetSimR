@@ -69,7 +69,8 @@ glm_rate_chart <- function(f, rates, dark = FALSE, before = NULL) {
 # choices), model, rates (glm_rate_table(), or an error), training and test (the deviance,
 # Gini and rows of each set; test NULL without rows held out), lift (glm_lift_table() of
 # the set charted), lorenz (glm_gini_curve()), used (the label of that set), y_title and
-# bar_name (the lift chart's titles), and response.
+# bar_name (the lift chart's titles), response, tests (glm_term_tests()) and combined, the product of the
+# rates with another model's (glm_combined_rates()), if any.
 #
 # (a tariff or its measures may be the error that says why the refinements cannot be applied)
 write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
@@ -122,8 +123,11 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   coefficient_notes <- c(
     if (!is.null(relativity)) paste0(relativity, ": exp(estimate); the intercept, which the others multiply, has none."),
     if (anyNA(estimates)) "A dash marks a term that is aliased with others and was not estimated.")
-  coefficient_section <- list(id = "coefficients", title = "Coefficients", content = netsimr_report_table(
-    coefficients, note = if (length(coefficient_notes)) paste(coefficient_notes, collapse = " ")))
+  coefficient_section <- list(id = "coefficients", title = "Coefficients", content = tagList(
+    netsimr_report_table(coefficients, note = if (length(coefficient_notes)) paste(coefficient_notes, collapse = " ")),
+    if (!is.null(r$tests) && nrow(r$tests$table) > 0) {
+      netsimr_report_table(glm_term_test_cells(r$tests), title = "Significance of each term", note = glm_term_test_note(r$tests))
+    }))
 
   rates_section <- if (ok(r$rates) && length(r$rates$factors) > 0) {
     rates <- r$rates
@@ -199,7 +203,8 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   )))
 
   netsimr_write_report(file, "GLM Report", "NetGLM by NetSimR",
-                       list(key, glm_card_section(r$card), settings, coefficient_section, rates_section, glm_refine_section(r$tariff, r$tariff_measures), validation,
+                       list(key, glm_card_section(r$card), settings, coefficient_section, rates_section, glm_refine_section(r$tariff, r$tariff_measures),
+                            glm_combined_section(r$combined), validation,
                             glm_impact_section(r$impact), guide),
                        accent = c(glow = "rgba(45, 212, 191, 0.30)", dark = "#042f2e", middle = "#115e59", bright = "#0d9488",
                                   eyebrow = "#99f6e4"),

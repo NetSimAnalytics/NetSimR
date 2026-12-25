@@ -32,7 +32,7 @@ pfo_line_rows <- function(spec, lines) {
 # dependence, each line's figures and capital, and the charts. `portfolio` is the result of
 # simulate_portfolio(), `spec` the run's settings (the lines described, the source, the
 # seed), `sf` the Standard formula tab's sii_premium_reserve_risk() result or NULL.
-write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated = Sys.time(), sign_off = NULL, copulas = NULL) {
+write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated = Sys.time(), sign_off = NULL, copulas = NULL, allocation = NULL) {
   p <- portfolio
   s <- p$summary
   total <- s[s$line == "total", ]
@@ -89,6 +89,7 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
       "expected loss.", pfo_tail_note(p)), collapse = " ")),
     netsimr_report_chart(function(dark) pfo_capital_chart(s, p$level, dark), "Each line's own VaR and its allocated TVaR",
                          title = "TVaR allocated by line"),
+    if (!is.null(allocation)) netsimr_report_html_table(pfo_allocation_table(allocation), "The capital shared by other methods"),
     netsimr_report_html_table(pfo_return_table(p), "Capital by return period, with its simulation error")
   ))
 

@@ -62,6 +62,7 @@ Bernegger, S. (1997). The Swiss Re exposure curves and the MBBEFD
 }
 \seealso{
 Other reinsurance pricing functions:
+\code{\link[=annual_layer_loss]{annual_layer_loss()}},
 \code{\link[=burning_cost]{burning_cost()}},
 \code{\link[=credibility_weight]{credibility_weight()}},
 \code{\link[=fit_mbbefd]{fit_mbbefd()}},

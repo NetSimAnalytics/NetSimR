@@ -65,7 +65,7 @@
 #' @references Iman, R. L. and Conover, W. J. (1982). A distribution-free approach to
 #'   inducing rank correlation among input variables. Communications in Statistics -
 #'   Simulation and Computation 11(3), 311-334.
-#' @seealso \code{\link{simulate_claims}}.
+#' @seealso \code{\link{simulate_claims}}; \code{\link{allocate_capital}} for other ways to share the capital.
 #' @export
 #' @examples
 #' lines <- list(

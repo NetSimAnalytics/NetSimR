@@ -92,6 +92,13 @@ book$by[, c("level", "premium_change", "rate_change", "adequacy")]
 
 The premium of the renewals changed by `r round(100 * book$total$premium_change, 1)`%, but their rate by `r round(100 * book$total$rate_change, 1)`%: the risks grew faster than the premium. The price adequacy is the premium over the technical premium, for renewals and new business.
 
+When the share signed or the length of the policy changes at renewal, give both as columns (`expiring_share` and `renewing_share`, `expiring_term` and `renewing_term`), and the rate change takes them out too. A `currency` column with `exchange_rates` brings every policy to one currency at the same rate, so a move of the currency isn't taken for one of the rates. `rate_index()` chains the changes of several years into an index, here with the plan's and one that allows for claims rising by 4% a year:
+
+```{r rateindex}
+index <- rate_index(plan_history, trend = 0.04)
+index[index$class == "Total", ]
+```
+
 `plan_against_actual()` sets the loss ratios planned for each underwriting year against the current ones, and brings the actual ones to the latest rates, the starting point of the next plan:
 
 ```{r plan}

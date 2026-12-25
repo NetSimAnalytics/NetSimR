@@ -420,6 +420,40 @@ distribution_fitting_tool_UI <- function(request) {
       )
     ),
 
+    # --------------------------------------------------------- Limits factors
+    bslib::nav_panel(
+      title = "Limits factors",
+      value = "limits",
+      icon = icon("arrow-up-wide-short"),
+
+      netsimr_page_intro("Limits factors", "What the same policy costs at other limits: the limited expected values and increased limits factors of a fitted severity."),
+
+      netsimr_layout(
+        netsimr_settings_card(
+          "sliders", "Settings", "Choose a fitted model and the limits.",
+          selectInput("ilf_model", "Severity", choices = dft_limits_models, selected = "LogNormal", selectize = FALSE),
+          netsimr_help("The model is the one fitted on its tab: run the analysis there first."),
+          textInput("ilf_limits", "Limits", placeholder = "250,000; 500,000; 1,000,000"),
+          netsimr_help("With a semicolon between them. Left empty, round amounts from the claims."),
+          netsimr_amount_input("ilf_basic", "Basic limit (optional)", min = 0),
+          netsimr_help("The limit whose factor is 1. Left empty, the smallest."),
+          netsimr_amount_input("ilf_expense", "Expense per claim on top of the limit (optional)", min = 0),
+          tags$hr(class = "sim-divider"),
+          div(class = "sim-section-label", "Chart options"),
+          dft_log_switch("ilf_log_scale")
+        ),
+        bslib::card(
+          netsimr_card_header("table-cells", "Factors", "Each limit against the basic one."),
+          bslib::card_body(uiOutput("ilf_table"),
+                           div(class = "dft-downloads mt-2", downloadButton("download_ilf", "Factors (CSV)", class = "btn-outline-dft")))
+        ),
+        bslib::card(
+          netsimr_card_header("chart-line", "Factors by limit", "Of the fitted severity and of the claims."),
+          bslib::card_body(netsimr_plot_output("ilf_plot"))
+        )
+      )
+    ),
+
     # ------------------------------------------------------- To the simulator
     bslib::nav_panel(
       #(a short title: with a longer one the tabs squeezed the tool's name in the navbar)

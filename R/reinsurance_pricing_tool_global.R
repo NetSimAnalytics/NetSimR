@@ -45,7 +45,11 @@ xlp_severities <- list(
   LogNormal = list(label = "LogNormal", params = c("meanlog", "sdlog"), defaults = c(10, 2)),
   Gamma = list(label = "Gamma", params = c("shape", "scale"), defaults = c(0.5, 200000)),
   Exponential = list(label = "Exponential", params = "rate", defaults = 1e-5),
-  Pareto = list(label = "Pareto", params = c("alpha", "x_m (minimum)"), defaults = c(1.5, 100000))
+  Pareto = list(label = "Pareto", params = c("alpha", "x_m (minimum)"), defaults = c(1.5, 100000)),
+  Weibull = list(label = "Weibull", params = c("shape", "scale"), defaults = c(0.4, 50000)),
+  Burr = list(label = "Burr", params = c("alpha", "gamma", "scale"), defaults = c(1.8, 0.9, 100000)),
+  Generalised_Pareto = list(label = "Generalised Pareto", params = c("location", "scale", "shape"), defaults = c(0, 60000, 0.6)),
+  Riebesell = list(label = "Riebesell (increased limits)", params = "Rise when the limit doubles (0.2 for 20%)", defaults = 0.2)
 )
 
 # The colours of the pricing charts, for the light or dark theme.
@@ -191,8 +195,11 @@ xlp_property_curve_chart <- function(curve, dark = FALSE) {
 xlp_casualty_curve_chart <- function(lev, label, limits, deductible, limit, dark = FALSE) {
   top <- max(limits, if (is.finite(limit)) deductible + limit else deductible)
   x <- seq(0, top, length.out = 201)
-  series <- list(list(name = label, x = x, y = lev(x), colour = xlp_chart_colours(dark)$accent))
-  netsimr_line_chart(series, "Claim size cap", "Limited expected value", dark,
+  # (the Riebesell curve has no mean claim: it is shown as factors of the largest limit's)
+  factors <- identical(label, "Riebesell curve")
+  y <- if (factors) lev(x) / lev(top) else lev(x)
+  series <- list(list(name = label, x = x, y = y, colour = xlp_chart_colours(dark)$accent))
+  netsimr_line_chart(series, if (factors) "Limit" else "Claim size cap", if (factors) paste("Factor, over that of a limit of", netsimr_amount(top)) else "Limited expected value", dark,
                  vlines = c(deductible, if (is.finite(limit)) deductible + limit))
 }
 
@@ -285,7 +292,7 @@ xlp_settings_inputs <- c(
   profile_source = "radio", profile_example = "select", profile_type = "radio", profile_header = "switch",
   profile_sep = "radio", profile_dec = "radio", band_col = "column", size_col = "column", premium_col = "column",
   loss_ratio_col = "column", loss_ratio = "numeric", curve = "select", curve_c = "numeric", curve_b = "numeric",
-  curve_g = "numeric", severity = "select", severity_p1 = "numeric", severity_p2 = "numeric",
+  curve_g = "numeric", severity = "select", severity_p1 = "numeric", severity_p2 = "numeric", severity_p3 = "numeric",
   severity_tail = "switch", severity_tail_threshold = "numeric", severity_tail_alpha = "numeric",
   experience_method = "radio", experience_weight = "slider", full_credibility = "numeric",
   prog_frequency = "select", prog_severity = "select", prog_f1 = "numeric", prog_f2 = "numeric", prog_f3 = "numeric",
@@ -303,16 +310,49 @@ xlp_programme_terms_table <- function(cmp) {
     s <- p$surplus
     x <- p$xl
     l <- p$stop_loss
-    paid <- function(commission) paste0(", commission ", netsimr_percent_typed(or_default(commission, 0)))
+    paid <- function(terms) paste0(", ", paste(xlp_treaty_terms_text(terms), collapse = ", "))
     list(name,
-         if (is.null(s)) netsimr_dash else paste0(netsimr_fmt(s$lines), if (s$lines == 1) " line above " else " lines above ", netsimr_amount(s$retention), paid(s$commission)),
-         if (is.null(p$quota_share)) netsimr_dash else paste0(netsimr_percent_typed(p$quota_share), paid(p$commission)),
-         if (is.null(x)) netsimr_dash else paste0(xlp_layer_label(x$deductible, x$limit), ", ", xlp_reinstatement_text(x$reinstatements, x$reinstatement_rate),
+         if (is.null(s)) netsimr_dash else paste0(netsimr_fmt(s$lines), if (s$lines == 1) " line above " else " lines above ", netsimr_amount(s$retention), paid(s)),
+         if (is.null(p$quota_share)) netsimr_dash else paste0(netsimr_percent_typed(p$quota_share), paid(p)),
+         if (is.null(x)) netsimr_dash else paste0(xlp_layer_label(x$deductible, x$limit), ", ", xlp_reinstatement_text(x$reinstatements, x$reinstatement_rate), if (isTRUE(x$reinstatement_time)) " pro rata to amount and time",
+                                                  if (!is.null(x$aggregate_deductible)) paste0(", annual aggregate deductible ", netsimr_amount(x$aggregate_deductible)),
                                                   ", premium ", premium(x, "priced")),
          if (is.null(l)) netsimr_dash else paste0(xlp_layer_label(l$attachment, l$limit), ", premium ", premium(l, "priced")))
   })
   list(header = c("Programme", "Surplus treaty", "Quota share", "Layer", "Stop loss"), rows = rows,
        note = paste0("In the order they apply. Priced: the expected loss with the reinsurer's loading of ", netsimr_percent_typed(cmp$loading), " of the premium."))
+}
+
+# The commission and the loss ratio terms of a quota share or a surplus treaty in words, one for each
+xlp_treaty_terms_text <- function(p) {
+  percent <- netsimr_percent_typed
+  s <- p$sliding_scale
+  profit <- p$profit_commission
+  corridor <- p$loss_corridor
+  last <- length(s$commission)
+  c(if (is.null(s)) paste("commission", percent(or_default(p$commission, 0))) else
+      paste0("commission sliding from ", percent(s$commission[1]), " up to a loss ratio of ", percent(s$loss_ratio[1]), " to ", percent(s$commission[last]), " from ", percent(s$loss_ratio[last])),
+    if (!is.null(profit)) paste0("profit commission ", percent(profit$share), " after ", percent(or_default(profit$expenses, 0)), " expenses"),
+    if (!is.null(corridor)) paste0(percent(or_default(corridor$share, 1)), " kept of the losses from a loss ratio of ", percent(corridor$from), " to ", percent(corridor$to)),
+    if (!is.null(p$loss_ratio_cap)) paste("losses capped at a loss ratio of", percent(p$loss_ratio_cap)))
+}
+
+# The loss ratio and the commissions of each surplus treaty and quota share of a comparison, over the simulated
+# years; NULL when every one has a flat commission and nothing else, which its terms say already
+xlp_treaty_table <- function(cmp) {
+  t <- cmp$treaties
+  special <- vapply(cmp$programmes, function(p) {
+    any(vapply(list(p, p$surplus), function(x) any(c("sliding_scale", "profit_commission", "loss_corridor", "loss_ratio_cap") %in% names(x)), logical(1)))
+  }, logical(1))
+  if (is.null(t) || !any(special)) return(NULL)
+  rows <- lapply(seq_len(nrow(t)), function(i) {
+    spread <- if (t$commission_high[i] - t$commission_low[i] > 1e-9) paste(netsimr_percent(t$commission_low[i]), "to", netsimr_percent(t$commission_high[i])) else netsimr_dash
+    list(t$programme[i], t$treaty[i], netsimr_amount(t$ceded_premium[i], scale = t$ceded_premium), netsimr_percent(t$loss_ratio[i]), netsimr_percent(t$loss_ratio_paid[i]),
+         netsimr_percent(t$commission[i]), spread, netsimr_percent(t$profit_commission[i]))
+  })
+  list(header = c("Programme", "Treaty", "Ceded premium", "Loss ratio", "Paid by the reinsurer", "Commission", "In 9 years of 10", "Profit commission"), rows = rows, stack = TRUE,
+       note = paste("Means over the simulated years, as shares of the ceded premium. Paid by the reinsurer: the loss ratio after the loss corridor and the cap.",
+                    "The commissions go by it, year by year, so a sliding commission's mean is not the one at the mean loss ratio."))
 }
 
 # The reinstatements of a layer in words: "1 reinstatement at 100%"
@@ -344,3 +384,6 @@ xlp_exposure_download <- function(e) {
 xlp_payback_text <- function(payback) {
   if (length(payback) != 1 || !is.finite(payback)) "none (no expected loss)" else paste(formatC(payback, format = "f", digits = 1), "years")
 }
+
+# Whether a layer has annual terms: an aggregate deductible, or a limit on its reinstatements
+xlp_annual_terms <- function(layer) is.finite(layer$aggregate_limit) || layer$aggregate_deductible > 0

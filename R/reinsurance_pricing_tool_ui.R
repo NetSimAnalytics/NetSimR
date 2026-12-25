@@ -137,7 +137,7 @@ reinsurance_pricing_tool_UI <- function(request) {
             numericInput("reinstatement_rate", "Reinstatement rate (%)", value = 100, min = 0, step = 5),
             netsimr_amount_input("aggregate_deductible", "Annual aggregate deductible", value = 0, min = 0),
             netsimr_help("The annual aggregate limit is the limit times one plus the reinstatements. Reinstatements are paid",
-                     "pro rata as to amount, at the rate of the upfront premium.")
+                     "pro rata as to amount, at the rate of the upfront premium. Every method allows for the annual terms.")
           ),
           netsimr_settings_card(
             "calendar", "Rating year", "The year priced and its premium.",
@@ -289,21 +289,30 @@ reinsurance_pricing_tool_UI <- function(request) {
             ),
             conditionalPanel(
               condition = "output.profile_type == 'casualty'",
-              selectInput("severity", "Claim size distribution", choices = names(xlp_severities), selected = "LogNormal",
+              selectInput("severity", "Claim size distribution", choices = stats::setNames(names(xlp_severities), vapply(xlp_severities, `[[`, "", "label")), selected = "LogNormal",
                           selectize = FALSE),
               numericInput("severity_p1", "meanlog", value = 10, step = 0.1),
               conditionalPanel(
-                condition = "input.severity != 'Exponential'",
+                condition = with_params("severity", xlp_severities, 2),
                 numericInput("severity_p2", "sdlog", value = 2, step = 0.1)
               ),
-              bslib::input_switch("severity_tail", "Pareto tail above a threshold", value = FALSE),
               conditionalPanel(
-                condition = "input.severity_tail",
+                condition = with_params("severity", xlp_severities, 3),
+                numericInput("severity_p3", "scale", value = 100000, step = 0.1)
+              ),
+              conditionalPanel(
+                condition = "input.severity != 'Riebesell'",
+                bslib::input_switch("severity_tail", "Pareto tail above a threshold", value = FALSE)
+              ),
+              conditionalPanel(
+                condition = "input.severity_tail && input.severity != 'Riebesell'",
                 numericInput("severity_tail_threshold", "Tail threshold", value = 500000, min = 0, step = 50000),
                 numericInput("severity_tail_alpha", "Tail alpha", value = 1.5, min = 0, step = 0.1)
               ),
               netsimr_help("The ground-up claim sizes of the business, e.g. fitted with the distribution fitting tool: ",
-                           "its sliced fit is the distribution below the threshold with a Pareto tail above it.")
+                           "its sliced fit is the distribution below the threshold with a Pareto tail above it. The Riebesell curve takes ",
+                           "the place of a distribution where the market gives one: the cost of a claim rises by the same share each ",
+                           "time the limit doubles.")
             )
           )
         ),

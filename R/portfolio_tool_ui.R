@@ -261,6 +261,10 @@ portfolio_tool_UI <- function(request) {
         netsimr_result_tabs(
           id = "capital_tabs",
           bslib::nav_panel("Capital by line", netsimr_plot_output("capital_plot")),
+          bslib::nav_panel("Methods of allocation",
+                           p(class = "mt-2", "How much of each line's share rests on the method: the same capital, shared in other ways."),
+                           div(class = "pill-radio", netsimr_hidden_label(radioButtons("allocation_measure", "Capital", c("TVaR" = "tvar", "VaR" = "var"), "tvar", inline = TRUE))),
+                           uiOutput("allocation_table")),
           bslib::nav_panel("Total losses", netsimr_plot_output("total_plot")),
           bslib::nav_panel("Return periods", uiOutput("return_table")),
           bslib::nav_panel("Dependence",

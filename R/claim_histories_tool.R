@@ -10,6 +10,19 @@ sim_history_severities <- list(
   Weibull = list(params = c("shape", "scale"), defaults = c(0.7, 4500))
 )
 
+# What can change in the portfolio's practice
+sim_history_changes <- c("Nothing" = "none", "Claims settled faster" = "speed", "Case estimates made stronger" = "case")
+
+# The settings of the tab that the simulator's settings file holds, by the id each has on the page (the
+# module's is "histories"), with the kind of each input
+sim_history_settings <- local({
+  kinds <- c(first_year = "numeric", years = "numeric", claims = "numeric", severity = "select", s1 = "numeric", s2 = "numeric",
+             cap = "numeric", inflation = "numeric", loss_ratio = "numeric", report_delay = "numeric", settlement_delay = "numeric",
+             payments = "numeric", size_effect = "switch", change = "select", change_year = "numeric", change_size = "numeric",
+             seed = "numeric", portfolios = "numeric")
+  stats::setNames(kinds, paste0("histories-", names(kinds)))
+})
+
 # UI of the tab, a module
 sim_histories_tab_ui <- function(id) {
   ns <- NS(id)
@@ -42,7 +55,7 @@ sim_histories_tab_ui <- function(id) {
           bslib::input_switch(ns("size_effect"), "Large claims take longer to settle", value = TRUE),
           tags$hr(class = "sim-divider"),
           div(class = "sim-section-label", "A change of practice"),
-          selectInput(ns("change"), "What changed", c("Nothing" = "none", "Claims settled faster" = "speed", "Case estimates made stronger" = "case"), selectize = FALSE),
+          selectInput(ns("change"), "What changed", sim_history_changes, selectize = FALSE),
           conditionalPanel(
             condition = "input.change != 'none'", ns = ns,
             div(class = "param-grid-2",
@@ -129,7 +142,8 @@ sim_histories_tab_server <- function(id) {
   moduleServer(id, function(input, output, session) {
     number <- netsimr_input_number
 
-    observeEvent(input$severity, {
+    # (before the simulator's settings are loaded, which then sets the parameters of a file over the defaults)
+    observeEvent(input$severity, priority = 10, {
       s <- sim_history_severities[[input$severity]]
       if (is.null(s)) return()
       updateNumericInput(session, "s1", label = s$params[1], value = s$defaults[1])
@@ -242,7 +256,7 @@ sim_histories_tab_server <- function(id) {
 
     output$download_listing <- downloadHandler(
       filename = function() "simulated_claims_listing.csv",
-      content = function(file) utils::write.csv(current()$histories$transactions, file, row.names = FALSE)
+      content = function(file) netsimr_write_csv(current()$histories$transactions, file)
     )
     output$download_excel <- downloadHandler(
       filename = function() "simulated_claims.xlsx",
