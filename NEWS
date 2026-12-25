@@ -13,6 +13,10 @@ Changes in Version 0.4.1
     their intervals; project_claims() projects the claims cost. The tool saves
     the trends as settings of NetReserve, NetTreaty and NetRateChange. The
     examples are motor_claims_history and motor_exposure_history.
+  o clark_growth() says when its standard errors cannot be used: where claims
+    still move, or fall, in periods in which the fitted curve expects almost
+    none, they could be millions of times the reserve without a word. A
+    standard error that cannot be computed is NA, without R's own warning.
   o compare_reinsurance() takes a sliding scale and a profit commission, a
     loss corridor and a loss ratio cap for quota share and surplus treaties,
     and for a layer an annual aggregate deductible, a rate for each
