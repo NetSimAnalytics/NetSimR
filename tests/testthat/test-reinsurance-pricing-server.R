@@ -432,3 +432,164 @@ test_that("a rate that is more than the layer can pay in a year is left out, wit
     expect_error(rating(), "from 1900 to 2200")
   })
 })
+
+test_that("each source of losses keeps its own values by year, typed or from a settings file", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".csv")
+  settings <- tempfile(fileext = ".txt")
+  on.exit(unlink(c(file, settings)), add = TRUE)
+  utils::write.csv(data.frame(year = 2015:2024, amount = 2e6), file, row.names = FALSE)
+  upload <- list(loss_file = list(datapath = file, name = "losses.csv"), loss_header = TRUE, loss_sep = ",", loss_dec = ".",
+                 loss_year_col = "year", loss_amount_col = "amount", loss_source = "upload")
+  type <- function(session, kind, g, values) {
+    do.call(session$setInputs, stats::setNames(as.list(values), paste0("year_", kind, "_", g, "_", seq_along(values))))
+  }
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    example <- bc()$rate
+    file.copy(output$save_settings, settings)
+    # a development factor typed for the example is not that of the uploaded losses
+    type(session, "development", generation(), c(xl_premium$development[1:9], 3))
+    do.call(session$setInputs, upload)
+    expect_equal(year_values()$development, rep(1, 10))
+    type(session, "premium", generation(), rep(1e6, 10))
+    expect_equal(year_values()$premium, rep(1e6, 10))
+    # nor are the premiums of the uploaded losses the example's
+    session$setInputs(loss_source = "example")
+    expect_equal(year_values()$premium, xl_premium$premium)
+    expect_equal(year_values()$development[10], 3)
+    type(session, "development", generation(), xl_premium$development)
+    expect_equal(bc()$rate, example)
+    # and each comes back with its losses
+    session$setInputs(loss_source = "upload")
+    expect_equal(year_values()$premium, rep(1e6, 10))
+  })
+  # a settings file saved with the example (as of earlier versions, which say no more than that)
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(load_settings = list(datapath = settings, name = "s.txt"))
+    expect_equal(year_values()$premium, xl_premium$premium)
+    do.call(session$setInputs, upload)
+    expect_error(bc(), "subject premium of each year")
+    type(session, "premium", generation(), rep(1e7, 10))
+    file.copy(output$save_settings, settings, overwrite = TRUE)
+  })
+  # and one saved with uploaded losses gives them to the losses uploaded again
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(load_settings = list(datapath = settings, name = "s.txt"))
+    expect_equal(year_values()$premium, xl_premium$premium)
+    do.call(session$setInputs, upload)
+    expect_equal(year_values()$premium, rep(1e7, 10))
+  })
+})
+
+test_that("a settings file is loaded whole on a page whose years are not valid", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file), add = TRUE)
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(prog_qs_1 = 45)
+    file.copy(output$save_settings, file)
+    session$setInputs(first_year = 2030, last_year = 2020)
+    session$setInputs(load_settings = list(datapath = file, name = "s.txt"))
+    expect_equal(loaded_programmes()$qs[1], 45)
+    expect_equal(loaded_by_year()$premium, xl_premium$premium)
+  })
+})
+
+#a comparison of the default programmes, on few simulated years
+xlp_programme_inputs <- function(session, ...) {
+  inputs <- list(prog_frequency = "Poisson", prog_severity = "LogNormal", prog_f1 = 200, prog_s1 = 11, prog_s2 = 1.5, prog_n = 2000,
+                 prog_level = "0.995", prog_loading = 25, prog_coc = 10, prog_seed = 1)
+  do.call(session$setInputs, utils::modifyList(inputs, list(...)))
+}
+
+test_that("the page and the report say when the comparison is of earlier settings", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    xlp_programme_inputs(session, run_programmes = 1)
+    expect_false(programmes_stale())
+    expect_no_match(xlp_ui_text(output$programme_stats), "settings have changed")
+    expect_length(report_data()$warnings, 0)
+    exact <- function() report_data()$programmes$tables[[3]]$table$note
+    expect_match(exact(), "claim count Poisson (200), claim size LogNormal (11, 1.5)", fixed = TRUE)
+    # the comparison stays that of 200 claims a year, and the layer beside it says what it is of
+    session$setInputs(prog_f1 = 20)
+    expect_true(programmes_stale())
+    expect_match(xlp_ui_text(output$programme_stats), "The settings have changed since this comparison")
+    r <- report_data()
+    expect_match(r$warnings, "settings have changed since the comparison was run")
+    expect_identical(r$settings$Programmes$`Claim counts`, "Poisson (200)")
+    expect_match(exact(), "claim count Poisson (20),", fixed = TRUE)
+    session$setInputs(prog_f1 = 200)
+    expect_false(programmes_stale())
+    # the subject premium of the Layer tab, a programme of the grid, or a setting that is not valid
+    session$setInputs(rating_premium = 9e7)
+    expect_true(programmes_stale())
+    session$setInputs(rating_premium = 6e7, prog_qs_1 = 35)
+    expect_true(programmes_stale())
+    session$setInputs(prog_qs_1 = 30, prog_n = NA)
+    expect_true(programmes_stale())
+    session$setInputs(prog_n = 2000, run_programmes = 2)
+    expect_false(programmes_stale())
+  })
+})
+
+test_that("the report states the terms its prices are made with, as they were typed", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session, loading = 22.5, reinstatement_rate = 87.5, loss_ratio = 57.25)
+    do.call(session$setInputs, stats::setNames(list(FALSE), paste0("year_include_", generation(), "_3")))
+    xlp_programme_inputs(session, prog_loading = 12.5, prog_coc = 7.5, prog_seed = 11, prog_xl_premium_2 = 1.5e6, prog_xl_reinstatements_4 = NA,
+                         run_programmes = 1)
+    expect_match(paste(pricing_table()$note, collapse = " "), "one minus the loading of 22.5%.", fixed = TRUE)
+    expect_match(paste(pricing_table()$note, collapse = " "), "at 87.5% of the upfront premium", fixed = TRUE)
+    expect_match(exposure_table()$note[1], "loss ratio of 57.25%.", fixed = TRUE)
+    r <- report_data()
+    expect_identical(r$settings$`Rating year`$Loading, "22.5%")
+    expect_identical(r$settings$Layer$`Reinstatement rate`, "87.5%")
+    expect_identical(r$settings$Experience$`Years left out`, "2017")
+    p <- r$settings$Programmes
+    expect_identical(c(p$Seed, p$`Reinsurer's loading`, p$`Cost of capital`), c("11", "12.5%", "7.5%"))
+    terms <- r$programmes$tables[[2]]$table
+    of <- stats::setNames(lapply(terms$rows, function(row) unlist(row[-1])), vapply(terms$rows, `[[`, "", 1))
+    expect_identical(of$`Quota share 30%`[2], "30%, commission 25%")
+    expect_identical(of$`Layer 4m xs 1m`[3], "4,000,000 xs 1,000,000, 1 reinstatement at 87.5%, premium 1,500,000 given")
+    expect_match(of$`Quota share 20% and layer 4m xs 1m`[3], "unlimited reinstatements at 87.5%, premium priced", fixed = TRUE)
+    expect_identical(of$`Stop loss`[4], "30,000,000 xs 45,000,000, premium priced")
+    expect_identical(of$`Surplus 4 lines`[1], "4 lines above 1,000,000, commission 30%")
+    html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "Terms of the programmes", fixed = TRUE)
+  })
+})
+
+test_that("the Pareto chart says when the years included have no losses above the threshold", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    # the largest loss, 8.1 million in the money of 2025, is of 2015
+    xlp_page_inputs(session, pareto_threshold = 7.5e6, deductible = 8e6, pareto_alpha = 1.5)
+    expect_chart(output$pareto_plot)
+    do.call(session$setInputs, stats::setNames(list(FALSE), paste0("year_include_", generation(), "_1")))
+    expect_identical(pareto()$n, 0L)
+    expect_error(output$pareto_plot, "No losses above the Pareto threshold in the years included")
+    expect_no_warning(html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n"))
+    expect_no_match(html, "Pareto fit", fixed = TRUE)
+  })
+})
+
+test_that("figures of a programme that cannot be used are refused, not left out", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(prog_qs_1 = -30)
+    expect_error(programme_list(), "figures of 'Quota share 30%' must be at least 0")
+    session$setInputs(prog_qs_1 = 30, prog_surplus_lines_1 = 4)
+    expect_error(programme_list(), "retention of the surplus treaty of 'Quota share 30%'")
+    # a retention of 0 without lines is no surplus treaty
+    session$setInputs(prog_surplus_lines_1 = NA, prog_surplus_retention_1 = 0)
+    expect_identical(names(programme_list()$`Quota share 30%`), c("quota_share", "commission"))
+  })
+})

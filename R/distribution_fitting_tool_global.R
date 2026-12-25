@@ -87,6 +87,18 @@ dft_param_cell <- function(name, value, digits = 4, amounts = NULL) {
   tagList(tags$span(class = "dft-param-name", name), shown)
 }
 
+# A log-likelihood or an AIC: with six significant digits, and with at least one decimal, as
+# the AICs of two fits differ by a few units however many claims there are.
+dft_fmt_aic <- function(x) {
+  netsimr_fmt(x, if (is.finite(x) && abs(x) >= 1e5) floor(log10(abs(x))) + 2 else 6)
+}
+
+# The start of the notes on claims at their policy limits.
+dft_censored_note <- function(k) {
+  paste0(format(k, big.mark = ",", scientific = FALSE), if (k == 1) " claim is" else " claims are",
+         " at or above the policy limit, so the loss was at least the claim")
+}
+
 # The parameters of the claim size distributions in the units of the claims.
 dft_amount_params <- c("Mean", "Std. dev.", "Scale", "Location", "xm")
 
@@ -121,10 +133,12 @@ dft_ecdf_points <- function(claims, max_points = 2000) {
 
 # Maximum likelihood fits of the Frequency tab, with the fields of
 # fitdistrplus::fitdist() that the tool uses: estimate, sd, cor, loglik, aic,
-# bic and n (the number of rows, as fitdist() counts it for the BIC). Weights
-# are case weights, as in fitdist(): a row of weight 3 counts as three
-# observations, so the log-likelihood is the weighted sum of the log densities
-# and the standard errors come from the information of the total weight.
+# bic and n (the number of rows). Weights are case weights, as in fitdist(): a
+# row of weight 3 counts as three observations, so the log-likelihood is the
+# weighted sum of the log densities, the standard errors come from the
+# information of the total weight, and the BIC takes the total weight as the
+# number of observations (fitdist() takes the rows, so that the same counts
+# would have another BIC as a table of counts than one by one).
 
 # Zero-inflated counts: zero with probability `zero`, and otherwise a count of
 # the base distribution (which gives zeros of its own). The fits return the
@@ -184,11 +198,13 @@ dft_count_cdf_data <- function(counts, weights = NULL, cdfs = list()) {
 
 # Claim size cdf chart: the empirical cdf at its steps and the fitted cdfs on a
 # grid (evenly or log spaced) that includes the extra points, the slicing
-# points or thresholds where spliced cdfs change shape.
-dft_severity_cdf_data <- function(claims, cdfs = list(), log_scale = FALSE, extra_points = NULL) {
-  points <- dft_ecdf_points(claims)
+# points or thresholds where spliced cdfs change shape. With policy limits the Kaplan-Meier
+# estimate `km` takes the place of the empirical cdf, which would count each claim at its limit
+# as a claim of that size.
+dft_severity_cdf_data <- function(claims, cdfs = list(), log_scale = FALSE, extra_points = NULL, km = NULL) {
+  points <- if (is.null(km)) dft_ecdf_points(claims) else km$x
   grid <- sort(unique(c(dft_severity_grid(claims, log_scale), extra_points)))
-  list(x = points, empirical = empirical_cdf_at(points, claims), grid = grid,
+  list(x = points, empirical = if (is.null(km)) empirical_cdf_at(points, claims) else km$cdf, grid = grid,
        fitted = lapply(cdfs, function(cdf) cdf(grid)))
 }
 

@@ -41,13 +41,49 @@ glm_read_rate_table <- function(path) {
   list(kind = df$rating_factor[1], constant = df$effect[1], factors = factors)
 }
 
-# The effect in a saved rate table of each of these levels: a number between two of its values is on the
-# line between them, and a level or number it does not reach is NA
-glm_previous_effect <- function(previous, levels) {
-  known <- suppressWarnings(as.numeric(previous$level))
-  at <- suppressWarnings(as.numeric(levels))
-  if (length(known) > 1 && !anyNA(known) && !anyNA(at)) return(stats::approx(known, previous$effect, xout = at)$y)
-  previous$effect[match(levels, previous$level)]
+# A rating factor of a saved rate table by its variables, whose values an interaction's level has as
+# "region = North; vehicle = car"
+glm_previous_table <- function(name, factor) {
+  vars <- strsplit(name, " \u00d7 ", fixed = TRUE)[[1]]
+  if (length(vars) == 1) return(list(vars = vars, values = stats::setNames(list(factor$level), vars), effect = factor$effect))
+  literal <- gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", vars)
+  parts <- regmatches(factor$level, regexec(paste0("^", paste0(literal, " = (.*)", collapse = "; "), "$"), factor$level))
+  values <- lapply(seq_along(vars), function(i) vapply(parts, function(x) if (length(x)) x[i + 1] else NA_character_, character(1)))
+  list(vars = vars, values = stats::setNames(values, vars), effect = factor$effect)
+}
+
+# The effect in a saved table (glm_previous_table()) at each of these values, a list by variable of the text
+# of each value and, for the variables that are numbers, `numbers`: a number between two of the table's is on
+# the line between them, or in its band. NA at a value the table does not reach.
+glm_previous_effect <- function(table, values, numbers = list()) {
+  for (v in table$vars) {
+    x <- numbers[[v]]
+    known <- unique(table$values[[v]])
+    if (is.null(x) || all(values[[v]] %in% known)) next
+    limits <- glm_band_limits(known)
+    if (!is.null(limits)) {
+      values[[v]] <- vapply(x, function(at) {
+        within <- (at > limits$from | limits$from_included & at == limits$from) & (at < limits$to | limits$to_included & at == limits$to)
+        known[match(TRUE, within)]
+      }, character(1))
+      next
+    }
+    at <- suppressWarnings(as.numeric(known))
+    if (length(at) < 2 || anyNA(at)) next
+    known <- known[order(at)]
+    at <- sort(at)
+    i <- findInterval(x, at, rightmost.closed = TRUE)
+    i[i == 0 | i == length(at)] <- NA
+    share <- (x - at[i]) / (at[i + 1] - at[i])
+    end <- function(which) {
+      values[[v]] <- known[which]
+      glm_previous_effect(table, values, numbers[names(numbers) != v])
+    }
+    lower <- end(i)
+    return(ifelse(is.na(share) | share == 0, lower, (1 - share) * lower + share * end(i + 1)))
+  }
+  key <- function(x) do.call(paste, c(unname(x[table$vars]), sep = "\r"))
+  table$effect[match(key(values), key(table$values))]
 }
 
 # The rates against saved ones. Both are put on the same base, that of the rates now, so a factor whose
@@ -58,29 +94,54 @@ glm_compare_previous <- function(rates, previous) {
     stop("it has ", tolower(previous$kind), " and these rates have ", tolower(now$rating_factor[1]), ", which cannot be compared", call. = FALSE)
   }
   now <- now[-1, , drop = FALSE]
-  constant <- previous$constant
+  tables <- lapply(stats::setNames(nm = names(previous$factors)), function(name) glm_previous_table(name, previous$factors[[name]]))
+  # the base of each variable now, where the saved table has it, and whether it was another one then
+  base <- lapply(stats::setNames(nm = names(rates$base)), function(v) glm_level_text(rates$base[[v]]))
+  base_numbers <- lapply(stats::setNames(nm = names(rates$base)), function(v) {
+    if (!is.null(rates$bands[[v]])) rates$bands[[v]]$base else if (is.numeric(rates$base[[v]]) && !v %in% rates$codes) rates$base[[v]]
+  })
+  base_effect <- vapply(names(base), function(v) if (is.null(tables[[v]])) NA_real_ else glm_previous_effect(tables[[v]], base, base_numbers), numeric(1))
+  moved <- names(base)[!is.na(base_effect) & abs(base_effect) > 1e-12]
+  # the effect of the saved table `t` with the variables of `values` there and the others at the base now. An
+  # interaction has no effect where one of its variables is at the base it had
+  effect_at <- function(t, values, numbers) {
+    others <- setdiff(t$vars, names(values))
+    if (!all(others %in% moved)) return(0)
+    n <- if (length(values)) length(values[[1]]) else 1
+    fill <- function(x) lapply(x[others], function(b) if (is.null(b)) NULL else rep(b, n))
+    glm_previous_effect(t, c(values, fill(base)), Filter(Negate(is.null), c(numbers, fill(base_numbers))))
+  }
+  # the saved rates' effect of these variables from the base now, less those of the smaller factors within
+  # it, as glm_rate_table() has it
+  anchored <- function(values, numbers) {
+    vars <- names(values)
+    change <- 0
+    for (t in tables) if (any(t$vars %in% vars)) change <- change + effect_at(t, values[intersect(vars, t$vars)], numbers) - effect_at(t, list(), list())
+    for (size in seq_len(length(vars) - 1)) {
+      for (inner in utils::combn(vars, size, simplify = FALSE)) change <- change - anchored(values[inner], numbers[intersect(inner, names(numbers))])
+    }
+    change
+  }
+  constant <- previous$constant + sum(vapply(tables, function(t) effect_at(t, list(), list()), numeric(1)))
   parts <- lapply(unique(c(now$rating_factor, names(previous$factors))), function(name) {
     f <- now[now$rating_factor == name, , drop = FALSE]
     before <- previous$factors[[name]]
     if (nrow(f) == 0) {
       return(data.frame(rating_factor = name, level = before$level, previous = exp(before$effect), now = NA_real_, rows = NA_real_, stringsAsFactors = FALSE))
     }
-    effect <- rep(NA_real_, nrow(f))
-    if (!is.null(before)) {
-      effect <- glm_previous_effect(before, f$level)
-      at_base <- effect[f$base][1]
-      if (is.finite(at_base)) {
-        constant <<- constant + at_base
-        effect <- effect - at_base
-      }
-    }
+    vars <- glm_factor_variables(rates$factors[[name]])
+    values <- lapply(stats::setNames(nm = vars), function(v) glm_level_text(rates$factors[[name]][[v]]))
+    numbers <- Filter(Negate(is.null), lapply(stats::setNames(nm = vars), function(v) {
+      x <- rates$factors[[name]][[v]]
+      if (!is.null(rates$bands[[v]])) unname(rates$bands[[v]]$typical[x]) else if (is.numeric(x) && !v %in% rates$codes) x
+    }))
+    effect <- if (is.null(before)) rep(NA_real_, nrow(f)) else anchored(values, numbers)
     out <- data.frame(rating_factor = name, level = f$level, previous = exp(effect), now = exp(f$effect), rows = f$rows, stringsAsFactors = FALSE)
     # the levels that are no longer there (a number's values are only where the table is read)
-    numbers <- !is.null(before) && !anyNA(suppressWarnings(as.numeric(c(before$level, f$level))))
-    gone <- if (!numbers) setdiff(before$level, f$level)
+    gone <- if (!length(numbers)) which(!before$level %in% f$level)
     if (length(gone)) {
-      shift <- if (is.finite(at_base)) at_base else 0
-      out <- rbind(out, data.frame(rating_factor = name, level = gone, previous = exp(before$effect[match(gone, before$level)] - shift), now = NA_real_,
+      out <- rbind(out, data.frame(rating_factor = name, level = before$level[gone],
+                                   previous = exp(anchored(lapply(tables[[name]]$values[vars], `[`, gone), list())), now = NA_real_,
                                    rows = NA_real_, stringsAsFactors = FALSE))
     }
     out
@@ -222,6 +283,8 @@ glm_server_card <- function(input, output, session, tool) {
     v <- validation_rows()
     name <- input$card_group
     validate(need(!is.null(name) && name %in% names(v$result$data), "Choose a column of the data that says which group each customer is in."))
+    validate(need(!glm_too_many_groups(v$result$data[[name]]),
+                  paste0("'", name, "' has too many different values to show: choose a number, or a column with at most ", glm_max_groups, ".")))
     predicted <- as.numeric(glm_predict_all(priced_model(), v$result$data)$predicted)
     out <- netsimr_checked(glm_experience_table(v$result$data[[name]], v$actual, predicted, v$exposure, v$weight), "No check: ", ".")
     list(name = name, used = name %in% model_columns(), table = out)

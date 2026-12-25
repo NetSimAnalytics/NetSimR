@@ -162,12 +162,40 @@
   }
 
   /* a whole correlation matrix, wherever it is pasted: its rows and columns are the table's. Only
-     the cells above the diagonal have inputs, their columns named by the lines; one filled in below it only is turned over */
+     the cells above the diagonal have inputs, their columns named by the lines; one filled in below it only is turned over.
+     A matrix headed by the lines' names is read by them, in whatever order they are */
   function placeMatrix(block, g) {
-    var k = g.cols;
-    if (block.length === k + 1) block = block.slice(1);
-    if (block.length === k && block[0].length === k + 1) block = block.map(function (r) { return r.slice(1); });
+    var k = g.cols, top = null, side = null, notes = [];
+    var lines = g.names.slice();
+    lines[0] = g.labels[0];
+    if (block.length === k + 1) {
+      top = block[0].slice(block[0].length - k);
+      block = block.slice(1);
+    }
+    if (block.length === k && block[0].length === k + 1) {
+      side = block.map(function (r) { return r[0]; });
+      block = block.map(function (r) { return r.slice(1); });
+    }
     if (block.length !== k || block[0].length !== k) return null;
+    /* the line of each heading: null when none is a line's name, false when only some are */
+    var order = function (headings) {
+      if (!headings) return null;
+      var lower = lines.map(function (x) { return String(x).toLowerCase(); });
+      var at = headings.map(function (x) { return lower.indexOf(x.toLowerCase()); });
+      var known = at.filter(function (x) { return x >= 0; });
+      if (!known.length) return null;
+      return known.length === k && at.every(function (x, n) { return at.indexOf(x) === n; }) ? at : false;
+    };
+    var across = order(top), down = order(side);
+    if (across === false || down === false) {
+      return { error: 'The matrix is headed ' + list(across === false ? top : side) + ', and the lines are ' + list(lines) +
+        '. Give them the same names, or copy the matrix without its headings.' };
+    }
+    if (across || down) {
+      var sorted = lines.map(function () { return []; });
+      block.forEach(function (r, m) { r.forEach(function (x, n) { sorted[(down || across)[m]][(across || down)[n]] = x; }); });
+      block = sorted;
+    } else if (top || side) notes.push('Its headings are not the names of the lines, so it was read in the order of the lines.');
     var cells = [];
     var share = function (n) { return n.percent ? n.value / 100 : n.value; };
     for (var i = 0; i < k; i++) for (var j = i + 1; j < k; j++) {
@@ -178,7 +206,7 @@
       }
       cells.push({ el: g.at[i + ',' + j], text: upper === '' ? lower : upper, row: i, col: j });
     }
-    return { cells: cells, notes: [] };
+    return { cells: cells, notes: notes };
   }
 
   /* the values of the placed cells, column by column: { values, notes } or { error } */

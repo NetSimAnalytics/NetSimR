@@ -32,9 +32,9 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
   described <- spec$described
   line_rows <- if (!is.null(described)) {
     frame(Line = names(described),
-          `Claim count` = vapply(described, function(l) paste0(l$frequency, " (", paste(format(l$frequency_params), collapse = ", "), ")"),
+          `Claim count` = vapply(described, function(l) paste0(l$frequency, " (", paste(vapply(l$frequency_params, format, ""), collapse = ", "), ")"),
                                  character(1)),
-          `Claim size` = vapply(described, function(l) paste0(l$severity, " (", paste(format(l$severity_params), collapse = ", "), ")"),
+          `Claim size` = vapply(described, function(l) paste0(l$severity, " (", paste(vapply(l$severity_params, format, ""), collapse = ", "), ")"),
                                 character(1)))
   } else {
     frame(Line = lines$line, Source = rep(spec$source, nrow(lines)))

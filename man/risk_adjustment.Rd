@@ -65,7 +65,8 @@ The percentile method takes the bootstrap's total reserves: the risk
   The cost of capital method projects the capital \code{capital} held now over the
   run-off of the reserves, in proportion to the reserve still to be paid at the start
   of each period, and charges \code{coc_rate} of it for each period, discounted to
-  now, as the Solvency II risk margin is found:
+  now, as the Solvency II risk margin is found. The capital does not go below 0, as it
+  would where payments still to come are negative (recoveries):
   \deqn{RA = CoC \sum_{t \ge 0} \max(\lambda^t, f) \, SCR(t) \, (1 + r_{t+1})^{-(t+1)}}
   where \eqn{SCR(t)} is the capital at the start of year \eqn{t + 1}, and the taper
   \eqn{\lambda} with its floor \eqn{f} reduces the capital of later years. The

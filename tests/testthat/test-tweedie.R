@@ -63,7 +63,7 @@ test_that("the GLM tool fits a Tweedie model, without AIC, and refuses a stepwis
     #the validation works on the deviance and the Gini coefficient
     expect_match(output$validation_stats$html, "Gini, training / test", fixed = TRUE)
     session$setInputs(run_selection = 1)
-    expect_match(selection()$error, "Tweedie model does not have")
+    expect_match(selection()$error, "the likelihood of a Tweedie model has no closed form")
     #the model downloads, and refits in R from its call
     saved <- readRDS(output$download_model)
     model_data <- d[!result$test, ]

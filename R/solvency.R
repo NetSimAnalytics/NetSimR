@@ -20,8 +20,9 @@
 #'   By default each origin's reserve is the chain ladder's IBNR. Other reserves, such
 #'   as the ultimates selected by Bornhuetter-Ferguson or Cape Cod less the latest
 #'   claims, can be given in \code{reserves}: each is paid in the same proportions as
-#'   the chain ladder pays that origin (an origin the chain ladder has nothing left to
-#'   pay pays its reserve in the next period).
+#'   the chain ladder pays that origin. An origin with no claims yet, whose chain ladder
+#'   reserve is 0, pays its reserve in the proportions the development factors give an
+#'   origin of its age; one that is fully developed pays it in the next period.
 #'
 #'   The spot rates of the yield curve are given for terms of 1, 2, 3, ... years; a
 #'   term between two is interpolated linearly, one before the first takes the first
@@ -99,10 +100,18 @@ discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5,
     }
     for (i in seq_len(m)) {
       own <- sum(payments[i, ])
+      if (own == 0) {
+        # no claims yet, so no payments projected: those of an origin of this age with claims of 1
+        claims <- cl$cdf[latest[i]] / cl$cdf[latest[i]:n]
+        payments[i, seq_len(n - latest[i])] <- diff(claims)
+        after <- n - latest[i] + seq_len(tail_periods)
+        payments[i, after] <- (cl$cdf[latest[i]] - claims[length(claims)]) / tail_periods
+        own <- sum(payments[i, ])
+      }
       if (own != 0) {
         payments[i, ] <- payments[i, ] * reserves[i] / own
       } else {
-        payments[i, 1] <- reserves[i]
+        payments[i, ] <- c(reserves[i], rep(0, horizon - 1))
       }
     }
   }
@@ -159,7 +168,8 @@ print.netsimr_discounted <- function(x, ...) {
 #'   The cost of capital method projects the capital \code{capital} held now over the
 #'   run-off of the reserves, in proportion to the reserve still to be paid at the start
 #'   of each period, and charges \code{coc_rate} of it for each period, discounted to
-#'   now, as the Solvency II risk margin is found:
+#'   now, as the Solvency II risk margin is found. The capital does not go below 0, as it
+#'   would where payments still to come are negative (recoveries):
 #'   \deqn{RA = CoC \sum_{t \ge 0} \max(\lambda^t, f) \, SCR(t) \, (1 + r_{t+1})^{-(t+1)}}
 #'   where \eqn{SCR(t)} is the capital at the start of year \eqn{t + 1}, and the taper
 #'   \eqn{\lambda} with its floor \eqn{f} reduces the capital of later years. The
@@ -263,8 +273,9 @@ risk_adjustment <- function(method = c("percentile", "cost of capital"), boot = 
   }
   cf <- discounted$cash_flows
   total <- sum(cf$payments)
-  # the reserve still to be paid at the start of each period, as a share of the reserve now
-  outstanding <- if (total != 0) (total - c(0, cumsum(cf$payments)[-nrow(cf)])) / total else rep(0, nrow(cf))
+  # the reserve still to be paid at the start of each period, as a share of the reserve now (below 0
+  # when the later payments are recoveries: no capital is held for those)
+  outstanding <- if (total != 0) pmax((total - c(0, cumsum(cf$payments)[-nrow(cf)])) / total, 0) else rep(0, nrow(cf))
   years <- seq_len(nrow(cf)) * discounted$period
   factor <- (1 + solvency_spot_rate(discounted$yield_curve, years))^(-years)
   projected <- capital * outstanding

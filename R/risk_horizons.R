@@ -19,9 +19,12 @@
 #'   by the ratio of the discounted to the undiscounted reserve.
 #'
 #'   The one-year error is over the triangle's next development period. When that is shorter
-#'   than a year, as with years developed by quarter or a \code{discounted} with a
-#'   \code{period} below 1, the row is named after the period, and its confidence level is
-#'   higher than a one-year one: use a yearly triangle for that.
+#'   than a year, the row is named after the period, and its confidence level is higher than
+#'   a one-year one: use a yearly triangle for that. The length of a period is the
+#'   \code{period} of \code{discounted}. Without \code{discounted} it is read from the names of
+#'   the origins when these plainly are months, quarters or half-years (\code{"2024-01"},
+#'   \code{"Jan 2024"}, \code{"2024 Q1"}, \code{"2024 H1"}), and years developed by quarter are known
+#'   by their shape; otherwise a period is taken to be a year.
 #' @param risk_adjustment The risk adjustment: a \code{\link{risk_adjustment}} result, or
 #'   its amount.
 #' @param one_year The \code{\link{merz_wuthrich}} result of the triangle, or the triangle.
@@ -58,6 +61,10 @@ risk_adjustment_horizons <- function(risk_adjustment, one_year, boot = NULL, dis
   if (!is.numeric(levels) || !length(levels) || any(!is.finite(levels)) || any(levels <= 0 | levels >= 1)) {
     stop("levels must be probabilities between 0 and 1.", call. = FALSE)
   }
+  if (anyNA(one_year$total[c("ibnr", "one_year_se", "mack_se")])) {
+    stop("The confidence levels need standard errors, which the chain ladder does not have for this triangle: ",
+         "see the origins without one in merz_wuthrich().", call. = FALSE)
+  }
   scale <- if (!is.null(discounted) && discounted$total[["reserve"]] != 0) discounted$total[["discounted"]] / discounted$total[["reserve"]] else 1
   mean <- one_year$total[["ibnr"]] * scale
   if (distribution == "lognormal" && mean <= 0) {
@@ -86,9 +93,12 @@ risk_adjustment_horizons <- function(risk_adjustment, one_year, boot = NULL, dis
 }
 
 # What the next development period of a merz_wuthrich() result is: a year, unless the discounting's
-# period or origins of several development periods say that it is shorter
+# period, the names of the origins or origins of several development periods say that it is shorter
 next_period_name <- function(one_year, discounted = NULL) {
-  period <- if (is.null(discounted)) 1 else discounted$period
+  period <- if (!is.null(discounted)) discounted$period else {
+    triangle <- one_year$chain_ladder$triangle
+    or_default(if (!is.null(triangle)) reserving_label_period(triangle), 1)
+  }
   if (period < 1) {
     return(switch(as.character(round(12 * period)), `6` = "Next half-year", `3` = "Next quarter", `1` = "Next month", "Next development period"))
   }
@@ -96,6 +106,9 @@ next_period_name <- function(one_year, discounted = NULL) {
   step <- if (is.null(triangle)) 1 else reserving_origin_step(rowSums(!is.na(triangle)), ncol(triangle))
   if (step > 1) "Next development period" else "One year"
 }
+
+# The name of a figure of that period: "One-year standard error", "Next quarter's standard error"
+next_period_label <- function(name, figure) paste0(if (name == "One year") "One-year" else paste0(name, "'s"), " ", figure)
 
 #' @export
 #' @keywords internal

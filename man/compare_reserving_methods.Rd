@@ -31,7 +31,8 @@ for), \code{"cape cod"} (paid), \code{"payments per claim"} and \code{"average c
 A list of class \code{netsimr_method_comparison}: \code{summary}, a data frame
   with a row for each method: the mean reserve, its bias (the mean error over the mean
   reserve needed), its error (the root mean squared error over the same), the share of
-  the portfolios in which it was too low, and those it could not reserve;
+  the portfolios in which it was too low, and those it could not reserve (the bias and
+  the error are \code{NA} when no portfolio needs a reserve);
   \code{reserves}, the reserves of each portfolio and the one needed; and
   \code{needed}, the mean reserve needed.
 }

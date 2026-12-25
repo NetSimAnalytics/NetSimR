@@ -56,12 +56,12 @@ test_that("distribution fitting tool guesses the columns again once the separato
     fit_upload(session, path)
     expect_false("claim_amount" %in% names(data()))
     mirror()
-    #with the separator fixed, the amounts are not numbers yet ("0,837" reads as 837), so the guess is the exposure
+    #with the separator fixed, the amounts and the exposure are not numbers yet, so the guess is the count
     session$setInputs(sep = ";")
-    expect_equal(column_choices()$selected$severity_var, "exposure")
+    expect_equal(column_choices()$selected$severity_var, "claim_count")
     mirror()
     #with the decimal comma the amounts are numbers: the guess of the claim size column is made again
-    #(it stayed on the exposure)
+    #(it stayed on the first guess)
     session$setInputs(dec = ",")
     expect_equal(column_choices()$selected$severity_var, "claim_amount")
     expect_equal(column_choices()$selected$counts_var, "claim_count")

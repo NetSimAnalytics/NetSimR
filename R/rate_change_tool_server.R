@@ -20,7 +20,7 @@ rate_change_tool_Server <- function(input, output, session) {
   sign_off <- netsimr_sign_off_server(input, output, session)
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
-  tool <- list(number = number, sign_off = sign_off)
+  tool <- list(number = number, sign_off = sign_off, drawn = netsimr_replaced_inputs(input))
   tool <- c(tool, rch_server_renewals(input, output, session, tool))
   tool <- c(tool, rch_server_rates(input, output, session, tool))
   tool <- c(tool, rch_server_adequacy(input, output, session, tool))
@@ -32,38 +32,78 @@ rate_change_tool_Server <- function(input, output, session) {
 }
 
 # The selects of the columns of an uploaded file: `table` has their ids and names. choose(df, likely)
-# fills them with the file's columns, choosing those asked for by want() (a settings file's), else
-# those chosen before, else the likely ones; chosen(df) gives the columns by name, "" for none. A
-# select's own choice is used from the moment the tool makes it: the browser reports it later.
+# fills them with the file's columns, choosing the user's own choice, else the one asked for by want() (a
+# settings file's), else the one chosen before, else the likely one; chosen(df) gives the columns by name,
+# "" for none, and now(name) the choice of one, in the file or not. A select's own choice is used from the
+# moment the tool makes it: the browser reports it later.
 rch_column_selects <- function(input, session, table) {
   picked <- reactiveVal(list())
-  wanted <- new.env(parent = emptyenv())
-  wanted$columns <- NULL
+  # `wanted`: a settings file's columns, until a file has them all. `placed`: what choose() last put in the
+  # selects, of a file with the columns `names`, so that another value is known as the user's. `made`: the
+  # choices of the user and of settings files, each with the columns `among` which it was made
+  memory <- new.env(parent = emptyenv())
+  memory$made <- list()
   lapply(table$id, function(id) {
     observeEvent(input[[id]], {
       if (!is.null(picked()[[id]])) picked(utils::modifyList(picked(), stats::setNames(list(NULL), id)))
     }, ignoreInit = TRUE)
   })
+  now <- function(name) {
+    id <- table$id[match(name, table$name)]
+    or_default(picked()[[id]], or_default(input[[id]], ""))
+  }
   chosen <- function(df) {
-    stats::setNames(vapply(table$id, function(id) {
-      x <- or_default(picked()[[id]], or_default(input[[id]], ""))
-      if (x %in% names(df)) x else ""
-    }, character(1)), table$name)
+    vapply(table$name, function(name) if (now(name) %in% names(df)) now(name) else "", character(1))
   }
   choose <- function(df, likely) {
-    want <- wanted$columns
-    wanted$columns <- NULL
-    current <- isolate(chosen(df))
+    current <- isolate(vapply(table$name, now, character(1)))
+    by_user <- if (!is.null(memory$placed)) table$name[current != memory$placed]
+    for (name in by_user) memory$made[[name]] <- list(column = current[[name]], among = memory$names)
+    memory$wanted <- memory$wanted[setdiff(names(memory$wanted), by_user)]
+    for (name in names(memory$wanted)) memory$made[[name]] <- list(column = memory$wanted[[name]], among = names(df))
+    if (all(memory$wanted %in% c("", names(df)))) memory$wanted <- NULL
     out <- vapply(table$name, function(name) {
-      if (name %in% names(want) && (!nzchar(want[[name]]) || want[[name]] %in% names(df))) return(want[[name]])
-      if (nzchar(current[[name]])) current[[name]] else likely[[name]]
+      made <- memory$made[[name]]
+      # (None stays None, unless the file has a likely column that was not there to choose)
+      stands <- if (is.null(made)) FALSE else if (nzchar(made$column)) made$column %in% names(df) else
+        likely[[name]] %in% c("", made$among)
+      if (stands) made$column else if (current[[name]] %in% names(df)) current[[name]] else likely[[name]]
     }, character(1))
+    memory$placed <- out
+    memory$names <- names(df)
     picks <- stats::setNames(as.list(unname(out)), table$id)
     picked(picks[!vapply(names(picks), function(id) identical(isolate(input[[id]]), picks[[id]]), logical(1))])
     for (id in table$id) updateSelectInput(session, id, choices = c("None" = "", names(df)), selected = picks[[id]])
     invisible(out)
   }
-  list(chosen = chosen, choose = choose, want = function(columns) wanted$columns <- columns)
+  # (a settings file is a new start)
+  want <- function(columns) {
+    memory$wanted <- columns
+    memory$made <- list()
+    memory$placed <- NULL
+  }
+  list(chosen = chosen, choose = choose, want = want, now = now)
+}
+
+# How a column's shares are written, the radio buttons `id`: guess(column, percent) sets them from a file,
+# unless the user, or a settings file by hold(column, unit), has said it for that column. `column()` is the
+# column chosen.
+rch_unit_choice <- function(input, session, id, column) {
+  memory <- new.env(parent = emptyenv())
+  observeEvent(input[[id]], {
+    if (!identical(input[[id]], memory$placed)) memory$held <- column()
+  }, ignoreInit = TRUE, priority = 20)
+  list(
+    hold = function(column, unit) {
+      memory$held <- column
+      memory$placed <- unit
+    },
+    guess = function(column, percent) {
+      if (!nzchar(column) || identical(memory$held, column)) return(invisible(NULL))
+      memory$placed <- if (percent) "percent" else "share"
+      updateRadioButtons(session, id, selected = memory$placed)
+    }
+  )
 }
 
 # The Renewals tab of the rate change tool: its outputs and observers. `tool` holds what the
@@ -88,15 +128,13 @@ rch_server_renewals <- function(input, output, session, tool) {
   })
 
   selects <- rch_column_selects(input, session, rch_columns)
+  units <- rch_unit_choice(input, session, "other_units", function() selects$now("other_change"))
   # (before the outputs of the same data, which use the columns chosen here)
   choose_columns <- function(df) {
-    out <- selects$choose(df, rch_guess_columns(names(df)))
-    if (nzchar(out[["other_change"]]) && is.null(loaded$units)) {
-      updateRadioButtons(session, "other_units", selected = if (rch_looks_percent(df[[out[["other_change"]]]], dec())) "percent" else "share")
-    }
-    loaded$units <- NULL
+    column <- selects$choose(df, rch_guess_columns(names(df)))[["other_change"]]
+    units$guess(column, rch_looks_percent(df[[column]], dec()))
   }
-  # whether a settings file has set how the other changes are written
+  # what a settings file shows the figures by, until there are columns to choose from
   loaded <- new.env(parent = emptyenv())
   observeEvent(renewals_data(), choose_columns(renewals_data()), priority = 10)
   columns <- reactive(selects$chosen(renewals_data()))
@@ -117,11 +155,17 @@ rch_server_renewals <- function(input, output, session, tool) {
     netsimr_checked(rch_renewals(df, cols, dec(), identical(input$other_units, "percent")))
   })
 
+  # the class of each policy as the rate change reads it, NULL without a column of them
+  policy_class <- reactive({
+    column <- columns()[["class"]]
+    if (!nzchar(column)) return(NULL)
+    x <- renewals_data()[[column]]
+    rate_change_class(if (is.numeric(x)) x else trimws(as.character(x)))
+  })
   classes <- reactive({
-    r <- renewals()
-    if (is.null(r$class)) return("All policies")
-    x <- ifelse(is.na(r$class) | !nzchar(r$class), "(no class)", r$class)
-    names(sort(table(x), decreasing = TRUE))
+    renewals()
+    if (is.null(policy_class())) return("All policies")
+    names(sort(table(policy_class()), decreasing = TRUE))
   })
   has_terms <- reactive(any(c("expiring_limit", "expiring_deductible") %in% names(renewals())))
 
@@ -135,7 +179,7 @@ rch_server_renewals <- function(input, output, session, tool) {
   # (the inputs of the example's classes start again from its methods in another file)
   term_id <- function(field, class) paste0(rch_term_id(field, class), if (using_example()) "_ex")
   term_values <- function(class) {
-    lapply(stats::setNames(nm = names(rch_term_fields)), function(field) or_default(input[[term_id(field, class)]], term_default(field, class)))
+    lapply(stats::setNames(nm = names(rch_term_fields)), function(field) or_default(tool$drawn$value(term_id(field, class)), term_default(field, class)))
   }
   too_many <- function() length(classes()) > rch_max_classes
 
@@ -195,7 +239,7 @@ rch_server_renewals <- function(input, output, session, tool) {
   })
   segments <- reactive({
     names <- rch_segments(renewals_data(), columns())
-    c(stats::setNames(names, names), if (is.factor(months()) && nlevels(months()) > 1) rch_month_choice)
+    c(stats::setNames(names, names), if (is.factor(months()) && nlevels(months()) > 1) rch_month_choice(names))
   })
   observeEvent(segments(), {
     choices <- segments()
@@ -206,9 +250,9 @@ rch_server_renewals <- function(input, output, session, tool) {
       updateSelectInput(session, id, choices = choices, selected = if (isTRUE(now %in% choices)) now else choices[[1]])
     }
   })
-  segment_name <- function(value) if (identical(value, unname(rch_month_choice))) names(rch_month_choice) else value
+  segment_name <- function(value) names(segments())[match(value, segments())]
   segment_table <- function(value) {
-    x <- if (identical(value, unname(rch_month_choice))) months() else renewals_data()[[value]]
+    x <- if (identical(value, "(month)")) months() else if (identical(value, columns()[["class"]])) policy_class() else renewals_data()[[value]]
     rate_change_by(result()$policies, x, segment_name(value))
   }
   chosen_segment <- function(id) {
@@ -246,7 +290,7 @@ rch_server_renewals <- function(input, output, session, tool) {
   })
   output$preview <- renderUI(netsimr_data_preview(renewals_data()))
 
-  list(using_example = using_example, source_name = source_name, renewals_data = renewals_data, selects = selects,
+  list(using_example = using_example, source_name = source_name, renewals_data = renewals_data, selects = selects, units = units,
        choose_columns = choose_columns, loaded = loaded, columns = columns, renewals = renewals, classes = classes,
        loaded_terms = loaded_terms, term_id = term_id, term_values = term_values, has_terms = has_terms, too_many = too_many, terms = terms,
        result = result, segments = segments, segment_name = segment_name, segment_table = segment_table, chosen_segment = chosen_segment)
@@ -265,7 +309,8 @@ rch_server_rates <- function(input, output, session, tool) {
 
   assessed <- reactive({
     r <- result()
-    validate(need(r$total$assessed > 0, "No policy has a rate change: see Left out on the Renewals tab."))
+    validate(need(r$total$renewed > 0, "No policy has both an expiring and a renewing premium, so there is no rate change."),
+             need(r$total$assessed > 0, "No policy has a rate change: see Left out on the Renewals tab."))
     r
   })
   by_segment <- reactive({
@@ -339,7 +384,7 @@ rch_server_rates <- function(input, output, session, tool) {
   segment_tables <- function(most = 5) {
     values <- unname(tool$segments())
     class <- tool$columns()[["class"]]
-    first <- c(class, input$segment, input$adequacy_segment, unname(rch_month_choice))
+    first <- c(class, input$segment, input$adequacy_segment, "(month)")
     shown <- utils::head(unique(c(first[first %in% values], values)), most)
     stats::setNames(lapply(shown, tool$segment_table), vapply(shown, segment_name, character(1)))
   }
@@ -393,22 +438,49 @@ rch_server_adequacy <- function(input, output, session, tool) {
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 rch_server_plan <- function(input, output, session, tool) {
   number <- tool$number
-  plan_loaded <- new.env(parent = emptyenv())
   plan_source <- reactive(or_default(input$plan_source, "enter"))
   observeEvent(input$plan_file, updateRadioButtons(session, "plan_source", selected = "upload"))
 
-  # the plan typed in
-  loaded_plan <- reactiveVal(list())
+  # the plan typed in: the boxes are by row, and `typed` has by year, for each field, what a settings file
+  # gave and what the boxes held before the first year changed, so that a value stays with its year.
+  # `grid_first` is the year of the first row
+  typed <- reactiveVal(list())
+  grid_first <- reactiveVal(NA_real_)
+  is_year <- function(x) is.finite(x) && x == round(x) && x >= 1900 && x <= 2200
   year_id <- function(field, i) paste0("plan_", field, "_", i)
   plan_value <- function(field, i) {
-    x <- input[[year_id(field, i)]]
-    if (is.null(x)) x <- or_default(loaded_plan()[[field]][i], NA_real_)
+    x <- tool$drawn$value(year_id(field, i))
+    if (is.null(x)) x <- or_default(typed()[[field]][as.character(grid_first() + i - 1)], NA_real_)
     number(x)
+  }
+  # the rows start at another year, and their boxes take the values of `typed`
+  move_plan <- function(first, values) {
+    typed(values)
+    grid_first(first)
+    tool$drawn$replace(outer(rch_plan_fields, seq_len(rch_max_years), year_id))
+  }
+  # (before the outputs, which would show the old values at the new years)
+  observeEvent(input$plan_first, {
+    first <- number(input$plan_first)
+    from <- grid_first()
+    if (!is_year(first) || identical(first, from)) return()
+    if (is.na(from)) return(grid_first(first))
+    rows <- seq_len(rch_max_years)
+    move_plan(first, lapply(stats::setNames(nm = rch_plan_fields), function(field) {
+      x <- typed()[[field]]
+      x[as.character(from + rows - 1)] <- vapply(rows, function(i) plan_value(field, i), numeric(1))
+      x
+    }))
+  }, priority = 20)
+  # a settings file's plan, its values in the order of the years from `first`
+  load_plan <- function(first, values) {
+    if (!is_year(number(first))) first <- isolate(grid_first())
+    move_plan(as.numeric(first), lapply(values, function(x) if (length(x)) stats::setNames(x, first + seq_along(x) - 1)))
   }
   plan_years <- reactive({
     first <- number(input$plan_first)
     count <- number(input$plan_years)
-    validate(need(is.finite(first) && first == round(first) && first >= 1900 && first <= 2200, "Enter the first underwriting year."),
+    validate(need(is_year(first), "Enter the first underwriting year."),
              need(is.finite(count) && count >= 2 && count <= rch_max_years, paste("Enter from 2 to", rch_max_years, "years.")))
     first + seq_len(round(count)) - 1
   })
@@ -445,13 +517,10 @@ rch_server_plan <- function(input, output, session, tool) {
                         "Upload a file of plans and results, a row per underwriting year.", min_columns = 2)
   })
   plan_selects <- rch_column_selects(input, session, rch_plan_columns)
+  plan_units <- rch_unit_choice(input, session, "plan_units", function() plan_selects$now("plan_loss_ratio"))
   choose_plan_columns <- function(df) {
-    out <- plan_selects$choose(df, rch_guess_plan_columns(names(df)))
-    if (nzchar(out[["plan_loss_ratio"]]) && is.null(plan_loaded$units)) {
-      percent <- rch_looks_percent(df[[out[["plan_loss_ratio"]]]], or_default(input$plan_dec, "."), ratio = TRUE)
-      updateRadioButtons(session, "plan_units", selected = if (percent) "percent" else "share")
-    }
-    plan_loaded$units <- NULL
+    column <- plan_selects$choose(df, rch_guess_plan_columns(names(df)))[["plan_loss_ratio"]]
+    plan_units$guess(column, rch_looks_percent(df[[column]], or_default(input$plan_dec, "."), ratio = TRUE))
   }
   observeEvent(plan_data(), choose_plan_columns(plan_data()), priority = 10)
 
@@ -480,7 +549,11 @@ rch_server_plan <- function(input, output, session, tool) {
     column <- function(field) vapply(seq_along(years), function(i) plan_value(field, i), numeric(1))
     out <- data.frame(year = years, premium = column("premium"), plan_loss_ratio = column("plan_lr") / 100, actual_loss_ratio = column("actual_lr") / 100,
                       plan_rate_change = column("plan_rate") / 100, actual_rate_change = column("actual_rate") / 100)
-    unread <- years[vapply(seq_along(years), function(i) netsimr_amount_unread(input, year_id("premium", i)), logical(1))]
+    # (a box that has since been given another year's value is read)
+    unread <- years[vapply(seq_along(years), function(i) {
+      id <- year_id("premium", i)
+      netsimr_amount_unread(input, id) && !is.null(tool$drawn$value(id))
+    }, logical(1))]
     validate(need(length(unread) == 0, paste("The premium of", paste(unread, collapse = ", "), "is not a number.")))
     filled <- rowSums(!is.na(out[-1])) > 0
     validate(need(any(filled), "Enter the premium and the loss ratios of each year in the By year card, or choose the example."))
@@ -489,12 +562,16 @@ rch_server_plan <- function(input, output, session, tool) {
     validate(need(length(short) == 0, paste("Enter the premium, the planned and the actual loss ratio of", paste(short, collapse = ", "))))
     out
   })
+  # what to say of a file whose loss ratios and rate changes look to be in different units
+  plan_note <- reactive(if (plan_source() == "upload") rch_mixed_units(plan_results(), identical(input$plan_units, "percent")))
   plan <- reactive({
     trend <- number(input$plan_trend)
     following <- number(input$plan_next)
     validate(need(is.finite(trend) && trend > -100, "Enter the claims trend a year, 0 for none."),
              need(is.finite(following) && following > -100, "Enter the planned rate change, 0 for none."))
-    netsimr_checked(plan_against_actual(plan_results(), trend = trend / 100, next_rate_change = following / 100))
+    results <- plan_results()
+    netsimr_checked(plan_against_actual(results, trend = trend / 100, next_rate_change = following / 100),
+                    after = if (is.null(plan_note())) "" else paste0(" ", plan_note()))
   })
 
   # the years shown: those of a class, or of all of them
@@ -512,7 +589,8 @@ rch_server_plan <- function(input, output, session, tool) {
   })
 
   output$plan_stats <- renderUI({
-    netsimr_figure_tiles(rch_plan_figures(plan()))
+    tiles <- netsimr_figure_tiles(rch_plan_figures(plan()))
+    tagList(if (!is.null(plan_note())) div(class = "mb-3", netsimr_help(plan_note())), tiles)
   })
   output$plan_plot <- netsimr_chart(function(dark) rch_plan_chart(shown_years(), dark), alt = "The planned and actual loss ratios by underwriting year")
   output$plan_year_table <- renderUI(rch_page_table(rch_plan_year_cells(shown_years()), note = rch_plan_note))
@@ -535,7 +613,7 @@ rch_server_plan <- function(input, output, session, tool) {
   # whether there is a plan to report: none was given when nothing is typed in or uploaded
   has_plan <- function() plan_source() == "example" || (plan_source() == "upload" && !is.null(input$plan_file)) ||
     any(vapply(seq_len(rch_max_years), function(i) any(vapply(rch_plan_fields, function(f) is.finite(plan_value(f, i)), logical(1))), logical(1)))
-  list(plan_loaded = plan_loaded, plan_source = plan_source, loaded_plan = loaded_plan, year_id = year_id, plan_value = plan_value,
+  list(plan_source = plan_source, load_plan = load_plan, plan_note = plan_note, plan_units = plan_units, year_id = year_id, plan_value = plan_value,
        plan_years = plan_years, plan_data = plan_data, plan_selects = plan_selects, choose_plan_columns = choose_plan_columns,
        plan_results = plan_results, plan = plan, shown_years = shown_years, plan_name = plan_name, has_plan = has_plan)
 }
@@ -569,14 +647,16 @@ rch_server_settings <- function(input, output, session, tool) {
       netsimr_report_part({
         cols <- tool$columns()
         cols <- cols[nzchar(cols)]
-        list(result = tool$assessed(), source = tool$source_name(), segments = tool$segment_tables(),
+        list(result = tool$result(), source = tool$source_name(), segments = tool$segment_tables(),
              columns = stats::setNames(cols, rch_columns$label[match(names(cols), rch_columns$name)]))
       })
     }
-    plan <- if (tool$has_plan()) netsimr_report_part(list(result = tool$plan(), source = tool$plan_name()))
+    plan <- if (tool$has_plan()) netsimr_report_part(list(result = tool$plan(), source = tool$plan_name(), note = tool$plan_note()))
     validate(need(!is.null(rates) || !is.null(plan), "Load the renewals or enter a plan first."))
     given <- function(x) if (!inherits(x, "error")) x
-    write_rate_change_report(file, given(rates), given(plan), parts = list(`Rate change` = rates, `Plan against actual` = plan),
+    # (a book without a rate change has its price adequacy, and why the rest is not there)
+    change <- if (is.null(given(rates))) rates else netsimr_report_part(tool$assessed())
+    write_rate_change_report(file, given(rates), given(plan), parts = list(`Rate change` = change, `Plan against actual` = plan),
                              sign_off = sign_off$report())
   }
   for (id in c("download_report", "download_plan_report")) {
@@ -649,7 +729,7 @@ rch_server_settings <- function(input, output, session, tool) {
     # the columns: now when the data they are of is there, else once it is
     columns <- named(v$columns, rch_columns)
     if (length(columns)) {
-      tool$loaded$units <- TRUE
+      tool$units$hold(or_default(unname(columns[names(columns) == "other_change"]), ""), v$other_units)
       tool$selects$want(columns)
       df <- if (identical(v$source, or_default(input$source, "upload"))) quiet(tool$renewals_data())
       if (!is.null(df)) {
@@ -661,7 +741,7 @@ rch_server_settings <- function(input, output, session, tool) {
     }
     columns <- named(v$plan_columns, rch_plan_columns)
     if (length(columns)) {
-      tool$plan_loaded$units <- TRUE
+      tool$plan_units$hold(or_default(unname(columns[names(columns) == "plan_loss_ratio"]), ""), v$plan_units)
       tool$plan_selects$want(columns)
       df <- quiet(tool$plan_data())
       if (!is.null(df)) tool$choose_plan_columns(df)
@@ -683,6 +763,7 @@ rch_server_settings <- function(input, output, session, tool) {
       example <- identical(v$source, "example")
       for (class in names(entries)) for (field in names(entries[[class]])) {
         id <- paste0(rch_term_id(field, class), if (example) "_ex")
+        tool$drawn$replace(id)
         x <- entries[[class]][[field]]
         if (is.character(x)) updateSelectInput(session, id, selected = x) else updateNumericInput(session, id, value = x)
       }
@@ -693,7 +774,7 @@ rch_server_settings <- function(input, output, session, tool) {
       if ((is.numeric(x) || is.logical(x)) && length(x) <= rch_max_years) as.numeric(x)
     })
     if (any(lengths(typed) > 0)) {
-      tool$loaded_plan(typed)
+      tool$load_plan(v$plan_first, typed)
       for (field in names(typed)) for (i in seq_along(typed[[field]])) {
         updateNumericInput(session, tool$year_id(field, i), value = typed[[field]][i])
       }

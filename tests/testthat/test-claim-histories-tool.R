@@ -42,3 +42,57 @@ test_that("the methods are tested, with a change of practice", {
     expect_error(current(), "infinite")
   }, args = list(id = "histories"))
 })
+
+test_that("the workbook holds the test of the methods of its own claims only, and a listing that fits", {
+  skip_server_on_cran()
+  testServer(sim_histories_tab_server, {
+    do.call(session$setInputs, history_inputs)
+    session$setInputs(run = 1, test = 1)
+    sheets <- sim_history_sheets(current(), tested())
+    expect_null(sheets$Notes)
+    expect_identical(sheets$Methods, tested()$result$summary)
+    expect_equal(nrow(sheets$Listing), nrow(current()$histories$transactions))
+    # other claims: the methods' reserves were exported beside an answer that is not theirs
+    session$setInputs(claims = 150, run = 2)
+    sheets <- sim_history_sheets(current(), tested())
+    expect_null(sheets$Methods)
+    expect_match(sheets$Notes$note, "made with other settings")
+    # Excel's sheets end at row 1,048,576, and a longer listing stopped the download
+    short <- sim_history_sheets(current(), max_rows = 100)
+    expect_null(short$Listing)
+    expect_match(short$Notes$note, "more than the 100 an Excel sheet holds")
+    expect_equal(nrow(short$Answer), 6)
+    skip_if_not_installed("writexl")
+    expect_true(file.exists(output$download_excel))
+  }, args = list(id = "histories"))
+})
+
+test_that("a change of the seed or the portfolios marks the test of the methods as old", {
+  skip_server_on_cran()
+  testServer(sim_histories_tab_server, {
+    do.call(session$setInputs, history_inputs)
+    session$setInputs(portfolios = 10L, test = 1)
+    expect_no_match(output$methods$html, "have changed")
+    session$setInputs(portfolios = 20)
+    expect_match(output$methods$html, "have changed")
+    session$setInputs(portfolios = 10, seed = 2)
+    expect_match(output$methods$html, "have changed")
+  }, args = list(id = "histories"))
+})
+
+test_that("a largest claim that cannot be used is asked for again, and methods without a result have a dash", {
+  skip_server_on_cran()
+  testServer(sim_histories_tab_server, {
+    do.call(session$setInputs, history_inputs)
+    # both were taken for no largest claim
+    session$setInputs(cap_unread = TRUE)
+    expect_error(arguments(), "Enter the largest claim as a number")
+    session$setInputs(cap_unread = FALSE, cap = -5)
+    expect_error(arguments(), "must be above 0")
+    session$setInputs(cap = 50000)
+    expect_equal(arguments()$severity_cap, 50000)
+    # so few claims that no portfolio can be reserved: R's "missing value where TRUE/FALSE needed"
+    session$setInputs(cap = NA, claims = 0.2, years = 2, test = 1)
+    expect_match(output$methods$html, netsimr_dash, fixed = TRUE)
+  }, args = list(id = "histories"))
+})

@@ -5,7 +5,7 @@
 # The inputs of a catastrophe table, for the settings files of both tools
 cat_settings_inputs <- c(
   cat_source = "radio", cat_type = "radio", cat_header = "switch", cat_sep = "radio", cat_dec = "radio",
-  cat_loss_col = "column", cat_year_col = "column", cat_order_col = "column", cat_rate_col = "column", cat_sd_col = "column",
+  cat_loss_col = "column", cat_year_col = "column", cat_rate_col = "column", cat_sd_col = "column",
   cat_sd2_col = "column", cat_exposure_col = "column", cat_event_col = "column", cat_model_years = "numeric", cat_seed = "numeric",
   cat_retention = "numeric", cat_limit = "numeric", cat_reinstatements = "numeric"
 )
@@ -41,7 +41,6 @@ cat_table_inputs <- function(years = TRUE) {
       conditionalPanel(
         condition = "input.cat_type == 'ylt'",
         column("cat_year_col", "Simulated year"),
-        column("cat_order_col", "Day or order in the year", TRUE),
         numericInput("cat_model_years", "Years the model ran (empty for the last year of the file)", value = NA, min = 1, step = 1000),
         netsimr_help("The years without an event are often left out of the file: give the number the model ran, or the average",
                      "annual loss is too high.")
@@ -66,6 +65,33 @@ cat_table_inputs <- function(years = TRUE) {
   )
 }
 
+# The columns of a catastrophe model's table by the names the models give them: `numbers` are those of
+# numbers and `type` the kind of table. Only the columns of that kind are looked for, each is taken once,
+# and one that is needed and not found is left empty for the user to choose, as a wrong one would be read
+# without an error. The losses may be the one column of numbers that is left.
+cat_optional_columns <- c("cat_event_col", "cat_exposure_col", "cat_sd_col", "cat_sd2_col")
+cat_guess_columns <- function(columns, numbers, type) {
+  taken <- character(0)
+  find <- function(pattern, from = numbers, missing = "none") {
+    found <- or_default(netsimr_guess_column(from, pattern, taken), missing)
+    taken <<- c(taken, found)
+    found
+  }
+  # (the narrow names first, as "expected loss" and "exposure value" share words)
+  out <- list(cat_event_col = find("^event|event.?id|^id$|^ev", columns))
+  elt <- identical(type, "elt")
+  out$cat_rate_col <- if (elt) find("rate|freq|annual.?prob", missing = "") else ""
+  out$cat_exposure_col <- if (elt) find("expos|exp.?val|tiv|sum.?insured|max") else "none"
+  out$cat_sd2_col <- if (elt) find("sdc|stddevc|std.?dev.?c|correlated") else "none"
+  out$cat_sd_col <- if (elt) find("^sd|std|st.?dev|sdi|sigma|deviation") else "none"
+  out$cat_year_col <- if (elt) "" else find("year|trial|period|simulation", missing = "")
+  loss <- find("mean|loss|gross|ground|amount|persp|value", missing = "")
+  # (a day in the year is not a loss)
+  left <- setdiff(numbers[!grepl("day|date|time|order|seq|occurrence", numbers, ignore.case = TRUE)], taken)
+  out$cat_loss_col <- if (!nzchar(loss) && length(left) == 1) left else loss
+  out
+}
+
 # The reading of the table: `used()`, whether there is one, and `table(years)`, the year loss table, with
 # `years` simulated years when it is made from events. `saved_column` gives the column a loaded settings
 # file named for an input, or NULL; `scale` makes the example the size of the tool's other examples.
@@ -75,28 +101,25 @@ cat_table_server <- function(input, output, session, saved_column = function(id)
   uploading <- reactive(identical(input$cat_source, "upload"))
   upload <- reactive(netsimr_read_upload(input, input$cat_file, list(header = "cat_header", sep = "cat_sep", dec = "cat_dec"),
                                          "Upload the event or year loss table of the catastrophe model.", min_columns = 2))
-  observeEvent(upload(), {
+  # the columns: the user's own choice, then a loaded settings file's, then a guess. `placed` is what
+  # the tool chose, so that another value in an input is known as the user's; a file loaded since counts
+  # as a new start
+  placed <- new.env(parent = emptyenv())
+  observeEvent(list(upload(), input$cat_type), {
     df <- upload()
     columns <- names(df)
-    numbers <- netsimr_numeric_columns(df, or_default(input$cat_dec, "."))
-    taken <- character(0)
-    set <- function(id, pattern, from = numbers, none = TRUE) {
-      wanted <- or_default(saved_column(id), input[[id]])
-      found <- if (!is.null(wanted) && wanted %in% c(if (none) "none", columns)  && !identical(wanted, "none")) wanted else
-        or_default(netsimr_guess_column(from, pattern, taken), if (none) "none" else or_default(setdiff(from, taken)[1], ""))
-      if (!identical(saved_column(id), NULL) && identical(saved_column(id), "none")) found <- "none"
-      if (!identical(found, "none")) taken <<- c(taken, found)
-      updateSelectizeInput(session, id, choices = c(if (none) c("None" = "none"), stats::setNames(columns, columns)), selected = found)
+    guess <- cat_guess_columns(columns, netsimr_numeric_columns(df, or_default(input$cat_dec, ".")), or_default(input$cat_type, "elt"))
+    for (id in names(guess)) {
+      optional <- id %in% cat_optional_columns
+      valid <- function(x) !is.null(x) && x %in% c(if (optional) "none", columns)
+      saved <- saved_column(id)
+      before <- placed[[id]]
+      current <- input[[id]]
+      by_user <- !is.null(before) && identical(saved, before$saved) && !identical(current, before$column)
+      column <- if (by_user && valid(current)) current else if (valid(saved)) saved else guess[[id]]
+      assign(id, list(column = column, saved = saved), envir = placed)
+      updateSelectizeInput(session, id, choices = c(if (optional) c("None" = "none"), stats::setNames(columns, columns)), selected = column)
     }
-    # (the narrow names first, as "expected loss" and "exposure value" share words)
-    set("cat_event_col", "^event|event.?id|^id$|^ev", columns)
-    set("cat_rate_col", "rate|freq|annual.?prob", none = FALSE)
-    set("cat_exposure_col", "expos|exp.?val|tiv|sum.?insured|max")
-    set("cat_sd_col", "^sd|std|st.?dev|sdi|sigma|deviation")
-    set("cat_sd2_col", "sdc|stddevc|std.?dev.?c|correlated")
-    set("cat_year_col", "year|trial|period|simulation", none = FALSE)
-    set("cat_order_col", "day|date|time|order|seq|occurrence", columns)
-    set("cat_loss_col", "mean|loss|gross|ground|amount|persp|value", none = FALSE)
   })
   choice <- function(id) {
     x <- input[[id]]
@@ -117,7 +140,7 @@ cat_table_server <- function(input, output, session, saved_column = function(id)
     if (identical(input$cat_type, "ylt")) {
       validate(need(!is.null(choice("cat_year_col")), "Choose the column of the simulated year."))
       model_years <- number(input$cat_model_years)
-      netsimr_checked(cat_loss_table(df, "ylt", loss = choice("cat_loss_col"), year = choice("cat_year_col"), order = choice("cat_order_col"),
+      netsimr_checked(cat_loss_table(df, "ylt", loss = choice("cat_loss_col"), year = choice("cat_year_col"),
                                      event = choice("cat_event_col"), years = if (is.finite(model_years)) model_years))
     } else {
       validate(need(!is.null(choice("cat_rate_col")), "Choose the column of the annual rates."))

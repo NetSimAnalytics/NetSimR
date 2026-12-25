@@ -91,9 +91,19 @@ rsv_example_input <- function(id) {
   list(triangle = triangle, incurred = NULL, premium = NULL, data = data, description = description)
 }
 
+# The lengths of a development period offered, in years, as the values of their input, and the one of
+# a length in years.
+rsv_period_lengths <- c(year = "1", `half-year` = "0.5", quarter = "0.25", month = "0.0833333333333333")
+rsv_period_choice <- function(years) rsv_period_lengths[[which.min(abs(as.numeric(rsv_period_lengths) - years))]]
+rsv_period_name <- function(years) names(rsv_period_lengths)[match(rsv_period_choice(years), rsv_period_lengths)]
+
 # What to say when the length chosen for a development period, in years, makes the triangle's origins
-# longer than a year: years developed by quarter discounted as if by year. NULL when it does not.
-rsv_period_note <- function(triangle, period) {
+# longer than a year (years developed by quarter discounted as if by year), or is not the one the data
+# gives (`known`). NULL when it is fine.
+rsv_period_note <- function(triangle, period, known = reserving_label_period(triangle)) {
+  if (!is.null(known) && abs(known - period) > 1e-6) {
+    return(paste0("Check the length of a development period: by its data it is a ", rsv_period_name(known), ", and the length chosen is a ", rsv_period_name(period), "."))
+  }
   step <- reserving_origin_step(rowSums(!is.na(triangle)), ncol(triangle))
   if (step == 1 || step * period <= 1 + 1e-6) return(NULL)
   paste0("Check the length of a development period: each origin of this triangle is ", step, " development periods long, which is ",
@@ -272,7 +282,8 @@ rsv_listing_input <- function(df, value, incurred, listing, dec = ".") {
   counts_triangle <- if (!is.null(claims)) tryCatch(plain(rsv_listing_counts(claims)), error = function(e) NULL)
   if (!identical(dimnames(counts_triangle), dimnames(tri))) counts_triangle <- NULL
   list(triangle = plain(tri), incurred = if (!is.null(incurred_triangle)) plain(incurred_triangle), premium = NULL, incurred_problem = incurred_problem,
-       description = description, counts = counts_triangle, listing = claims)
+       description = description, counts = counts_triangle, listing = claims,
+       development_period = c(year = 1, half = 1 / 2, quarter = 1 / 4, month = 1 / 12)[[attr(tri, "development_period")]])
 }
 
 # The columns of a file that hold dates (Date or date-time values, or text that reads as
@@ -726,6 +737,13 @@ rsv_entered_settings <- function(factors, reasons) {
   factors <- factors[named(factors) & is.finite(factors) & factors > 0]
   reasons <- reasons[named(reasons) & !is.na(reasons)]
   list(factors = factors, reasons = reasons)
+}
+
+# What to say beside the chain ladder with claims inflation when factors were entered by judgement.
+rsv_inflation_factor_note <- function(cl) {
+  if (any(cl$selections$entered & cl$selections$factor != "tail")) {
+    "The factors entered on the Development tab are of nominal claims, so they are not used with claims inflation: its factors are the averages."
+  }
 }
 
 # Whether a bootstrap is centred on other factors than its model's volume-weighted ones.

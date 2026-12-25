@@ -42,8 +42,8 @@ needed with \code{sd}.}
 \item{event}{The name of the column of event identifiers, or \code{NULL}.}
 
 \item{order}{The name of a column that orders the events of a year (a day or a date), or
-\code{NULL} for the order of the rows. It decides which events use up a layer's
-reinstatements first.}
+\code{NULL} for the order of the rows. It orders the events of the result; what a layer
+recovers in a year, up to its reinstatements, is the same in any order.}
 
 \item{seed}{A whole number for a reproducible simulation, or \code{NULL}.}
 }

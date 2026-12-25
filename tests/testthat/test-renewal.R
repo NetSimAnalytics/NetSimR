@@ -125,3 +125,34 @@ test_that("a work that uses neither new tab is still the work approved, and the 
     expect_length(sign_off$report()$changed, 0)
   })
 })
+
+test_that("a layer without a technical premium is not said to be quoted above it", {
+  x <- compare_quotes(data.frame(layer = "Top", deductible = 5e7, limit = 1e7, expected_loss = 0, quoted = 1e5), loading = 0.225)
+  expect_identical(rnw_sentence(x), "Top (10,000,000 xs 50,000,000): quoted at 100,000; the technical premium is 0, as the rating expects no loss to the layer.")
+  expect_null(rnw_from_technical(x))
+  expect_match(rnw_quote_table(x)$note, "a loading of 22.5% of the premium", fixed = TRUE)
+})
+
+test_that("a catastrophe year table needs no years to simulate, and the layer's terms are stated", {
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path), add = TRUE)
+  utils::write.csv(data.frame(Year = c(1, 3, 3, 9), EventID = 1:4, Day = c(3, 200, 10, 5), GrossLoss = c(1e7, 2e7, 3e7, 4e7)), path, row.names = FALSE)
+  testServer(reinsurance_pricing_tool_Server, {
+    do.call(session$setInputs, c(treaty, list(cat_retention = 5e6, cat_limit = 2e7, cat_reinstatements = 2, cat_reinstatement_rate = 62.5, cat_aggregate_deductible = 1e6,
+                                              cat_load = "sd", cat_sd_load = 30, cat_expenses = 12.5, cat_seed = 3)))
+    session$setInputs(cat_source = "upload", cat_type = "ylt", cat_header = TRUE, cat_sep = ",", cat_dec = ".", cat_years = NA, cat_file = list(datapath = path, name = "ylt.csv"),
+                      cat_loss_col = "GrossLoss", cat_year_col = "Year", cat_event_col = "none")
+    expect_equal(cat_ylt()$years, 9)
+    expect_equal(mean(cat_ylt()$annual), 1e8 / 9)
+    r <- report_data()
+    expect_identical(r$settings$Catastrophe$`Simulated years`, "9")
+    expect_null(r$settings$Catastrophe$Seed)
+    rows <- r$catastrophe$tables[[1]]$table$rows
+    expect_identical(vapply(rows[1:3], `[[`, "", 2), c("2 reinstatements at 62.5%", "1,000,000", "12.5%"))
+    session$setInputs(cat_source = "example")
+    expect_error(cat_ylt(), "years to simulate")
+    session$setInputs(cat_years = 2000)
+    expect_identical(report_data()$settings$Catastrophe[c("Simulated years", "Seed")], list(`Simulated years` = "2,000", Seed = "3"))
+  })
+})

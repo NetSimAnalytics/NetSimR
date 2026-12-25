@@ -101,3 +101,49 @@ test_that("a text column named in the formula that is an identifier, or has too 
   many$row <- seq_len(nrow(many))
   expect_true(inherits(glm_fit_model(glm_spec(formula = "region + row"), many)$model, "glm"))
 })
+
+test_that("cut() with a number of bands is fitted with its breaks, so other rows fall in the same bands", {
+  d <- motor_policies
+  fit <- glm_fit_model(glm_spec(formula = "cut(age, 5) + region"), d)
+  direct <- stats::glm(claim_count ~ offset(log(exposure)) + cut(age, 5) + region, stats::poisson(), d)
+  expect_equal(unname(stats::fitted(fit$model)), unname(stats::fitted(direct)), tolerance = 1e-10)
+  expect_identical(fit$spec$formula, "cut(age, 5) + region")
+  young <- d$age < 60
+  expect_equal(glm_predict_all(fit$model, d[young, ])$predicted, unname(stats::fitted(direct))[young], tolerance = 1e-10)
+  expect_equal(nrow(glm_rate_table(fit$model, d)$factors$age), 5)
+})
+
+test_that("a column of poly() with missing values is an error that says what to use", {
+  d <- motor_policies[1:1000, ]
+  d$age[3] <- NA
+  expect_error(glm_fit_model(glm_spec(formula = "poly(age, 2)"), d), "use ns() or bs() instead", fixed = TRUE)
+  expect_equal(stats::nobs(glm_fit_model(glm_spec(formula = "ns(age, df = 2)"), d)$model), 999)
+})
+
+test_that("the outcome a binomial model predicts is said on the page and in the report", {
+  d <- motor_policies[1:2000, ]
+  d$had <- ifelse(d$claim_count > 0, "claim", "none")
+  words <- "the probability that had is 'none', not 'claim'"
+  spec <- glm_spec(response = "had", family = "binomial", link = "logit", offset = "None", formula = "region")
+  fit <- glm_fit_model(spec, d)
+  expect_identical(glm_outcome_words(fit$spec, fit$data), words)
+  expect_equal(mean(stats::fitted(fit$model)), mean(d$had == "none"))
+  expect_identical(glm_outcome_words(spec, data.frame(had = factor(c("a", "b", "c")))), "the probability that had is anything but 'a'")
+  expect_identical(glm_outcome_words(spec, data.frame(had = c(TRUE, FALSE))), "the probability that had is TRUE")
+  expect_null(glm_outcome_words(spec, data.frame(had = c(0, 1))))
+  expect_null(glm_outcome_words(glm_spec(), d))
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  utils::write.csv(d, path, row.names = FALSE)
+  shiny::testServer(GLMFittingToolServer, {
+    session$setInputs(data_source = "CSV File", csv_file = list(datapath = path, name = "claims.csv"), submit = 1)
+    session$setInputs(response_variable = "had", glm_distribution = "binomial", link_function = "logit", offset = "None", weights = "None",
+                      formula = "region", holdout_share = "0", refinements = "", fit_model = 1)
+    said <- function(html) gsub("&#39;", "'", html, fixed = TRUE)
+    expect_match(said(output$model_stats$html), words, fixed = TRUE)
+    expect_match(said(output$coefficients_table$html), words, fixed = TRUE)
+    expect_match(said(output$rate_stats$html), "that had is 'none', not 'claim'", fixed = TRUE)
+    expect_match(said(paste(readLines(output$download_glm_report, warn = FALSE), collapse = "\n")), words, fixed = TRUE)
+  })
+})

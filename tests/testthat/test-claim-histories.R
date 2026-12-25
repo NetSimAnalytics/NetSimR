@@ -68,3 +68,11 @@ test_that("the methods are compared against the reserve needed", {
   expect_error(compare_reserving_methods(2, methods = "none"))
   expect_output(print(r), "Bias")
 })
+
+test_that("portfolios that need no reserve have no bias or error", {
+  # claims paid as they happen: what the sums left (1e-10) gave a bias of -100% and an error below zero
+  s <- compare_reserving_methods(5, years = 4, claims = 50, report_delay = 0, settlement_delay = 0, seed = 1)
+  expect_identical(s$needed, 0)
+  expect_true(all(is.na(s$summary$bias)) && all(is.na(s$summary$error)))
+  expect_equal(s$summary$too_low, rep(0, nrow(s$summary)))
+})

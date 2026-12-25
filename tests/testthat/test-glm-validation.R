@@ -319,3 +319,64 @@ test_that("a Gamma fit to rows with zero claims says how to fit claim sizes, and
   table <- glm_lift_table(1:7, 1:7, 1:7, bands = 20)
   expect_identical(table$band, 1:7)
 })
+
+test_that("rows with the same rate are one step of the Gini and share their rate in the lift table, whatever the order of the file", {
+  d <- glm_selection_data(1000)
+  flat <- glm_tool_style_fit("claim_count ~ offset(log(exposure))", d)
+  expect_gt(length(unique(fitted(flat) / d$exposure)), 1)
+  expect_equal(glm_gini_curve(d$claim_count, fitted(flat), d$exposure)$gini, 0)
+  lift <- function(model, rows) glm_lift_table(d$claim_count[rows], fitted(model)[rows], (fitted(model) / d$exposure)[rows], d$exposure[rows])
+  expect_equal(lift(flat, order(d$claim_count))$actual, rep(sum(d$claim_count) / sum(d$exposure), 10))
+  by_vehicle <- glm_tool_style_fit("claim_count ~ offset(log(exposure)) + vehicle", d)
+  sorted <- lift(by_vehicle, order(d$claim_count))
+  expect_equal(sorted, lift(by_vehicle, seq_len(nrow(d))))
+  expect_equal(sum(sorted$actual * sorted$exposure), sum(d$claim_count))
+})
+
+test_that("a penalised fit measures the test rows with the training rows' splines and polynomials", {
+  skip_if_not_installed("glmnet")
+  d <- glm_selection_data(2000)
+  training <- d[1:1500, ]
+  for (terms in c("poly(age, 2)", "ns(age, df = 3)")) {
+    start <- glm_fit_model(list(response = "claim_count", family = "poisson", link = "log", formula = terms, offset = "exposure", offset_log = TRUE,
+                                weights = "None", holdout = "0", seed = 1L), training)$model
+    deviance <- function(rows) glm_penalised(start, training, "vehicle", "lasso", test = d[rows, ])$summary$test_deviance
+    #the deviance per row of all the rows is the mean of the old's and the young's
+    old <- which(d$age[1501:2000] > 45) + 1500
+    young <- setdiff(1501:2000, old)
+    expect_equal(deviance(1501:2000), (deviance(old) * length(old) + deviance(young) * length(young)) / 500)
+  }
+})
+
+test_that("a model without an AIC says why", {
+  d <- glm_selection_data(1000)
+  d$frequency <- d$claim_count / d$exposure
+  rate <- suppressWarnings(stats::glm(frequency ~ region, stats::poisson(), d, weights = exposure))
+  expect_error(glm_stepwise(rate, d, "vehicle"), "is of whole numbers, and its response has others")
+  expect_match(glm_no_aic_reason(stats::glm(claim_count ~ 1, tweedie_family(1.5), d)), "no closed form")
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  write.csv(d, path, row.names = FALSE)
+  shiny::testServer(GLMFittingToolServer, {
+    session$setInputs(data_source = "CSV File", csv_file = list(datapath = path, name = "claims.csv"), submit = 1)
+    session$setInputs(response_variable = "frequency", glm_distribution = "poisson", link_function = "log", offset = "None", weights = "exposure",
+                      formula = "region", holdout_share = "0", fit_model = 1)
+    expect_match(output$model_stats$html, "None: the likelihood of a poisson model is of whole numbers", fixed = TRUE)
+  })
+})
+
+test_that("an offset typed in the formula stays in the suggested terms", {
+  skip_server_on_cran()
+  shiny::testServer(GLMFittingToolServer, {
+    session$setInputs(data_source = "Example", submit = 1)
+    session$setInputs(response_variable = "claim_count", glm_distribution = "poisson", link_function = "log", offset = "None", weights = "None",
+                      formula = "region + offset(log(exposure))", holdout_share = "0", fit_model = 1)
+    session$setInputs(select_criterion = "AIC", select_candidates = "vehicle", run_selection = 1)
+    expect_match(selection()$terms, "vehicle", fixed = TRUE)
+    expect_match(selection()$terms, "offset(log(exposure))", fixed = TRUE)
+  })
+  expect_identical(glm_typed_offsets("region + offset(log(exposure))"), "offset(log(exposure))")
+  expect_null(glm_typed_offsets("region"))
+  expect_null(glm_typed_offsets(""))
+})

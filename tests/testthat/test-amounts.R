@@ -50,3 +50,8 @@ test_that("the parameters of a claim size distribution in the units of the claim
   #the frequency's parameters (no claim sizes) are numbers
   expect_match(paste(as.character(dft_param_cell("Mean", 2.53456)), collapse = ""), "2.535", fixed = TRUE)
 })
+
+test_that("a setting's percentage is written as it was typed", {
+  expect_identical(netsimr_percent_typed(c(22.5, 7, 87.5, 100, 0, 0.125) / 100), c("22.5%", "7%", "87.5%", "100%", "0%", "0.125%"))
+  expect_identical(netsimr_percent_typed(NA_real_), netsimr_dash)
+})

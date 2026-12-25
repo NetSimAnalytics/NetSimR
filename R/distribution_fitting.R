@@ -84,9 +84,19 @@ mean_excess_at <- function(points, claims) {
   (sum(sorted) - sum_below) / count_above - points
 }
 
+# Maximum likelihood estimate of the Pareto alpha of the claims above a threshold: the number
+# of them over the sum of the logs of their sizes over the threshold. A claim `censored` at its
+# policy limit was at least that large: it adds to the sum, but is not counted.
+dft_pareto_tail_alpha <- function(claims, threshold, censored = rep(FALSE, length(claims))) {
+  above <- claims > threshold
+  sum(above & !censored) / sum(log(claims[above] / threshold))
+}
+
 # Maximum likelihood estimate of the Pareto alphas of a piecewise Pareto
-# distribution with strictly increasing thresholds t, fitted to losses.
-piecewise_pareto_alpha <- function(losses, t) {
+# distribution with strictly increasing thresholds t, fitted to losses. A loss
+# `censored` at its policy limit counts in the exposure of the layers up to it,
+# and not as a loss of the layer it ends in.
+piecewise_pareto_alpha <- function(losses, t, censored = rep(FALSE, length(losses))) {
   k <- length(t)
   if (!is.numeric(t) || k < 1 || anyNA(t) || any(t <= 0) || any(is.infinite(t))) {
     warning("t must be positive.")
@@ -100,12 +110,13 @@ piecewise_pareto_alpha <- function(losses, t) {
     warning("t must be strictly ascending.")
     return(rep(NaN, k))
   }
-  if (max(losses) <= max(t)) {
+  if (all(censored) || max(losses[!censored]) <= max(t)) {
     warning("Number of losses > max(t) must be positive.")
     return(rep(NaN, k))
   }
   # the first layer includes a claim at t[1], so that with t[1] the smallest
   # claim it is the Severity tab's Pareto (the Pareto package leaves it out)
+  known <- losses[losses >= t[1] & !censored]
   losses <- losses[losses >= t[1]]
   if (length(losses) == 0) {
     warning("No losses at or above t[1].")
@@ -115,7 +126,7 @@ piecewise_pareto_alpha <- function(losses, t) {
   alpha <- numeric(k)
   for (i in seq_len(k)) {
     in_layer <- losses[losses >= t[i]]
-    alpha[i] <- (length(in_layer) - sum(losses >= upper[i])) /
+    alpha[i] <- (sum(known >= t[i]) - sum(known >= upper[i])) /
       sum(log(pmin(in_layer, upper[i]) / t[i]))
   }
   alpha
@@ -153,7 +164,7 @@ fit_poisson_mle <- function(x, weights = NULL) {
   lambda <- sum(w * x) / total
   loglik <- sum(w * stats::dpois(x, lambda, log = TRUE))
   list(estimate = c(lambda = lambda), sd = c(lambda = sqrt(lambda / total)), cor = NULL,
-       loglik = loglik, aic = -2 * loglik + 2, bic = -2 * loglik + log(length(x)),
+       loglik = loglik, aic = -2 * loglik + 2, bic = -2 * loglik + log(total),
        n = length(x), distname = "pois", weighted = !is.null(weights), capped = FALSE)
 }
 
@@ -266,7 +277,7 @@ fit_nbinom_mle <- function(x, weights = NULL) {
     correlation <- if (all(is.finite(sd))) stats::cov2cor(vcov)
   }
   list(estimate = c(size = size, mu = mu), sd = sd, cor = correlation,
-       loglik = loglik, aic = -2 * loglik + 4, bic = -2 * loglik + 2 * log(length(x)),
+       loglik = loglik, aic = -2 * loglik + 4, bic = -2 * loglik + 2 * log(total),
        n = length(x), distname = "nbinom", weighted = !is.null(weights), capped = capped)
 }
 
@@ -299,7 +310,7 @@ dft_zero_inflated_result <- function(x, w, estimate, base_d, distname, weighted,
     }
   }
   list(estimate = estimate, sd = sd, cor = correlation, loglik = loglik, aic = -2 * loglik + 2 * k,
-       bic = -2 * loglik + k * log(length(x)), n = length(x), distname = distname, weighted = weighted,
+       bic = -2 * loglik + k * log(sum(w)), n = length(x), distname = distname, weighted = weighted,
        capped = capped, inflated = inflated)
 }
 
@@ -649,6 +660,12 @@ dft_km_distance <- function(km, cdf_fun) {
   fitted <- cdf_fun(km$x)
   before <- c(0, km$cdf[-length(km$cdf)])
   max(abs(km$cdf - fitted), abs(before - fitted))
+}
+
+# The Kolmogorov-Smirnov distance of claims from a fitted cdf: from the Kaplan-Meier estimate
+# `km` where some claims are censored, from the empirical cdf without one.
+dft_claims_distance <- function(claims, cdf_fun, km = NULL) {
+  if (is.null(km)) ks_distance(claims, cdf_fun) else dft_km_distance(km, cdf_fun)
 }
 
 # The quantiles of the Kaplan-Meier estimate at the probabilities p it reaches: the smallest

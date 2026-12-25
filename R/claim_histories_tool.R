@@ -99,6 +99,32 @@ sim_history_triangle <- function(x, amounts = TRUE) {
                 note = if (amounts) "Cumulative amounts at the end of each year of development, as known at the valuation date." else "Cumulative claims reported.")
 }
 
+# The sheets of the tab's workbook, from its run and its test of the methods (or NULL). A listing
+# longer than a sheet (`max_rows` under its header) and a test of other settings than the run's
+# are left out, and a sheet of notes says so.
+sim_history_sheets <- function(run, tested = NULL, max_rows = 1048575) {
+  h <- run$histories
+  triangle <- function(x) data.frame(origin = rownames(x), x, check.names = FALSE)
+  fits <- nrow(h$transactions) <= max_rows
+  listing <- if (fits) {
+    dates <- c("loss_date", "report_date", "transaction_date")
+    h$transactions[dates] <- lapply(h$transactions[dates], format)
+    h$transactions
+  }
+  same <- identical(tested[c("arguments", "seed")], run[c("arguments", "seed")])
+  notes <- c(if (!fits) paste0("The listing is left out of this workbook: it has ", print_amount(nrow(h$transactions)), " rows, more than the ",
+                               print_amount(max_rows), " an Excel sheet holds. The claims listing (CSV) has them all."),
+             if (!is.null(tested) && !same) paste("The test of the methods is left out of this workbook: it was made with other settings than these claims.",
+                                                  "Simulate the claims and test the methods with the same settings to include it."))
+  a <- run$arguments
+  a$seed <- or_default(run$seed, "none")
+  a$severity_cap <- or_default(a$severity_cap, "none")
+  settings <- data.frame(setting = names(a), value = vapply(a, function(x) paste(x, collapse = ", "), character(1)), stringsAsFactors = FALSE)
+  list(Notes = if (length(notes)) data.frame(note = notes, stringsAsFactors = FALSE),
+       Listing = listing, Paid = triangle(h$paid), Incurred = triangle(h$incurred), `Claims reported` = triangle(h$counts), Answer = h$by_origin,
+       Methods = if (same) tested$result$summary, Settings = settings)
+}
+
 sim_histories_tab_server <- function(id) {
   moduleServer(id, function(input, output, session) {
     number <- netsimr_input_number
@@ -119,6 +145,8 @@ sim_histories_tab_server <- function(id) {
                need(is.finite(years) && years == round(years) && years >= 2 && years <= 30, "The accident years must be a whole number from 2 to 30."),
                need(is.finite(claims) && claims > 0 && claims * years <= 2e5, "The claims must be above 0, and at most 200,000 over the years."),
                need(is.finite(v("s1")) && is.finite(v("s2")), "Enter the parameters of the claim size."),
+               netsimr_need_amount(input, "cap", "the largest claim"),
+               need(is.na(v("cap")) || v("cap") > 0, "The largest claim must be above 0, or empty for none."),
                need(is.finite(v("inflation")) && v("inflation") > -100, "Enter the claims inflation, above -100%."),
                need(is.finite(v("loss_ratio")) && v("loss_ratio") > 0, "Enter the loss ratio, above 0%."),
                need(is.finite(v("payments")) && v("payments") >= 1, "The mean number of payments must be at least 1."),
@@ -132,7 +160,7 @@ sim_histories_tab_server <- function(id) {
         by_year <- c(rep(1, v("change_year") - v("first_year")), v("change_size"))
       }
       list(first_year = v("first_year"), years = years, claims = claims, severity = or_default(input$severity, "LogNormal"), severity_params = c(v("s1"), v("s2")),
-           severity_cap = if (is.finite(v("cap")) && v("cap") > 0) v("cap"), report_delay = v("report_delay"), settlement_delay = v("settlement_delay"), payments = v("payments"),
+           severity_cap = if (is.finite(v("cap"))) v("cap"), report_delay = v("report_delay"), settlement_delay = v("settlement_delay"), payments = v("payments"),
            size_effect = if (isTRUE(input$size_effect)) 0.15 else 0, inflation = v("inflation") / 100, settlement_speed = if (change == "speed") by_year else 1,
            case_adequacy = if (change == "case") by_year else 1, loss_ratio = v("loss_ratio") / 100)
     })
@@ -155,6 +183,8 @@ sim_histories_tab_server <- function(id) {
       h <- current()$histories
       b <- h$by_origin
       needed <- sum(b$ultimate - b$paid)
+      # (with every claim paid, the sums leave rounding rather than a reserve)
+      if (needed < 1e-9 * sum(b$ultimate)) needed <- 0
       ladder <- quiet(chain_ladder(h$paid)$total[["ultimate"]] - sum(b$paid))
       tagList(
         if (stale()) netsimr_help("The settings have changed since this run: click Simulate the claims to use them."),
@@ -175,7 +205,7 @@ sim_histories_tab_server <- function(id) {
                            netsimr_amount(b$incurred[i], scale = b$incurred), netsimr_amount(b$ultimate[i], scale = b$ultimate), netsimr_amount(b$ultimate[i] - b$paid[i], scale = b$ultimate))
                     }),
                     total = list("Total", netsimr_amount(sum(b$premium)), format(sum(b$claims), big.mark = ","), format(sum(b$reported), big.mark = ","), netsimr_amount(sum(b$paid)),
-                                 netsimr_amount(sum(b$incurred)), netsimr_amount(sum(b$ultimate)), netsimr_amount(sum(b$ultimate - b$paid))),
+                                 netsimr_amount(sum(b$incurred)), netsimr_amount(sum(b$ultimate)), netsimr_amount(sum(b$ultimate - b$paid), scale = b$ultimate)),
                     note = "The true cost is every payment of the year's claims to their settlement, reported or not: a real portfolio does not tell it until years later.")
     })
     output$paid <- renderUI(sim_history_triangle(current()$histories$paid))
@@ -190,29 +220,23 @@ sim_histories_tab_server <- function(id) {
       withProgress(message = "Simulating and reserving the portfolios", value = 0, {
         x <- netsimr_checked(do.call(compare_reserving_methods, c(list(n = n), a, list(seed = seed(), progress = function(done) setProgress(done)))))
       })
-      list(result = x, arguments = a)
+      list(result = x, arguments = a, seed = seed())
     })
     output$methods <- renderUI({
       validate(need(isTruthy(input$test), "Click Test the methods to see how close each comes to the reserve needed."))
       x <- tested()$result
       s <- x$summary
-      signed <- function(v) paste0(if (v >= 0) "+" else "-", netsimr_percent(abs(v)))
       tagList(
-        if (!identical(quiet(arguments()), tested()$arguments)) netsimr_help("The settings have changed since this test: click Test the methods to use them."),
+        if (!identical(quiet(list(arguments(), seed(), number(input$portfolios))), list(tested()$arguments, tested()$seed, x$n)))
+          netsimr_help("The settings have changed since this test: click Test the methods to use them."),
         netsimr_table(c("Method", "Mean reserve", "Bias", "Error", "Too low"),
-                      lapply(seq_len(nrow(s)), function(i) list(sim_history_methods[[s$method[i]]], netsimr_amount(s$reserve[i], scale = s$reserve), signed(s$bias[i]), netsimr_percent(s$error[i]), netsimr_percent(s$too_low[i], 0))),
+                      lapply(seq_len(nrow(s)), function(i) list(sim_history_methods[[s$method[i]]], netsimr_amount(s$reserve[i], scale = s$reserve), netsimr_signed_percent(s$bias[i]), netsimr_percent(s$error[i]), netsimr_percent(s$too_low[i], 0))),
                       note = c(paste0(x$n, " portfolios, whose reserve needed is ", netsimr_amount(x$needed), " on average. Bias: how far the method is from it on average. Error: how far in a typical portfolio (the root mean squared error). ",
                                       "Too low: the share of the portfolios in which the method's reserve was not enough."),
                                if (any(s$failed > 0)) paste0(paste(sim_history_methods[s$method[s$failed > 0]], collapse = " and "), " could not reserve every portfolio.")))
       )
     })
 
-    settings_table <- function(r) {
-      a <- r$arguments
-      a$seed <- if (is.null(r$seed)) "none" else r$seed
-      a$severity_cap <- or_default(a$severity_cap, "none")
-      data.frame(setting = names(a), value = vapply(a, function(x) paste(x, collapse = ", "), character(1)), stringsAsFactors = FALSE)
-    }
     output$download_listing <- downloadHandler(
       filename = function() "simulated_claims_listing.csv",
       content = function(file) utils::write.csv(current()$histories$transactions, file, row.names = FALSE)
@@ -220,16 +244,9 @@ sim_histories_tab_server <- function(id) {
     output$download_excel <- downloadHandler(
       filename = function() "simulated_claims.xlsx",
       content = function(file) {
-        r <- current()
-        h <- r$histories
-        triangle <- function(x) data.frame(origin = rownames(x), x, check.names = FALSE)
-        listing <- h$transactions
-        dates <- c("loss_date", "report_date", "transaction_date")
-        listing[dates] <- lapply(listing[dates], format)
-        netsimr_write_excel(list(
-          Listing = listing,
-          Paid = triangle(h$paid), Incurred = triangle(h$incurred), `Claims reported` = triangle(h$counts), Answer = h$by_origin,
-          Methods = if (isTruthy(input$test)) quiet(tested()$result$summary), Settings = settings_table(r)), file)
+        sheets <- sim_history_sheets(current(), if (isTruthy(input$test)) quiet(tested()))
+        if (!is.null(sheets$Notes)) showNotification(paste(sheets$Notes$note, collapse = " "), type = "warning", duration = 15)
+        netsimr_write_excel(sheets, file)
       }
     )
     for (id in "stats") outputOptions(output, id, suspendWhenHidden = FALSE)

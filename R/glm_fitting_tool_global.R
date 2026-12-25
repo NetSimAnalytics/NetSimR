@@ -126,6 +126,18 @@ glm_settings_values <- function(inputs) {
   if (length(values) == 0) NULL else values
 }
 
+# The most values of a text column that the model card shows a group for
+glm_max_groups <- 100
+
+# Whether a column has too many values to be a group of customers: a number is put in bands
+glm_too_many_groups <- function(x) !is.numeric(x) && length(unique(x[!is.na(x)])) > glm_max_groups
+
+# Why the group of a settings file is not used
+glm_group_refused <- function(column, x) {
+  paste0("The settings' group of customers, '", column, "', has ", format(length(unique(x[!is.na(x)])), big.mark = ",", scientific = FALSE),
+         " different values, too many to show: choose a number, or a column with at most ", glm_max_groups, ".")
+}
+
 # A file of policies to score or compare, read with the Data tab's file options.
 glm_read_policies <- function(path, input) {
   dec <- or_default(input$csv_dec, ".")

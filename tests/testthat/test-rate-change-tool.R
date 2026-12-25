@@ -145,8 +145,9 @@ test_that("the settings file brings back the columns, the methods and the plan t
   })
   expect_equal(saved$term_doubling[match("Liability", saved$term_class)], 35)
   shiny::testServer(rate_change_tool_Server, {
-    #loaded before the file: the columns wait for it
+    #loaded before the file: the columns wait for it, and a method whose box is not on the page gives way
     rch_upload_inputs(session, NULL)
+    do.call(session$setInputs, stats::setNames(list(12), term_id("doubling", "Liability")))
     session$setInputs(load_settings = data.frame(name = "s.txt", size = 1, type = "text/plain", datapath = saved$path))
     session$setInputs(file = file)
     expect_identical(columns(), saved$columns)
@@ -227,4 +228,171 @@ test_that("the preview of the data shows large numbers in full", {
   html <- as.character(netsimr_data_preview(data.frame(a = c(4900000, 1e5, 0.25, NA), b = 1:4)))
   for (x in c("4900000", "100000", "0.25")) expect_match(html, paste0(">", x, "<"), fixed = TRUE)
   expect_no_match(html, "e+0", fixed = TRUE)
+})
+
+test_that("a column set to None stays None when the file is read again", {
+  book <- renewal_book
+  book$other_change <- ifelse(is.na(book$other_change), NA, 0.5 * sign(book$other_change))
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, rch_csv(book, na = ""))
+    session$setInputs(col_technical_premium = "", col_expiring_limit = "", col_renewing_limit = "", col_expiring_deductible = "",
+                      col_renewing_deductible = "", other_units = "percent")
+    before <- result()$total
+    expect_equal(before$assessed, 489)
+    session$setInputs(file = rch_csv(book, na = ""))
+    expect_equal(result()$total, before)
+    expect_identical(columns()[["technical_premium"]], "")
+    #a file with a likely column of another name is new: its column is guessed
+    names(book) <- sub("technical_premium", "Benchmark premium", names(book))
+    session$setInputs(file = rch_csv(book, na = ""))
+    expect_identical(columns()[["technical_premium"]], "Benchmark premium")
+    expect_identical(columns()[["expiring_limit"]], "")
+  })
+})
+
+test_that("a settings file's columns outlast another reading of the file", {
+  book <- renewal_book
+  file <- tempfile(fileext = ".csv")
+  utils::write.csv2(book, file, row.names = FALSE, na = "")
+  file <- data.frame(name = "book.csv", size = 1, type = "text/csv", datapath = file)
+  kept <- tempfile(fileext = ".txt")
+  before <- NULL
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, NULL)
+    session$setInputs(sep = ";", dec = ",", file = file)
+    session$setInputs(col_technical_premium = "", col_expiring_deductible = "", col_renewing_deductible = "")
+    before <<- result()$total$rate_change
+    file.copy(output$save_settings, kept)
+  })
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, NULL)
+    session$setInputs(sep = ";", file = file)
+    session$setInputs(load_settings = data.frame(name = "s.txt", size = 1, type = "text/plain", datapath = kept))
+    #the page then reports the decimal mark, and the file is read again
+    session$setInputs(dec = ",")
+    expect_identical(columns()[["technical_premium"]], "")
+    expect_equal(result()$total$rate_change, before)
+  })
+})
+
+test_that("the choice of how shares are written is kept for its column, else guessed", {
+  sent <- list()
+  shiny::testServer(function(input, output, session) {
+    units <- rch_unit_choice(input, session, "units", function() "x")
+  }, {
+    session$setInputs(units = "share")
+    session$sendInputMessage <- function(inputId, message) sent[[length(sent) + 1]] <<- message$value
+    units$guess("y", TRUE)
+    expect_identical(sent, list("percent"))
+    session$setInputs(units = "percent")
+    #the user says otherwise, for the column x chosen now
+    session$setInputs(units = "share")
+    units$guess("x", TRUE)
+    expect_length(sent, 1)
+    #a settings file's, for its column only
+    units$hold("z", "share")
+    units$guess("z", TRUE)
+    expect_length(sent, 1)
+    units$guess("y", TRUE)
+    expect_length(sent, 2)
+  })
+})
+
+test_that("the plan file's columns are kept too, and mixed units are told", {
+  mixed <- plan_history
+  for (name in c("plan_loss_ratio", "actual_loss_ratio")) mixed[[name]] <- 100 * mixed[[name]]
+  shiny::testServer(rate_change_tool_Server, {
+    session$setInputs(source = "upload", plan_source = "upload", plan_trend = 4, plan_next = 0, sign_status = "draft", plan_header = TRUE,
+                      plan_sep = ",", plan_dec = ".", plan_units = "percent", plan_file = rch_csv(mixed))
+    #loss ratios of 65 with rate changes of 0.05
+    expect_match(plan_note(), "look like shares, and the loss ratios like percentages")
+    expect_match(output$plan_stats$html, "Write both in the same way", fixed = TRUE)
+    expect_match(paste(readLines(output$download_plan_report, warn = FALSE), collapse = " "), "Write both in the same way", fixed = TRUE)
+    session$setInputs(plan_col_class = "", plan_col_actual_rate = "")
+    session$setInputs(plan_file = rch_csv(mixed))
+    expect_identical(unname(plan_selects$chosen(plan_data())[c("class", "actual_rate_change")]), c("", ""))
+  })
+  expect_null(rch_mixed_units(plan_history, FALSE))
+  expect_null(rch_mixed_units(plan_history, TRUE))
+  #loss ratios of 0.65 with rate changes of 5: the error of a fall of 5 says why
+  mixed <- plan_history
+  for (name in c("plan_rate_change", "actual_rate_change")) mixed[[name]] <- 100 * mixed[[name]]
+  shiny::testServer(rate_change_tool_Server, {
+    session$setInputs(source = "upload", plan_source = "upload", plan_trend = 4, plan_next = 0, sign_status = "draft", plan_header = TRUE,
+                      plan_sep = ",", plan_dec = ".", plan_units = "share", plan_file = rch_csv(mixed))
+    expect_error(plan(), "look like percentages, and the loss ratios like shares")
+  })
+})
+
+test_that("a typed plan's values stay with their year", {
+  kept <- tempfile(fileext = ".txt")
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, NULL)
+    session$setInputs(plan_premium_1 = 100, plan_plan_lr_1 = 60, plan_actual_lr_1 = 70, plan_premium_2 = 200, plan_plan_lr_2 = 50, plan_actual_lr_2 = 55)
+    before <- plan()$by_year
+    expect_equal(before$year, 2020:2021)
+    session$setInputs(plan_first = 2019)
+    expect_equal(plan()$by_year, before)
+    expect_equal(plan_value("premium", 2), 100)
+    expect_true(is.na(plan_value("premium", 1)))
+    #the boxes drawn again report what they show, and a year typed in is added
+    session$setInputs(plan_premium_1 = NA_real_, plan_plan_lr_1 = NA_real_, plan_actual_lr_1 = NA_real_, plan_premium_2 = 100, plan_plan_lr_2 = 60,
+                      plan_actual_lr_2 = 70, plan_premium_3 = 200, plan_plan_lr_3 = 50, plan_actual_lr_3 = 55)
+    expect_equal(plan()$by_year, before)
+    session$setInputs(plan_premium_1 = 90, plan_plan_lr_1 = 61, plan_actual_lr_1 = 62)
+    expect_equal(plan()$by_year$premium, c(90, 100, 200))
+    #a year half typed changes nothing, and years off the table come back
+    session$setInputs(plan_first = 20)
+    session$setInputs(plan_first = 2021)
+    expect_equal(plan()$by_year$premium, 200)
+    session$setInputs(plan_first = 2019)
+    expect_equal(plan()$by_year$premium, c(90, 100, 200))
+    file.copy(output$save_settings, kept)
+  })
+  #a settings file's plan replaces the one there, whose boxes may not be on the page
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, NULL)
+    session$setInputs(plan_premium_1 = 7, plan_premium_4 = 8)
+    session$setInputs(load_settings = data.frame(name = "s.txt", size = 1, type = "text/plain", datapath = kept))
+    session$setInputs(plan_first = 2019)
+    expect_equal(plan()$by_year$year, 2019:2021)
+    expect_equal(plan()$by_year$premium, c(90, 100, 200))
+    expect_true(is.na(plan_value("premium", 4)))
+  })
+})
+
+test_that("the figures by class use the classes that the methods are for", {
+  book <- renewal_book
+  book$class[1:300] <- paste0(book$class[1:300], " ")
+  book$class[1:20] <- ""
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, rch_csv(book, na = ""), segment = "class")
+    expect_identical(by_segment()$table$level, c("Cyber", "Liability", "Property", "(no class)"))
+    expect_setequal(by_segment()$table$level, classes())
+  })
+})
+
+test_that("a column called Renewal month is shown beside the month of the date", {
+  book <- renewal_book
+  book$`Renewal month` <- rep(c("First half", "Second half"), 300)
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, rch_csv(book, na = ""))
+    expect_identical(anyDuplicated(names(segments())), 0L)
+    html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "Second half", fixed = TRUE)
+    expect_match(html, "Jan 2026", fixed = TRUE)
+  })
+})
+
+test_that("the report of new business alone has its price adequacy", {
+  book <- renewal_book[!is.na(renewal_book$renewing_premium), ]
+  book$expiring_premium <- NA
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, rch_csv(book, na = ""))
+    html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "Written below technical", fixed = TRUE)
+    expect_match(html, netsimr_percent(priced()$total$adequacy), fixed = TRUE)
+    expect_match(html, "so there is no rate change", fixed = TRUE)
+    expect_no_match(html, "From the expiring to the renewing premium", fixed = TRUE)
+  })
 })

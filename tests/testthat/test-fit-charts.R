@@ -246,3 +246,28 @@ test_that("GLM chart bands have readable labels and hold the rows cut() puts in 
     }
   }
 })
+
+test_that("the AICs of many claims keep a decimal, and those of few their six digits", {
+  #both were 2,304,010
+  expect_equal(dft_fmt_aic(2304012.04), "2,304,012")
+  expect_equal(dft_fmt_aic(2304012.14), "2,304,012.1")
+  expect_equal(dft_fmt_aic(2304008.36), "2,304,008.4")
+  expect_equal(dft_fmt_aic(-123456.78), "-123,456.8")
+  expect_equal(dft_fmt_aic(196.2814), netsimr_fmt(196.2814, 6))
+  expect_equal(dft_fmt_aic(NA_real_), netsimr_dash)
+})
+
+test_that("the slicing points are shown in full, as they are fitted", {
+  skip_server_on_cran()
+  set.seed(11)
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(amount = round(stats::rlnorm(500, 11, 1.2))), path, row.names = FALSE)
+  shiny::testServer(distribution_fitting_tool_Server, {
+    session$setInputs(file1 = list(datapath = path, name = "claims.csv"), data_includes_header = TRUE, sep = ",", quote = "\"", dec = ".")
+    session$setInputs(sliced_sev_var = "amount", execute_sliced_sev_analysis = 1)
+    session$setInputs(slicing_point_left = 123456, slicing_point_right = 345678)
+    #they were rounded to 123,500 and 345,700
+    expect_match(output$slc_sev_fitted_param_summary$html, "123,456")
+    expect_match(output$slc_sev_fitted_param_summary$html, "345,678")
+  })
+})

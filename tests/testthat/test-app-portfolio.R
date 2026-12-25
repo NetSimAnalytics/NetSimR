@@ -60,6 +60,16 @@ test_that("a correlation matrix copied from a spreadsheet is pasted whole", {
   #with the lines' names, and only the half below the diagonal filled in
   expect_match(app_paste(app, "corr_inputs", 0, 1, matrix_text("\tA\tB\tC", "A\t1\t\t", "B\t0.3\t1\t", "C\t0.4\t0.6\t1")), "^Pasted")
   expect_equal(shown(), c("0.3", "0.4", "0.6"))
+  #headed by the lines' names, it is read by them in any order, and a heading that is no line's is refused
+  lines <- app$get_js("Array.from(document.querySelectorAll('#corr_inputs .dft-grid-head')).map(function(e){return e.innerText.trim()})")
+  lines <- unlist(lines)
+  turned <- matrix_text(paste0("\t", lines[3], "\t", lines[1], "\t", lines[2]), paste0(lines[3], "\t1\t0.7\t0.8"),
+                        paste0(lines[1], "\t0.7\t1\t0.5"), paste0(lines[2], "\t0.8\t0.5\t1"))
+  expect_match(app_paste(app, "corr_inputs", 0, 1, turned), "^Pasted the 3 correlations")
+  expect_equal(shown(), c("0.5", "0.7", "0.8"))
+  expect_match(app_paste(app, "corr_inputs", 0, 1, sub(lines[1], "Other", turned, fixed = TRUE)), "Give them the same names")
+  app_paste(app, "corr_inputs", 0, 1, matrix_text("1\t0.3\t0.4", "0.3\t1\t0.6", "0.4\t0.6\t1"))
+  expect_equal(shown(), c("0.3", "0.4", "0.6"))
   expect_match(app_paste(app, "corr_inputs", 0, 1, matrix_text("1\t0.5\t0.2", "0.4\t1\t0.1", "0.2\t0.1\t1")), "not symmetric")
   expect_equal(shown(), c("0.3", "0.4", "0.6"))
 })

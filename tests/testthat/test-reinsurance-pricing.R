@@ -274,3 +274,11 @@ test_that("an uploaded loss ratio in percent is refused, and the claim sizes are
   expect_match(xlp_severity_text(e$severity), "^Gamma \\(.*0.6")
   expect_true("claim_sizes" %in% names(xlp_exposure_download(e)))
 })
+
+test_that("the burning cost's threshold warning is only of the years included", {
+  losses <- data.frame(year = 2023, amount = 3e6)
+  premium <- c("2005" = 1e7, "2023" = 1e7)
+  rate <- function(...) burning_cost(losses, premium, 1e6, 4e6, inflation = 0.05, rating_year = 2025, threshold = 5e5, ...)
+  expect_warning(rate(), "in 2005: losses below")
+  expect_no_warning(rate(exclude = 2005))
+})

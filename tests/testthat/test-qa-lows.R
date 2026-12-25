@@ -329,3 +329,31 @@ test_that("NetDisFit keeps the digits of small parameters and reads currency amo
   expect_match(cell, "0.06256", fixed = TRUE)
   expect_equal(netsimr_as_numeric(c("$1,200", "1.200 EUR", "GBP 30")), c(1200, 1.2, 30))
 })
+
+test_that("a number with thousands marks is not one with three decimals, and accounts' forms are read", {
+  expect_equal(netsimr_as_numeric(c("0,653", "-0,050", "1,200", "1,234,567")), c(NA, NA, 1200, 1234567))
+  expect_equal(netsimr_as_numeric(c("0.125", "0,653", "1.200"), dec = ","), c(0.125, 0.653, 1200))
+  expect_equal(netsimr_as_numeric(c("(1,200)", "($350)", "1 234.5", "1'234'567", paste0("12", intToUtf8(160), "500"), "(none)")),
+               c(-1200, -350, 1234.5, 1234567, 12500, NA))
+  expect_equal(netsimr_as_numeric("1 234,5", dec = ","), 1234.5)
+})
+
+test_that("a column of a workbook that is blank for its first thousand rows is read as it is", {
+  skip_if_not_installed("readxl")
+  skip_if_not_installed("writexl")
+  file <- tempfile(fileext = ".xlsx")
+  on.exit(unlink(file))
+  writexl::write_xlsx(data.frame(id = 1:1500, loss = c(rep(NA, 1200), rep(5000, 300))), file)
+  expect_equal(sum(netsimr_read_excel(file)$loss, na.rm = TRUE), 1500000)
+})
+
+test_that("a VaR in the comparison of two settings files is an amount, and a share a percentage", {
+  cells <- settings_result_cells(compare_results(list(`VaR 99.5%` = 1250000, `Rate on line %` = 0.1), list(`VaR 99.5%` = 1389026, `Rate on line %` = 0.12)))
+  expect_identical(cells$Result, c("VaR 99.5%", "Rate on line"))
+  expect_identical(cells$After, c("1,389,026", "12.00%"))
+  expect_identical(cells$Change[2], "+2.00 points")
+})
+
+test_that("a downloaded table marks formulas as text and leaves numbers held as text alone", {
+  expect_identical(csv_safe(data.frame(x = c("-0.2", "+1e5", "-3%", "=1+1", "-1+2", "@a")))$x, c("-0.2", "+1e5", "-3%", "'=1+1", "'-1+2", "'@a"))
+})

@@ -48,7 +48,7 @@ A list of class \code{netsimr_cat_layer}: \code{summary}, a named vector with th
 }
 \description{
 Applies an excess of loss layer to each event of a year loss table, with its
-  reinstatements and aggregate deductible in the order the events happen, and prices it:
+  reinstatements and aggregate deductible over each year, and prices it:
   the expected recovery, its standard deviation, and the technical premium with a load for
   the capital or the volatility.
 }

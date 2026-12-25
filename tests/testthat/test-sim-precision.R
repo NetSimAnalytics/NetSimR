@@ -80,3 +80,22 @@ test_that("small amounts keep significant digits on screen and in the report", {
   expect_true(grepl(mean_text, html, fixed = TRUE))
   expect_false(grepl("^0[.]0+$", mean_text))
 })
+
+test_that("the amounts of the settings are written as entered", {
+  expect_identical(sim_fmt_entered(c(1.125, 0.125, 1234.567, 200000, 0, 1e-7, Inf, 1e30, 123456789012.1)),
+                   c("1.125", "0.125", "1,234.567", "200,000", "0", "0.0000001", "Inf", "1.000e+30", "123,456,789,012.1"))
+  #a layer in millions, 1.125 xs 0.125, was written as 1.12 xs 0.12
+  settings <- base_settings(numOfSimulations = 200, sev_params = c(-1, 1), sevCapBinary = TRUE, sev_cap_amount = 2.375,
+                            reinsuranceStructureEEL = "Limited Layer", reinsurance_structure_eel_deductible_amount = 0.125,
+                            reinsurance_structure_eel_limit_amount = 1.125)
+  expect_match(sim_tab_describe_settings(settings), "cap 2.375, EEL Limited Layer 1.125 xs 0.125,", fixed = TRUE)
+  shown <- as.character(sim_report_model_settings(sim_report_facts(settings, do.call(simulate_function, settings)))$content)
+  for (amount in c("2.375", "1.125", "0.125")) expect_match(shown, paste0(">\\s*", amount, "\\s*<"), label = amount)
+})
+
+test_that("a small share is not written as zero", {
+  #the chance that a remote layer is hit was 0.00%, beside an expected loss
+  expect_identical(sim_fmt_percent(c(1.5e-05, 0, 0.0123, -2e-06), 2), c("0.0015%", "0.00%", "1.23%", "-0.0002%"))
+  expect_identical(sim_tab_fmt_pct(1.5e-05), "0.0015%")
+  expect_identical(sim_tab_fmt_pct(0.0025), "0.25%")
+})

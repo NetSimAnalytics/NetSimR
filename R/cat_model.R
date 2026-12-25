@@ -32,8 +32,8 @@
 #'   needed with \code{sd}.
 #' @param event The name of the column of event identifiers, or \code{NULL}.
 #' @param order The name of a column that orders the events of a year (a day or a date), or
-#'   \code{NULL} for the order of the rows. It decides which events use up a layer's
-#'   reinstatements first.
+#'   \code{NULL} for the order of the rows. It orders the events of the result; what a layer
+#'   recovers in a year, up to its reinstatements, is the same in any order.
 #' @param seed A whole number for a reproducible simulation, or \code{NULL}.
 #' @return A list of class \code{netsimr_ylt}: \code{events}, a data frame with the year, event
 #'   and loss of each event in order; \code{years}, the number of years;
@@ -55,7 +55,7 @@ cat_loss_table <- function(data, type = c("ylt", "elt"), loss, year = NULL, year
   column <- function(name, what, optional = FALSE, positive = FALSE) {
     if (is.null(name) && optional) return(NULL)
     if (!is.character(name) || length(name) != 1 || !(name %in% names(data))) stop(what, " must be the name of a column of data.", call. = FALSE)
-    x <- suppressWarnings(as.numeric(if (is.character(data[[name]]) || is.factor(data[[name]])) gsub(",", "", as.character(data[[name]])) else data[[name]]))
+    x <- netsimr_as_numeric(data[[name]])
     if (any(!is.finite(x))) stop("The column ", name, " has a value that is not a number (row ", which(!is.finite(x))[1], ").", call. = FALSE)
     if (any(x < 0) || (positive && any(x == 0))) stop("The column ", name, " must be ", if (positive) "above 0" else "at least 0", " (row ", which(x < 0 | (positive & x == 0))[1], ").", call. = FALSE)
     x
@@ -179,7 +179,7 @@ print.netsimr_exceedance <- function(x, ...) {
 #' Price an occurrence layer on a catastrophe model's losses
 #'
 #' @description Applies an excess of loss layer to each event of a year loss table, with its
-#'   reinstatements and aggregate deductible in the order the events happen, and prices it:
+#'   reinstatements and aggregate deductible over each year, and prices it:
 #'   the expected recovery, its standard deviation, and the technical premium with a load for
 #'   the capital or the volatility.
 #'

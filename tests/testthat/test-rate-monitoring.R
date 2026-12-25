@@ -124,3 +124,25 @@ test_that("several classes add up, and gaps in the years or the rates are told",
   expect_equal(bare$by_class$difference, p$by_class$difference)
   expect_true(all(is.na(bare$by_class$on_level_loss_ratio)))
 })
+
+test_that("new business without a technical premium is not in the premium priced, and is counted", {
+  r <- rate_change(data.frame(expiring_premium = c(100, NA, NA), renewing_premium = c(110, 500, 50), technical_premium = c(100, NA, 40)))
+  expect_equal(r$total$priced_premium, 160)
+  expect_equal(r$total$priced_new_premium, 50)
+  expect_equal(r$total$new_premium, 550)
+  expect_equal(c(r$total$unpriced, r$total$unpriced_premium), c(1, 500))
+  cells <- rch_adequacy_cells(rate_change_by(r$policies, c("a", "a", "a"), "x"), r$total, "x")
+  expect_identical(cells[["Of it new business"]], c("50", "50"))
+  figures <- rch_adequacy_figures(r)
+  expect_identical(figures[[5]][c("label", "value")], list(label = "No technical premium", value = "1"))
+  expect_match(figures[[5]]$note, "500")
+  expect_length(rch_adequacy_figures(rate_change(data.frame(expiring_premium = 1, renewing_premium = 1, technical_premium = 1))), 4)
+})
+
+test_that("the policies without a class have a name in the figures by class", {
+  book <- data.frame(expiring_premium = c(1, 1, 1), renewing_premium = c(1, 1, 1), class = c("b", "", NA))
+  expect_identical(rate_change(book, by = "class")$by$level, c("b", "(no class)"))
+  #numbers of classes stay in their order, and are not put in bands
+  book <- data.frame(expiring_premium = rep(1, 12), renewing_premium = rep(1, 12), class = 12:1)
+  expect_identical(rate_change(book, by = "class")$by$level, as.character(1:12))
+})
