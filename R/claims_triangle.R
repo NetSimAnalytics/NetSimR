@@ -217,13 +217,15 @@ claims_triangle <- function(data, origin_date, transaction_date, value, origin_p
 # A column of dates as Dates: Date values as they are, date-times as their dates, and text
 # as as_triangle() reads origins (reserving_date_key(), on the distinct values: a listing
 # repeats its dates). Blank text is NA; numbers are refused, as they could be Excel's serial
-# numbers or years.
+# numbers or years. Dates written with a time of day ("2024-03-31 10:15", as systems export them) are
+# their dates.
 claims_listing_dates <- function(x, what) {
   if (inherits(x, "Date")) return(x)
   if (inherits(x, "POSIXt")) return(as.Date(format(x, "%Y-%m-%d")))
   if (is.numeric(x)) stop("The column ", what, " holds numbers, not dates: give it as dates, such as 2024-03-31.", call. = FALSE)
   text <- trimws(as.character(x))
   text[!nzchar(text)] <- NA
+  text <- sub("[ T]+[0-9]{1,2}:[0-9]{2}(:[0-9]{2}([.,][0-9]+)?)?( ?[AaPp][Mm])?( ?Z| ?[+-][0-9]{2}:?[0-9]{2})?$", "", text)
   out <- rep(as.Date(NA), length(text))
   distinct <- unique(text[!is.na(text)])
   if (!length(distinct)) return(out)

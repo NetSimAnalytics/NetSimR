@@ -128,13 +128,14 @@ cit_server_claims <- function(input, output, session, tool) {
   output$claims_stats <- renderUI({
     x <- claims()
     names <- labels()
-    left <- inflation_claims(x, 12L * (period() == "year") + 6L * (period() == "half") + 3L * (period() == "quarter"))$left_out
+    used <- inflation_claims(x, 12L * (period() == "year") + 6L * (period() == "half") + 3L * (period() == "quarter"))
+    left <- used$left_out
     out <- left[left > 0]
     added <- attr(x, "added")
     netsimr_figure_tiles(list(
       list(label = "Claims", value = netsimr_count(nrow(x) - sum(left)), icon = "file-lines",
            note = paste0("From ", names[1], " to ", names[length(names)], if (!is.null(added)) paste0("; ", netsimr_count(added), " more rows added to their claims"))),
-      list(label = "Types", value = if (is.null(x$type)) "None" else netsimr_count(length(unique(x$type))), icon = "layer-group",
+      list(label = "Types", value = if (is.null(x$type)) "None" else netsimr_count(length(unique(used$type))), icon = "layer-group",
            note = if (is.null(x$type)) "Choose a column of types to tell the mix from the inflation" else "The mix of claims is by these"),
       list(label = "Left out", value = netsimr_count(sum(left)), icon = "filter",
            note = if (length(out)) paste(netsimr_count(out), names(out), collapse = ", ") else "Every claim has a date and a cost above 0")))

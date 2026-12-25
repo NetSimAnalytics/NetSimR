@@ -116,3 +116,16 @@ test_that("the settings file brings back the work, and the files for the other t
   expect_equal(loads(reserving_tool_Server, "reserve.txt", c("inflation_past", "inflation_future")), rep(inflation, 2))
   expect_equal(loads(rate_change_tool_Server, "rates.txt", "plan_trend"), trend)
 })
+
+test_that("a blank row of the file is not a type of claim", {
+  csv <- tempfile(fileext = ".csv")
+  on.exit(unlink(csv), add = TRUE)
+  writeLines(c("Loss Date,Cost,Peril", "2022-05-01 08:00,100,Fire", "2022-06-01 09:30,150,Water", ",,", "2023-05-01 10:00,120,Fire", "2023-06-01 11:00,170,Water"), csv)
+  shiny::testServer(claims_inflation_tool_Server, {
+    cit_page_inputs(session)
+    session$setInputs(source = "upload", file = list(name = "claims.csv", datapath = csv, size = 1, type = "text/csv"), exclude = "", large_loss = NA)
+    tiles <- gsub("\\s+", " ", gsub("<[^>]+>", " ", output$claims_stats$html))
+    expect_match(tiles, "Claims 4 From 2022 to 2023 Types 2 ")
+    expect_match(tiles, "Left out 1 1 without a date")
+  })
+})
