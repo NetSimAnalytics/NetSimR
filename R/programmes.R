@@ -31,12 +31,24 @@
 #'   \code{weights}, so give each risk's premium as its weight.
 #'
 #'   The premium of a quota share is its share of the subject premium (of what the
-#'   surplus treaty leaves of it), less its ceding commission. A layer's or stop loss's
+#'   surplus treaty leaves of it), less its ceding commission. The surplus treaty and the quota share
+#'   can each have a loss corridor, a loss ratio cap, a commission that slides with the loss ratio and a
+#'   profit commission. Of the year's ceded losses, the cedant first keeps \code{share} of the part
+#'   between the loss ratios \code{from} and \code{to} of the corridor, and the reinsurer then pays at
+#'   most the cap; the sliding commission and the profit commission go by the losses the reinsurer pays.
+#'   What the cedant keeps counts towards its stop loss, not its excess of loss layer. The profit
+#'   commission is \code{share} of what is left of the ceded premium after the losses, the commission
+#'   and the reinsurer's \code{expenses}, if any is: a year's loss is not carried forward to the next,
+#'   which would make it a little smaller.
+#'
+#'   A layer's or stop loss's
 #'   premium is given or, when it is not, priced at
 #'   the expected ceded loss with \code{loading} as the share of the premium for the
 #'   reinsurer's expenses and profit (\code{\link{technical_premium}}, with the
-#'   reinstatements the simulations use). The excess of loss layer's reinstatement
-#'   premiums are paid pro rata to the cover reinstated.
+#'   reinstatements the simulations use). The excess of loss layer's annual aggregate deductible
+#'   comes off the year's recoveries, before the limit of the reinstatements. Its reinstatement
+#'   premiums are paid pro rata to the cover reinstated and, with \code{reinstatement_time}, to the
+#'   part of the year left when each loss happens, the losses falling evenly over the year.
 #'
 #'   The net result of a year is the subject premium less the reinsurance premiums paid,
 #'   plus the ceding commission, less the retained claims (before other expenses). The
@@ -66,9 +78,20 @@
 #'   \code{limit}, \code{reinstatements} (\code{Inf}, the default, for unlimited),
 #'   \code{reinstatement_rate} (the share of the upfront premium paid for each limit
 #'   reinstated, 1 by default, as in \code{\link{technical_premium}}; 0 for free
-#'   reinstatements) and optionally \code{premium}; and
+#'   reinstatements; or one for each reinstatement), \code{reinstatement_time} (\code{TRUE} to pay
+#'   them pro rata to the time left too), \code{aggregate_deductible} (0 by default) and optionally
+#'   \code{premium}; and
 #'   \code{stop_loss}, a list with the \code{attachment}, \code{limit} and optionally
 #'   \code{premium}. "No reinsurance" is added as the first programme.
+#'
+#'   For the terms of the quota share, a programme can also have, and for those of a surplus treaty its
+#'   list: \code{sliding_scale}, in place of \code{commission}, a list with increasing
+#'   \code{loss_ratio}s and the \code{commission} at each, which moves in a straight line between
+#'   them and stays level beyond the first and the last; \code{profit_commission}, a list with the
+#'   \code{share} of the profit and the reinsurer's \code{expenses} (a share of the ceded premium, 0 by
+#'   default); \code{loss_corridor}, a list with the loss ratios \code{from} and \code{to} and the
+#'   \code{share} the cedant keeps between them (1 by default); and \code{loss_ratio_cap}, the most the
+#'   reinsurer pays as a share of the ceded premium.
 #' @param premium The subject premium of the year.
 #' @param n The number of simulated years.
 #' @param level The level of the value at risk, such as 0.995.
@@ -82,7 +105,10 @@
 #'   premium and margin, the net mean result and its standard deviation, the
 #'   probability of a loss-making year, the value at risk of the net result, the
 #'   capital, the capital relief and its value), \code{results}, the simulated net
-#'   result of each programme (a column each), and the settings.
+#'   result of each programme (a column each), \code{treaties}, a data frame with a row for each
+#'   surplus treaty and quota share (its ceded premium, its mean loss ratio before and after the
+#'   corridor and the cap, its mean commission and the 5\% and 95\% quantiles of it, and its mean profit
+#'   commission, all as shares of the ceded premium), and the settings.
 #' @seealso \code{\link{simulate_claims}}, \code{\link{technical_premium}} and
 #'   \code{\link{run_shiny_reinsurance_pricing_tool}}, which compares programmes on its
 #'   Programmes tab.
@@ -100,6 +126,19 @@
 #' cmp <- compare_reinsurance("Poisson", 200, "LogNormal", c(11, 1.5), programmes,
 #'                            premium = 60e6, n = 5000, seed = 1)
 #' cmp
+#'
+#' # a commission that slides from 35\% at a loss ratio of 50\% to 25\% at 65\%, a profit commission,
+#' # and a loss corridor
+#' quota_share <- list(
+#'   `Flat commission` = list(quota_share = 0.3, commission = 0.3),
+#'   `Sliding commission` = list(quota_share = 0.3,
+#'                               sliding_scale = list(loss_ratio = c(0.5, 0.65), commission = c(0.35, 0.25)),
+#'                               loss_corridor = list(from = 0.8, to = 0.9)),
+#'   `Profit commission` = list(quota_share = 0.3, commission = 0.27,
+#'                              profit_commission = list(share = 0.2, expenses = 0.05))
+#' )
+#' compare_reinsurance("Poisson", 200, "LogNormal", c(11, 1.5), quota_share,
+#'                     premium = 60e6, n = 5000, seed = 1)$treaties
 compare_reinsurance <- function(frequency, frequency_params, severity, severity_params, programmes, premium, n = 10000,
                                 level = 0.995, loading = 0.25, coc_rate = 0.1, seed = NULL, pareto_thresholds = NULL,
                                 pareto_alphas = NULL) {
@@ -153,8 +192,20 @@ compare_reinsurance <- function(frequency, frequency_params, severity, severity_
   # claims of a seed are the same with or without a surplus treaty)
   has_surplus <- any(vapply(programmes, function(p) !is.null(p$surplus), logical(1)))
   place <- if (has_surplus) stats::runif(total) else NULL
+  # when in the year each claim happens, for the reinstatements paid by time. (The sizes of a year are in no
+  # order, so they are taken to be in that of the times.)
+  by_time <- any(vapply(programmes, function(p) isTRUE(p$xl$reinstatement_time), logical(1)))
+  when <- if (by_time) {
+    u <- stats::runif(total)
+    u[order(rep(seq_len(n), counts), u)]
+  }
+  # the sum of a year's claims before each of them
+  before <- function(x) {
+    running <- c(0, cumsum(x))
+    running[seq_along(x)] - rep(running[c(0, ends)[seq_len(n)] + 1], counts)
+  }
 
-  claims <- list(n = n, sizes = sizes, place = place, by_year = by_year, gross = gross)
+  claims <- list(n = n, sizes = sizes, place = place, by_year = by_year, gross = gross, when = when, before = before)
   all <- c(list(`No reinsurance` = list()), programmes)
   runs <- lapply(all, programme_result, claims = claims, premium = premium, loading = loading)
   results <- vapply(runs, function(r) r$result, numeric(n))
@@ -178,7 +229,10 @@ compare_reinsurance <- function(frequency, frequency_params, severity, severity_
     value = coc_rate * relief - (paid - ceded),
     stringsAsFactors = FALSE, row.names = NULL
   )
-  structure(list(summary = summary, results = results, gross = gross, premium = premium, level = level, loading = loading,
+  treaties <- do.call(rbind, lapply(names(runs), function(name) {
+    if (length(runs[[name]]$treaties)) data.frame(programme = name, do.call(rbind, runs[[name]]$treaties), stringsAsFactors = FALSE, row.names = NULL)
+  }))
+  structure(list(summary = summary, results = results, treaties = treaties, gross = gross, premium = premium, level = level, loading = loading,
                  coc_rate = coc_rate, n = n, programmes = programmes),
             class = "netsimr_programmes")
 }
@@ -208,10 +262,38 @@ programmes_check <- function(programmes) {
                "parts without names", "; it takes ", paste(allowed, collapse = ", "), ".", call. = FALSE)
       }
     }
-    known(p, c("surplus", "quota_share", "commission", "xl", "stop_loss"), paste0("Programme '", name, "'"))
-    known(p$surplus, c("retention", "lines", "sum_insured", "weights", "premium", "commission"),
-          paste0("The surplus treaty of '", name, "'"))
-    known(p$xl, c("deductible", "limit", "reinstatements", "reinstatement_rate", "premium"), paste0("The layer of '", name, "'"))
+    terms <- c("commission", "sliding_scale", "profit_commission", "loss_corridor", "loss_ratio_cap")
+    known(p, c("surplus", "quota_share", terms, "xl", "stop_loss"), paste0("Programme '", name, "'"))
+    known(p$surplus, c("retention", "lines", "sum_insured", "weights", "premium", terms), paste0("The surplus treaty of '", name, "'"))
+    known(p$xl, c("deductible", "limit", "reinstatements", "reinstatement_rate", "reinstatement_time", "aggregate_deductible", "premium"),
+          paste0("The layer of '", name, "'"))
+    # the terms of a quota share or a surplus treaty
+    treaty_check <- function(x, of) {
+      known(x$sliding_scale, c("loss_ratio", "commission"), paste("The sliding scale of", of))
+      known(x$profit_commission, c("share", "expenses"), paste("The profit commission of", of))
+      known(x$loss_corridor, c("from", "to", "share"), paste("The loss corridor of", of))
+      if (!is.null(x$commission)) check(x$commission, paste("The commission of", of), share = TRUE)
+      s <- x$sliding_scale
+      if (!is.null(s)) {
+        if (!is.null(x$commission)) stop("Give ", of, " a commission or a sliding scale, not both.", call. = FALSE)
+        numbers <- function(v) is.numeric(v) && length(v) >= 2 && all(is.finite(v)) && all(v >= 0)
+        if (!is.list(s) || !numbers(s$loss_ratio) || !numbers(s$commission) || length(s$loss_ratio) != length(s$commission) ||
+            any(diff(s$loss_ratio) <= 0) || any(diff(s$commission) > 0) || any(s$commission > 1)) {
+          stop("The sliding scale of ", of, " needs increasing loss ratios, and at each a commission from 0 to 1 that does not rise with them.", call. = FALSE)
+        }
+      }
+      if (!is.null(x$profit_commission)) {
+        check(x$profit_commission$share, paste("The share of the profit commission of", of), share = TRUE)
+        if (!is.null(x$profit_commission$expenses)) check(x$profit_commission$expenses, paste("The expenses of the profit commission of", of), share = TRUE)
+      }
+      if (!is.null(x$loss_corridor)) {
+        check(x$loss_corridor$from, paste("The start of the loss corridor of", of))
+        check(x$loss_corridor$to, paste("The end of the loss corridor of", of), positive = TRUE)
+        if (x$loss_corridor$to <= x$loss_corridor$from) stop("The loss corridor of ", of, " must end above its start.", call. = FALSE)
+        if (!is.null(x$loss_corridor$share)) check(x$loss_corridor$share, paste("The share kept in the loss corridor of", of), share = TRUE)
+      }
+      if (!is.null(x$loss_ratio_cap)) check(x$loss_ratio_cap, paste("The loss ratio cap of", of), positive = TRUE)
+    }
     known(p$stop_loss, c("attachment", "limit", "premium"), paste0("The stop loss of '", name, "'"))
     if (!is.null(p$surplus)) {
       s <- p$surplus
@@ -228,18 +310,30 @@ programmes_check <- function(programmes) {
         stop("The surplus weights of '", name, "' must be a weight of at least 0 for each sum insured, not all 0.", call. = FALSE)
       }
       if (!is.null(s$premium)) check(s$premium, paste0("The surplus premium of '", name, "'"))
-      if (!is.null(s$commission)) check(s$commission, paste0("The surplus commission of '", name, "'"), share = TRUE)
+      treaty_check(s, paste0("the surplus treaty of '", name, "'"))
     }
     if (!is.null(p$quota_share)) {
       check(p$quota_share, paste0("The quota share of '", name, "'"))
       if (p$quota_share > 1) stop("The quota share of '", name, "' must be at most 1.", call. = FALSE)
     }
-    if (!is.null(p$commission)) check(p$commission, paste0("The commission of '", name, "'"), share = TRUE)
+    treaty_check(p, paste0("'", name, "'"))
     if (!is.null(p$xl)) {
       check(p$xl$deductible, paste0("The deductible of '", name, "'"))
       check(p$xl$limit, paste0("The limit of '", name, "'"), positive = TRUE)
       if (!is.null(p$xl$reinstatements)) check(p$xl$reinstatements, paste0("The reinstatements of '", name, "'"), whole = TRUE)
-      if (!is.null(p$xl$reinstatement_rate)) check(p$xl$reinstatement_rate, paste0("The reinstatement rate of '", name, "'"))
+      rates <- p$xl$reinstatement_rate
+      for (rate in rates) check(rate, paste0("The reinstatement rate of '", name, "'"))
+      if (length(rates) > 1 && !identical(as.numeric(length(rates)), as.numeric(p$xl$reinstatements))) {
+        stop("Give the layer of '", name, "' one reinstatement rate, or one for each reinstatement.", call. = FALSE)
+      }
+      by_time <- p$xl$reinstatement_time
+      if (!is.null(by_time) && !(is.logical(by_time) && length(by_time) == 1 && !is.na(by_time))) {
+        stop("The reinstatement_time of '", name, "' must be TRUE or FALSE.", call. = FALSE)
+      }
+      if (!is.null(p$xl$aggregate_deductible)) {
+        check(p$xl$aggregate_deductible, paste0("The aggregate deductible of '", name, "'"))
+        if (!is.finite(p$xl$aggregate_deductible)) stop("The aggregate deductible of '", name, "' must be finite.", call. = FALSE)
+      }
       if (!is.null(p$xl$premium)) check(p$xl$premium, paste0("The layer premium of '", name, "'"))
     }
     if (!is.null(p$stop_loss)) {
@@ -263,7 +357,7 @@ programme_result <- function(p, claims, premium, loading) {
   gross <- claims$gross
   after_surplus <- sizes
   surplus_premium <- 0
-  surplus_commission <- 0
+  treaties <- list()
   if (!is.null(p$surplus)) {
     s <- p$surplus
     weights <- if (is.null(s$weights)) rep(1, length(s$sum_insured)) else s$weights
@@ -272,12 +366,15 @@ programme_result <- function(p, claims, premium, loading) {
     risk <- pmin(findInterval(place, cumsum(weights)) + 1, length(weights))
     after_surplus <- (1 - ceded_share[risk]) * sizes
     surplus_premium <- if (!is.null(s$premium)) s$premium else premium * sum(weights * ceded_share)
-    surplus_commission <- if (is.null(s$commission)) 0 else s$commission * surplus_premium
+    treaties$surplus <- proportional_treaty(s, surplus_premium, by_year(sizes - after_surplus))
   }
   q <- if (is.null(p$quota_share)) 0 else p$quota_share
   retained_claims <- (1 - q) * after_surplus
   qs_premium <- q * max(premium - surplus_premium, 0)
-  commission <- if (is.null(p$commission)) 0 else p$commission * qs_premium
+  if (!is.null(p$quota_share)) treaties$quota_share <- proportional_treaty(p, qs_premium, by_year(q * after_surplus))
+  commission <- Reduce(`+`, lapply(treaties, `[[`, "commission"), 0)
+  # (what a loss corridor or cap leaves with the cedant)
+  returned <- Reduce(`+`, lapply(treaties, `[[`, "returned"), 0)
   xl_recovery <- rep(0, n)
   xl_premium <- 0
   reinstatement <- rep(0, n)
@@ -288,21 +385,27 @@ programme_result <- function(p, claims, premium, loading) {
     per_claim <- pmin(pmax(retained_claims - x$deductible, 0), x$limit)
     # (an unlimited layer has no limit to reinstate)
     if (is.infinite(x$limit)) reinstatements <- 0
-    xl_recovery <- pmin(by_year(per_claim), (reinstatements + 1) * x$limit)
-    reinstated <- if (reinstatements == 0) rep(0, n) else if (is.finite(reinstatements)) pmin(xl_recovery, reinstatements * x$limit) else xl_recovery
-    # (unlimited reinstatements are paid at the rate as limited ones are, as in
-    # technical_premium(); a rate of 0 makes them free)
-    xl_premium <- if (!is.null(x$premium)) {
-      x$premium
-    } else if (is.infinite(x$limit)) {
-      mean(xl_recovery) / (1 - loading)
+    # what the layer pays of a year's losses to it
+    paid_of <- function(total) pmin(pmax(total - or_default(x$aggregate_deductible, 0), 0), (reinstatements + 1) * x$limit)
+    xl_recovery <- paid_of(by_year(per_claim))
+    # the reinstatement premiums of a year as a share of the upfront premium. (Unlimited reinstatements are
+    # paid at the rate as limited ones are, as in technical_premium(); a rate of 0 makes them free.)
+    charge_of <- function(recovery) reinstatement_premium(pmin(recovery / x$limit, reinstatements), 1, rate)
+    charge <- if (reinstatements == 0) {
+      rep(0, n)
+    } else if (isTRUE(x$reinstatement_time)) {
+      # each claim's part of it, for the part of the year left when it happens
+      before <- claims$before(per_claim)
+      by_year((charge_of(paid_of(before + per_claim)) - charge_of(paid_of(before))) * (1 - claims$when))
     } else {
-      technical_premium(mean(xl_recovery), x$limit, loading = loading, reinstatements = reinstatements,
-                        reinstatement_rate = rate, used = mean(reinstated) / x$limit)$upfront_premium
+      charge_of(xl_recovery)
     }
-    if (rate > 0 && reinstatements > 0) reinstatement <- xl_premium * rate * reinstated / x$limit
+    # the premium that covers the losses and the loading with what the reinstatements bring, as in
+    # technical_premium()
+    xl_premium <- if (!is.null(x$premium)) x$premium else mean(xl_recovery) / (1 - loading) / (1 + mean(charge))
+    reinstatement <- xl_premium * charge
   }
-  retained <- by_year(retained_claims) - xl_recovery
+  retained <- by_year(retained_claims) + returned - xl_recovery
   sl_recovery <- rep(0, n)
   sl_premium <- 0
   if (!is.null(p$stop_loss)) {
@@ -311,8 +414,30 @@ programme_result <- function(p, claims, premium, loading) {
     sl_premium <- if (!is.null(s$premium)) s$premium else mean(sl_recovery) / (1 - loading)
   }
   net_claims <- retained - sl_recovery
-  paid <- surplus_premium - surplus_commission + qs_premium - commission + xl_premium + reinstatement + sl_premium
-  list(result = premium - paid - net_claims, ceded = gross - net_claims, paid = paid)
+  paid <- surplus_premium + qs_premium - commission + xl_premium + reinstatement + sl_premium
+  list(result = premium - paid - net_claims, ceded = gross - net_claims, paid = rep_len(paid, n),
+       treaties = lapply(names(treaties), function(kind) {
+         data.frame(treaty = c(surplus = "Surplus", quota_share = "Quota share")[[kind]], as.list(treaties[[kind]]$figures))
+       }))
+}
+
+# A surplus treaty or a quota share with its terms (see compare_reinsurance()), on the losses ceded to it each
+# year: the commission it pays, the profit commission included, the losses it returns to the cedant, and
+# its figures as shares of the ceded premium.
+proportional_treaty <- function(terms, premium, losses) {
+  corridor <- terms$loss_corridor
+  kept <- if (is.null(corridor)) 0 else or_default(corridor$share, 1) * pmin(pmax(losses - corridor$from * premium, 0), (corridor$to - corridor$from) * premium)
+  borne <- pmin(losses - kept, or_default(terms$loss_ratio_cap, Inf) * premium)
+  if (premium == 0) borne <- losses - kept
+  ratio <- if (premium > 0) borne / premium else rep(0, length(losses))
+  scale <- terms$sliding_scale
+  commission <- if (is.null(scale)) rep(or_default(terms$commission, 0), length(losses)) else stats::approx(scale$loss_ratio, scale$commission, ratio, rule = 2)$y
+  profit <- terms$profit_commission
+  profit <- if (is.null(profit)) rep(0, length(losses)) else profit$share * pmax(1 - or_default(profit$expenses, 0) - commission - ratio, 0)
+  spread <- stats::quantile(commission, c(0.05, 0.95), names = FALSE)
+  list(commission = premium * (commission + profit), returned = losses - borne,
+       figures = c(ceded_premium = premium, loss_ratio = if (premium > 0) mean(losses) / premium else NA_real_, loss_ratio_paid = if (premium > 0) mean(ratio) else NA_real_,
+                   commission = mean(commission), commission_low = spread[1], commission_high = spread[2], profit_commission = mean(profit)))
 }
 
 #' @export

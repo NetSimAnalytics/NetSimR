@@ -110,3 +110,15 @@
 .dft-table tr.xlp-excluded td {
   color: var(--sim-muted);
 }
+
+/* the further terms of the programmes, opened when they are needed */
+.xlp-more-terms > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 0.75rem 0 0.25rem;
+}
+
+.xlp-prog-name {
+  align-self: center;
+  overflow-wrap: anywhere;
+}

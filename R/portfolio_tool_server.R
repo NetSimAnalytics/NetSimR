@@ -806,7 +806,11 @@ pfo_server_settings <- function(input, output, session, tool) {
   sign_off$setup(
     pfo_settings_tool, pfo_settings_version, "portfolio_settings.txt", settings_values,
     # (a work without a catastrophe line is the work it was before the tool had one)
-    compared = function(values) settings_without_part(values, "cat_", !identical(or_default(values$cat_source, "none"), "none")),
+    compared = function(values) {
+      # (nor does the measure of the methods of allocation count while it is the TVaR they start with)
+      values <- settings_without_part(values, "allocation_", !identical(or_default(values$allocation_measure, "tvar"), "tvar"))
+      settings_without_part(values, "cat_", !identical(or_default(values$cat_source, "none"), "none"))
+    },
     files = function() c(if (identical(input$line_source, "upload")) list(upload_file = input$upload_file),
                          if (identical(input$cat_source, "upload")) list(cat_file = input$cat_file)),
     results = function() {

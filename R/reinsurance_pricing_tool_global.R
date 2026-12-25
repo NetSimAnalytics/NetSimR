@@ -310,16 +310,49 @@ xlp_programme_terms_table <- function(cmp) {
     s <- p$surplus
     x <- p$xl
     l <- p$stop_loss
-    paid <- function(commission) paste0(", commission ", netsimr_percent_typed(or_default(commission, 0)))
+    paid <- function(terms) paste0(", ", paste(xlp_treaty_terms_text(terms), collapse = ", "))
     list(name,
-         if (is.null(s)) netsimr_dash else paste0(netsimr_fmt(s$lines), if (s$lines == 1) " line above " else " lines above ", netsimr_amount(s$retention), paid(s$commission)),
-         if (is.null(p$quota_share)) netsimr_dash else paste0(netsimr_percent_typed(p$quota_share), paid(p$commission)),
-         if (is.null(x)) netsimr_dash else paste0(xlp_layer_label(x$deductible, x$limit), ", ", xlp_reinstatement_text(x$reinstatements, x$reinstatement_rate),
+         if (is.null(s)) netsimr_dash else paste0(netsimr_fmt(s$lines), if (s$lines == 1) " line above " else " lines above ", netsimr_amount(s$retention), paid(s)),
+         if (is.null(p$quota_share)) netsimr_dash else paste0(netsimr_percent_typed(p$quota_share), paid(p)),
+         if (is.null(x)) netsimr_dash else paste0(xlp_layer_label(x$deductible, x$limit), ", ", xlp_reinstatement_text(x$reinstatements, x$reinstatement_rate), if (isTRUE(x$reinstatement_time)) " pro rata to amount and time",
+                                                  if (!is.null(x$aggregate_deductible)) paste0(", annual aggregate deductible ", netsimr_amount(x$aggregate_deductible)),
                                                   ", premium ", premium(x, "priced")),
          if (is.null(l)) netsimr_dash else paste0(xlp_layer_label(l$attachment, l$limit), ", premium ", premium(l, "priced")))
   })
   list(header = c("Programme", "Surplus treaty", "Quota share", "Layer", "Stop loss"), rows = rows,
        note = paste0("In the order they apply. Priced: the expected loss with the reinsurer's loading of ", netsimr_percent_typed(cmp$loading), " of the premium."))
+}
+
+# The commission and the loss ratio terms of a quota share or a surplus treaty in words, one for each
+xlp_treaty_terms_text <- function(p) {
+  percent <- netsimr_percent_typed
+  s <- p$sliding_scale
+  profit <- p$profit_commission
+  corridor <- p$loss_corridor
+  last <- length(s$commission)
+  c(if (is.null(s)) paste("commission", percent(or_default(p$commission, 0))) else
+      paste0("commission sliding from ", percent(s$commission[1]), " up to a loss ratio of ", percent(s$loss_ratio[1]), " to ", percent(s$commission[last]), " from ", percent(s$loss_ratio[last])),
+    if (!is.null(profit)) paste0("profit commission ", percent(profit$share), " after ", percent(or_default(profit$expenses, 0)), " expenses"),
+    if (!is.null(corridor)) paste0(percent(or_default(corridor$share, 1)), " kept of the losses from a loss ratio of ", percent(corridor$from), " to ", percent(corridor$to)),
+    if (!is.null(p$loss_ratio_cap)) paste("losses capped at a loss ratio of", percent(p$loss_ratio_cap)))
+}
+
+# The loss ratio and the commissions of each surplus treaty and quota share of a comparison, over the simulated
+# years; NULL when every one has a flat commission and nothing else, which its terms say already
+xlp_treaty_table <- function(cmp) {
+  t <- cmp$treaties
+  special <- vapply(cmp$programmes, function(p) {
+    any(vapply(list(p, p$surplus), function(x) any(c("sliding_scale", "profit_commission", "loss_corridor", "loss_ratio_cap") %in% names(x)), logical(1)))
+  }, logical(1))
+  if (is.null(t) || !any(special)) return(NULL)
+  rows <- lapply(seq_len(nrow(t)), function(i) {
+    spread <- if (t$commission_high[i] - t$commission_low[i] > 1e-9) paste(netsimr_percent(t$commission_low[i]), "to", netsimr_percent(t$commission_high[i])) else netsimr_dash
+    list(t$programme[i], t$treaty[i], netsimr_amount(t$ceded_premium[i], scale = t$ceded_premium), netsimr_percent(t$loss_ratio[i]), netsimr_percent(t$loss_ratio_paid[i]),
+         netsimr_percent(t$commission[i]), spread, netsimr_percent(t$profit_commission[i]))
+  })
+  list(header = c("Programme", "Treaty", "Ceded premium", "Loss ratio", "Paid by the reinsurer", "Commission", "In 9 years of 10", "Profit commission"), rows = rows, stack = TRUE,
+       note = paste("Means over the simulated years, as shares of the ceded premium. Paid by the reinsurer: the loss ratio after the loss corridor and the cap.",
+                    "The commissions go by it, year by year, so a sliding commission's mean is not the one at the mean loss ratio."))
 }
 
 # The reinstatements of a layer in words: "1 reinstatement at 100%"

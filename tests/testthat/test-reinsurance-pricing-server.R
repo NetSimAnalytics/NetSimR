@@ -723,3 +723,45 @@ test_that("the casualty rating takes the distributions of three parameters and t
     expect_true(rate > 0 && rate < 0.55, info = id)
   }
 })
+
+test_that("the programmes' further terms reach the comparison, its tables and the settings file", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(prog_frequency = "Poisson", prog_severity = "LogNormal", prog_f1 = 200, prog_s1 = 11, prog_s2 = 1.5,
+                      prog_n = 2000, prog_level = "0.995", prog_loading = 25, prog_coc = 10, prog_seed = 1)
+    plain <- programme_list()
+    expect_identical(plain[["Quota share 30%"]], list(quota_share = 0.3, commission = 0.25))
+    session$setInputs(prog_ss_high_1 = 35, prog_ss_high_at_1 = 50, prog_ss_low_1 = 25)
+    expect_error(programme_list(), "both commissions of the sliding scale")
+    session$setInputs(prog_ss_low_at_1 = 45)
+    expect_error(programme_list(), "must fall from its highest")
+    session$setInputs(prog_ss_low_at_1 = 65, prog_pc_share_5 = 20, prog_pc_expenses_5 = 5, prog_lc_from_1 = 80)
+    expect_error(programme_list(), "starts and ends at")
+    session$setInputs(prog_lc_to_1 = 90, prog_lr_cap_1 = 120, prog_xl_aad_2 = 1e6, prog_xl_time_2 = "1")
+    p <- programme_list()
+    expect_equal(p[[1]], list(quota_share = 0.3, sliding_scale = list(loss_ratio = c(0.5, 0.65), commission = c(0.35, 0.25)),
+                              loss_corridor = list(from = 0.8, to = 0.9, share = 1), loss_ratio_cap = 1.2))
+    expect_equal(p[["Surplus 4 lines"]]$surplus$profit_commission, list(share = 0.2, expenses = 0.05))
+    expect_true(p[[2]]$xl$reinstatement_time)
+    expect_equal(p[[2]]$xl$aggregate_deductible, 1e6)
+    session$setInputs(prog_pc_share_3 = 10)
+    expect_error(programme_list(), "need a quota share or a surplus treaty")
+    session$setInputs(prog_pc_share_3 = NA, run_programmes = 1)
+    cmp <- current_programmes()
+    direct <- do.call(compare_reinsurance, c(list("Poisson", 200, "LogNormal", c(11, 1.5), p, premium = 6e7, n = 2000, seed = 1)))
+    expect_equal(cmp$summary, direct$summary)
+    page <- xlp_ui_text(output$programme_table)
+    expect_match(page, "Paid by the reinsurer")
+    expect_match(page, "25.0% to 35.0%", fixed = TRUE)
+    terms <- unlist(xlp_programme_terms_table(cmp)$rows)
+    expect_true(any(grepl("commission sliding from 35% up to a loss ratio of 50% to 25% from 65%", terms, fixed = TRUE)))
+    expect_true(any(grepl("pro rata to amount and time, annual aggregate deductible 1,000,000", terms, fixed = TRUE)))
+    file <- output$save_settings
+    v <- read_settings_file(file, xlp_settings_tool)$values
+    expect_equal(v$prog_ss_highs, c(35, NA, NA, NA, NA))
+    expect_equal(v$prog_xl_times, c(0, 1, 0, 0, 0))
+    #a file loaded into a page of its own brings them back
+    expect_match(output$programme_inputs$html, "Further terms")
+  })
+})
