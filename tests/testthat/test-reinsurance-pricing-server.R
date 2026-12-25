@@ -781,3 +781,43 @@ test_that("a burning cost above the layer's cover is left out with the reason, a
     expect_true(all(is.finite(pricing()$rate)))
   })
 })
+
+test_that("columns with names that say nothing are left to the user, with no rate until they are chosen", {
+  skip_server_on_cran()
+  losses <- function(numbers) xlp_guess_pair(numbers, "year|uwy|(^|[^a-z])[au]y([^a-z]|$)|accident|underwriting|period", "amount|loss|incurred|claim|value|cost|gross")
+  expect_identical(losses(c("uw_year", "gross_loss")), c("uw_year", "gross_loss"))
+  expect_identical(losses(c("AY", "Paid", "Incurred")), c("AY", "Incurred"))
+  expect_identical(losses(c("Schadennr", "Jahr", "Betrag")), c("", ""))
+  # a claim's number is neither its amount nor its year, and "payment" is not "ay"
+  expect_identical(losses(c("Claim no", "Year", "Betrag")), c("Year", ""))
+  expect_identical(losses(c("payment", "other", "third")), c("", ""))
+  # the one column that is left
+  expect_identical(losses(c("Year", "Betrag")), c("Year", "Betrag"))
+  expect_identical(losses(c("Jahr", "Amount")), c("Jahr", "Amount"))
+  expect_error(xlp_upload_losses(data.frame(a = 2020, b = 1), "", "b"), "Choose the year column of the losses")
+  expect_error(xlp_upload_profile(data.frame(a = 2020, b = 1), "casualty", "a", ""), "Choose the premium column of the profile")
+
+  file <- tempfile(fileext = ".csv")
+  profile_file <- tempfile(fileext = ".csv")
+  on.exit(unlink(c(file, profile_file)), add = TRUE)
+  utils::write.csv(data.frame(Schadennr = 1:6, Jahr = 2019:2024, Betrag = c(3, 1, 2, 4, 1, 6) * 1e6), file, row.names = FALSE)
+  utils::write.csv(data.frame(Von = c(0, 1e6), Bis = c(1e6, 5e6), Beitrag = c(1e6, 2e6)), profile_file, row.names = FALSE)
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    sent <- new.env()
+    session$sendInputMessage <- function(inputId, message) assign(inputId, message$value, envir = sent)
+    xlp_page_inputs(session)
+    session$setInputs(loss_source = "upload", loss_header = TRUE, loss_sep = ",", loss_dec = ".", loss_file = list(datapath = file, name = "schaden.csv"),
+                      profile_source = "upload", profile_type = "property", profile_header = TRUE, profile_sep = ",", profile_dec = ".",
+                      profile_file = list(datapath = profile_file, name = "profil.csv"))
+    expect_identical(c(sent$loss_year_col, sent$loss_amount_col, sent$size_col, sent$premium_col), rep("", 4))
+    session$setInputs(loss_year_col = "", loss_amount_col = "", size_col = "", premium_col = "")
+    expect_error(losses(), "Choose the year and amount columns of the losses")
+    expect_error(bc(), "Choose the year and amount columns")
+    expect_error(profile(), "Choose the sum insured and premium columns of the profile")
+    session$setInputs(loss_year_col = "Jahr", loss_amount_col = "Betrag")
+    expect_equal(losses()$year, 2019:2024)
+    # the choice is kept when the file is read again
+    session$setInputs(loss_dec = ",")
+    expect_identical(c(sent$loss_year_col, sent$loss_amount_col), c("Jahr", "Betrag"))
+  })
+})

@@ -31,6 +31,8 @@ pfo_max_lines <- 8L
 
 # The claim count and claim size distributions a line can have, by their names in
 # simulate_claims(), with the labels and defaults of their parameters.
+# (the most claims a year that a line's losses are simulated from, on average)
+pfo_max_claims <- 1e7
 pfo_frequencies <- list(
   Poisson = list(params = "Mean (lambda)", defaults = 10),
   `Negative Binomial` = list(params = c("r (shape)", "beta (scale)"), defaults = c(4, 2.5))

@@ -432,3 +432,22 @@ test_that("a file of one column is a portfolio beside a catastrophe line, and lo
     expect_output(print(current()$portfolio), "\\(the lines' VaR of -")
   })
 })
+
+test_that("a claim count with a mean above 10 million is refused before the run", {
+  skip_server_on_cran()
+  testServer(portfolio_tool_Server, {
+    session$setInputs(line_source = "model", n_lines = 2, copula = "gaussian", corr_mode = "all", corr_all = 0, n_sims = 1000, level = "0.995", seed = 1)
+    set <- function(frequency, f1, f2 = 1) {
+      do.call(session$setInputs, stats::setNames(list(frequency, f1, f2), c(line_id("frequency", 1), line_id("f1", 1), line_id("f2", 1))))
+    }
+    set("Poisson", 1e7)
+    expect_no_error(model_lines())
+    set("Poisson", 1.2e7)
+    expect_error(model_lines(), "Motor has a mean of 12,000,000 claims a year, and the most that can be simulated is 10,000,000")
+    session$setInputs(run = 1)
+    expect_error(current(), "Use a smaller claim count")
+    # (the mean, not a parameter)
+    set("Negative Binomial", 5000, 3000)
+    expect_error(model_lines(), "15,000,000 claims")
+  })
+})
