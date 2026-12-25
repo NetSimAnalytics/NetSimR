@@ -168,5 +168,6 @@ test_that("the chain ladder for inflation restates the past and inflates the fut
   expect_equal(stepwise$total, inflation_adjusted_chain_ladder(raa_triangle, past = 0.05)$total)
   expect_error(inflation_adjusted_chain_ladder(raa_triangle, past = c(0.1, 0.2)), "steps")
   expect_error(inflation_adjusted_chain_ladder(raa_triangle, future = -2), "future")
+  expect_error(inflation_adjusted_chain_ladder(raa_triangle, past = -1), "above -100%", fixed = TRUE)
   expect_output(print(stepwise), "claims inflation")
 })

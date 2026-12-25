@@ -886,6 +886,9 @@ test_that("the premium, incurred claims and claim count of a file are not taken 
   # a claims listing has no development column
   listing <- guess("claim_id,loss_date,payment_date,paid,incurred", "1,2023-02-01,2023-05-01,10,12", "2,2024-02-01,2024-05-01,10,12")
   expect_identical(unname(listing[c("value_col", "incurred_col")]), c("paid", "incurred"))
+  # nor is a date of report that of a payment
+  guess("claim_id,report_date,loss_date,transaction_date,paid", "1,2023-03-01,2023-02-01,2023-05-01,10", "2,2024-03-01,2024-02-01,2024-05-01,10")
+  expect_identical(unlist(sent[c("listing_origin_col", "listing_date_col")], use.names = FALSE), c("loss_date", "transaction_date"))
   counted <- guess("year,dev,claims_no,paid,premium", "2023,1,5,100,1000", "2023,2,2,50,1000", "2024,1,6,110,1100")
   expect_identical(unname(counted), c("dev", "paid", "none", "claims_no", "premium"))
 })

@@ -139,8 +139,11 @@ rsv_server_data <- function(input, output, session, tool) {
     # a claims listing: its date columns, the claim column and a column to keep rows by
     dates <- rsv_date_columns(df)
     date_guess <- function(pattern, avoid = NULL) or_default(netsimr_guess_column(dates, pattern, avoid), setdiff(dates, avoid)[1])
-    listing_origin <- keep("listing_origin_col", or_default(date_guess("loss|accident|occur|incep|underwrit|report|notif"), columns[1]))
-    listing_date <- keep("listing_date_col", or_default(date_guess("pay|trans|valu|movement|booked|date", listing_origin),
+    listing_origin <- keep("listing_origin_col", or_default(or_default(netsimr_guess_column(dates, "loss|accident|occur|incep|underwrit"), date_guess("report|notif")),
+                                                            columns[1]))
+    # (a report date is not the transaction's, and comes before it in a listing with both, as the claims simulator's)
+    listing_date <- keep("listing_date_col", or_default(or_default(netsimr_guess_column(dates, "pay|trans|valu|movement|booked", listing_origin),
+                                                                   date_guess("date", listing_origin)),
                                                         setdiff(columns, listing_origin)[1]))
     claim_guess <- or_default(netsimr_guess_column(columns, "claim.?(id|no|num|ref)|^claim$|^id$"), "none")
     updateSelectizeInput(session, "listing_origin_col", choices = columns, selected = listing_origin)
