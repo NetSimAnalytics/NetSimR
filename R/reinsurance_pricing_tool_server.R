@@ -698,8 +698,15 @@ xlp_server_pricing <- function(input, output, session, tool) {
       a <- annual_layer_loss(x, terms$aggregate_deductible, terms$aggregate_limit, premium)
       list(rate = a$rate, before = x$rate, used = a$reinstated)
     }
+    # (the burning cost's terms are on the past years as they were: those of a much smaller book, brought
+    # to the rating year's premium, can come to more than the layer pays)
+    most <- (1 + terms$reinstatements) * terms$limit
     burning <- rate_of({
       b <- bc()
+      if (is.finite(b$rate) && b$rate * premium > most * (1 + 1e-9)) {
+        stop("Its expected loss of ", netsimr_amount(b$rate * premium), " is more than the layer can pay in a year with its reinstatements (", netsimr_amount(most),
+             "): the past years, at the rating year's premium, would use up the cover. The Pareto and the exposure rates allow for that.", call. = FALSE)
+      }
       list(rate = b$rate, used = reinstated_share(b$rate * premium, terms, past_years_of(b)), n = b$n_layer_losses, note = NULL)
     })
     par <- rate_of({
