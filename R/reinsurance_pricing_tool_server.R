@@ -42,6 +42,10 @@ reinsurance_pricing_tool_Server <- function(input, output, session) {
   loaded <- new.env(parent = emptyenv())
   loaded$columns <- list()
   loaded$years <- NULL
+  # the column the tool last chose for each input (loaded$placed), so that another one is known as the user's
+  loaded$placed <- list()
+  # goes up with each settings file loaded, whose columns are then chosen in the files on the page too
+  loaded_files <- reactiveVal(0)
   # each year's premium, rate index, development and inclusion from a loaded settings file
   loaded_by_year <- reactiveVal(NULL)
   # each year's values typed in the By year card, by the source of the losses and the year, so that a
@@ -56,7 +60,7 @@ reinsurance_pricing_tool_Server <- function(input, output, session) {
 
   # the tabs, each a function of its own (below), in the order of what they use of each other
   tool <- list(number = number, charts = charts, add_chart = add_chart, attempt = attempt,
-               loaded = loaded, loaded_by_year = loaded_by_year, typed_by_year = typed_by_year, own_updates = own_updates,
+               loaded = loaded, loaded_files = loaded_files, loaded_by_year = loaded_by_year, typed_by_year = typed_by_year, own_updates = own_updates,
                sign_off = sign_off)
   tool <- c(tool, xlp_server_layer(input, output, session, tool))
   tool <- c(tool, xlp_server_experience(input, output, session, tool))
@@ -117,6 +121,7 @@ xlp_server_experience <- function(input, output, session, tool) {
   attempt <- tool$attempt
   layer <- tool$layer
   loaded <- tool$loaded
+  loaded_files <- tool$loaded_files
   loaded_by_year <- tool$loaded_by_year
   typed_by_year <- tool$typed_by_year
   number <- tool$number
@@ -128,17 +133,21 @@ xlp_server_experience <- function(input, output, session, tool) {
                         "Upload a data file, or choose an example.", min_columns = 2)
   }
 
-  # a column named in a loaded settings file, then the one the user chose, then a guess
+  # the column the user chose, then the one named in a loaded settings file, then the one showing, then a guess
   keep_column <- function(id, columns, guess) {
     wanted <- loaded$columns[[id]]
-    if (!is.null(wanted) && wanted %in% c("none", columns)) return(wanted)
     current <- input[[id]]
-    if (!is.null(current) && current %in% columns) current else guess
+    before <- loaded$placed[[id]]
+    by_user <- !is.null(before) && !is.null(current) && !identical(current, before) && current %in% c("none", columns)
+    column <- if (by_user) current else if (!is.null(wanted) && wanted %in% c("none", columns)) wanted else
+      if (!is.null(current) && current %in% columns) current else guess
+    loaded$placed[[id]] <- column
+    column
   }
 
   loss_upload <- reactive(read_upload(input$loss_file, "loss"))
 
-  observeEvent(loss_upload(), {
+  observeEvent(list(loss_upload(), loaded_files()), {
     df <- loss_upload()
     columns <- names(df)
     numbers <- netsimr_numeric_columns(df, or_default(input$loss_dec, "."))
@@ -470,6 +479,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
   attempt <- tool$attempt
   keep_column <- tool$keep_column
   layer <- tool$layer
+  loaded_files <- tool$loaded_files
   number <- tool$number
   own_updates <- tool$own_updates
   rating <- tool$rating
@@ -477,7 +487,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
 
   profile_upload <- reactive(read_upload(input$profile_file, "profile"))
 
-  observeEvent(profile_upload(), {
+  observeEvent(list(profile_upload(), loaded_files()), {
     df <- profile_upload()
     columns <- names(df)
     numbers <- netsimr_numeric_columns(df, or_default(input$profile_dec, "."))
@@ -595,13 +605,14 @@ xlp_server_exposure <- function(input, output, session, tool) {
     label <- if ("band" %in% names(bands)) as.character(bands$band) else netsimr_amount(size)
     # the loss ratio has a column only when the bands' differ
     one_ratio <- length(unique(bands$loss_ratio)) == 1
-    rows <- lapply(seq_len(nrow(bands)), function(i) {
-      c(list(label[i], netsimr_amount(size[i], scale = size), netsimr_amount(bands$premium[i], scale = bands$premium)),
-        if (!one_ratio) list(netsimr_percent(bands$loss_ratio[i])),
-        list(netsimr_amount(bands$expected_loss[i], scale = bands$expected_loss)),
-        if (property) list(paste(netsimr_percent(bands$deductible_share[i], 0), "to", netsimr_percent(bands$exhaustion_share[i], 0))),
-        list(netsimr_percent(bands$layer_share[i], 2), netsimr_amount(bands$layer_loss[i], scale = bands$layer_loss)))
-    })
+    # (a profile of thousands of policies shows those that matter to the layer)
+    shown <- xlp_largest(bands$layer_loss, 250)
+    cells <- c(list(label, netsimr_amount(size), netsimr_amount(bands$premium)),
+               if (!one_ratio) list(netsimr_percent(bands$loss_ratio)),
+               list(netsimr_amount(bands$expected_loss)),
+               if (property) list(paste(netsimr_percent(bands$deductible_share, 0), "to", netsimr_percent(bands$exhaustion_share, 0))),
+               list(netsimr_percent(bands$layer_share, 2), netsimr_amount(bands$layer_loss)))
+    rows <- lapply(shown, function(i) lapply(cells, `[[`, i))
     total <- c(list("Total", "", netsimr_amount(e$subject_premium)),
                if (!one_ratio) list(netsimr_percent(e$ground_up_loss / e$subject_premium)),
                list(netsimr_amount(e$ground_up_loss)), if (property) list(""),
@@ -609,6 +620,9 @@ xlp_server_exposure <- function(input, output, session, tool) {
     header <- c("Band", if (property) "Sum insured" else "Policy limit", "Premium", if (!one_ratio) "Loss ratio",
                 "Expected loss", if (property) "Layer, of sum insured", "Layer share", "Layer loss")
     note <- c(
+      if (length(shown) < nrow(bands)) {
+        paste0("The ", length(shown), " rows with the largest layer loss, of ", netsimr_count(nrow(bands)), ": the total and the downloads have them all.")
+      },
       if (one_ratio) paste0("Expected loss: the premium times the loss ratio of ", netsimr_percent_typed(bands$loss_ratio[1]), "."),
       if (property) {
         paste0("Layer, of sum insured: the layer's deductible and top as shares of the band's sum insured; the layer",
@@ -629,9 +643,10 @@ xlp_server_exposure <- function(input, output, session, tool) {
     bands <- e$bands
     size <- if (identical(e$type, "property")) bands$sum_insured else bands$policy_limit
     label <- if ("band" %in% names(bands)) as.character(bands$band) else netsimr_amount(size)
-    netsimr_category_chart(label, bars = list(name = "Expected layer loss", values = bands$layer_loss,
+    shown <- xlp_largest(bands$layer_loss, 50)
+    netsimr_category_chart(label[shown], bars = list(name = "Expected layer loss", values = bands$layer_loss[shown],
                                           colour = xlp_chart_colours(in_dark)$accent_soft),
-                       x_title = "Band", y_title = "Expected layer loss", dark = in_dark)
+                       x_title = if (length(shown) < nrow(bands)) paste("Band, the", length(shown), "with the largest layer loss") else "Band", y_title = "Expected layer loss", dark = in_dark)
   }, alt = "Expected loss to the layer of each band of the risk profile")
 
   add_chart("curve_plot", function(in_dark) {
@@ -979,6 +994,10 @@ xlp_server_programmes <- function(input, output, session, tool) {
       if (!nzchar(name)) next
       v <- function(field) number(prog_value(field, i))
       p <- list()
+      # (an amount that cannot be read is not an empty one: a deductible would be 0 and a premium priced)
+      amounts <- c(surplus_retention = "surplus retention", xl_deductible = "layer deductible", xl_limit = "layer limit", xl_premium = "layer premium",
+                   sl_attachment = "stop loss attachment", sl_limit = "stop loss limit", sl_premium = "stop loss premium")
+      do.call(validate, lapply(names(amounts), function(f) netsimr_need_amount(input, prog_id(f, i), paste0("the ", amounts[[f]], " of '", name, "'"))))
       # a layer or a stop loss needs its limit: its other figures alone are not left out unsaid
       given <- function(fields) any(vapply(fields, function(f) is.finite(v(f)), logical(1)))
       negative <- vapply(setdiff(prog_fields, "name"), function(f) is.finite(v(f)) && v(f) < 0, logical(1))
@@ -1264,6 +1283,11 @@ xlp_server_report <- function(input, output, session, tool) {
       cmp <- quiet(current_programmes())
       netsimr_write_excel(list(
         Pricing = p,
+        # the terms and options the prices are made with, as the report states them
+        Settings = quiet({
+          settings <- Filter(length, lapply(report_data()$settings, function(x) unlist(Filter(Negate(is.null), x))))
+          data.frame(part = rep(names(settings), lengths(settings)), setting = unlist(lapply(settings, names), use.names = FALSE), value = unlist(settings, use.names = FALSE))
+        }),
         `Burning cost by year` = quiet(bc()$by_year),
         `Indexed losses` = quiet(bc()$losses),
         `Pareto rating` = if (!is.null(pr)) data.frame(
@@ -1385,8 +1409,8 @@ xlp_server_report <- function(input, output, session, tool) {
              `Reinsurer's loading` = netsimr_percent_typed(cmp$loading), `Cost of capital` = netsimr_percent_typed(cmp$coc_rate))
       },
       Catastrophe = if (tool$cat_table$used()) {
-        list(Table = tool$cat_table$source(), `Simulated years` = if (!is.null(quiet(tool$cat_ylt()))) count(tool$cat_ylt()$years),
-             Seed = if (!tool$cat_given_years()) seed_text(netsimr_input_seed(input$cat_seed)))
+        c(list(Table = tool$cat_table$source(), `Simulated years` = if (!is.null(quiet(tool$cat_ylt()))) count(tool$cat_ylt()$years),
+               Seed = if (!tool$cat_given_years()) seed_text(netsimr_input_seed(input$cat_seed))), quiet(tool$cat_terms()))
       }
     )
 
@@ -1460,6 +1484,7 @@ xlp_server_report <- function(input, output, session, tool) {
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 xlp_server_settings <- function(input, output, session, tool) {
   loaded <- tool$loaded
+  loaded_files <- tool$loaded_files
   loaded_by_year <- tool$loaded_by_year
   typed_by_year <- tool$typed_by_year
   loaded_programmes <- tool$loaded_programmes
@@ -1478,7 +1503,14 @@ xlp_server_settings <- function(input, output, session, tool) {
   # what the settings file keeps
   settings_values <- function() {
     values <- collect_setting_values(input, xlp_settings_inputs)
+    # (a loaded settings file whose data is still to be uploaded keeps its columns and its years)
+    file_of <- function(id) if (startsWith(id, "cat_")) "cat_file" else if (id %in% c("loss_year_col", "loss_amount_col")) "loss_file" else "profile_file"
+    for (id in names(loaded$columns)) if (is.null(input[[file_of(id)]])) values[[id]] <- loaded$columns[[id]]
     v <- tryCatch(year_values(), error = function(e) NULL)
+    if (is.null(v) && is.null(input$loss_file)) {
+      saved <- loaded_by_year()
+      if (identical(saved$source, input$loss_source)) v <- saved
+    }
     if (!is.null(v)) {
       values$year_labels <- v$year
       values$year_premium <- v$premium
@@ -1571,9 +1603,14 @@ xlp_server_settings <- function(input, output, session, tool) {
       if (usable(id)) update_setting_input(session, id, xlp_settings_inputs[[id]], v[[id]])
     }
     loaded$columns <- v[intersect(names(v), names(xlp_settings_inputs)[xlp_settings_inputs == "column"])]
-    # the first and last years apply once the file's losses show (new losses reset them)
+    loaded$placed <- list()
+    loaded_files(loaded_files() + 1)
+    # the first and last years apply once the file's losses show (new losses reset them, and so does a file
+    # on the page that is read again, with the options or the columns of the settings)
+    read_again <- vapply(c("loss_header", "loss_sep", "loss_dec", "loss_year_col", "loss_amount_col"),
+                         function(id) usable(id) && !identical(v[[id]], input[[id]]), logical(1))
     new_losses <- (usable("loss_source") && !identical(v$loss_source, input$loss_source)) ||
-      (identical(v$loss_source, "upload") && is.null(input$loss_file))
+      (identical(v$loss_source, "upload") && (is.null(input$loss_file) || any(read_again)))
     if (new_losses) {
       loaded$years <- list(first = if (usable("first_year")) v$first_year, last = if (usable("last_year")) v$last_year)
     }

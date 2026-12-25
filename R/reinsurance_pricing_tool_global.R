@@ -123,10 +123,16 @@ xlp_example_profile <- function(type) {
        description = "A simulated property portfolio: bands of sum insured with their risks, average sum insured and premium.")
 }
 
+# The places of the `most` largest values of x, in their order: all of them when there are no more
+xlp_largest <- function(x, most) if (length(x) <= most) seq_along(x) else sort(order(x, decreasing = TRUE)[seq_len(most)])
+
 # The indexed losses of each year against the layer: a band shaded between the
 # deductible and the exhaustion point, the losses as markers (those in the layer
-# filled).
-xlp_losses_chart <- function(detail, years, deductible, limit, dark = FALSE) {
+# filled). Of very many losses the largest are drawn: a page is slow to draw each of
+# 100,000, and those against the layer are the largest.
+xlp_losses_chart <- function(detail, years, deductible, limit, dark = FALSE, most = 3000) {
+  all_losses <- nrow(detail) <= most
+  detail <- detail[xlp_largest(detail$indexed, most), , drop = FALSE]
   colours <- xlp_chart_colours(dark)
   plot_colours <- netsimr_plot_colours(dark)
   top <- deductible + limit
@@ -148,7 +154,8 @@ xlp_losses_chart <- function(detail, years, deductible, limit, dark = FALSE) {
     netsimr_layer_points(x[inside] + offset[inside], values[inside], colours$accent, "Loss in the layer", pch = 19,
                          size = 0.95, lwd = 1, labels = year_names[inside])
   )
-  netsimr_chart_model(c(0.4, length(years) + 0.6), ylim, "Year", "Loss in the money of the rating year", layers, legend,
+  title <- paste0("Loss in the money of the rating year", if (!all_losses) paste0(" (the ", netsimr_count(most), " largest)"))
+  netsimr_chart_model(c(0.4, length(years) + 0.6), ylim, "Year", title, layers, legend,
                       dark, x_labels = years)
 }
 
@@ -157,8 +164,10 @@ xlp_pareto_chart <- function(losses, threshold, alpha, dark = FALSE) {
   x <- sort(losses)
   n <- length(x)
   grid <- exp(seq(log(threshold), log(max(x) * 1.5), length.out = 200))
+  # (of very many losses, those evenly spread by the log of their rank from the largest, which draw the same line)
+  at <- if (n > 3000) sort(unique(n + 1 - round(exp(seq(0, log(n), length.out = 3000))))) else seq_len(n)
   series <- list(
-    list(name = "Losses (share above)", x = c(threshold, x), y = c(1, (n - seq_len(n)) / n), colour = netsimr_palette[1], step = TRUE),
+    list(name = "Losses (share above)", x = c(threshold, x[at]), y = c(1, (n - at) / n), colour = netsimr_palette[1], step = TRUE),
     list(name = paste0("Pareto, alpha ", formatC(alpha, format = "f", digits = 2)), x = grid, y = (threshold / grid)^alpha,
          colour = xlp_chart_colours(dark)$accent)
   )
@@ -296,7 +305,7 @@ xlp_programme_terms_table <- function(cmp) {
     l <- p$stop_loss
     paid <- function(commission) paste0(", commission ", netsimr_percent_typed(or_default(commission, 0)))
     list(name,
-         if (is.null(s)) netsimr_dash else paste0(netsimr_fmt(s$lines), " lines above ", netsimr_amount(s$retention), paid(s$commission)),
+         if (is.null(s)) netsimr_dash else paste0(netsimr_fmt(s$lines), if (s$lines == 1) " line above " else " lines above ", netsimr_amount(s$retention), paid(s$commission)),
          if (is.null(p$quota_share)) netsimr_dash else paste0(netsimr_percent_typed(p$quota_share), paid(p$commission)),
          if (is.null(x)) netsimr_dash else paste0(xlp_layer_label(x$deductible, x$limit), ", ", xlp_reinstatement_text(x$reinstatements, x$reinstatement_rate),
                                                   ", premium ", premium(x, "priced")),

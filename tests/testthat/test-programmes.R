@@ -118,3 +118,20 @@ test_that("a misspelled programme part is refused, and unlimited reinstatements 
   expect_equal(s$sd_result[s$programme == "Paid"], s$sd_result[s$programme == "Many"])
   expect_gt(s$sd_result[s$programme == "Paid"], s$sd_result[s$programme == "Free"])
 })
+
+test_that("a layer that uses every reinstatement in every year is priced, and so is one without a limit", {
+  # the mean of the used reinstatements can be a rounding error above the most there are
+  expect_equal(technical_premium(2.8, 0.7, reinstatements = 3, reinstatement_rate = 1, used = 3 * (1 + 2e-16 * 2)),
+               technical_premium(2.8, 0.7, reinstatements = 3, reinstatement_rate = 1, used = 3))
+  expect_error(technical_premium(2.8, 0.7, reinstatements = 3, used = 3.01), "used")
+  # 100 claims of 5 in every year: a layer 0.7 xs 1 pays its 4 limits each year
+  always <- compare_reinsurance("Poisson", 100, "LogNormal", c(log(5), 0.01), list(Layer = list(xl = list(deductible = 1, limit = 0.7, reinstatements = 3))), premium = 1e3, n = 1000, seed = 1)
+  expect_equal(always$summary$expected_ceded[2], 2.8)
+  # without a limit there is nothing to reinstate: the premium is the expected recovery over 1 less the loading
+  unlimited <- compare_reinsurance("Poisson", 10, "LogNormal", c(1, 0.5), list(Layer = list(xl = list(deductible = 4, limit = Inf))), premium = 100, n = 1000, seed = 1, loading = 0.2)
+  s <- unlimited$summary[2, ]
+  expect_equal(s$reinsurance_premium, s$expected_ceded / 0.8)
+  # the terms of a surplus treaty of one line are not "1 lines"
+  one <- compare_reinsurance("Poisson", 10, "LogNormal", c(1, 0.5), list(S = list(surplus = list(retention = 4, lines = 1, sum_insured = 10))), premium = 100, n = 100, seed = 1)
+  expect_match(xlp_programme_terms_table(one)$rows[[1]][[2]], "1 line above 4", fixed = TRUE)
+})

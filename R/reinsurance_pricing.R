@@ -788,10 +788,12 @@ technical_premium <- function(expected_loss, limit, loading = 0, reinstatements 
   pricing_check_number(reinstatements, "reinstatements", min = 0, allow_inf = TRUE)
   pricing_check_number(reinstatement_rate, "reinstatement_rate", min = 0)
   if (is.null(used)) used <- min(expected_loss / limit, reinstatements)
+  # (a mean of years that all use every reinstatement can be a rounding error above them)
+  if (is.numeric(used) && length(used) == 1 && isTRUE(used > reinstatements && used < reinstatements * (1 + 1e-9))) used <- reinstatements
   pricing_check_number(used, "used", min = 0, max = reinstatements, allow_inf = TRUE)
   if (!is.finite(used)) stop("used must be finite.", call. = FALSE)
   # the layer pays at most its limit once and once more for each reinstatement
-  if (is.finite(reinstatements) && expected_loss > (1 + reinstatements) * limit) {
+  if (is.finite(reinstatements) && expected_loss > (1 + reinstatements) * limit * (1 + 1e-9)) {
     stop("expected_loss is above the layer's whole cover, (1 + reinstatements) times the limit (",
          format((1 + reinstatements) * limit, big.mark = ",", scientific = FALSE), "), which it cannot pay.", call. = FALSE)
   }
