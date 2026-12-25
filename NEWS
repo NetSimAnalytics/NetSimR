@@ -572,6 +572,18 @@ Changes in Version 0.4.1
     0.125, not 1.12 xs 0.12) and the chance of a remote layer with two
     significant digits, not as 0.00%. A blank field in a settings file empties
     the field on the page.
+  o The tools keep claim and policy numbers with leading zeros, or of 16
+    digits and more, as they are: two long ones could become the same claim.
+    They skip rows of titles above the column names and use the separator that
+    a file names in a first line such as sep=;, and say so, as they do when
+    the last row looks like a total or a workbook has more than one sheet. A
+    quote mark that is never closed is found in the last column too, and so
+    are two such marks that would take the rows between them for one value.
+    Amounts such as $(1,200) and 1,200- are read as negative.
+  o A settings file with a name that has a backslash in it can be loaded
+    again. An amount typed as 0,653 is refused, and pasted is 0.653, where it
+    was 653. The tooltip of a chart's band has both its ends, and a small
+    share is not shown as 0.0%.
   o chain_ladder() says when the first development period has a single link
     ratio, as after exclusions or with the latest calendar period only: Mack's
     rule has no earlier sigma to set its own from, so it is 0 and the standard

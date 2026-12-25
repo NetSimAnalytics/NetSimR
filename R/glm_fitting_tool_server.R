@@ -124,6 +124,7 @@ glm_server_data <- function(input, output, session, tool) {
           quote = or_default(input$csv_quote, "\""),
           dec = or_default(input$csv_dec, ".")
         )
+        netsimr_show_read_notes(df_input)
         # numbers with thousands separators ("1,200") are read as text: text columns that are
         # mostly numbers become numbers, as in the distribution fitting tool
         dec <- or_default(input$csv_dec, ".")

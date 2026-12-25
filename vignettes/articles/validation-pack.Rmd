@@ -252,12 +252,15 @@ If you used one of these versions for the case described, work the figure out ag
 | NetCapital | A column of uploaded losses was left out, added or moved after correlations were entered: they stayed with the place and not the line |
 | `simulate_portfolio()`, NetCapital | On the website or in a development version before 26 December 2026: lines had claims in few years. Years without claims counted as bad years of both lines, so the shared bad years were far too many |
 | NetTreaty's and NetCapital's catastrophe tables | On the website or in a development version before 25 December 2026: the table's column of years was not named as one, and the days or another column were taken for it |
+| NetTreaty's and NetCapital's catastrophe tables | On the website or in a development version before 26 December 2026: a table had more years than simulations were asked for. The largest years could be left out, so the mean and the TVaR were too low |
 | NetRateChange | On the website or in a development version before 25 December 2026: the new business in the table of price adequacy included policies without a technical premium. Also a column set to None was chosen again when the file was read again |
 | NetRateChange | On the website or in a development version before 26 December 2026: columns such as Client Country or Model Year were taken for a change of cover or the technical premium, renewals on the first of a month with the month first were all read as January, and a row of totals was counted as a policy |
 | `simulate_claim_histories()`, `compare_reserving_methods()`, the Claims Simulator's histories | On the website or in a development version before 26 December 2026: there was claims inflation, or claim sizes were Normal: the premiums were too low for the loss ratio stated. When the inflation differed by year, the average cost methods took it half a year out |
 | The Claims Simulator's report | There were fewer than 768 simulations: the 95% range of the 99.5% value at risk ended at the largest total, which is too low |
 | Every tool that reads files | A column of an Excel file was blank for its first 1,000 rows: its later amounts were read as 1. Also a number such as 0,653 was read as 653 with a decimal point chosen |
 | Every tool that reads files | A text file had a quote mark that is never closed: rows were left out |
+| Every tool that reads files | Claim or policy numbers had 16 digits or more: different ones could become the same. Also when a text file had two unclosed quote marks, such as 5" and 6": the rows between them were read as one value |
+| Every tool | An amount such as 0,653 was typed or pasted: it was read as 653 |
 | Every tool | An optional amount was typed in a form that can't be read, such as "50k": it was taken as none, or as 0 for a volume on NetCapital's Standard formula tab |
 
 **Corrected in 0.3.1:**
