@@ -20,6 +20,9 @@ netsimr_fmt <- function(x, digits = 4) {
   trimws(out)
 }
 
+# A factor with three decimals, 1.850, a dash when it is missing
+netsimr_fmt_fixed <- function(x) ifelse(is.finite(x), formatC(x, format = "f", digits = 3, big.mark = ","), netsimr_dash)
+
 # Formats a count or total weight in full with thousands separators (format()
 # switches to 1.61e+09 for large doubles); very large values as netsimr_fmt().
 netsimr_fmt_count <- function(x) {

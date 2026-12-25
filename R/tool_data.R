@@ -477,3 +477,16 @@ netsimr_number_list <- function(text) {
   while (length(parts) > 0 && (is.na(parts[length(parts)]) || !nzchar(parts[length(parts)]))) parts <- parts[-length(parts)]
   list(parts = parts, values = suppressWarnings(as.numeric(sub("\\s*%$", "", parts))))
 }
+
+# The amounts of a text field that takes several, in increasing order: "250,000, 500,000, 1,000,000",
+# "250000; 500000" or one a line. A comma between groups of three digits is a thousands separator.
+# `bad` has the parts that are not amounts above 0.
+netsimr_amount_list <- function(text) {
+  parts <- strsplit(paste(or_default(text, ""), collapse = ";"), ";|,\\s+|\\s+")[[1]]
+  grouped <- grepl("^[0-9]{1,3}(,[0-9]{3})+([.][0-9]+)?,?$", parts)
+  parts <- unlist(ifelse(grouped, gsub(",", "", parts), strsplit(parts, ",", fixed = TRUE)))
+  parts <- parts[!is.na(parts) & nzchar(parts)]
+  values <- suppressWarnings(as.numeric(parts))
+  ok <- is.finite(values) & values > 0
+  list(values = sort(unique(values[ok])), bad = parts[!ok])
+}

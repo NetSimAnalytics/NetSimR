@@ -9,7 +9,7 @@
 #' @param file The path of the HTML file to write.
 #' @param r A list with the \code{source} of the data, its \code{rows} and
 #'   \code{columns}, and, for each analysis that has run (\code{frequency},
-#'   \code{severity}, \code{sliced}, \code{piecewise} and \code{exposure}; \code{NULL} otherwise), a list
+#'   \code{severity}, \code{sliced}, \code{piecewise}, \code{exposure} and \code{limits}; \code{NULL} otherwise), a list
 #'   with its \code{settings} (labels and values), a \code{headline} (a \code{label}, a
 #'   \code{value} and a \code{note}) for the key results, its \code{tiles}, its
 #'   \code{table} (the arguments of \code{netsimr_html_table()}, with the columns of text in
@@ -23,7 +23,7 @@
 #' @noRd
 write_distribution_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   parts <- c(frequency = "Frequency", severity = "Severity", sliced = "Sliced severity", piecewise = "Piecewise Pareto",
-             exposure = "Exposure curve")
+             exposure = "Exposure curve", limits = "Increased limits factors")
   parts <- parts[vapply(names(parts), function(part) !is.null(r[[part]]), logical(1))]
   count <- function(n) format(n, big.mark = ",", scientific = FALSE)
 
@@ -51,14 +51,15 @@ write_distribution_report <- function(file, r, generated = Sys.time(), sign_off 
     severity = "The distributions fitted to the claim sizes by maximum likelihood.",
     sliced = "A LogNormal body with one or two Pareto tails above the slicing points.",
     piecewise = "A Pareto in each layer between the thresholds.",
-    exposure = "An MBBEFD exposure curve fitted by maximum likelihood to the losses as shares of their sums insured."
+    exposure = "An MBBEFD exposure curve fitted by maximum likelihood to the losses as shares of their sums insured.",
+    limits = "What the same policy costs at other limits, from the mean claim up to each limit of a fitted severity."
   )
   analyses <- lapply(names(parts), function(part) {
     a <- r[[part]]
     list(id = part, title = parts[[part]], content = tagList(
       tags$p(class = "section-intro", intros[[part]]),
       if (length(a$tiles) > 0) netsimr_report_tiles(a$tiles),
-      netsimr_report_html_table(a$table, if (part == "exposure") "Curves compared" else "Fitted distributions",
+      netsimr_report_html_table(a$table, switch(part, exposure = "Curves compared", limits = "Factors", "Fitted distributions"),
                                 if (is.null(a$text_cols)) 1 else a$text_cols),
       netsimr_report_chart_rows(a$charts),
       if (!is.null(a$cte)) netsimr_report_html_table(a$cte, "Conditional tail expectations"),
@@ -79,6 +80,7 @@ write_distribution_report <- function(file, r, generated = Sys.time(), sign_off 
             "and save the report again to compare."),
     tags$li("Exposure curve: G(d) is the share of a risk's expected loss below a deductible of d times its sum insured. ",
             "The fit allows for losses below their deductibles that were not reported, and for losses paid at a limit."),
+    if (!is.null(r$limits)) tags$li("Increased limits factors: the claims cost at a limit over that at the basic limit. They take the number of claims to be the same at every limit."),
     tags$li("The tool's Export tab sends a fitted frequency and severity to NetSimulator, the claims simulator.")
   )))
 

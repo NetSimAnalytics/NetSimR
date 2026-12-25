@@ -48,6 +48,7 @@ dft_settings_inputs <- c(
   sliced_sev_var = "column", sev_cens_fit_log_scale = "switch",
   piecewise_pareto_var = "column", num_pareto_slices = "slider", piecewise_pareto_fit_log_scale = "switch",
   ec_loss_var = "column", ec_si_var = "column", ec_deductible_var = "column", ec_limit_var = "column", ec_boot = "numeric",
+  ilf_model = "select", ilf_basic = "numeric", ilf_limits = "text", ilf_expense = "numeric", ilf_log_scale = "switch",
   export_frequency = "select", export_severity = "select"
 )
 
@@ -505,4 +506,47 @@ dft_failed_fits_note <- function(failed) {
                           either(names[edge]), ", whose fit runs to the edge of its parameters."),
     if (any(!edge)) paste0(" ", paste0(failed[!edge], ".", collapse = " "))
   )
+}
+
+# The models of claim sizes that the Limits factors tab takes: every one but the Normal, which gives
+# claims below 0.
+dft_limits_models <- setdiff(names(dft_export_severity_models), "Normal")
+
+# A fitted severity of the Export tab as the arguments of limited_expected_value()
+dft_severity_arguments <- function(s) {
+  params <- switch(s$model,
+    LogNormal = c(s$mu, s$sigma), Exponential = 1 / s$mean, Gamma = c(s$shape, s$scale), Pareto = c(s$alpha, s$xm),
+    Weibull = c(s$shape, s$scale), Burr = c(s$alpha, s$gamma, s$scale), `Generalised Pareto` = c(s$location, s$scale, s$shape),
+    stop("the ", s$model, " has no limited expected value", call. = FALSE))
+  list(severity = s$model, severity_params = unname(params), pareto_thresholds = s$slices$x_m, pareto_alphas = s$slices$alpha)
+}
+
+# The limited expected value of claims at each limit: the mean of the claims cut at it, or with some at
+# their policy limits (`censored`) the area under the Kaplan-Meier estimate of the survival function, NA
+# past the point where it is known.
+dft_empirical_lev <- function(limits, claims, censored = rep(FALSE, length(claims))) {
+  if (!any(censored)) return(vapply(limits, function(l) mean(pmin(claims, l)), numeric(1)))
+  km <- dft_kaplan_meier(claims, censored)
+  known_to <- if (km$cdf[length(km$cdf)] >= 1) Inf else max(claims)
+  vapply(limits, function(l) {
+    if (l > known_to) return(NA_real_)
+    ends <- c(km$x[km$x < l], l)
+    sum(diff(c(0, ends)) * (1 - c(0, km$cdf))[seq_along(ends)])
+  }, numeric(1))
+}
+dft_empirical_above <- function(limits, claims, censored = rep(FALSE, length(claims))) {
+  if (!any(censored)) return(vapply(limits, function(l) mean(claims > l), numeric(1)))
+  km <- dft_kaplan_meier(claims, censored)
+  out <- 1 - c(0, km$cdf)[findInterval(limits, km$x) + 1]
+  ifelse(limits > max(claims) & km$cdf[length(km$cdf)] < 1, NA_real_, out)
+}
+
+# Limits to start with: round amounts (1, 2.5 or 5 times a power of ten) from about the median claim to
+# above the largest but one in 500, at most eight
+dft_round_limits <- function(claims) {
+  ends <- stats::quantile(claims, c(0.5, 0.998), names = FALSE)
+  round <- sort(as.numeric(outer(c(1, 2.5, 5), 10^(floor(log10(ends[1])):ceiling(log10(ends[2]))))))
+  from <- findInterval(ends[1], round)
+  to <- min(length(round), findInterval(ends[2], round) + 1)
+  utils::tail(round[max(from, 1):max(to, from + 1, 2)], 8)
 }

@@ -292,7 +292,10 @@ pricing_exposure_result <- function(type, bands, deductible, limit, extra) {
 #'   or "Lloyds") or by its parameter c, or an MBBEFD curve as \code{c(b = , g = )}.
 #' @param severity The claim size distribution of the casualty business, as in
 #'   \code{\link{simulate_claims}}: "LogNormal" (meanlog, sdlog), "Gamma" (shape,
-#'   scale), "Exponential" (rate) or "Pareto" (alpha, x_m).
+#'   scale), "Exponential" (rate), "Pareto" (alpha, x_m), "Weibull" (shape, scale), "Burr"
+#'   (alpha, gamma, scale) or "Generalised Pareto" (location, scale, shape). Or "Riebesell", the
+#'   curve of increased limits factors that rise by one share each time the limit doubles, with that
+#'   share (0.2 for 20\%), in place of a distribution.
 #' @param severity_params Its parameters, in that order or named.
 #' @param loss_ratio The expected ground-up loss ratio: one for all bands, or one per
 #'   band. NULL (the default) takes the profile's \code{loss_ratio} column.
@@ -308,7 +311,7 @@ pricing_exposure_result <- function(type, bands, deductible, limit, extra) {
 #'   the expected layer loss), \code{expected_loss} (the layer's), \code{rate} (the
 #'   expected layer loss as a share of the subject premium), \code{subject_premium},
 #'   \code{ground_up_loss}, the layer and the curve or severity.
-#' @seealso \code{\link{burning_cost}} and \code{\link{pareto_rating}}, the experience
+#' @seealso \code{\link{increased_limits_factors}}, \code{\link{burning_cost}} and \code{\link{pareto_rating}}, the experience
 #'   rating of a layer, and \code{\link{technical_premium}}.
 #' @family reinsurance pricing functions
 #' @export
@@ -357,7 +360,8 @@ pricing_param_text <- function(x) vapply(x, function(v) format(v, digits = 15, t
 # Pareto tails above the thresholds as the simulator's Pareto slices (each tail keeps the
 # probability of exceeding its threshold and spreads it as a Pareto of that alpha).
 pricing_lev <- function(severity, severity_params, pareto_thresholds = NULL, pareto_alphas = NULL) {
-  allowed <- c("LogNormal", "Gamma", "Exponential", "Pareto")
+  if (is_riebesell(severity)) return(riebesell_curve(severity_params, pareto_thresholds, pareto_alphas))
+  allowed <- c("LogNormal", "Gamma", "Exponential", "Pareto", "Weibull", "Burr", "Generalised_Pareto")
   options <- sev_dist_options[allowed]
   id <- claims_distribution_id(severity, options, "severity")
   p <- claims_distribution_params(severity_params, options[[id]], "severity_params")
@@ -367,18 +371,17 @@ pricing_lev <- function(severity, severity_params, pareto_thresholds = NULL, par
     LogNormal = function(x) LNormCappedMean(x, p[1], p[2]),
     Gamma = function(x) GammaCappedMean(x, p[1], 1 / p[2]),
     Exponential = function(x) GammaCappedMean(x, 1, p[1]),
-    Pareto = function(x) ParetoCappedMean(x, p[2], p[1])
+    Pareto = function(x) ParetoCappedMean(x, p[2], p[1]),
+    Weibull = function(x) weibull_capped_mean(x, p[1], p[2]),
+    Burr = function(x) burr_capped_mean(x, p[1], p[2], p[3]),
+    Generalised_Pareto = function(x) gpd_capped_mean(x, p[1], p[2], p[3])
   )
-  survival <- switch(id,
-    LogNormal = function(x) stats::plnorm(x, p[1], p[2], lower.tail = FALSE),
-    Gamma = function(x) stats::pgamma(x, p[1], scale = p[2], lower.tail = FALSE),
-    Exponential = function(x) stats::pexp(x, p[1], lower.tail = FALSE),
-    Pareto = function(x) ifelse(x <= p[2], 1, (p[2] / x)^p[1])
-  )
+  survival <- function(x) options[[id]]@survival_func(x, p)
   tails <- pricing_tails(pareto_thresholds, pareto_alphas)
   fn <- if (is.null(tails)) body else function(x) pricing_tail_lev(x, body, survival, tails)
+  above <- if (is.null(tails)) survival else function(x) pricing_tail_survival(x, survival, tails)
   list(id = id, label = options[[id]]@distr_label, params = stats::setNames(p, claims_param_names[[id]]), fn = fn,
-       tails = tails)
+       survival = above, tails = tails)
 }
 
 # Pareto tails as a data frame of increasing thresholds and their alphas, or NULL for none.
@@ -394,15 +397,31 @@ pricing_tails <- function(thresholds, alphas) {
   data.frame(threshold = as.numeric(thresholds), alpha = as.numeric(alphas))
 }
 
+# The probability of exceeding each threshold, carried from one tail to the next
+pricing_tail_start <- function(survival, tails) {
+  t <- tails$threshold
+  s <- numeric(length(t))
+  s[1] <- survival(t[1])
+  if (length(t) > 1) for (k in 2:length(t)) s[k] <- s[k - 1] * (t[k - 1] / t[k])^tails$alpha[k - 1]
+  s
+}
+
+# The probability of exceeding x: the body's up to the first threshold, then that of the tail x is in
+pricing_tail_survival <- function(x, survival, tails) {
+  s <- pricing_tail_start(survival, tails)
+  k <- findInterval(x, tails$threshold)
+  out <- survival(x)
+  above <- which(k > 0)
+  out[above] <- s[k[above]] * (tails$threshold[k[above]] / x[above])^tails$alpha[k[above]]
+  out
+}
+
 # The limited expected value E[min(X, x)], the integral of the survival function from 0 to
 # x: the body's own up to the first threshold, then S(t) * (t / y)^alpha in each tail.
 pricing_tail_lev <- function(x, body, survival, tails) {
   t <- tails$threshold
   a <- tails$alpha
-  # the survival at each threshold, carried from one tail to the next
-  s <- numeric(length(t))
-  s[1] <- survival(t[1])
-  if (length(t) > 1) for (k in 2:length(t)) s[k] <- s[k - 1] * (t[k - 1] / t[k])^a[k - 1]
+  s <- pricing_tail_start(survival, tails)
   # the integral of S(t_k) * (t_k / y)^a from t_k to b
   piece <- function(k, b) {
     if (a[k] == 1) s[k] * t[k] * log(b / t[k]) else s[k] * t[k] / (1 - a[k]) * ((b / t[k])^(1 - a[k]) - 1)
