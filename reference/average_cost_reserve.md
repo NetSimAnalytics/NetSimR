@@ -17,7 +17,8 @@ average_cost_reserve(
   average = c("volume", "simple"),
   periods = NULL,
   tail = 1,
-  counts_tail = 1
+  counts_tail = 1,
+  tail_payments = NULL
 )
 ```
 
@@ -58,6 +59,13 @@ average_cost_reserve(
 
   The tail factors of the amounts and of the numbers of claims.
 
+- tail_payments:
+
+  When the tail is paid, as for
+  [`inflation_adjusted_chain_ladder`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md).
+  By default as an exponential curve through the development factors
+  falls, as the tail is a factor.
+
 ## Value
 
 An object of class `netsimr_reserve`: a list with `by_origin`, a data
@@ -66,8 +74,9 @@ number of claims, ultimate, IBNR, the IBNR in today's money, the cost of
 future inflation, and the ultimate cost per claim; `total`; `per_claim`,
 the payments per claim (or average cost) by origin and development
 period in today's money; `averages`, the average of each development
-period (or its factor); `counts`, the chain ladder of the counts; and
-the inflation used.
+period (or its factor); `counts`, the chain ladder of the counts; the
+inflation used; `tail_payments`, the shares of the tail paid in each
+period after the triangle's last; and `notes`.
 
 ## Details
 

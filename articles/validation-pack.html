@@ -140,7 +140,7 @@ tables</strong></td>
 </tr>
 <tr class="even">
 <td align="left"><strong>Automated tests</strong></td>
-<td align="left">995 tests with 6,526 checks written in them, run on
+<td align="left">1,000 tests with 6,588 checks written in them, run on
 Windows, macOS and Linux when the code changes</td>
 </tr>
 <tr class="odd">
@@ -879,7 +879,8 @@ diagonal is every payment to date</td>
 <td align="left">Inflation-adjusted chain ladder</td>
 <td align="left"><code><a href="../reference/inflation_adjusted_chain_ladder.html">inflation_adjusted_chain_ladder()</a></code></td>
 <td align="left">A small triangle by hand; no inflation gives the chain
-ladder</td>
+ladder. With a tail, the reserve of a triangle whose development follows
+the curve exactly</td>
 </tr>
 <tr class="odd">
 <td align="left">Average cost per claim</td>
@@ -1032,7 +1033,7 @@ kept; the splits with the largest fall in deviance</td>
 <tr class="odd">
 <td align="left">Reserving, IFRS 17 and Solvency II</td>
 <td align="right">165</td>
-<td align="right">1,250</td>
+<td align="right">1,267</td>
 </tr>
 <tr class="even">
 <td align="left">Claim sizes and distribution fitting</td>
@@ -1061,13 +1062,13 @@ kept; the splits with the largest fall in deviance</td>
 </tr>
 <tr class="odd">
 <td align="left">Reports, charts, settings and other</td>
-<td align="right">148</td>
-<td align="right">810</td>
+<td align="right">153</td>
+<td align="right">855</td>
 </tr>
 <tr class="even">
 <td align="left"><strong>In all</strong></td>
-<td align="right">995</td>
-<td align="right">6,526</td>
+<td align="right">1,000</td>
+<td align="right">6,588</td>
 </tr>
 </tbody>
 </table>
@@ -1268,6 +1269,16 @@ inflation in the curve was counted twice, so the IBNR was too high.
 was right</td>
 </tr>
 <tr class="even">
+<td align="left">
+<code><a href="../reference/inflation_adjusted_chain_ladder.html">inflation_adjusted_chain_ladder()</a></code>,
+<code><a href="../reference/discount_reserves.html">discount_reserves()</a></code>, NetReserve</td>
+<td align="left">There was a tail: all of it was paid in the period
+after the triangle’s last. With future inflation the reserve was too
+low, and discounted it was too high, the more so the longer the tail. A
+tail whose payments inflation would make grow is still paid so, now with
+a warning</td>
+</tr>
+<tr class="odd">
 <td align="left">NetReserve, claims listing</td>
 <td align="left">On the website or in a development version before 26
 December 2026: large claims were left out, with both paid and incurred
@@ -1275,13 +1286,13 @@ amounts: each left out its own, and the claim counts none. Also in
 <code><a href="../reference/claims_triangle.html">claims_triangle()</a></code>, when claim numbers were blank in a text
 file: they were taken as one claim</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code><a href="../reference/sii_premium_reserve_risk.html">sii_premium_reserve_risk()</a></code></td>
 <td align="left">Geographical diversification was given for segments
 that can’t have it, or below 1/18: it was used. Also when
 undertaking-specific parameters had no names: they were left out</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">
 <code><a href="../reference/burning_cost.html">burning_cost()</a></code>,
 <code><a href="../reference/pareto_rating.html">pareto_rating()</a></code>
@@ -1289,28 +1300,28 @@ undertaking-specific parameters had no names: they were left out</td>
 <td align="left">Values by year had no names, and the premium’s years
 were not in order</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code><a href="../reference/buhlmann_straub.html">buhlmann_straub()</a></code></td>
 <td align="left">A group had periods without weight: they were counted,
 so the variance within the groups was too low and the credibility too
 high</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code><a href="../reference/compare_reinsurance.html">compare_reinsurance()</a></code></td>
 <td align="left">Reinstatements were unlimited: they were not
 charged</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code><a href="../reference/compare_reinsurance.html">compare_reinsurance()</a></code></td>
 <td align="left">A part of a programme had a name the function does not
 know, such as <code>quotashare</code>: it was left out</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code><a href="../reference/burning_cost.html">burning_cost()</a></code></td>
 <td align="left">The losses had a column named <code>indexed</code>: the
 rate was 0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">
 <code><a href="../reference/PureIBNRGamma.html">PureIBNRGamma()</a></code>,
 <code><a href="../reference/PureIBNRLNorm.html">PureIBNRLNorm()</a></code>
@@ -1319,53 +1330,53 @@ rate was 0</td>
 help’s example, and not the day after: the claims of that day were left
 out</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetReserve</td>
 <td align="left">The IFRS 17 tab discounted the chain ladder’s reserves
 even when other methods were selected</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetReserve</td>
 <td align="left">Premiums, loss ratios or methods were typed by origin,
 and a factor or an average was changed afterwards: the typed ones were
 replaced by the data’s. Also when the loss ratio or the method for all
 origins was changed after a settings file was loaded</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetReserve</td>
 <td align="left">Link ratios were left out: the actual against expected
 claims and the chain ladder with inflation still used them</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetReserve</td>
 <td align="left">The tail was changed after the bootstrap was run: the
 percentiles were still those with the old tail</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetReserve</td>
 <td align="left">The development year was before the accident year in
 the file, and the suggested columns were kept: the triangle was read the
 other way round</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetReserve</td>
 <td align="left">A settings file was loaded for the triangle already on
 the page: its link ratios left out, periods and start of the tail were
 not used</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetGLM</td>
 <td align="left">The rate table had variables in an interaction, which
 were shown at another base than the one stated</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetGLM</td>
 <td align="left">Policies had the same prediction, as in a model of
 rating factors with few levels: the lift chart depended on the order of
 the file. With an exposure, the Gini coefficient was a little too high,
 and that of a model that cannot tell the policies apart was not 0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetGLM</td>
 <td align="left">The model used a number in bands, by
 <code><a href="https://rdrr.io/r/base/cut.html" class="external-link">cut()</a></code>: the rate table read between points across the limits
@@ -1373,33 +1384,33 @@ of the bands. Also a number of a narrow range, such as a latitude, for
 which the table had only a few values. The predictions and scored files
 of a fitted model were right</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetGLM</td>
 <td align="left">The model had a curve, by <code>bs()</code> or
 <code>ns()</code>, above all in an interaction: the rate table, read in
 straight lines between its values, could be far from the model for the
 largest values. The predictions and scored files were right</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetGLM</td>
 <td align="left">Terms were selected by BIC for a Gamma or gaussian
 model: the BIC shown was not that of <code><a href="https://rdrr.io/r/stats/AIC.html" class="external-link">BIC()</a></code>. The terms
 selected were the same</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetGLM</td>
 <td align="left">Terms were selected with a penalty, for a model with
 <code>ns()</code>, <code>bs()</code> or <code><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly()</a></code> and rows
 held out: the test deviance was of other curves than the model’s</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetGLM</td>
 <td align="left">Terms were suggested for a model with an
 <code><a href="https://rdrr.io/r/stats/offset.html" class="external-link">offset()</a></code> written in its formula: the suggested formula did
 not have it. Also when a Tweedie power was not between 1 and 2: 1.5 was
 used</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetGLM’s pricing workbook, rate table as JSON and rate
 impact</td>
 <td align="left">On the website or in a development version before 25
@@ -1408,7 +1419,7 @@ logarithm, and was multiplied instead of its exponential. The rate
 impact: the model was fitted again with an exposure in another place
 (weights or offset) after the policies were loaded</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetGLM’s pricing workbook and refined relativities</td>
 <td align="left">On the website or in a development version before 26
 December 2026: two levels differed only by capitals, or had * or ? in
@@ -1416,63 +1427,63 @@ them: one had the relativity of the other. Also a code made levels by
 <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor()</a></code>: a code the model had not seen was given a
 relativity between its neighbours’</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetDisFit, Sliced and Piecewise tabs</td>
 <td align="left">The claims had policy limits: those at a limit counted
 as losses of that size, so the Pareto tails were too light. On the
 Sliced tab the LogNormals and the layer between the slicing points were
 wrong too. The Severity tab allows for limits, and was right</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetDisFit</td>
 <td align="left">A file without a column of policy limits was used after
 the example with limits: its first column of numbers was taken for them.
 Also the BIC of a table of counts with weights, which took the rows as
 the number of observations</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetDisFit</td>
 <td align="left">A zero-inflated model was fitted to counts of which one
 was far above the mean: its AIC was 2e300. Also the mean claim above an
 amount very far above the scale of a Burr distribution, which was 0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetDisFit</td>
 <td align="left">The AIC of the Pareto above a threshold was 2 too high:
 it counted two parameters</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetTreaty</td>
 <td align="left">Settings saved on the example were loaded and other
 losses then uploaded, or the other way round: they were priced on the
 premiums and factors by year of the first</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetTreaty</td>
 <td align="left">A settings file was loaded with its losses or profile
 already on the page: the columns and first year on the page stayed. Also
 when an amount in the programmes could not be read, such as 4m: it was
 taken as empty</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetTreaty’s Renewal tab</td>
 <td align="left">On the website or in a development version before 26
 December 2026: the history of a layer could show more than its
 cover</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetTreaty</td>
 <td align="left">The past years had different weights, such as their
 premiums: the reinstatement premium gave them equal weights, unlike the
 burning cost</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetTreaty</td>
 <td align="left">A layer or stop loss of a programme had other figures
 but no limit: it was left out of the comparison. Also when an uploaded
 loss ratio was in percent: 55 was read as 5,500%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetCapital</td>
 <td align="left">A settings file was loaded after lines had been taken
 off the page: a line whose boxes had been there kept its old values. On
@@ -1481,13 +1492,13 @@ when the number of lines changed beside a catastrophe line, whose
 correlations moved to another line, or when a pasted correlation matrix
 was in another order than the lines</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetCapital</td>
 <td align="left">A column of uploaded losses was left out, added or
 moved after correlations were entered: they stayed with the place and
 not the line</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">
 <code><a href="../reference/simulate_portfolio.html">simulate_portfolio()</a></code>, NetCapital</td>
 <td align="left">On the website or in a development version before 26
@@ -1495,27 +1506,27 @@ December 2026: lines had claims in few years. Years without claims
 counted as bad years of both lines, so the shared bad years were far too
 many</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetTreaty’s and NetCapital’s catastrophe tables</td>
 <td align="left">On the website or in a development version before 25
 December 2026: the table’s column of years was not named as one, and the
 days or another column were taken for it</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetTreaty’s and NetCapital’s catastrophe tables</td>
 <td align="left">On the website or in a development version before 26
 December 2026: a table had more years than simulations were asked for.
 The largest years could be left out, so the mean and the TVaR were too
 low</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetRateChange</td>
 <td align="left">On the website or in a development version before 25
 December 2026: the new business in the table of price adequacy included
 policies without a technical premium. Also a column set to None was
 chosen again when the file was read again</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetRateChange</td>
 <td align="left">On the website or in a development version before 26
 December 2026: columns such as Client Country or Model Year were taken
@@ -1523,7 +1534,7 @@ for a change of cover or the technical premium, renewals on the first of
 a month with the month first were all read as January, and a row of
 totals was counted as a policy</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">
 <code><a href="../reference/simulate_claim_histories.html">simulate_claim_histories()</a></code>,
 <code><a href="../reference/compare_reserving_methods.html">compare_reserving_methods()</a></code>, the Claims Simulator’s
@@ -1533,36 +1544,36 @@ December 2026: there was claims inflation, or claim sizes were Normal:
 the premiums were too low for the loss ratio stated. When the inflation
 differed by year, the average cost methods took it half a year out</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">The Claims Simulator’s report</td>
 <td align="left">There were fewer than 768 simulations: the 95% range of
 the 99.5% value at risk ended at the largest total, which is too
 low</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Every tool that reads files</td>
 <td align="left">A column of an Excel file was blank for its first 1,000
 rows: its later amounts were read as 1. Also a number such as 0,653 was
 read as 653 with a decimal point chosen</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Every tool that reads files</td>
 <td align="left">A text file had a quote mark that is never closed: rows
 were left out</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Every tool that reads files</td>
 <td align="left">Claim or policy numbers had 16 digits or more:
 different ones could become the same. Also when a text file had two
 unclosed quote marks, such as 5” and 6”: the rows between them were read
 as one value</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Every tool</td>
 <td align="left">An amount such as 0,653 was typed or pasted: it was
 read as 653</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Every tool</td>
 <td align="left">An optional amount was typed in a form that can’t be
 read, such as “50k”: it was taken as none, or as 0 for a volume on
@@ -1621,8 +1632,11 @@ capped mean at an infinite cap</td>
 <td align="left">Reserving</td>
 <td align="left">Mack’s and the one-year standard errors are the chain
 ladder’s, not those of the other methods. The bootstrap is of the
-over-dispersed Poisson model. No dependence between classes is
-modelled</td>
+over-dispersed Poisson model. No dependence between classes is modelled.
+When future claims inflation would make the payments of a slow tail
+grow, such as an inverse power curve’s, the tail is paid in the period
+after the triangle’s last, and the reserve may be too low: a warning
+says when, and gives the reserve with the curve followed</td>
 </tr>
 <tr class="even">
 <td align="left">IFRS 17</td>

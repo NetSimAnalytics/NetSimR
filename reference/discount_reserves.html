@@ -94,7 +94,7 @@
 <span>  <span class="va">...</span>,</span>
 <span>  period <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  timing <span class="op">=</span> <span class="fl">0.5</span>,</span>
-<span>  tail_periods <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  tail_periods <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  reserves <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -128,8 +128,9 @@ annual triangle, 0.25 for a quarterly one.</p></dd>
 
 
 <dt id="arg-tail-periods">tail_periods<a class="anchor" aria-label="anchor" href="#arg-tail-periods"></a></dt>
-<dd><p>The number of periods over which the claims of a tail factor are
-paid. (To extrapolate a tail curve over another number of periods than
+<dd><p>When the claims of a tail factor are paid: <code>NULL</code> (the default)
+for as its curve falls, a number of periods to pay them evenly over, or the share paid
+in each period. (To extrapolate a tail curve over another number of periods than
 <code><a href="chain_ladder.html">chain_ladder()</a></code>'s default, give <code>x</code> as a <code><a href="chain_ladder.html">chain_ladder()</a></code> result.)</p></dd>
 
 
@@ -161,8 +162,9 @@ paid. (To extrapolate a tail curve over another number of periods than
   diagonal. A payment of calendar period \(t\) is taken to be made <code>timing</code>
   of the way through it, at \((t - 1 + \code{timing}) \times \code{period}\) years,
   and discounted with the spot rate of that term, \((1 + r)^{-\textrm{term}}\). The
-  claims of a tail factor beyond the triangle are paid evenly over the
-  <code>tail_periods</code> periods after its last development period.</p>
+  claims of a tail factor beyond the triangle are paid over the periods after its last
+  development period as the tail's curve falls, or as <code>tail_periods</code> says: see
+  <code><a href="inflation_adjusted_chain_ladder.html">inflation_adjusted_chain_ladder</a></code>.</p>
 <p>By default each origin's reserve is the chain ladder's IBNR. Other reserves, such
   as the ultimates selected by Bornhuetter-Ferguson or Cape Cod less the latest
   claims, can be given in <code>reserves</code>: each is paid in the same proportions as

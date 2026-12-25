@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
-| **Automated tests** | 995 tests with 6,526 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,000 tests with 6,588 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -167,7 +167,7 @@ properties that must hold.
 | Triangles from a claims listing | [`claims_triangle()`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md) | The triangle of periods worked out by hand; the latest diagonal is every payment to date |
 | Bornhuetter-Ferguson, Benktander, Cape Cod | [`bornhuetter_ferguson()`](https://netsimr.netsimanalytics.com/reference/bornhuetter_ferguson.md), [`cape_cod()`](https://netsimr.netsimanalytics.com/reference/cape_cod.md) | Their formulas |
 | Berquist-Sherman, case outstanding, Bondy’s tail | [`berquist_sherman()`](https://netsimr.netsimanalytics.com/reference/berquist_sherman.md), [`case_outstanding()`](https://netsimr.netsimanalytics.com/reference/case_outstanding.md), `chain_ladder(tail = "bondy")` | Their formulas on small triangles |
-| Inflation-adjusted chain ladder | [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md) | A small triangle by hand; no inflation gives the chain ladder |
+| Inflation-adjusted chain ladder | [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md) | A small triangle by hand; no inflation gives the chain ladder. With a tail, the reserve of a triangle whose development follows the curve exactly |
 | Average cost per claim | [`average_cost_reserve()`](https://netsimr.netsimanalytics.com/reference/average_cost_reserve.md) | Payments per claim by hand; with all claims known at once, the simple chain ladder |
 | Large losses, gross and net | [`large_losses()`](https://netsimr.netsimanalytics.com/reference/large_losses.md), [`gross_to_net_reserve()`](https://netsimr.netsimanalytics.com/reference/gross_to_net_reserve.md) | Each claim ceded layer by layer; on simulated claims the reserve is on average the one needed |
 | Simulated claim histories | [`simulate_claim_histories()`](https://netsimr.netsimanalytics.com/reference/simulate_claim_histories.md), [`compare_reserving_methods()`](https://netsimr.netsimanalytics.com/reference/compare_reserving_methods.md) | The triangles are those of the listing; every claim is paid in full |
@@ -191,14 +191,14 @@ properties that must hold.
 
 | Area                                 | Tests | Checks written in them |
 |:-------------------------------------|------:|-----------------------:|
-| Reserving, IFRS 17 and Solvency II   |   165 |                  1,250 |
+| Reserving, IFRS 17 and Solvency II   |   165 |                  1,267 |
 | Claim sizes and distribution fitting |   182 |                  1,303 |
 | Simulation and capital               |   224 |                  1,313 |
 | Pricing and rate monitoring          |   155 |                  1,042 |
 | Reinsurance                          |    66 |                    505 |
 | The tools in a browser               |    55 |                    303 |
-| Reports, charts, settings and other  |   148 |                    810 |
-| **In all**                           |   995 |                  6,526 |
+| Reports, charts, settings and other  |   153 |                    855 |
+| **In all**                           | 1,000 |                  6,588 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -253,6 +253,7 @@ it is released):
 | NetReserve | A settings file with premiums, loss ratios or methods was loaded, and another triangle with the same origins was then chosen or uploaded: it kept those of the file instead of its own |
 | NetReserve | Origins were months, quarters or half-years and the length of a development period was left at a year: the reserves were discounted over too long a time |
 | NetReserve | Claims inflation was used with a fitted tail: the past inflation in the curve was counted twice, so the IBNR was too high. [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md) with the name of a curve was right |
+| [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md), [`discount_reserves()`](https://netsimr.netsimanalytics.com/reference/discount_reserves.md), NetReserve | There was a tail: all of it was paid in the period after the triangle’s last. With future inflation the reserve was too low, and discounted it was too high, the more so the longer the tail. A tail whose payments inflation would make grow is still paid so, now with a warning |
 | NetReserve, claims listing | On the website or in a development version before 26 December 2026: large claims were left out, with both paid and incurred amounts: each left out its own, and the claim counts none. Also in [`claims_triangle()`](https://netsimr.netsimanalytics.com/reference/claims_triangle.md), when claim numbers were blank in a text file: they were taken as one claim |
 | [`sii_premium_reserve_risk()`](https://netsimr.netsimanalytics.com/reference/sii_premium_reserve_risk.md) | Geographical diversification was given for segments that can’t have it, or below 1/18: it was used. Also when undertaking-specific parameters had no names: they were left out |
 | [`burning_cost()`](https://netsimr.netsimanalytics.com/reference/burning_cost.md), [`pareto_rating()`](https://netsimr.netsimanalytics.com/reference/pareto_rating.md) | Values by year had no names, and the premium’s years were not in order |
@@ -312,7 +313,7 @@ it is released):
 
 | Area | What it doesn’t do |
 |:---|:---|
-| Reserving | Mack’s and the one-year standard errors are the chain ladder’s, not those of the other methods. The bootstrap is of the over-dispersed Poisson model. No dependence between classes is modelled |
+| Reserving | Mack’s and the one-year standard errors are the chain ladder’s, not those of the other methods. The bootstrap is of the over-dispersed Poisson model. No dependence between classes is modelled. When future claims inflation would make the payments of a slow tail grow, such as an inverse power curve’s, the tail is paid in the period after the triangle’s last, and the reserve may be too low: a warning says when, and gives the reserve with the curve followed |
 | IFRS 17 | One class at a time, and only the liability for incurred claims. Past estimates are rebuilt unless you supply those on record. There is no measurement of the liability for remaining coverage |
 | Solvency II | Premium and reserve risk of the standard formula only: no catastrophe, lapse, market or counterparty risk. The risk margin runs the capital off in proportion to the reserves |
 | Simulation | Claim numbers and sizes are independent. Results carry simulation error: compare several seeds before relying on a high percentile |

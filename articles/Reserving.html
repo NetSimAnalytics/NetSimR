@@ -355,6 +355,14 @@ exponential or inverse power curve, or Bondy’s generalised curve:</p>
 <div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/chain_ladder.html">chain_ladder</a></span><span class="op">(</span><span class="va">raa_triangle</span>, tail <span class="op">=</span> <span class="st">"bondy"</span><span class="op">)</span><span class="op">$</span><span class="va">tail</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 1.0118</span></span></code></pre>
+<p>The methods that need to know when the tail is paid, those with
+claims inflation and the discounting, pay it over the next periods as
+its curve falls. <code>tail_payments</code> sets another number of
+periods. An inverse power curve falls so slowly that future inflation
+can make its payments grow, and the reserve would then depend mostly on
+how far the curve is extrapolated. Such a tail is paid in the period
+after the triangle’s last instead, and a warning gives both reserves;
+<code>tail_payments = "curve"</code> follows the curve all the same.</p>
 </div>
 </div>
 <div class="section level2">

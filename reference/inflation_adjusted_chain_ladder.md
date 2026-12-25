@@ -13,7 +13,8 @@ inflation_adjusted_chain_ladder(
   triangle,
   past = 0,
   future = if (length(past) == 1) past else 0,
-  ...
+  ...,
+  tail_payments = NULL
 )
 ```
 
@@ -44,13 +45,23 @@ inflation_adjusted_chain_ladder(
   [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
   for the restated triangle, such as `average` or `tail`.
 
+- tail_payments:
+
+  When the tail is paid: `NULL` (the default) for as its curve falls, a
+  number of periods to pay it evenly over (1 for all of it in the period
+  after the triangle's last), the share paid in each period, or
+  `"curve"` for as its curve falls even when inflation makes the
+  payments grow.
+
 ## Value
 
 An object of class `netsimr_reserve`: a list with `by_origin`, a data
 frame with each origin's latest claims, ultimate and IBNR, the IBNR in
 today's money (before future inflation) and the cost of future
 inflation; `total`; `chain_ladder`, the chain ladder of the restated
-triangle; and `restated`, the triangle in today's money.
+triangle; `restated`, the triangle in today's money; `tail_payments`,
+the shares of the tail paid in each period after the triangle's last;
+and `notes`.
 
 ## Details
 
@@ -60,8 +71,22 @@ past into the future. Here each incremental payment of calendar period
 period, the chain ladder of the restated cumulative triangle projects
 the future increments in today's money, and each is multiplied by the
 future inflation from the latest calendar period to its own. With no
-inflation the result is the chain ladder's. A tail is paid in the
-calendar period after the triangle's last development period.
+inflation the result is the chain ladder's.
+
+A tail is paid over the periods after the triangle's last as its curve
+falls: in each, the share of the tail that the curve's factor of that
+period develops. For a tail factor given as a number, the exponential
+curve through the development factors has the shares. `tail_payments`
+sets others.
+
+The payments of an inverse power curve fall more and more slowly, so
+future inflation can make them grow with time. The reserve would then
+depend mostly on `tail_periods`, the periods
+[`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
+extrapolates the curve over. By default such a tail is all paid in the
+period after the triangle's last, which may be too low a reserve, and a
+warning says so and gives the reserve with the curve followed.
+`tail_payments = "curve"` follows it all the same.
 
 ## See also
 

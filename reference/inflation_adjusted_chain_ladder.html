@@ -95,7 +95,8 @@
 <span>  <span class="va">triangle</span>,</span>
 <span>  past <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  future <span class="op">=</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">past</span><span class="op">)</span> <span class="op">==</span> <span class="fl">1</span><span class="op">)</span> <span class="va">past</span> <span class="kw">else</span> <span class="fl">0</span>,</span>
-<span>  <span class="va">...</span></span>
+<span>  <span class="va">...</span>,</span>
+<span>  tail_payments <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -125,14 +126,22 @@ for each future calendar period, nearest first. By default the same single rate 
 <dd><p>Arguments passed to <code><a href="chain_ladder.html">chain_ladder()</a></code> for the restated triangle,
 such as <code>average</code> or <code>tail</code>.</p></dd>
 
+
+<dt id="arg-tail-payments">tail_payments<a class="anchor" aria-label="anchor" href="#arg-tail-payments"></a></dt>
+<dd><p>When the tail is paid: <code>NULL</code> (the default) for as its curve
+falls, a number of periods to pay it evenly over (1 for all of it in the period after
+the triangle's last), the share paid in each period, or <code>"curve"</code> for as its
+curve falls even when inflation makes the payments grow.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>netsimr_reserve</code>: a list with <code>by_origin</code>, a
   data frame with each origin's latest claims, ultimate and IBNR, the IBNR in
   today's money (before future inflation) and the cost of future inflation;
-  <code>total</code>; <code>chain_ladder</code>, the chain ladder of the restated triangle; and
-  <code>restated</code>, the triangle in today's money.</p>
+  <code>total</code>; <code>chain_ladder</code>, the chain ladder of the restated triangle;
+  <code>restated</code>, the triangle in today's money; <code>tail_payments</code>, the shares of the
+  tail paid in each period after the triangle's last; and <code>notes</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -141,9 +150,17 @@ such as <code>average</code> or <code>tail</code>.</p></dd>
   is multiplied by the inflation from \(c\) to the latest calendar period, the
   chain ladder of the restated cumulative triangle projects the future increments
   in today's money, and each is multiplied by the future inflation from the latest
-  calendar period to its own. With no inflation the result is the chain ladder's.
-  A tail is paid in the calendar period after the triangle's last development
-  period.</p>
+  calendar period to its own. With no inflation the result is the chain ladder's.</p>
+<p>A tail is paid over the periods after the triangle's last as its curve falls: in
+  each, the share of the tail that the curve's factor of that period develops. For a
+  tail factor given as a number, the exponential curve through the development factors
+  has the shares. <code>tail_payments</code> sets others.</p>
+<p>The payments of an inverse power curve fall more and more slowly, so future inflation
+  can make them grow with time. The reserve would then depend mostly on
+  <code>tail_periods</code>, the periods <code><a href="chain_ladder.html">chain_ladder()</a></code> extrapolates the curve over. By
+  default such a tail is all paid in the period after the triangle's last, which may be
+  too low a reserve, and a warning says so and gives the reserve with the curve followed.
+  <code>tail_payments = "curve"</code> follows it all the same.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

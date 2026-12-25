@@ -14,7 +14,7 @@ discount_reserves(
   ...,
   period = 1,
   timing = 0.5,
-  tail_periods = 1,
+  tail_periods = NULL,
   reserves = NULL
 )
 ```
@@ -49,8 +49,10 @@ discount_reserves(
 
 - tail_periods:
 
-  The number of periods over which the claims of a tail factor are paid.
-  (To extrapolate a tail curve over another number of periods than
+  When the claims of a tail factor are paid: `NULL` (the default) for as
+  its curve falls, a number of periods to pay them evenly over, or the
+  share paid in each period. (To extrapolate a tail curve over another
+  number of periods than
   [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)'s
   default, give `x` as a
   [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
@@ -89,8 +91,9 @@ triangle's latest diagonal. A payment of calendar period \\t\\ is taken
 to be made `timing` of the way through it, at \\(t - 1 + \code{timing})
 \times \code{period}\\ years, and discounted with the spot rate of that
 term, \\(1 + r)^{-\textrm{term}}\\. The claims of a tail factor beyond
-the triangle are paid evenly over the `tail_periods` periods after its
-last development period.
+the triangle are paid over the periods after its last development period
+as the tail's curve falls, or as `tail_periods` says: see
+[`inflation_adjusted_chain_ladder`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md).
 
 By default each origin's reserve is the chain ladder's IBNR. Other
 reserves, such as the ultimates selected by Bornhuetter-Ferguson or Cape

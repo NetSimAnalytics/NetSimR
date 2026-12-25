@@ -316,6 +316,15 @@ chain_ladder(raa_triangle, tail = "bondy")$tail
 
     ## [1] 1.0118
 
+The methods that need to know when the tail is paid, those with claims
+inflation and the discounting, pay it over the next periods as its curve
+falls. `tail_payments` sets another number of periods. An inverse power
+curve falls so slowly that future inflation can make its payments grow,
+and the reserve would then depend mostly on how far the curve is
+extrapolated. Such a tail is paid in the period after the triangle’s
+last instead, and a warning gives both reserves;
+`tail_payments = "curve"` follows the curve all the same.
+
 ## 4. Methods with premiums
 
 The chain ladder relies only on each origin’s own claims, which for the
