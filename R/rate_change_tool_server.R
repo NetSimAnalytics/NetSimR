@@ -369,7 +369,7 @@ rch_server_rates <- function(input, output, session, tool) {
     netsimr_html_table(
       c(if (nzchar(id)) id else "Row", if (!is.null(p$class)) "Class", "Expiring", "At last year's rate", "Renewing", "Premium change", "Rate change"),
       lapply(c(up, rev(down)), function(i) {
-        c(list(if (nzchar(id)) rch_policy_text(df[[id]][i]) else netsimr_count(i)), class(i),
+        c(list(if (nzchar(id)) or_default(stats::na.omit(claims_listing_ids(df[[id]][i])), "") else netsimr_count(i)), class(i),
           list(netsimr_amount(p$expiring_premium[i]), netsimr_amount(p$as_if_premium[i]), netsimr_amount(p$renewing_premium[i]),
                netsimr_signed_percent(p$premium_change[i]), netsimr_signed_percent(p$rate_change[i])))
       }),

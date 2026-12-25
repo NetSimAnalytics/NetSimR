@@ -465,7 +465,7 @@ test_that("rows that are not a policy each are told", {
   expect_match(note[2], "1 of them has the expiring premium on one row .* such as 'c'")
   note <- rch_rows_note(rbind(book, data.frame(expiring_premium = 600, renewing_premium = 620)), c("a", "b", "c", "d", "Total"))
   expect_match(note, "Row 5 of the data has the total of the others")
-  expect_identical(rch_policy_text(c(100000, 2e6, NA)), c("100000", "2000000", NA))
+  expect_identical(claims_listing_ids(c(100000, 2e6, NA)), c("100000", "2000000", NA))
   shiny::testServer(rate_change_tool_Server, {
     twice <- renewal_book[c(1:20, 1), ]
     rch_upload_inputs(session, rch_csv(twice, na = ""))

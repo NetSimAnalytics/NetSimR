@@ -247,12 +247,6 @@ rch_months <- function(x, name = "renewal_date") {
                   format(first, "%Y"))
   factor(key, levels = levels, labels = labels)
 }
-# Policy numbers as text, "" for a blank one
-rch_policy_text <- function(x) {
-  ids <- claims_listing_ids(x)
-  replace(ids, is.na(ids), "")
-}
-
 # What to say of a file whose rows are not a policy each, NULL when nothing looks wrong: a row with the
 # total of the others, and policy numbers (`ids`, NULL without a column of them) on more than one row.
 rch_rows_note <- function(renewals, ids = NULL) {
@@ -261,7 +255,8 @@ rch_rows_note <- function(renewals, ids = NULL) {
     which(Reduce(`&`, lapply(amounts, function(x) x > 0 & abs(2 * x - sum(x)) <= 1e-6 * x)))
   }
   if (length(total)) total <- paste0("Row ", netsimr_count(total[1]), " of the data has the total of the others: remove it, as it is counted as a policy.")
-  ids <- rch_policy_text(ids)
+  ids <- claims_listing_ids(ids)
+  ids[is.na(ids)] <- ""
   repeated <- nzchar(ids) & ids %in% ids[duplicated(ids)]
   again <- unique(ids[repeated])
   # (a renewal in two rows: last year's premium in one, this year's in the other)
