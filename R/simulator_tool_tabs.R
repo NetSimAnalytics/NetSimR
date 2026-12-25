@@ -170,14 +170,45 @@ sim_tab_return_period_grid <- exp(seq(log(2), log(1e6), length.out = 700))
 #' least 10 simulations lie beyond each point. A run of 20 simulations or fewer has no
 #' curve: its only return period would be 2, a single point that a line cannot show.
 #' @param totals Numeric vector of simulated totals.
+#' @param grid The return periods; the longest the run has is added.
 #' @return A data frame with columns rp and value (empty, or with at least two rows).
 #' @noRd
-sim_tab_return_period_curve <- function(totals) {
+sim_tab_return_period_curve <- function(totals, grid = sim_tab_return_period_grid) {
   totals <- totals[!is.na(totals)]
   max_rp <- length(totals) / 10
   if (max_rp <= 2) return(data.frame(rp = numeric(0), value = numeric(0)))
-  rps <- c(sim_tab_return_period_grid[sim_tab_return_period_grid < max_rp], max_rp)
+  rps <- c(grid[grid < max_rp], max_rp)
   data.frame(rp = rps, value = stats::quantile(totals, 1 - 1 / rps, names = FALSE))
+}
+
+#' The return periods of the compare tab's Excel download
+#' @noRd
+sim_tab_return_periods <- c(2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 100000)
+
+#' The sheets of the compare tab's Excel download
+#'
+#' The figures are unrounded, for a chart or a check of the reader's own.
+#' @param entries List of the compare entries included.
+#' @param names Display names, one per entry.
+#' @return A list of data frames: the runs, their metrics side by side, and their losses at the
+#' return periods each has.
+#' @noRd
+sim_tab_compare_sheets <- function(entries, names) {
+  names <- make.unique(names, sep = " ")
+  labels <- c(n = "Simulations", undefined = "Undefined (NaN) totals", mean = "Mean", sd = "Standard deviation", median = "Median",
+              var99 = "VaR 99%", var995 = "VaR 99.5%", tvar995 = "TVaR 99.5%", hit_prob = "Chance the layers are hit", loss_on_line = "Loss on line")
+  metrics <- lapply(entries, function(e) unname(vapply(e$metrics[names(labels)], as.numeric, numeric(1))))
+  known <- Reduce(`|`, lapply(metrics, function(x) !is.na(x)))
+  #each run stops at its own longest return period (at most a tenth of its simulations)
+  periods <- sort(unique(unlist(lapply(entries, function(e) e$points$rp))))
+  losses <- lapply(entries, function(e) e$points$value[match(periods, e$points$rp)])
+  side_by_side <- function(first, columns) data.frame(c(first, stats::setNames(columns, names)), check.names = FALSE, stringsAsFactors = FALSE)
+  list(
+    Runs = data.frame(run = names, result = vapply(entries, function(e) e$modelled_label, character(1)),
+                      settings = vapply(entries, function(e) e$description, character(1)), stringsAsFactors = FALSE),
+    Metrics = side_by_side(list(metric = unname(labels)), metrics)[known, , drop = FALSE],
+    `Return periods` = if (length(periods)) side_by_side(list(return_period = periods), losses)
+  )
 }
 
 #' Everything the compare tab keeps for one run
@@ -185,7 +216,8 @@ sim_tab_return_period_curve <- function(totals) {
 #' Metrics come from summarise_simulation; only the return-period curve is kept for the
 #' chart, not the simulated totals, so six stored runs stay small.
 #' @param run A last_run value: list(id, settings, data, finished).
-#' @return A list with id, name, description, modelled_label, digits, metrics and curve.
+#' @return A list with id, name, description, modelled_label, digits, metrics, the curve, and its
+#' points at the return periods of the Excel download.
 #' @noRd
 sim_tab_compare_entry <- function(run) {
   summary <- summarise_simulation(run$settings, run$data)
@@ -223,6 +255,7 @@ sim_tab_compare_entry <- function(run) {
       loss_on_line = pick(layer, "loss_on_line")
     ),
     curve = sim_tab_return_period_curve(totals),
+    points = sim_tab_return_period_curve(totals, sim_tab_return_periods),
     finished = run$finished
   )
 }
@@ -745,7 +778,8 @@ sim_compare_tab_ui <- function(id) {
           class = "sim-compare-main",
           bslib::card(
             netsimr_card_header("table-list", "Metrics side by side", "One column per included run."),
-            bslib::card_body(div(class = "sim-compare-table-wrap", uiOutput(ns("metrics_table"))))
+            bslib::card_body(div(class = "sim-compare-table-wrap", uiOutput(ns("metrics_table"))),
+                             div(class = "d-flex", netsimr_excel_button(ns("download"), "Runs included (Excel)", class = "btn-outline-primary")))
           ),
           bslib::card(
             netsimr_card_header("chart-line", "Losses by return period",
@@ -981,6 +1015,14 @@ sim_compare_tab_server <- function(id, last_run, max_runs = 6, default_included 
       }
       sim_tab_metrics_table(entries, included_names())
     })
+
+    output$download <- downloadHandler(
+      filename = function() "simulation_comparison.xlsx",
+      content = function(file) {
+        validate(need(length(included()) > 0, "Include at least one run to download."))
+        netsimr_write_excel(sim_tab_compare_sheets(included(), included_names()), file)
+      }
+    )
 
     #drawn by the page (R/chart_output.R), in the colours of its theme and at its width, with
     #the losses of every run at the return period under the pointer

@@ -1331,13 +1331,11 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
 
   # the spot rates typed, as shares
   yield_curve <- reactive({
-    text <- or_default(input$yield_curve, "0")
     # every entry is a rate, in its place: one that is not a number (or is left empty between
     # commas) would move the later rates to the wrong terms, so it is refused; a % sign is fine
-    parts <- trimws(strsplit(gsub(";", ",", text), ",")[[1]])
-    while (length(parts) > 0 && !nzchar(parts[length(parts)])) parts <- parts[-length(parts)]
-    rates <- suppressWarnings(as.numeric(sub("\\s*%$", "", parts)))
-    bad <- parts[is.na(rates)]
+    entered <- netsimr_number_list(or_default(input$yield_curve, "0"))
+    rates <- entered$values
+    bad <- entered$parts[is.na(rates)]
     validate(need(length(bad) == 0, paste0("Spot rate ", which(is.na(rates))[1], " (", if (length(bad) && nzchar(bad[1])) dQuote(bad[1], FALSE) else "empty",
                                            ") is not a number: enter the spot rates in %, separated by commas, such as 3.0, 3.2, 3.4.")),
              need(length(rates) > 0 && all(is.finite(rates)) && all(rates > -100),

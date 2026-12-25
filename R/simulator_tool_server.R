@@ -345,10 +345,11 @@ sim_server_reinsurance <- function(input, output, session, tool) {
           class = "param-grid",
           netsimr_amount_input('reinsurance_structure_eel_premium', 'Upfront premium (optional)',
                            value = last_typed('reinsurance_structure_eel_premium'), min = 0),
-          numericInput('reinsurance_structure_eel_reinstatement_rate_pct', 'Reinstatement rate (% of upfront)',
-                       value = last_typed('reinsurance_structure_eel_reinstatement_rate_pct', 100), min = 0)
+          textInput('reinsurance_structure_eel_reinstatement_rate_pct', 'Reinstatement rates (% of upfront)',
+                    value = last_typed('reinsurance_structure_eel_reinstatement_rate_pct', "100"))
         ),
-        helpText("With an upfront premium, the results price the reinstatements used, pro rata to the amount reinstated.")
+        helpText("With an upfront premium, the results price the reinstatements used, pro rata to the amount reinstated. Enter one rate for all of",
+                 "them, or one for each, separated by commas: 0, 100 for a free one and one at 100%.")
       )
     }
   })
@@ -467,13 +468,13 @@ sim_server_run <- function(input, output, session, tool) {
       ,reinsuranceStructureReinstatementLimit = input$reinsuranceStructureReinstatementLimit
       #the premium is optional: an empty field (NA) is no premium, but text that is not a number
       #is reported as a setting to fix (rather than taken for no premium), while its field is on the
-      #page: it stopped the runs of other structures too; the rate is typed in %
+      #page: it stopped the runs of other structures too; the rates are typed in %
       ,reinsurance_structure_eel_premium = if (identical(input$reinsuranceStructureEEL, "Limited Layer") &&
                                                isTRUE(input$reinsuranceStructureLimitedReinstatements) &&
                                                netsimr_amount_unread(input, "reinsurance_structure_eel_premium")) {
         "unreadable"
       } else input$reinsurance_structure_eel_premium
-      ,reinsurance_structure_eel_reinstatement_rates = input$reinsurance_structure_eel_reinstatement_rate_pct / 100
+      ,reinsurance_structure_eel_reinstatement_rates = netsimr_number_list(input$reinsurance_structure_eel_reinstatement_rate_pct)$values / 100
       #the largest claim of each period, for the report's occurrence exceedance (OEP); left out of
       #runs of more than 20 million claims, where drawing every claim would take many seconds
       ,largest_claims = sim_wants_largest_claims(tryCatch(freq_moments()[["mean"]], error = function(e) NA),

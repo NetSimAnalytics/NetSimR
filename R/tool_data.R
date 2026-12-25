@@ -468,3 +468,12 @@ netsimr_convert_number_columns <- function(df, dec = ".") {
   }
   df
 }
+
+# The numbers of a text field that takes several, separated by commas or semicolons, each with or
+# without a % sign: list(parts, values), the values NA where a part is not a number. A part left empty
+# between two others is kept, so that the later numbers keep their places; one at the end is not.
+netsimr_number_list <- function(text) {
+  parts <- trimws(strsplit(gsub(";", ",", paste(or_default(text, ""), collapse = ",")), ",", fixed = TRUE)[[1]])
+  while (length(parts) > 0 && (is.na(parts[length(parts)]) || !nzchar(parts[length(parts)]))) parts <- parts[-length(parts)]
+  list(parts = parts, values = suppressWarnings(as.numeric(sub("\\s*%$", "", parts))))
+}

@@ -145,7 +145,7 @@ rch_server_renewals <- function(input, output, session, tool) {
     cols <- columns()
     validate(need(nzchar(cols[["expiring_premium"]]) && nzchar(cols[["renewing_premium"]]),
                   "Choose the columns of the expiring and the renewing premium on the Renewals tab."))
-    for (what in c("exposure", "limit", "deductible")) {
+    for (what in rate_change_pairs) {
       validate(need(nzchar(cols[[paste0("expiring_", what)]]) == nzchar(cols[[paste0("renewing_", what)]]),
                     paste0("Choose the ", what, " of both years on the Renewals tab, or of neither.")))
     }
@@ -153,6 +153,36 @@ rch_server_renewals <- function(input, output, session, tool) {
     twice <- used[duplicated(used)]
     validate(need(length(twice) == 0, paste0("The column '", twice[1], "' is chosen twice on the Renewals tab.")))
     netsimr_checked(rch_renewals(df, cols, dec(), or_default(input$other_units, "share")))
+  })
+
+  # the currencies, when there are several, and what one unit of each is worth in that of the results: 1 for
+  # the most frequent until another is entered
+  currencies <- reactive(rch_currencies(renewals()$currency))
+  loaded_exchange <- reactiveVal(numeric(0))
+  exchange_value <- function(currency) {
+    x <- tool$drawn$value(rch_exchange_id(currency))
+    if (!is.null(x)) return(number(x))
+    x <- loaded_exchange()[currency]
+    if (is.na(x) && identical(currency, currencies()[1])) 1 else unname(x)
+  }
+  output$exchange_inputs <- renderUI({
+    names <- currencies()
+    if (is.null(names) || length(names) > rch_max_currencies) return(NULL)
+    tagList(
+      netsimr_help("What one unit of each currency is worth in the currency of the results, which has 1. Both years are converted at the same",
+                   "rate, so that a move of the currencies does not pass for one of the rates."),
+      div(class = "param-grid-2", isolate(lapply(names, function(x) numericInput(rch_exchange_id(x), paste("1", x, "is"), value = exchange_value(x), min = 0))))
+    )
+  })
+  exchange_rates <- reactive({
+    names <- currencies()
+    if (is.null(names)) return(NULL)
+    validate(need(length(names) <= rch_max_currencies, paste0("The column of the currency has ", length(names), " values, more than the ",
+                                                             rch_max_currencies, " the tool takes: choose another on the Renewals tab.")))
+    rates <- vapply(names, exchange_value, numeric(1))
+    bad <- names[!is.finite(rates) | rates <= 0]
+    validate(need(length(bad) == 0, paste0("Enter the exchange rate of ", paste(bad, collapse = ", "), " below the column of the currency, on the Renewals tab.")))
+    rates
   })
 
   # the class of each policy as the rate change reads it, NULL without a column of them
@@ -228,7 +258,7 @@ rch_server_renewals <- function(input, output, session, tool) {
     r <- renewals()
     entries <- terms()
     if (is.null(r$class)) entries <- if (length(entries)) entries[[1]]
-    netsimr_checked(rate_change(r, terms = if (length(entries)) entries))
+    netsimr_checked(rate_change(r, terms = if (length(entries)) entries, exchange_rates = exchange_rates()))
   })
 
   # the columns to show the figures by, with the renewal month, and their values
@@ -302,6 +332,7 @@ rch_server_renewals <- function(input, output, session, tool) {
 
   list(using_example = using_example, source_name = source_name, renewals_data = renewals_data, selects = selects, units = units,
        choose_columns = choose_columns, loaded = loaded, columns = columns, renewals = renewals, classes = classes,
+       currencies = currencies, loaded_exchange = loaded_exchange, exchange_value = exchange_value, exchange_rates = exchange_rates,
        loaded_terms = loaded_terms, term_id = term_id, term_values = term_values, has_terms = has_terms, too_many = too_many, terms = terms,
        result = result, segments = segments, segment_name = segment_name, segment_table = segment_table, chosen_segment = chosen_segment,
        rows_note = rows_note)
@@ -610,6 +641,17 @@ rch_server_plan <- function(input, output, session, tool) {
   output$difference_note <- renderUI(p(class = "dft-table-note", rch_plan_note))
   output$plan_class_table <- renderUI(rch_page_table(rch_plan_class_cells(plan()$by_class, plan()$next_year), note = rch_class_note))
 
+  # the rate changes of the years, one after the other
+  index <- reactive({
+    p <- plan()
+    out <- netsimr_checked(rate_index(p$by_year, trend = p$trend))
+    main <- out[out$class == out$class[nrow(out)], ]
+    validate(need(nrow(main) > 1 && is.finite(main$index[2]), "The index needs the achieved rate change of each year after the first."))
+    out
+  })
+  output$index_plot <- netsimr_chart(function(dark) rch_index_chart(index(), dark), alt = "The index of the rates by underwriting year")
+  output$index_table <- renderUI(rch_page_table(rch_index_cells(index()), note = rch_index_note))
+
   output$plan_downloads <- renderUI({
     if (is.null(tryCatch(plan(), error = function(e) NULL))) return(NULL)
     div(class = "rch-downloads", downloadButton("download_plan", "Every year (CSV)", class = "btn-outline-dft"),
@@ -626,7 +668,7 @@ rch_server_plan <- function(input, output, session, tool) {
     any(vapply(seq_len(rch_max_years), function(i) any(vapply(rch_plan_fields, function(f) is.finite(plan_value(f, i)), logical(1))), logical(1)))
   list(plan_source = plan_source, load_plan = load_plan, plan_note = plan_note, plan_units = plan_units, year_id = year_id, plan_value = plan_value,
        plan_years = plan_years, plan_data = plan_data, plan_selects = plan_selects, choose_plan_columns = choose_plan_columns,
-       plan_results = plan_results, plan = plan, shown_years = shown_years, plan_name = plan_name, has_plan = has_plan)
+       plan_results = plan_results, plan = plan, index = index, shown_years = shown_years, plan_name = plan_name, has_plan = has_plan)
 }
 
 # The downloads of the whole tool and its settings file: its outputs and observers. `tool` holds what
@@ -647,7 +689,8 @@ rch_server_settings <- function(input, output, session, tool) {
       netsimr_write_excel(c(
         list(Summary = all_figures(r$total), Steps = rate_change_steps(r$total)), tables,
         list(Policies = rch_export(tool$renewals_data(), r), `Left out` = if (nrow(r$problems)) r$problems, Basis = r$terms,
-             `Plan by year` = plan$by_year, `Plan by class` = plan$by_class)), file)
+             `Exchange rates` = rch_exchange_table(tool$exchange_rates()),
+             `Plan by year` = plan$by_year, `Plan by class` = plan$by_class, `Rate index` = if (!is.null(plan)) quiet(tool$index()))), file)
     }
   )
 
@@ -659,10 +702,11 @@ rch_server_settings <- function(input, output, session, tool) {
         cols <- tool$columns()
         cols <- cols[nzchar(cols)]
         list(result = tool$result(), source = tool$source_name(), segments = tool$segment_tables(), note = tool$rows_note(),
+             exchange = rch_exchange_table(tool$exchange_rates()),
              columns = stats::setNames(cols, rch_columns$label[match(names(cols), rch_columns$name)]))
       })
     }
-    plan <- if (tool$has_plan()) netsimr_report_part(list(result = tool$plan(), source = tool$plan_name(), note = tool$plan_note()))
+    plan <- if (tool$has_plan()) netsimr_report_part(list(result = tool$plan(), index = quiet(tool$index()), source = tool$plan_name(), note = tool$plan_note()))
     validate(need(!is.null(rates) || !is.null(plan), "Load the renewals or enter a plan first."))
     given <- function(x) if (!inherits(x, "error")) x
     # (a book without a rate change has its price adequacy, and why the rest is not there)
@@ -681,6 +725,11 @@ rch_server_settings <- function(input, output, session, tool) {
     if (!is.null(df)) {
       values$columns <- tool$selects$chosen(df)
       for (id in c("segment", "adequacy_segment")) if (nzchar(or_default(input[[id]], ""))) values[[id]] <- input[[id]]
+      money <- quiet(tool$currencies())
+      if (length(money) > 0 && length(money) <= rch_max_currencies) {
+        values$exchange_currency <- sort(money)
+        values$exchange_rate <- unname(vapply(sort(money), tool$exchange_value, numeric(1)))
+      }
       if (isTRUE(quiet(tool$has_terms() && !tool$too_many()))) {
         classes <- sort(tool$classes())
         values$term_class <- classes
@@ -701,7 +750,11 @@ rch_server_settings <- function(input, output, session, tool) {
   sign_off$setup(
     rch_settings_tool, rch_settings_version, "rate_change_settings.txt", settings_values,
     # (what the figures are shown by does not change them)
-    compared = function(values) values[setdiff(names(values), c("segment", "adequacy_segment"))],
+    # (nor does a column that is not chosen, which a file of before it could be does not have)
+    compared = function(values) {
+      if (is.character(values$columns)) values$columns <- values$columns[nzchar(values$columns)]
+      values[setdiff(names(values), c("segment", "adequacy_segment"))]
+    },
     files = function() {
       out <- list()
       if (!tool$using_example()) out["file"] <- list(input$file)
@@ -716,8 +769,9 @@ rch_server_settings <- function(input, output, session, tool) {
            `Price adequacy %` = quiet(tool$priced()$total$adequacy), `Actual loss ratio %` = plan$actual_loss_ratio,
            `Actual less plan %` = plan$difference, `Indicated loss ratio %` = plan$next_loss_ratio)
     },
-    page = rate_change_tool_UI, items = c(term_ = "term_class"),
-    labels = list(columns = "Column of", plan_columns = "Plan column of", term_class = "Classes", term_method = "How the limit is valued",
+    page = rate_change_tool_UI, items = c(term_ = "term_class", exchange_ = "exchange_currency"),
+    labels = list(columns = "Column of", plan_columns = "Plan column of", term_class = "Classes", exchange_currency = "Currencies",
+                  exchange_rate = "Exchange rate", term_method = "How the limit is valued",
                   term_curve = "Exposure curve", term_doubling = "Percentage for each doubling", term_meanlog = "LogNormal meanlog",
                   term_sdlog = "LogNormal sdlog", term_alpha = "Pareto alpha", term_minimum = "Pareto minimum",
                   plan_typed_premium = "Plan, premium of year", plan_typed_plan_lr = "Plan, planned loss ratio of year",
@@ -740,6 +794,9 @@ rch_server_settings <- function(input, output, session, tool) {
     # the columns: now when the data they are of is there, else once it is
     columns <- named(v$columns, rch_columns)
     if (length(columns)) {
+      # (one the file does not name is not chosen, as in the files of before it could be)
+      others <- setdiff(rch_columns$name, names(columns))
+      columns <- c(columns, stats::setNames(rep("", length(others)), others))
       tool$units$hold(or_default(unname(columns[names(columns) == "other_change"]), ""), v$other_units)
       tool$selects$want(columns)
       df <- if (identical(v$source, or_default(input$source, "upload"))) quiet(tool$renewals_data())
@@ -756,6 +813,14 @@ rch_server_settings <- function(input, output, session, tool) {
       tool$plan_selects$want(columns)
       df <- quiet(tool$plan_data())
       if (!is.null(df)) tool$choose_plan_columns(df)
+    }
+    # the exchange rates
+    money <- v$exchange_currency
+    if (is.character(money) && is.numeric(v$exchange_rate) && length(money) == length(v$exchange_rate) && length(money) <= rch_max_currencies) {
+      tool$loaded_exchange(stats::setNames(v$exchange_rate, money))
+      ids <- vapply(money, rch_exchange_id, character(1))
+      tool$drawn$replace(ids)
+      for (i in seq_along(money)) updateNumericInput(session, ids[[i]], value = v$exchange_rate[i])
     }
     # each class's method
     classes <- v$term_class

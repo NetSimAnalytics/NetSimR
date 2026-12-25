@@ -39,6 +39,7 @@ sim_settings_input_ids <- function() {
     ,"reinsurance_structure_eel_premium", "reinsurance_structure_eel_reinstatement_rate_pct"
     ,"reinsuranceStructureAL"
     ,"reinsurance_structure_al_deductible_amount", "reinsurance_structure_al_limit_amount"
+    ,names(sim_history_settings)
   ))
 }
 
@@ -141,6 +142,8 @@ sim_settings_validate <- function(inputs, version = sim_settings_version) {
     ,check_choice("reinsuranceStructureEEL", reinsurance_structures_options, "EEL reinsurance structure")
     ,check_choice("reinsuranceStructureAL", reinsurance_structures_options, "AL reinsurance structure")
     ,check_choice("processing", c("auto", "single", "parallel"), "processing")
+    ,check_choice("histories-severity", names(sim_history_severities), "claim size of the claim histories")
+    ,check_choice("histories-change", sim_history_changes, "change of the claim histories")
   )) {
     if (!is.null(problem)) return(problem)
   }
@@ -196,13 +199,13 @@ sim_settings_values_match <- function(current, target) {
 #'
 #' @param session The shiny session.
 #' @param id The input id.
-#' @param kind The kind of input: "radio", "switch", "checkbox", "select" or "numeric".
+#' @param kind The kind of input: "radio", "switch", "checkbox", "select", "text" or "numeric".
 #' @param value The value to set.
 #' @noRd
 sim_settings_apply_update <- function(session, id, kind, value) {
   value <- switch(
     kind
-    ,radio = , select = as.character(value)
+    ,radio = , select = , text = as.character(value)
     ,switch = , checkbox = isTRUE(as.logical(value))
     ,numeric = suppressWarnings(as.numeric(value))
     ,stop("Unknown input kind: ", kind)
@@ -310,8 +313,9 @@ sim_settings_plan <- function(inputs) {
         blank <- function(x) is.null(x) || length(x) == 0 || (length(x) == 1 && is.na(x))
         entries[[length(entries) + 1]] <- list(id = "reinsurance_structure_eel_premium", kind = "numeric",
                                                value = if (blank(premium)) NA_real_ else premium, gate = reinstatements_gate)
-        entries[[length(entries) + 1]] <- list(id = "reinsurance_structure_eel_reinstatement_rate_pct", kind = "numeric",
-                                               value = if (blank(rate)) 100 else rate, gate = reinstatements_gate)
+        entries[[length(entries) + 1]] <- list(id = "reinsurance_structure_eel_reinstatement_rate_pct", kind = "text",
+                                               #(files of before the field took several rates hold a number)
+                                               value = if (blank(rate)) "100" else as.character(rate), gate = reinstatements_gate)
       }
     }
   }
@@ -321,13 +325,23 @@ sim_settings_plan <- function(inputs) {
     if (al %in% layers_with_deductible) add("reinsurance_structure_al_deductible_amount", "numeric", gate = al_gate)
     if (al %in% layers_with_limit) add("reinsurance_structure_al_limit_amount", "numeric", gate = al_gate)
   }
+
+  #the Claim histories tab, whose fields are always on the page. The two parameters of the claim
+  #size wait for it, as its choice sets them to its defaults (see sim_histories_tab_server)
+  history_severity <- inputs[["histories-severity"]]
+  for (id in names(sim_history_settings)) {
+    add(id, sim_history_settings[[id]], gate = if (id %in% c("histories-s1", "histories-s2") && !is.null(history_severity)) {
+      function(input) same(input[["histories-severity"]], history_severity)
+    })
+  }
   entries
 }
 
 #' The settings a run uses
 #'
 #' Leaves out the fields kept from other choices (another distribution's parameters, say) and
-#' how the run is processed, which do not change its results: what the sign-off compares.
+#' how the run is processed, which do not change its results: what the sign-off compares. Those
+#' of the Claim histories tab, whose simulation is another, are left out too.
 #'
 #' @param inputs The named list of input values.
 #' @return A named list of the values used.
@@ -335,7 +349,7 @@ sim_settings_plan <- function(inputs) {
 sim_settings_used <- function(inputs) {
   entries <- sim_settings_plan(inputs)
   values <- stats::setNames(lapply(entries, function(entry) entry$value), vapply(entries, function(entry) entry$id, character(1)))
-  values[names(values) != "processing"]
+  values[!names(values) %in% c("processing", names(sim_history_settings))]
 }
 
 #' Built-in example settings for the simulator

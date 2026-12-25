@@ -284,3 +284,28 @@ test_that("the message about empty fields follows the fields and goes once they 
     expect_length(missing_notice$listed, 2)
   })
 })
+
+test_that("the included runs download as a workbook of their settings, metrics and losses by return period", {
+  settings <- base_settings(numOfSimulations = 400)
+  entry <- function(id, n) {
+    settings$numOfSimulations <- n
+    sim_tab_compare_entry(list(id = id, settings = settings, data = do.call(simulate_function, settings), finished = Sys.time()))
+  }
+  entries <- list(entry(1, 400), entry(2, 3000))
+  sheets <- sim_tab_compare_sheets(entries, c("Base", "Base"))
+  expect_named(sheets, c("Runs", "Metrics", "Return periods"))
+  # two runs of one name keep their own columns
+  expect_named(sheets$Metrics, c("metric", "Base", "Base 1"))
+  expect_equal(sheets$Metrics$Base[sheets$Metrics$metric == "VaR 99%"], entries[[1]]$metrics$var99)
+  expect_false("Loss on line" %in% sheets$Metrics$metric)
+  # each run up to its own longest return period
+  r <- sheets$`Return periods`
+  expect_equal(r$return_period, c(2, 5, 10, 20, 25, 40, 50, 100, 200, 250, 300))
+  expect_identical(which(!is.na(r$Base)), 1:6)
+  expect_identical(which(is.na(r$`Base 1`)), 6L)
+  expect_true(all(diff(r$`Base 1`[-6]) >= 0))
+  skip_if_not_installed("writexl")
+  file <- tempfile(fileext = ".xlsx")
+  on.exit(unlink(file), add = TRUE)
+  expect_no_error(netsimr_write_excel(sheets, file))
+})

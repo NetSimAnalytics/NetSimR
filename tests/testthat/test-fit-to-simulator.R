@@ -138,10 +138,10 @@ test_that("a settings file without a premium empties the simulator's premium and
   plan <- sim_settings_plan(inputs)
   value_of <- function(id) plan[[which(vapply(plan, `[[`, character(1), "id") == id)]]$value
   expect_true(is.na(value_of("reinsurance_structure_eel_premium")))
-  expect_equal(value_of("reinsurance_structure_eel_reinstatement_rate_pct"), 100)
+  expect_equal(value_of("reinsurance_structure_eel_reinstatement_rate_pct"), "100")
   inputs$reinsurance_structure_eel_premium <- 450000
   inputs$reinsurance_structure_eel_reinstatement_rate_pct <- 50
   plan <- sim_settings_plan(inputs)
   expect_equal(value_of("reinsurance_structure_eel_premium"), 450000)
-  expect_equal(value_of("reinsurance_structure_eel_reinstatement_rate_pct"), 50)
+  expect_equal(value_of("reinsurance_structure_eel_reinstatement_rate_pct"), "50")
 })

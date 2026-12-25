@@ -92,7 +92,7 @@ test_that("the simulator saves, loads and remembers the premium and the rate", {
   plan <- sim_settings_plan(older)
   value_of <- function(id) plan[[match(id, vapply(plan, `[[`, character(1), "id"))]]$value
   expect_true(is.na(value_of("reinsurance_structure_eel_premium")))
-  expect_equal(value_of("reinsurance_structure_eel_reinstatement_rate_pct"), 100)
+  expect_equal(value_of("reinsurance_structure_eel_reinstatement_rate_pct"), "100")
 
   shiny::testServer(shiny_simulator_server, {
     set_page_inputs(session, reinsuranceStructureEEL = "Limited Layer")
@@ -102,4 +102,33 @@ test_that("the simulator saves, loads and remembers the premium and the rate", {
     #the rate starts at 100%
     expect_match(html, 'id="reinsurance_structure_eel_reinstatement_rate_pct"[^>]*value="100"')
   })
+})
+
+test_that("the simulator prices each reinstatement at its own rate, and refuses rates that do not fit", {
+  skip_server_on_cran()
+  shiny::testServer(shiny_simulator_server, {
+    set_page_inputs(session, reinsuranceStructureEEL = "Limited Layer", lamda = 3, mu = 7, sigma = 1, numberOfSimulations = 2000,
+                    seedSetBinary = TRUE, seedValue = 1, reinsurance_structure_eel_deductible_amount = 1000,
+                    reinsurance_structure_eel_limit_amount = 2000, reinsuranceStructureLimitedReinstatements = TRUE,
+                    reinsuranceStructureReinstatementLimit = 2, reinsurance_structure_eel_premium = 500)
+    session$setInputs(reinsurance_structure_eel_reinstatement_rate_pct = "0, 100%", RunSimulations = 1)
+    d <- last_run()$data
+    expect_equal(d$reinstatement_premium, reinstatement_premium(d$number_of_reinstatements_used, 500, c(0, 1)))
+    expect_true(any(d$reinstatement_premium > 0) && all(d$reinstatement_premium[d$number_of_reinstatements_used <= 1] == 0))
+    expect_match(sim_tab_describe_settings(last_run()$settings), "reinstated at 0%, 100%", fixed = TRUE)
+    session$setInputs(reinsurance_structure_eel_reinstatement_rate_pct = "0, 50, 100", RunSimulations = 2)
+    expect_match(missing_notice$listed, "one for each of the 2 reinstatements")
+    for (bad in c("ten", "50, , 100", "-5", "")) {
+      session$setInputs(reinsurance_structure_eel_reinstatement_rate_pct = bad)
+      expect_match(find_missing_simulation_settings(collect_run_settings()), "Reinstatement premium rates must be")
+    }
+  })
+})
+
+test_that("a field of several numbers is read part by part", {
+  expect_identical(netsimr_number_list("3, 3.2%;4 %")$values, c(3, 3.2, 4))
+  expect_identical(netsimr_number_list("3, ,4, ,")$values, c(3, NA, 4))
+  expect_identical(netsimr_number_list("3, x")$parts, c("3", "x"))
+  expect_length(netsimr_number_list(NULL)$values, 0)
+  expect_identical(netsimr_number_list(100)$values, 100)
 })

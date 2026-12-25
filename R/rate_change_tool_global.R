@@ -27,12 +27,14 @@ run_shiny_rate_change_tool <- function() {
 rch_columns <- data.frame(
   id = c("col_policy", "col_date", "col_class", "col_expiring_premium", "col_renewing_premium", "col_technical_premium",
          "col_expiring_exposure", "col_renewing_exposure", "col_expiring_limit", "col_renewing_limit",
-         "col_expiring_deductible", "col_renewing_deductible", "col_other_change"),
+         "col_expiring_deductible", "col_renewing_deductible", "col_other_change", "col_expiring_share", "col_renewing_share",
+         "col_expiring_term", "col_renewing_term", "col_currency"),
   name = c("policy", "renewal_date", "class", "expiring_premium", "renewing_premium", "technical_premium", "expiring_exposure",
-           "renewing_exposure", "expiring_limit", "renewing_limit", "expiring_deductible", "renewing_deductible", "other_change"),
+           "renewing_exposure", "expiring_limit", "renewing_limit", "expiring_deductible", "renewing_deductible", "other_change",
+           "expiring_share", "renewing_share", "expiring_term", "renewing_term", "currency"),
   label = c("Policy number", "Renewal date", "Class", "Expiring premium", "Renewing premium", "Technical premium",
             "Expiring exposure", "Renewing exposure", "Expiring limit", "Renewing limit", "Expiring deductible",
-            "Renewing deductible", "Other changes of the cover"),
+            "Renewing deductible", "Other changes of the cover", "Expiring share", "Renewing share", "Expiring term", "Renewing term", "Currency"),
   stringsAsFactors = FALSE
 )
 
@@ -78,9 +80,13 @@ rch_guess_columns <- function(names) {
   exposure <- is("exposure|sum_insured|(^|_)tiv(_|$)|(^|_)t?si(_|$)|turnover|revenue|payroll")
   limit <- is("limit") & !is("limited")
   deductible <- is("deductible|excess|retention|attachment") & !limit
+  # (a market share is not the policy's, and the text of its terms is not its length)
+  share <- is("(^|_)share(_|$)|(signed|written|our)_line|(^|_)line_size|(^|_)line_(percent|pct)") & !is("market|loss|profit") & !premium & !limit & !exposure & !deductible
+  term <- is("(^|_)(term|duration|months|policy_length|term_months)$|^(term|duration|months)(_|$)|policy_(term|period)|(term|period)_(months|days)") &
+    !is("terms|other") & !premium & !limit & !exposure & !deductible & !share
   # (files whose columns are named by their years: "GWP 2025" and "GWP 2026")
   year <- suppressWarnings(as.numeric(sub("^.*?((19|20)[0-9]{2})([^0-9].*)?$", "\\1", names, perl = TRUE)))
-  neither <- (premium | exposure | limit | deductible) & !old & !new & !derived
+  neither <- (premium | exposure | limit | deductible | share | term) & !old & !new & !derived
   years <- sort(unique(year[neither]))
   if (length(years) == 2) {
     old <- old | (neither & year %in% years[1])
@@ -96,7 +102,9 @@ rch_guess_columns <- function(names) {
     technical_premium = rch_best_fits(technical & !old & !derived, pick(technical)),
     expiring_exposure = pick(exposure & old), renewing_exposure = pick(exposure & new),
     expiring_limit = pick(limit & old), renewing_limit = pick(limit & new), expiring_deductible = pick(deductible & old),
-    renewing_deductible = pick(deductible & new), other_change = is("other_change|terms_and_cond|coverage_change|breadth|(^|_)t_cs?(_|$)"))
+    renewing_deductible = pick(deductible & new), other_change = is("other_change|terms_and_cond|coverage_change|breadth|(^|_)t_cs?(_|$)"),
+    expiring_share = pick(share & old), renewing_share = pick(share & new), expiring_term = pick(term & old), renewing_term = pick(term & new),
+    currency = is("(^|_)(currency|ccy|curr)(_|$)") & !premium & !limit & !exposure & !deductible & !is("rate"))
   rch_first_fits(rch_columns$name, names, fits)
 }
 rch_guess_plan_columns <- function(names) {
@@ -178,11 +186,12 @@ rch_renewals <- function(df, columns, dec = ".", unit = "share") {
   columns <- columns[nzchar(columns)]
   out <- list()
   for (name in intersect(rate_change_numbers, names(columns))) {
-    out[[name]] <- rch_numbers(df[[columns[[name]]]], columns[[name]], dec, shares = name == "other_change", percent = unit == "percent",
-                               limits = grepl("limit", name))
+    # (a share as "50%" or 50 or 0.5: only its ratio to the other year's counts, and both are in one way)
+    out[[name]] <- rch_numbers(df[[columns[[name]]]], columns[[name]], dec, shares = grepl("other_change|share", name),
+                               percent = name == "other_change" && unit == "percent", limits = grepl("limit", name))
   }
   if (unit == "factor" && !is.null(out$other_change)) out$other_change <- out$other_change - 1
-  if ("class" %in% names(columns)) out$class <- trimws(as.character(df[[columns[["class"]]]]))
+  for (name in intersect(c("class", "currency"), names(columns))) out[[name]] <- trimws(as.character(df[[columns[[name]]]]))
   as.data.frame(out, stringsAsFactors = FALSE)
 }
 
@@ -218,10 +227,19 @@ rch_term_entry <- function(v, class) {
          NULL)
 }
 
+# The currencies of the renewals, the most frequent first, when there are several; the input of the exchange
+# rate of one, whatever its name.
+rch_currencies <- function(currency) {
+  used <- names(sort(table(currency[!is.na(currency) & nzchar(currency)]), decreasing = TRUE))
+  if (length(used) > 1) used
+}
+rch_max_currencies <- 40L
+rch_exchange_id <- function(currency) paste0("exchange_", substr(digest::digest(enc2utf8(currency), algo = "md5", serialize = FALSE), 1, 10))
+
 # The columns a file can be summed up by: not the numbers the tool reads, a policy number or text of
 # very many values. The class comes first, also in a book so small that each policy nearly has its own.
 rch_segments <- function(df, columns) {
-  taken <- unname(columns[setdiff(names(columns), "class")])
+  taken <- unname(columns[setdiff(names(columns), c("class", "currency"))])
   first <- unname(columns["class"])
   groups <- length(unique(df[[first]][!is.na(df[[first]])]))
   names <- union(setdiff(netsimr_grouping_columns(df), taken), if (groups > 1 && groups <= 100) first)
@@ -286,10 +304,12 @@ rch_colours <- list(up = "#10b981", down = "#ef4444", total = "#c026d3", plan = 
 
 # From the expiring premium to the renewing one, each step as a share of the expiring premium.
 rch_steps_chart <- function(total, dark = FALSE) {
-  s <- rate_change_steps(total)[2:6, ]
+  s <- rate_change_steps(total)
+  s <- s[-c(1, nrow(s)), ]
+  k <- nrow(s)
   value <- s$amount / total$expiring_premium
   end <- cumsum(value)
-  start <- c(0, end[-5])
+  start <- c(0, end[-k])
   labels <- c(s$step, "Premium change")
   bar <- function(at, y0, y1, values, colour, name) {
     if (length(at)) netsimr_layer_rects(at - 0.38, at + 0.38, pmin(y0, y1), pmax(y0, y1), colour, name = name, values = values)
@@ -298,10 +318,10 @@ rch_steps_chart <- function(total, dark = FALSE) {
   down <- which(value < 0)
   layers <- list(bar(up, start[up], end[up], value[up], rch_colours$up, "Adds"),
                  bar(down, start[down], end[down], value[down], rch_colours$down, "Takes away"),
-                 bar(6, 0, end[5], end[5], rch_colours$total, "In all"), netsimr_layer_hline(0, "muted", lty = 1, lwd = 1))
+                 bar(k + 1, 0, end[k], end[k], rch_colours$total, "In all"), netsimr_layer_hline(0, "muted", lty = 1, lwd = 1))
   legend <- list(list(label = "Adds", colour = rch_colours$up, type = "bar"), list(label = "Takes away", colour = rch_colours$down, type = "bar"),
                  list(label = "In all", colour = rch_colours$total, type = "bar"))
-  netsimr_chart_model(c(0.4, 6.6), netsimr_zero_range(c(start, end)), "What changed", "Share of the expiring premium", layers, legend, dark,
+  netsimr_chart_model(c(0.4, k + 1.6), netsimr_zero_range(c(start, end)), "What changed", "Share of the expiring premium", layers, legend, dark,
                       x_labels = labels, y_percent = TRUE)
 }
 
@@ -391,6 +411,31 @@ rch_difference_chart <- function(years, dark = FALSE) {
                          y_percent = TRUE)
 }
 
+# The index of the rates by year from rate_index(): of one class, with the planned index and the one after
+# the claims trend; of several, of each and of their total.
+rch_index_chart <- function(index, dark = FALSE) {
+  classes <- unique(index$class)
+  years <- sort(unique(index$year))
+  line <- function(class, column, name, colour) {
+    x <- index[index$class == class, ]
+    values <- x[[column]][match(years, x$year)]
+    if (any(is.finite(values))) list(name = name, values = values, colour = colour)
+  }
+  main <- classes[length(classes)]
+  lines <- if (length(classes) == 1 || length(classes) > rch_index_classes) {
+    list(line(main, "plan_index", "Planned", rch_colours$plan), line(main, "real_index", "After the claims trend", rch_colours$actual))
+  } else lapply(seq_len(length(classes) - 1), function(i) line(classes[i], "index", classes[i], netsimr_palette[i]))
+  lines <- Filter(Negate(is.null), c(lines, list(line(main, "index", if (main == "Total") "Total" else "Rates", rch_colours$total))))
+  chart <- netsimr_category_chart(as.character(years), lines = lines, x_title = "Underwriting year", y_title = "Index of the rates", dark = dark)
+  # (an index has no zero to show)
+  spread <- range(100, unlist(lapply(lines, `[[`, "values")), finite = TRUE)
+  chart$ylim <- spread + c(-1, 1) * max(1, 0.06 * diff(spread))
+  chart$layers <- c(chart$layers, list(netsimr_layer_hline(100, "muted", lty = 2)))
+  chart
+}
+# the most classes, with their total, that the index shows apart
+rch_index_classes <- 9L
+
 # ---- Tables, shared by the page and the report ----
 
 # The rows of a table by a column with the most of `by`, in their order: at most `most` of them.
@@ -412,10 +457,11 @@ rch_rate_cells <- function(table, total, name) {
   effect <- function(x) netsimr_signed_percent(x / t$expiring_premium)
   out <- data.frame(level = t$level, assessed = netsimr_count(t$assessed), expiring = netsimr_amount(t$expiring_premium),
                     renewing = netsimr_amount(t$renewing_premium), change = netsimr_signed_percent(t$premium_change),
+                    share = effect(t$share_effect),
                     exposure = effect(t$exposure_effect), terms = effect(t$limit_effect + t$deductible_effect + t$other_effect),
                     rate = netsimr_signed_percent(t$rate_change), retention = netsimr_percent(t$retention), stringsAsFactors = FALSE)
-  names(out) <- c(name, "Policies", "Expiring", "Renewing", "Change", "Exposure", "Terms", "Rate change", "Retention")
-  out
+  names(out) <- c(name, "Policies", "Expiring", "Renewing", "Change", "Share and term", "Exposure", "Terms", "Rate change", "Retention")
+  if (rate_change_shared(t)) out else out[-6]
 }
 rch_rate_note <- paste("Policies renewed with a rate change, and their premiums. Exposure and terms (limit, deductible and other changes) as",
                        "shares of the expiring premium. The retention is of the expiring premium of all policies due.")
@@ -444,6 +490,25 @@ rch_plan_class_cells <- function(by_class, next_year) {
   names(out)[5:8] <- c("Years over plan", "By chance", "At latest rates", paste("Indicated for", next_year))
   out
 }
+# The index of the rates by year, of each class where there are few, and of all.
+rch_index_cells <- function(index) {
+  classes <- unique(index$class)
+  main <- classes[length(classes)]
+  years <- sort(unique(index$year))
+  value <- function(class, column) {
+    x <- index[index$class == class, ]
+    x[[column]][match(years, x$year)]
+  }
+  shown <- function(x) ifelse(is.finite(x), formatC(x, format = "f", digits = 1), netsimr_dash)
+  apart <- if (length(classes) <= rch_index_classes) lapply(stats::setNames(nm = utils::head(classes, -1)), function(class) shown(value(class, "index")))
+  all <- list(`Rate change` = netsimr_signed_percent(value(main, "rate_change")), Index = shown(value(main, "index")),
+              Planned = shown(value(main, "plan_index")), `After the claims trend` = shown(value(main, "real_index")))
+  if (main == "Total") names(all) <- c("Rate change, total", "Index, total", "Planned, total", "After the claims trend, total")
+  data.frame(c(list(`Underwriting year` = as.character(years)), apart, all), check.names = FALSE, stringsAsFactors = FALSE)
+}
+rch_index_note <- paste("The rate changes achieved, one after the other: 100 is the first year. Planned: had each year's planned change been achieved.",
+                        "After the claims trend: the index over the growth of the claims; below 100, the rates have not kept up with it.")
+
 rch_plan_note <- paste("From rates: what the achieved rate change, other than the planned one, did to the planned loss ratio; from claims: the rest.",
                        "At latest rates: the actual loss ratio with the later years' rate changes and claims trend.")
 rch_class_note <- paste("Weighted by premium. By chance: the probability of at least as many years over plan if each year were as likely to be",
@@ -469,8 +534,8 @@ rch_figures <- function(result) {
 # The policies with their figures: the columns of the file, then what the tool worked out, named so
 # that no column of the file is lost.
 rch_export <- function(data, result) {
-  added <- result$policies[c("status", "exposure_effect", "limit_effect", "deductible_effect", "other_effect", "as_if_premium",
-                             "premium_change", "rate_change", "adequacy", "problem")]
+  added <- result$policies[c("status", if (rate_change_shared(result$total)) "share_effect", "exposure_effect", "limit_effect", "deductible_effect", "other_effect", "as_if_premium",
+                             "premium_change", "rate_change", "adequacy", "problem", intersect("exchange_rate", names(result$policies)))]
   netsimr_add_columns(data, added)
 }
 
@@ -489,8 +554,8 @@ rch_max_years <- 20L
 # The steps of a rate_change() total in amounts, as a table.
 rch_steps_cells <- function(total) {
   s <- rate_change_steps(total)
-  middle <- 2:6
-  share <- rep("", 7)
+  middle <- seq(2, nrow(s) - 1)
+  share <- rep("", nrow(s))
   share[middle] <- netsimr_signed_percent(s$amount[middle] / total$expiring_premium)
   amount <- netsimr_amount(s$amount)
   # (premiums can be in millions: 0.3 has its plus, and what is shown as zero has none)
@@ -531,4 +596,9 @@ rch_plan_figures <- function(result) {
     list(label = paste("Indicated for", result$next_year), value = netsimr_percent(t$next_loss_ratio), icon = "forward",
          note = if (is.finite(t$next_loss_ratio)) paste("At the latest rates:", netsimr_percent(t$on_level_loss_ratio)) else "Needs the achieved rate changes")
   )
+}
+
+# The exchange rates used as a table, NULL without any.
+rch_exchange_table <- function(rates) {
+  if (length(rates)) data.frame(currency = names(rates), exchange_rate = unname(rates), stringsAsFactors = FALSE)
 }

@@ -93,18 +93,18 @@ rate_change_tool_UI <- function(request) {
         col_widths = bslib::breakpoints(sm = 12, md = c(4, 4, 4)),
         div(class = "sim-stat",
             div(class = "sim-stat-label", icon("scale-balanced"), "Rate change"),
-            div(class = "sim-stat-value", paste(c("Exposure", "Limit", "Deductible", "Other terms", "RARC", "Retention"), collapse = dot))),
+            div(class = "sim-stat-value", paste(c("Share", "Term", "Exposure", "Limit", "Deductible", "RARC", "Retention"), collapse = dot))),
         div(class = "sim-stat",
             div(class = "sim-stat-label", icon("ruler"), "Changes of cover"),
             div(class = "sim-stat-value", paste(c("Swiss Re and Lloyd's curves", "% per doubling", "LogNormal", "Pareto"), collapse = dot))),
         div(class = "sim-stat",
             div(class = "sim-stat-label", icon("bullseye"), "Plan"),
-            div(class = "sim-stat-value", paste(c("Plan against actual", "Effect of the rates", "Loss ratios at the latest rates"),
+            div(class = "sim-stat-value", paste(c("Plan against actual", "Effect of the rates", "Loss ratios at the latest rates", "Rate index"),
                                                 collapse = dot)))
       ),
 
       netsimr_about_card("Rate change tool", tagList(
-        "The functions behind the tool, ", tags$code("rate_change()"), " and ", tags$code("plan_against_actual()"),
+        "The functions behind the tool, ", tags$code("rate_change()"), ", ", tags$code("plan_against_actual()"), " and ", tags$code("rate_index()"),
         ", can also be used from R."))
     ),
 
@@ -135,13 +135,19 @@ rate_change_tool_UI <- function(request) {
           ),
           netsimr_settings_card(
             "table-columns", "Columns", "What each column of the file holds.",
-            div(class = "sim-section-label", "Premium, in one currency, for the same share and term"),
+            div(class = "sim-section-label", "Premium"),
             pair("col_expiring_premium", "col_renewing_premium"),
             rch_column_input("col_technical_premium", "Technical premium (optional)"),
             netsimr_help("A policy without an expiring premium is new; one without a renewing premium has lapsed."),
-            netsimr_help("If your share of the risk or the length of the policy changed, multiply last year's premium by the new share",
-                         "over the old one, and in the same way for the length. If not, the change passes for a change of the rate."),
+            rch_column_input("col_currency", "Currency (optional)"),
+            uiOutput("exchange_inputs"),
             tags$hr(class = "sim-divider"),
+            div(class = "sim-section-label", "Your share, such as the signed line (optional)"),
+            pair("col_expiring_share", "col_renewing_share"),
+            div(class = "sim-section-label", "Length of the policy, such as its months (optional)"),
+            pair("col_expiring_term", "col_renewing_term"),
+            netsimr_help("The premiums are those of your share and of the whole term. If either changed and is not chosen here, its change",
+                         "passes for a change of the rate."),
             div(class = "sim-section-label", "Exposure (optional)"),
             pair("col_expiring_exposure", "col_renewing_exposure"),
             div(class = "sim-section-label", "Limit, in excess of the deductible (optional)"),
@@ -296,7 +302,8 @@ rate_change_tool_UI <- function(request) {
           id = "plan_tabs",
           bslib::nav_panel("Loss ratios", uiOutput("plan_class_choice"), netsimr_plot_output("plan_plot", height = 400), uiOutput("plan_year_table")),
           bslib::nav_panel("Difference", netsimr_plot_output("difference_plot", height = 400), uiOutput("difference_note")),
-          bslib::nav_panel("By class", uiOutput("plan_class_table"))
+          bslib::nav_panel("By class", uiOutput("plan_class_table")),
+          bslib::nav_panel("Rate index", netsimr_plot_output("index_plot", height = 400), uiOutput("index_table"))
         )
       )
     ),
