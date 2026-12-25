@@ -222,3 +222,11 @@ test_that("reinstatements are paid by the time left, at the rate of each, after 
   expect_error(run(list(A = xl(reinstatement_rate = c(1, 0.5, 0.2)))), "one for each reinstatement")
   expect_error(run(list(A = xl(reinstatement_time = 0.5))), "TRUE or FALSE")
 })
+
+test_that("a quota share's terms without a quota share are refused", {
+  run <- function(p) compare_reinsurance("Poisson", 3, "LogNormal", c(13, 1), list(A = p), premium = 6e7, n = 200, seed = 1)
+  surplus <- list(retention = 1e6, lines = 4, sum_insured = c(1e6, 5e6))
+  expect_error(run(list(loss_ratio_cap = 1.2)), "has loss_ratio_cap but no quota_share")
+  expect_error(run(list(surplus = surplus, profit_commission = list(share = 0.2))), "those of a surplus treaty go in its own list")
+  expect_s3_class(run(list(surplus = c(surplus, loss_ratio_cap = 1.2))), "netsimr_programmes")
+})

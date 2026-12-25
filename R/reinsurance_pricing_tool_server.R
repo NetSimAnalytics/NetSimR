@@ -975,7 +975,7 @@ xlp_server_programmes <- function(input, output, session, tool) {
         amount("sl_attachment", "Stop loss attachment"), amount("sl_limit", "Stop loss limit"), amount("sl_premium", "Stop loss premium")
       ), columns)
     }))
-    term_columns <- c("Programme", "Highest comm. %", "Up to loss ratio %", "Lowest comm. %", "From loss ratio %", "Profit comm. %", "Reinsurer's expenses %",
+    term_columns <- c("Programme", "Highest comm. %", "Up to loss ratio %", "Lowest comm. %", "From loss ratio %", "Profit comm. %", "Expenses %",
                       "Corridor from %", "Corridor to %", "Kept in it %", "Loss ratio cap %", "Layer agg. deductible", "Reinst. paid by")
     terms <- isolate(lapply(prog_rows, function(i) {
       percent <- percent_in(i)

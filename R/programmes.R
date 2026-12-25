@@ -132,7 +132,8 @@
 #' quota_share <- list(
 #'   `Flat commission` = list(quota_share = 0.3, commission = 0.3),
 #'   `Sliding commission` = list(quota_share = 0.3,
-#'                               sliding_scale = list(loss_ratio = c(0.5, 0.65), commission = c(0.35, 0.25)),
+#'                               sliding_scale = list(loss_ratio = c(0.5, 0.65),
+#'                                                    commission = c(0.35, 0.25)),
 #'                               loss_corridor = list(from = 0.8, to = 0.9)),
 #'   `Profit commission` = list(quota_share = 0.3, commission = 0.27,
 #'                              profit_commission = list(share = 0.2, expenses = 0.05))
@@ -317,6 +318,11 @@ programmes_check <- function(programmes) {
       if (p$quota_share > 1) stop("The quota share of '", name, "' must be at most 1.", call. = FALSE)
     }
     treaty_check(p, paste0("'", name, "'"))
+    # (a commission without one is of no matter, but terms given for nothing are a mistake)
+    alone <- intersect(names(p), setdiff(terms, "commission"))
+    if (is.null(p$quota_share) && length(alone)) {
+      stop("Programme '", name, "' has ", paste(alone, collapse = ", "), " but no quota_share: those of a surplus treaty go in its own list.", call. = FALSE)
+    }
     if (!is.null(p$xl)) {
       check(p$xl$deductible, paste0("The deductible of '", name, "'"))
       check(p$xl$limit, paste0("The limit of '", name, "'"), positive = TRUE)

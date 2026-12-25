@@ -160,7 +160,8 @@ cmp
 quota_share <- list(
   `Flat commission` = list(quota_share = 0.3, commission = 0.3),
   `Sliding commission` = list(quota_share = 0.3,
-                              sliding_scale = list(loss_ratio = c(0.5, 0.65), commission = c(0.35, 0.25)),
+                              sliding_scale = list(loss_ratio = c(0.5, 0.65),
+                                                   commission = c(0.35, 0.25)),
                               loss_corridor = list(from = 0.8, to = 0.9)),
   `Profit commission` = list(quota_share = 0.3, commission = 0.27,
                              profit_commission = list(share = 0.2, expenses = 0.05))
