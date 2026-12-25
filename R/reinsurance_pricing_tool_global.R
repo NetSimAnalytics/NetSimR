@@ -87,7 +87,7 @@ xlp_upload_losses <- function(df, year, amount, dec = ".") {
   has <- function(column) !is.null(column) && nzchar(column) && column %in% names(df)
   if (!has(year) || !has(amount)) {
     stop("Choose the ", if (has(amount)) "year column" else if (has(year)) "amount column" else "year and amount columns",
-         " of the losses: the names in the file do not say which it is.", call. = FALSE)
+         " of the losses: the names in the file do not say which ", if (has(year) || has(amount)) "it is" else "they are", ".", call. = FALSE)
   }
   if (identical(year, amount)) stop("Choose different columns for the year and the amount.", call. = FALSE)
   years <- netsimr_as_numeric(df[[year]], dec)
@@ -109,7 +109,7 @@ xlp_upload_profile <- function(df, type, size, premium, loss_ratio = NULL, band 
   size_label <- if (identical(type, "casualty")) "policy limit" else "sum insured"
   if (!has(size) || !has(premium)) {
     stop("Choose the ", if (has(premium)) paste(size_label, "column") else if (has(size)) "premium column" else paste(size_label, "and premium columns"),
-         " of the profile: the names in the file do not say which it is.", call. = FALSE)
+         " of the profile: the names in the file do not say which ", if (has(size) || has(premium)) "it is" else "they are", ".", call. = FALSE)
   }
   chosen <- c(size, premium, if (has(loss_ratio)) loss_ratio, if (has(band)) band)
   if (anyDuplicated(chosen)) stop("Choose a different column for each of the profile's values.", call. = FALSE)
