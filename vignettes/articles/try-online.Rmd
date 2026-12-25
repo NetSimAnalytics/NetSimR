@@ -1,14 +1,14 @@
 ---
 title: "Try the Shiny tools in your browser"
 description: >
-  The package's seven Shiny tools, running in your browser with webR: no R to install, and
+  The package's eight Shiny tools, running in your browser with webR: no R to install, and
   your data never leaves your computer.
 ---
 
 [![CRAN downloads](https://cranlogs.r-pkg.org/badges/NetSimR)](https://cran.r-project.org/package=NetSimR)
 [![Total downloads](https://cranlogs.r-pkg.org/badges/grand-total/NetSimR)](https://cran.r-project.org/package=NetSimR)
 
-The seven Shiny tools of NetSimR run right here, in your browser, with
+The eight Shiny tools of NetSimR run right here, in your browser, with
 [webR](https://docs.r-wasm.org/webr/latest/), R compiled to WebAssembly, and
 [shinylive](https://posit-dev.github.io/r-shinylive/). Nothing to install.
 
@@ -28,7 +28,7 @@ The seven Shiny tools of NetSimR run right here, in your browser, with
 </div>
 ```
 
-## The seven Shiny tools
+## The eight Shiny tools
 
 ```{=html}
 <style>
@@ -76,6 +76,11 @@ The seven Shiny tools of NetSimR run right here, in your browser, with
     <p>Split the premium change of a book of renewals into exposure, limits, deductibles and the rate itself (RARC), by class or underwriter; compare the premium with the technical premium and the plan with what happened, with a report.</p>
     <a class="btn btn-primary" href="../apps/rate-change/" target="_blank" rel="noopener">Open NetRateChange</a>
   </div>
+  <div class="netsimr-tool">
+    <h3>NetInflation <span class="netsimr-tool-kind">Claims inflation</span></h3>
+    <p>Split the change of the average cost of your claims into inflation, the mix of claims and large losses; measure the trends of frequency and severity by type and size, with their intervals; and project the claims cost, with a report. The trends go to NetReserve, NetTreaty and NetRateChange.</p>
+    <a class="btn btn-primary" href="../apps/claims-inflation/" target="_blank" rel="noopener">Open NetInflation</a>
+  </div>
 </div>
 ```
 
@@ -114,6 +119,8 @@ example data, with the report it writes.
     <figcaption>NetRateChange: what changed the premium of a book of renewals.</figcaption></figure>
   <figure><a href="../screenshots/rate-change-plan.png"><img src="../screenshots/rate-change-plan.png" alt="Planned and actual loss ratios by underwriting year" loading="lazy"></a>
     <figcaption>NetRateChange: the planned loss ratios against the actual ones.</figcaption></figure>
+  <figure><a href="../screenshots/claims-inflation.png"><img src="../screenshots/claims-inflation.png" alt="The change of the average cost of a claim split into inflation, the mix of claims and large losses" loading="lazy"></a>
+    <figcaption>NetInflation: what changed the average cost of a claim.</figcaption></figure>
   <figure><a href="../reports/netdisfit-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netdisfit.png" alt="The report of the distribution fitting tool" loading="lazy"></a>
     <figcaption>NetDisFit: the report of the fits, <a href="../reports/netdisfit-report.html" target="_blank" rel="noopener">to open</a>.</figcaption></figure>
   <figure><a href="../reports/nettreaty-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-nettreaty.png" alt="The report of the reinsurance pricing tool" loading="lazy"></a>
@@ -184,4 +191,5 @@ run_shiny_reserving_tool()
 run_shiny_reinsurance_pricing_tool()
 run_shiny_portfolio_tool()
 run_shiny_rate_change_tool()
+run_shiny_claims_inflation_tool()
 ```

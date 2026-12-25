@@ -1,0 +1,55 @@
+/* The claims inflation tool's styles, after tools.css and analysis.css: its gold accent and
+   the parts only it has. */
+
+:root, [data-bs-theme='light'] {
+  --dft-accent: #a16207;
+  --dft-accent-strong: #854d0e;
+  --dft-pill-bg: #854d0e;
+  --dft-pill-text: #ffffff;
+  --dft-accent-shadow: rgba(161, 98, 7, 0.26);
+  --sim-accent-soft: #fefce8;
+  --sim-accent-text: #854d0e;
+  --dft-row-hover: #fefdf3;
+  --dft-slider-value: #854d0e;
+}
+
+[data-bs-theme='dark'] {
+  --dft-accent: #facc15;
+  --dft-accent-strong: #eab308;
+  --dft-pill-bg: #facc15;
+  --dft-pill-text: #0f172a;
+  --dft-accent-shadow: rgba(250, 204, 21, 0.28);
+  --sim-accent-soft: rgba(250, 204, 21, 0.14);
+  --sim-accent-text: #fde047;
+  --dft-row-hover: rgba(250, 204, 21, 0.08);
+  --dft-slider-value: #854d0e;
+  --bs-link-color: #fde047;
+  --bs-link-color-rgb: 253, 224, 71;
+  --bs-link-hover-color: #fef08a;
+  --bs-link-hover-color-rgb: 254, 240, 138;
+}
+
+/* the accent of the navbar, the welcome card, the run button and the focus rings (see
+   analysis.css) */
+:root {
+  --tool-navbar-bg: linear-gradient(90deg, #422006 0%, #713f12 100%);
+  --tool-mark-bg: linear-gradient(135deg, #facc15, #a16207);
+  --tool-mark-shadow: 0 6px 18px rgba(161, 98, 7, 0.35);
+  --tool-on-accent: #422006;
+  --tool-focus-outline: #fde047;
+  --tool-focus-ring: rgba(161, 98, 7, 0.18);
+  /* white on the button: the darker shades, as white on the lighter ones is under 4.5:1 */
+  --tool-run-bg: linear-gradient(135deg, #a16207, #854d0e);
+  --tool-run-hover-bg: linear-gradient(135deg, #854d0e, #713f12);
+  --tool-hero-bg: radial-gradient(circle at 85% 20%, rgba(250, 204, 21, 0.30), transparent 45%),
+    linear-gradient(135deg, #422006 0%, #713f12 55%, #a16207 130%);
+  --tool-eyebrow: #fde047;
+}
+
+/* ---------- The grids of classes and of underwriting years ---------- */
+/* the exposure and the factors of each period */
+.cit-period-grid {
+  grid-template-columns: minmax(4.5rem, 0.5fr) minmax(8rem, 1.4fr) repeat(2, minmax(6rem, 1fr));
+  align-items: center;
+  min-width: 440px;
+}

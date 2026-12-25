@@ -97,6 +97,7 @@ reference:
   - run_shiny_reinsurance_pricing_tool
   - run_shiny_portfolio_tool
   - run_shiny_rate_change_tool
+  - run_shiny_claims_inflation_tool
 - title: Claims simulation and reinsurance
   desc: Frequency-severity simulation with Pareto tails, caps and layers, portfolios of lines joined by a copula, reinsurance programmes compared, and the exact distribution of the annual loss to a layer.
   contents:
@@ -180,6 +181,11 @@ reference:
   - rate_change
   - rate_index
   - plan_against_actual
+- title: Claims inflation
+  desc: What changed the average cost of a claim, the trends of the frequency and the severity, and the claims cost to come.
+  contents:
+  - claims_inflation
+  - project_claims
 - title: Capped means
   contents:
   - GammaCappedMean
@@ -230,6 +236,8 @@ reference:
   - liability_claims
   - renewal_book
   - plan_history
+  - motor_claims_history
+  - motor_exposure_history
 
 articles:
 - title: Articles
