@@ -36,7 +36,7 @@ rsv_claims_example_made <- new.env(parent = emptyenv())
 rsv_listing_counts <- function(listing) {
   d <- listing$data
   date <- claims_listing_dates(d[[listing$transaction_date]], listing$transaction_date)
-  id <- as.character(d[[listing$claim]])
+  id <- claims_listing_ids(d[[listing$claim]])
   usable <- which(!is.na(date) & !is.na(id) & !is.na(claims_listing_dates(d[[listing$origin_date]], listing$origin_date)) &
                     !is.na(reserving_numbers(d[[listing$value]], "value", listing$dec)))
   usable <- usable[order(date[usable])]
@@ -71,7 +71,7 @@ rsv_read_layers <- function(text) {
 rsv_suggested_threshold <- function(listing) {
   d <- listing$data
   amount <- reserving_numbers(d[[listing$value]], "value", listing$dec)
-  id <- as.character(d[[listing$claim]])
+  id <- claims_listing_ids(d[[listing$claim]])
   ok <- !is.na(amount) & !is.na(id)
   final <- if (identical(listing$values, "snapshots")) {
     o <- order(claims_listing_dates(d[[listing$transaction_date]], listing$transaction_date))
@@ -95,9 +95,11 @@ rsv_server_average_cost <- function(input, output, session, tool) {
     validate(need(!is.null(counts), or_default(problem, paste("This method needs the number of claims: a claim count column in the data, or a claims listing with its claim",
                                                               "column. The simulated claims example has them."))))
     rate <- function(x) if (is.numeric(x) && length(x) == 1 && is.finite(x)) x / 100 else 0
+    # (a tail curve in today's money, as the payments are)
+    tail <- if (rate(input$inflation_past) != 0) tool$inflation()$chain_ladder$tail else cl()$tail
     checked(average_cost_reserve(counts, triangle(), or_default(input$cost_method, "payments per claim"), past = rate(input$inflation_past),
                                  future = rate(input$inflation_future), average = if (identical(input$average, "simple")) "simple" else "volume",
-                                 periods = tool$periods_used(), tail = cl()$tail))
+                                 periods = tool$periods_used(), tail = tail))
   })
 
   output$cost_table <- renderUI({
@@ -115,7 +117,7 @@ rsv_average_cost_note <- function(a) {
       "Each development period's payments per ultimate claim, in today's money, are paid on the ultimate claims of the later origins."
     } else "The cumulative payments per claim, in today's money, are developed by the chain ladder and multiplied by the ultimate claims.",
     "The ultimate claims are the chain ladder's of their number, and the future payments are inflated at the future claims inflation.",
-    "The average, the calendar periods and the tail are those of the Development tab.")
+    "The average, the calendar periods and the tail are those of the Development tab, a tail curve fitted in today's money.")
 }
 
 rsv_average_cost_cells <- function(a, cl) {
@@ -207,7 +209,7 @@ rsv_server_large <- function(input, output, session, tool) {
         netsimr_stat_tile("Still expected", netsimr_fmt(sum(r$large$expected), 3), icon_name = "clock",
                           note = if (is.finite(r$alpha)) paste0("Pareto alpha ", netsimr_fmt(r$alpha, 3), if (r$alpha_fitted) ", fitted")),
         netsimr_stat_tile("Gross ultimate", netsimr_amount(t[["ultimate"]]), icon_name = "layer-group",
-                          note = if (!is.null(selected) && is.finite(selected)) paste("Selected on the Ultimates tab:", netsimr_amount(selected))),
+                          note = if (!is.null(selected) && is.finite(selected)) paste0("Selected on the Ultimates tab", tool$data_input()$large_text, ": ", netsimr_amount(selected))),
         netsimr_stat_tile("Gross IBNR", netsimr_amount(t[["ibnr"]]), icon_name = "hourglass-half", note = "Above the case estimates"),
         netsimr_stat_tile("Ceded IBNR", if (ceded) netsimr_amount(t[["ceded_ibnr"]]) else netsimr_dash, icon_name = "arrow-right-from-bracket",
                           note = if (!ceded) "No layers entered"),

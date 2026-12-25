@@ -549,8 +549,8 @@ rsv_server_development <- function(input, output, session, tool) {
     problems <- unique(t$note[nzchar(t$note)])
     netsimr_table(c("Rank", "Choice", "Actual / expected", "RMSE", "Error", "CDR", "IBNR"), rows,
                   note = paste0(
-                    "Each choice is fitted to the triangle without its latest ", bt$diagonals, " diagonal", if (bt$diagonals > 1) "s",
-                    " in turn and predicts the next one; ranked by the root mean square of the cells' actual less expected ",
+                    "Each choice is fitted to the triangle without its latest ", bt$diagonals, " diagonal", if (bt$diagonals > 1) "s in turn",
+                    " and predicts the next one; ranked by the root mean square of the cells' actual less expected ",
                     "development. Error: the absolute differences over the expected. CDR: the mean absolute change in the ",
                     "projected claims when the next diagonal comes in. IBNR: from the whole triangle, without a tail. The IBNR of ",
                     "the best ", min(bt$top, sum(!is.na(t$rank))), " runs from ", netsimr_amount(bt$ibnr_range[1]), " to ",
@@ -1044,10 +1044,14 @@ rsv_server_more_methods <- function(input, output, session, tool) {
 
   inflation <- reactive({
     rate <- function(x) if (is.numeric(x) && length(x) == 1 && is.finite(x)) x / 100 else 0
-    tail <- cl()$tail
-    checked(inflation_adjusted_chain_ladder(triangle(), past = rate(input$inflation_past), future = rate(input$inflation_future),
+    past <- rate(input$inflation_past)
+    # a tail curve is fitted again to the factors in today's money: the one of nominal claims holds the past's
+    # inflation, which the future inflation would then count twice
+    s <- tool$development_settings()
+    tail <- if (past != 0) s$tail else cl()$tail
+    checked(inflation_adjusted_chain_ladder(triangle(), past = past, future = rate(input$inflation_future),
                                             average = or_default(input$average, "volume"), periods = periods_used(), tail = tail,
-                                            exclude = excluded_now()))
+                                            tail_from = s$tail_from, tail_periods = s$tail_periods, exclude = excluded_now()))
   })
 
   output$more_stats <- renderUI({
@@ -1078,6 +1082,7 @@ rsv_server_more_methods <- function(input, output, session, tool) {
       list(b$origin[i], netsimr_amount(b$previous[i], scale = b$previous), netsimr_amount(b$expected[i], scale = b$expected), netsimr_amount(b$actual[i], scale = b$actual),
            netsimr_amount(b$difference[i], scale = b$difference), netsimr_percent(b$actual_to_expected[i], 0), netsimr_amount(b$se[i], scale = b$se), netsimr_fmt(b$z[i], 2))
     })
+    none <- b$origin[!is.finite(b$expected)]
     t <- a$total
     total <- list("Total", netsimr_amount(t[["previous"]]), netsimr_amount(t[["expected"]]), netsimr_amount(t[["actual"]]),
                   netsimr_amount(t[["difference"]]), netsimr_percent(t[["actual_to_expected"]], 0), netsimr_amount(t[["se"]]),
@@ -1086,7 +1091,8 @@ rsv_server_more_methods <- function(input, output, session, tool) {
               rows, total,
               c("The chain ladder of the triangle without its latest diagonal predicts each origin's development in the latest period.",
                 "z is the difference over its standard error (Mack's process and parameter error): beyond about 2 either way is worth a look.",
-                "The oldest origin has no factor for its last step, and the newest a single value, so neither has an expected development."))
+                if (length(none)) paste0("Without an expected development, and not in the total: ", paste(none, collapse = ", "),
+                                         " (no factor or no value in the triangle before, or nothing new since).")))
   })
 
   output$ave_plot <- netsimr_chart(function(dark) {
@@ -1145,6 +1151,7 @@ rsv_server_more_methods <- function(input, output, session, tool) {
               c("The chain ladder of nominal claims carries the past's average inflation into the future;",
                 "here the past is restated in today's money and the future inflated at the rate you expect.",
                 "With the same rate for both, the result is close to the chain ladder's.",
+                rsv_inflation_tail_note(f),
                 rsv_inflation_factor_note(cl())))
   })
 

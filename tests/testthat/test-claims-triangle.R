@@ -95,3 +95,28 @@ test_that("dates are read in their usual forms, and what is not dates is refused
   # as_triangle() of dated rows points here
   expect_error(as_triangle(base, "loss", "paid_on", "amount", cumulative = FALSE), "use claims_triangle\\(\\)")
 })
+
+test_that("snapshots whose changes cannot be read say so", {
+  snap <- data.frame(claim = "7", class = c("A", "A", "B", "B"), loss = "2023-03-01",
+                     date = c("2023-06-30", "2024-06-30", "2023-07-31", "2024-07-31"), incurred = c(100, 150, 40, 60))
+  build <- function(data, ...) {
+    claims_triangle(data, "loss", "date", "incurred", values = "snapshots", claim = "claim", valuation_date = "2024-12-31", ...)
+  }
+  expect_warning(build(snap, by = "class"), "1 claim \\(7\\) has values in more than one group of class")
+  expect_warning(build(transform(snap[1:2, ], date = "2023-06-30")), "different values on the same date: the last one")
+  expect_warning(build(transform(snap[1:2, ], loss = c("2023-03-01", "2024-01-01"))), "more than one origin period")
+  # the same value twice, or claims told apart by group, are fine
+  expect_no_warning(build(snap[c(1, 1, 2), ]))
+  by <- expect_no_warning(build(transform(snap, claim = paste(claim, class)), by = "class"))
+  expect_equal(unname(by$B[1, ]), c(40, 60))
+})
+
+test_that("a blank claim is not a claim, and claim numbers are written in full", {
+  d <- data.frame(claim = c("", "", "7"), loss = "2023-01-05", date = c("2023-02-01", "2024-02-01", "2024-03-01"), value = c(10, 20, 5))
+  build <- function(data, ...) claims_triangle(data, "loss", "date", "value", claim = "claim", valuation_date = "2024-12-31", ...)
+  expect_error(build(d, values = "snapshots"), "blanks, the first in row 1")
+  expect_error(build(d), "can be built without a claim column")
+  numbers <- transform(d, claim = c(100000, 100000, 2000000))
+  expect_equal(unname(build(numbers, values = "snapshots")[1, ]), c(10, 25))
+  expect_identical(large_losses(numbers, "loss", "date", "value", "claim", 8)$claims$claim, "100000")
+})

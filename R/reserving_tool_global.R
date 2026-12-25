@@ -231,13 +231,29 @@ rsv_listing_input <- function(df, value, incurred, listing, dec = ".") {
   valuation <- if (!is.null(listing$valuation) && nzchar(trimws(listing$valuation))) trimws(listing$valuation)
   large <- listing$large_loss
   large <- if (is.numeric(large) && length(large) == 1 && is.finite(large) && large > 0) large
+  whole <- df
+  # large claims are left out of every triangle, and of the number of claims, when their paid or their incurred
+  # amount is above the large loss: each column's own would leave a claim's payments in without its case reserve
+  exclude <- !is.null(large) && identical(listing$large_losses, "exclude")
+  left_out <- character(0)
+  if (exclude) {
+    split <- function(column) {
+      suppressWarnings(large_losses(df, listing$origin, listing$date, column, if (has(listing$claim)) listing$claim, large, valuation_date = valuation,
+                                    values = or_default(listing$values, "movements"), dec = dec))
+    }
+    own <- split(value)
+    valuation <- attr(own$capped, "valuation_date")
+    left_out <- union(own$claims$claim, if (has(incurred)) tryCatch(split(incurred)$claims$claim, error = function(e) NULL))
+    df <- df[!(claims_listing_ids(df[[listing$claim]]) %in% left_out), , drop = FALSE]
+    if (!nrow(df)) stop("Every claim is above the large loss of ", netsimr_amount(large), ".", call. = FALSE)
+  }
   build <- function(column) {
     notes <- character(0)
     tri <- withCallingHandlers(
       claims_triangle(df, listing$origin, listing$date, column, origin_period = or_default(listing$origin_period, "year"),
                       development_period = or_default(listing$development_period, "year"), valuation_date = valuation,
                       values = or_default(listing$values, "movements"), claim = if (has(listing$claim)) listing$claim,
-                      large_loss = large, large_losses = or_default(listing$large_losses, "cap"), dec = dec),
+                      large_loss = if (!exclude) large, dec = dec),
       warning = function(w) {
         notes <<- c(notes, conditionMessage(w))
         invokeRestart("muffleWarning")
@@ -266,12 +282,13 @@ rsv_listing_input <- function(df, value, incurred, listing, dec = ".") {
   description <- paste0(
     "Built from the claims listing", kept, ": the origins are ", label_of(attr(tri, "origin_period")), " of ", listing$origin,
     ", developed by ", sub("s$", "", label_of(attr(tri, "development_period"))), ", as at ", format(attr(tri, "valuation_date")), ".",
-    if (!is.null(large)) paste0(" Claims above ", netsimr_amount(large), if (identical(listing$large_losses, "exclude")) " left out." else " capped."),
+    if (!is.null(large)) paste0(" Claims above ", netsimr_amount(large), if (!exclude) " capped." else
+      paste0(if (has(incurred)) ", paid or incurred,", " left out", if (length(left_out)) paste0(": ", length(left_out), " claim", if (length(left_out) > 1) "s"), ".")),
     if (length(paid$notes)) paste0(" ", paste(paid$notes, collapse = " ")))
   # with each claim's identifier: the number of claims, and the listing itself for its large losses
   # (its incurred amounts when it has them)
   claims <- if (has(listing$claim)) {
-    list(data = df, origin_date = listing$origin, transaction_date = listing$date, value = if (!is.null(incurred_triangle)) incurred else value,
+    list(data = whole, origin_date = listing$origin, transaction_date = listing$date, value = if (!is.null(incurred_triangle)) incurred else value,
          claim = listing$claim, origin_period = attr(tri, "origin_period"), development_period = attr(tri, "development_period"),
          valuation_date = attr(tri, "valuation_date"), values = or_default(listing$values, "movements"), dec = dec)
   }
@@ -279,10 +296,12 @@ rsv_listing_input <- function(df, value, incurred, listing, dec = ".") {
     attributes(x) <- attributes(x)[c("dim", "dimnames")]
     x
   }
-  counts_triangle <- if (!is.null(claims)) tryCatch(plain(rsv_listing_counts(claims)), error = function(e) NULL)
+  counts_triangle <- if (!is.null(claims)) tryCatch(plain(rsv_listing_counts(replace(claims, "data", list(df)))), error = function(e) NULL)
   if (!identical(dimnames(counts_triangle), dimnames(tri))) counts_triangle <- NULL
   list(triangle = plain(tri), incurred = if (!is.null(incurred_triangle)) plain(incurred_triangle), premium = NULL, incurred_problem = incurred_problem,
        description = description, counts = counts_triangle, listing = claims,
+       # (what the triangle does with large claims, for the Large losses tab, which has them all)
+       large_text = if (!is.null(large)) paste0(", with claims above ", netsimr_amount(large), if (exclude) " left out" else " capped"),
        development_period = c(year = 1, half = 1 / 2, quarter = 1 / 4, month = 1 / 12)[[attr(tri, "development_period")]])
 }
 
@@ -743,6 +762,15 @@ rsv_entered_settings <- function(factors, reasons) {
 rsv_inflation_factor_note <- function(cl) {
   if (any(cl$selections$entered & cl$selections$factor != "tail")) {
     "The factors entered on the Development tab are of nominal claims, so they are not used with claims inflation: its factors are the averages."
+  }
+}
+
+# What to say beside it when its tail curve was fitted to the factors in today's money.
+rsv_inflation_tail_note <- function(f) {
+  if (!is.null(f$chain_ladder$tail_curve)) {
+    paste0("With claims inflation the tail curve is fitted to the factors in today's money: a tail factor of ", rsv_ratio(f$chain_ladder$tail, 4), ".",
+           if (f$chain_ladder$tail > 1 && any(f$future != 0)) paste(" The tail is taken to be paid in the period after the triangle's last,",
+                                                                    "so the later inflation of a longer tail is not in the figures."))
   }
 }
 

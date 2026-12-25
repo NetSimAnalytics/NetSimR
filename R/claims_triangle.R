@@ -117,8 +117,11 @@ claims_triangle <- function(data, origin_date, transaction_date, value, origin_p
     warning(netsimr_count(sum(!keep)), " row", if (sum(!keep) > 1) "s", " without a date or an amount ", if (sum(!keep) > 1) "are" else "is",
             " left out.", call. = FALSE)
   }
-  ids <- if (!is.null(claim)) as.character(data[[claim]]) else NULL
-  if (!is.null(ids) && anyNA(ids[keep])) stop("Every row needs a claim (the claim column has blanks).", call. = FALSE)
+  ids <- if (!is.null(claim)) claims_listing_ids(data[[claim]]) else NULL
+  if (!is.null(ids) && anyNA(ids[keep])) {
+    stop("Every row needs a claim: the claim column has blanks, the first in row ", which(keep & is.na(ids))[1], ".",
+         if (values == "movements" && is.null(large_loss)) " Without large losses, the triangle can be built without a claim column.", call. = FALSE)
+  }
   groups <- if (!is.null(by)) as.character(data[[by]]) else NULL
   if (!is.null(groups)) groups[is.na(groups) | !nzchar(trimws(groups))] <- "(blank)"
 
@@ -148,7 +151,11 @@ claims_triangle <- function(data, origin_date, transaction_date, value, origin_p
   # snapshots become movements, claim by claim in date order; then large losses
   rows <- which(keep)
   rows <- rows[order(if (!is.null(ids)) ids[rows] else rep(0L, length(rows)), transaction[rows], seq_along(rows))]
-  if (values == "snapshots") amount[rows] <- claims_listing_movements(amount[rows], ids[rows])
+  if (values == "snapshots") {
+    claims_listing_check_snapshots(ids[rows], transaction[rows], amount[rows], claims_period_index(origin[rows], months[[origin_period]]),
+                                   groups[rows], by)
+    amount[rows] <- claims_listing_movements(amount[rows], ids[rows])
+  }
   excluded <- character(0)
   if (!is.null(large_loss)) {
     if (large_losses == "cap") {
@@ -163,20 +170,16 @@ claims_triangle <- function(data, origin_date, transaction_date, value, origin_p
   }
 
   # the periods: an index in development periods from the calendar's start
-  index <- function(d, m) {
-    lt <- as.POSIXlt(d)
-    ((lt$year + 1900L) * 12L + lt$mon) %/% m
-  }
   per_origin <- months[[origin_period]] %/% months[[development_period]]
   m_dev <- months[[development_period]]
-  origin_index <- index(origin[rows], months[[origin_period]])
+  origin_index <- claims_period_index(origin[rows], months[[origin_period]])
   first_origin <- min(origin_index)
-  last_origin <- index(valuation, months[[origin_period]])
+  last_origin <- claims_period_index(valuation, months[[origin_period]])
   origin_levels <- seq(first_origin, last_origin)
   # an origin's start, in development periods
   origin_start <- origin_levels * per_origin
-  valuation_index <- index(valuation, m_dev)
-  dev <- pmax(index(transaction[rows], m_dev) - origin_index * per_origin + 1L, 1L)
+  valuation_index <- claims_period_index(valuation, m_dev)
+  dev <- pmax(claims_period_index(transaction[rows], m_dev) - origin_index * per_origin + 1L, 1L)
   n_dev <- valuation_index - origin_start[1] + 1L
   labels <- claims_period_labels(origin_levels, origin_period)
 
@@ -236,6 +239,45 @@ claims_listing_dates <- function(x, what) {
     as.Date(key$key, origin = "1970-01-01")
   out[!is.na(text)] <- dates[match(text[!is.na(text)], distinct)]
   out
+}
+
+# Claim identifiers as text: NA for blanks, which would otherwise be one claim, and numbers in full (as.character()
+# writes claim 100000 as 1e+05).
+claims_listing_ids <- function(x) {
+  out <- trimws(as.character(x))
+  if (is.numeric(x)) {
+    short <- which(grepl("e", out, fixed = TRUE))
+    out[short] <- vapply(x[short], format, "", scientific = FALSE, digits = 15)
+  }
+  out[!nzchar(out)] <- NA
+  out
+}
+
+# The number of whole periods of `m` months from year 0 to each date.
+claims_period_index <- function(d, m) {
+  lt <- as.POSIXlt(d)
+  ((lt$year + 1900L) * 12L + lt$mon) %/% m
+}
+
+# Warnings on snapshots that a change from one value to the next cannot be read from: two values of a claim on
+# one date (as with a row for each of its covers), or a claim in several origins or groups.
+claims_listing_check_snapshots <- function(ids, date, amount, origin, groups, by) {
+  say <- function(claims, what) {
+    claims <- unique(claims)
+    if (length(claims)) {
+      warning(netsimr_count(length(claims)), " claim", if (length(claims) > 1) "s", " (", claims[1], if (length(claims) > 1) " the first",
+              ") ", if (length(claims) > 1) "have" else "has", " ", what, call. = FALSE)
+    }
+  }
+  day <- paste(ids, as.numeric(date), sep = "\r")
+  again <- duplicated(day)
+  same <- again & !duplicated(paste(day, amount, sep = "\r"))
+  say(ids[same], "different values on the same date: the last one in the listing is used. Add them up first if they are parts of the claim.")
+  several <- function(x) ids[!duplicated(paste(ids, x, sep = "\r")) & duplicated(ids)]
+  say(several(origin), "values in more than one origin period: each change in value is counted in the origin of its own row.")
+  if (!is.null(groups)) {
+    say(several(groups), paste0("values in more than one group of ", by, ": if they are different claims, give a claim column that tells them apart."))
+  }
 }
 
 # The changes between each claim's successive values (in the order given), the first its value.

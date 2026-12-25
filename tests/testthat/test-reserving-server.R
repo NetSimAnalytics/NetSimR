@@ -373,6 +373,11 @@ test_that("the More methods tab gives the actual vs expected, Clark's curve and 
     session$setInputs(data_source = "example", example = "raa")
     expect_equal(ave()$total, actual_vs_expected(raa_triangle)$total)
     expect_match(ui_text(output$ave_table), "Actual / expected")
+    expect_match(ui_text(output$ave_table), "Without an expected development, and not in the total: 1981, 1990 (", fixed = TRUE)
+    # the newest of quarterly developed years has several values, so only the oldest is without one
+    session$setInputs(example = "quarterly")
+    expect_match(ui_text(output$ave_table), "not in the total: 2018 (", fixed = TRUE)
+    session$setInputs(example = "raa")
     expect_chart(output$ave_plot)
     #Clark's LDF method, then the Cape Cod method, which needs premiums the RAA example lacks
     expect_equal(clark()$total, clark_growth(raa_triangle)$total)
@@ -584,8 +589,11 @@ test_that("the Back-test tab ranks the factor choices with the one in use, and a
     best <- bt$table[!bt$table$selected & !is.na(bt$table$rank), ][1, ]
     session$setInputs(backtest_apply = 1)
     expect_identical(sum(excluded()), if (best$high_low) sum(reserving_high_low(triangle(), if (is.na(best$periods)) NULL else best$periods)) else 0L)
+    session$setInputs(backtest_diagonals = "1")
+    expect_match(ui_text(output$backtest_table), "without its latest 1 diagonal and predicts", fixed = TRUE)
     html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
     expect_match(html, "Back-test of the factor choices", fixed = TRUE)
+    expect_match(html, "without its latest 1 diagonal, predicting", fixed = TRUE)
   })
 })
 
@@ -783,4 +791,47 @@ test_that("the back-test tries the latest 3 and 5 years, and claims inflation sa
     html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
     expect_match(html, "The factors entered on the Development tab are of nominal claims")
   })
+})
+
+test_that("a tail curve with claims inflation is fitted to the factors in today's money", {
+  skip_server_on_cran()
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "taylor_ashe", tail_method = "inverse power", tail_from = "1", tail_periods = 50,
+                      inflation_past = 5, inflation_future = 5)
+    expected <- inflation_adjusted_chain_ladder(taylor_ashe_triangle, 0.05, 0.05, tail = "inverse power", tail_periods = 50)
+    expect_equal(inflation()$total, expected$total)
+    # the same inflation in the future as in the past is close to the chain ladder, as the table says
+    expect_lt(abs(inflation()$total[["ibnr"]] / cl()$total[["ibnr"]] - 1), 0.03)
+    expect_match(ui_text(output$inflation_table), paste("a tail factor of", rsv_ratio(expected$chain_ladder$tail, 4)), fixed = TRUE)
+    expect_match(ui_text(output$inflation_table), "inflation of a longer tail is not in the figures", fixed = TRUE)
+    # an entered tail is used as it is, and so is the curve without past inflation
+    session$setInputs(tail_method = "factor", tail_factor = 1.05)
+    expect_equal(inflation()$chain_ladder$tail, 1.05)
+    session$setInputs(tail_method = "inverse power", inflation_past = 0)
+    expect_equal(inflation()$chain_ladder$tail, cl()$tail)
+    # the average cost's tail is the same one
+    session$setInputs(example = "quarterly", tail_method = "exponential", inflation_past = 1)
+    expect_lt(inflation()$chain_ladder$tail, cl()$tail)
+    expect_equal(average_cost()$total[["ibnr"]],
+                 average_cost_reserve(data_input()$counts, triangle(), past = 0.01, future = 0.05, tail = inflation()$chain_ladder$tail)$total[["ibnr"]])
+  })
+})
+
+test_that("large claims left out of a listing are left out of the paid and incurred claims and of their number", {
+  d <- data.frame(claim = c("a", "a", "b", "b", "c"), loss = "2024-02-01", date = c("2024-03-01", "2025-03-01", "2024-04-01", "2025-05-01", "2024-06-01"),
+                  paid = c(10, 20, 30, 40, 5), incurred = c(200, 0, 60, 20, 10), stringsAsFactors = FALSE)
+  build <- function(large, how) {
+    rsv_listing_input(d, "paid", "incurred", list(origin = "loss", date = "date", valuation = "2025-12-31", claim = "claim", large_loss = large,
+                                                  large_losses = how))
+  }
+  # claim a is above 100 by its incurred, not by its paid
+  left <- build(100, "exclude")
+  expect_equal(unname(left$triangle[1, ]), c(35, 75))
+  expect_equal(unname(left$incurred[1, ]), c(70, 90))
+  expect_equal(unname(left$counts[1, ]), c(2, 2))
+  expect_match(left$description, "Claims above 100, paid or incurred, left out: 1 claim.", fixed = TRUE)
+  expect_equal(nrow(left$listing$data), 5)
+  expect_identical(left$large_text, ", with claims above 100 left out")
+  expect_equal(unname(build(100, "cap")$incurred[1, ]), c(170, 190))
+  expect_error(build(1, "exclude"), "Every claim is above")
 })
