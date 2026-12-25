@@ -32,8 +32,8 @@ Chains the rate changes of the underwriting years into an index: where the rates
 \details{
 The index of a year is that of the year before times 1 plus its rate change. The rate
   change of the total is the premium of the classes over their premium at the year before's
-  rates, less 1. A class counts from the year after its first, as its first year may be against
-  nothing. After a year without a rate change there is no index.
+  rates, less 1. A class without a rate change in its first year, which may be against nothing,
+  counts from the year after it. After a year without a rate change there is no index.
 }
 \examples{
 index <- rate_index(plan_history, trend = 0.04)
