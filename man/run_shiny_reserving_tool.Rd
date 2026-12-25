@@ -19,8 +19,11 @@ Opens NetReserve, a shiny application for claims reserving: it
   left out, a tail factor or curve), compares the chain ladder,
   Bornhuetter-Ferguson, Benktander and Cape Cod ultimates and loss ratios of
   each origin, and measures the uncertainty of the reserves with Mack's
-  standard errors and a bootstrap. From a claims listing it also reserves the
-  large claims on their own, gross and net of excess of loss reinsurance.
+  standard errors and a bootstrap. It also rolls the last valuation forward, gives
+  the discounted reserves and risk adjustment of IFRS 17 and the reserve risk of
+  Solvency II, projects paid and incurred claims together (Munich chain ladder),
+  and, from a claims listing, reserves the large claims on their own, gross and net
+  of excess of loss reinsurance.
 }
 \examples{
 if (interactive()) {
@@ -30,7 +33,6 @@ if (interactive()) {
 \seealso{
 \code{\link{chain_ladder}}, \code{\link{bornhuetter_ferguson}},
   \code{\link{cape_cod}} and \code{\link{bootstrap_chain_ladder}}, the methods
-  of the application; \code{\link{run_shiny_simulator}},
-  \code{\link{run_shiny_distribution_fitting_tool}} and
-  \code{\link{run_shiny_glm_fitting_tool}}, the package's other applications.
+  of the application; \code{\link{run_shiny_simulator}}, whose claim histories it
+  can load, and the package's other applications.
 }

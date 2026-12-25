@@ -33,7 +33,8 @@ distribution, whose claims can be negative, is not offered.}
 \item{aggregate_deductible}{The annual aggregate deductible, taken from the year's total
 before the reinstatement limit.}
 
-\item{points}{The number of points of the grid, rounded up to a power of 2.}
+\item{points}{The number of points of the grid, rounded up to a power of 2. By default
+\eqn{2^{16}}, and more where a heavy tail needs them.}
 
 \item{upper}{The largest total on the grid, or \code{NULL} (the default) to choose it.}
 }
@@ -62,7 +63,10 @@ Each claim's size, after the each-and-every-loss layer, is put on a grid of
   million, and larger claims are counted at the end of the grid. The result says how far
   its mean is from the exact mean (\code{check}), which can be infinite for a heavy tail;
   more \code{points}, or a smaller
-  \code{upper}, make the steps finer. More than 50,000 claims a year in the layer are
+  \code{upper}, make the steps finer. Where a heavy tail makes such a grid too long for
+  steps as fine as the smaller claims need, it has up to \eqn{2^{19}} points (unless
+  \code{points} is given), and then ends at an amount passed with a probability of up to
+  about one in ten thousand a year. More than 50,000 claims a year in the layer are
   refused, as the steps would be too coarse for them.
 }
 \examples{

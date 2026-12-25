@@ -43,7 +43,7 @@ install:
   above a threshold and claims censored at their policy limits.
 - **Simulation and capital**: frequency-severity simulation with Pareto tails and
   reinsurance layers, run in parallel when that is faster; portfolios of lines joined by a
-  Gaussian or t copula through rank reordering [@iman1982], with value at risk, tail value
+  Gaussian, t, Gumbel or survival Clayton copula through rank reordering [@iman1982], with value at risk, tail value
   at risk and an Euler (co-TVaR) allocation of capital; and the Solvency II standard
   formula for non-life premium and reserve risk [@eu2015].
 - **Reinsurance**: excess of loss pricing by the burning cost, a Pareto model of the large
@@ -68,7 +68,7 @@ through commercial software. NetSimR aims to close that gap in two ways. First, 
 the chain of work of a non-life actuary, from the pricing of policies to the capital and
 the reserves, with consistent inputs and outputs, so that one portfolio can be followed
 through all of it (the package's vignette "From pricing to capital and reserves" does
-this). Second, every method is available both as a function, for analysts who script, and
+this). Second, nearly every method is available both as a function, for analysts who script, and
 in a tool that needs no programming, which the package's website runs in the browser.
 
 The results are tested against established implementations, so that the tools can be

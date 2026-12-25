@@ -13,7 +13,7 @@ A shiny app object. Printing it, as happens when the function is
 }
 \description{
 Opens NetGLM, a Shiny application that imports data from a CSV
-  file or a database query, fits generalised linear models to it, compares the AIC
+  or Excel file or a database query, fits generalised linear models to it, compares the AIC
   of stored models, suggests terms by stepwise AIC or BIC, charts actual
   against predicted values, validates the model on rows held out for testing
   (deviance per row, Gini coefficient, lift and double lift charts), gives its
@@ -39,5 +39,5 @@ if (interactive()) {
 }
 \seealso{
 \code{\link{run_shiny_distribution_fitting_tool}} and
-  \code{\link{run_shiny_simulator}}, the package's other applications.
+  \code{\link{run_shiny_rate_change_tool}}, two of the package's other applications.
 }

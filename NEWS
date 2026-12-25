@@ -392,10 +392,11 @@ Changes in Version 0.4.1
     readxl and writexl, so an Excel upload failed and the Excel downloads
     were missing; writexl now comes with each tool, and readxl is installed
     when a visitor first uploads an Excel file.
-  o discount_reserves() passes a tail to the chain ladder: discount_reserves(x,
-    0.03, tail = 1.1) used to take tail for tail_periods and discount the
-    reserves without a tail. A new reserves argument discounts other reserves,
-    such as a Bornhuetter-Ferguson's, paid as the chain ladder pays them.
+  o discount_reserves() passes a tail to the chain ladder:
+    discount_reserves(x, 0.03, tail = 1.1) used to take tail for tail_periods:
+    a whole number discounted the reserves without a tail, and any other was
+    an error. A new reserves argument discounts other reserves, such as a
+    Bornhuetter-Ferguson's, paid as the chain ladder pays them.
   o The reserving tool's IFRS 17 tab discounts the selected reserves of the
     Ultimates tab, so the best estimate matches the IBNR it shows, rather than
     the chain ladder's alone.
@@ -458,7 +459,7 @@ Changes in Version 0.4.1
     development in its report and downloads, and keeps the values typed in
     the By year card for the years still shown when the years change.
   o The tools stop on a file with a quote mark that is never closed, which
-    lost the rows after it without a word, and mark an amount they cannot read
+    lost rows without a word, and mark an amount they cannot read
     (such as "50k"): an optional threshold, deductible or premium typed so is
     refused rather than taken for none.
   o The distribution tool leaves analyses run on data since replaced out of
@@ -537,15 +538,15 @@ Changes in Version 0.4.1
     months, quarters or half-years, and what was called one-year is named
     after the period when that is shorter. The One-year tab says which origins
     have no standard error, where it stopped with R's own message.
-  o NetGLM's Gini coefficient and lift chart no longer depend on the order of
-    the file when policies have the same prediction: a model of the base rate
-    alone has a Gini of 0. Its rate table has a row for each band of a number
-    that the model uses in bands, by cut(), where it read between points
-    across the limits of the bands, and enough digits for a number of a narrow
-    range, such as a latitude. The test deviance of the penalised selection
-    uses the splines and polynomials of the training rows. A column named
-    base, effect, relativity or rows is refused in the rate table, whose own
-    columns it overwrote.
+  o NetGLM's lift chart no longer depends on the order of the file when
+    policies have the same prediction, and its Gini coefficient is no longer a
+    little too high: that of a model of the base rate alone is 0. Its rate
+    table has a row for each band of a number that the model uses in bands, by
+    cut(), where it read between points across the limits of the bands, and
+    enough digits for a number of a narrow range, such as a latitude. The test
+    deviance of the penalised selection uses the splines and polynomials of
+    the training rows. A column named base, effect, relativity or rows is
+    refused in the rate table, whose own columns it overwrote.
   o NetGLM says which outcome a binomial model of text or TRUE/FALSE predicts,
     keeps an offset() written in the formula when it suggests terms, writes
     the breaks of cut(age, 5) into the model so that new policies fall in the
@@ -571,7 +572,68 @@ Changes in Version 0.4.1
     0.125, not 1.12 xs 0.12) and the chance of a remote layer with two
     significant digits, not as 0.00%. A blank field in a settings file empties
     the field on the page.
-  o buhlmann_straub() takes a group without a name.
+  o chain_ladder() says when the first development period has a single link
+    ratio, as after exclusions or with the latest calendar period only: Mack's
+    rule has no earlier sigma to set its own from, so it is 0 and the standard
+    errors leave its uncertainty out. That 0 is no longer carried to later
+    periods with a single ratio, whose sigma was too low.
+  o NetReserve fits a tail curve again to the factors in today's money when
+    there is claims inflation. The curve of the nominal factors holds the past
+    inflation, which was then counted twice: the IBNR was too high. The page
+    says that the tail is taken to be paid in the period after the triangle's
+    last. The actual against expected table names the origins without an
+    expected development.
+  o NetGLM's rate table has more values where a straight line between two
+    would misread a curve by over 0.5%, as with bs(), ns() and their
+    interactions, mostly among the largest values. The BIC of its stepwise
+    selection of Gamma and gaussian models is that of BIC(). A selection
+    leaves out, and names, a column with a single value in the rows used,
+    where it stopped, and columns that are part of the outcome, such as a
+    claim's type. The rate table of a severity model counts the policies with
+    claims only, and its predictions are for every policy. The report writes
+    100,000 and not 1e+05, and has odds ratios and the terms that could not be
+    estimated.
+  o NetDisFit fits a zero-inflated model with a count far above the mean: its
+    AIC showed as 2e300. The body of the Sliced severity tab is searched for
+    from two starts, as it stopped now and then far from the best fit, and its
+    slicing points stay as set when the tab is run again. The note of the Hill
+    chart had the direction of a light tail the wrong way round: the alpha
+    falls to the right.
+  o NetTreaty uses the columns, and the first and last years, of a settings
+    file also when the losses or the profile are on the page already, keeps
+    them when it is saved before the data is uploaded again, and keeps a
+    column chosen afterwards. An amount in the programmes that cannot be read,
+    such as 4m, is refused: it was taken as empty, a deductible of 0. The
+    workbook has a sheet with the settings behind its prices. Of long loss
+    lists and profiles the page shows the rows that matter most to the layer,
+    which makes it many times faster.
+  o compare_reinsurance() prices a programme where every year uses all its
+    reinstatements: a rounding error could stop it.
+  o NetCapital keeps the correlations of uploaded lines with their columns:
+    with a column left out or added, a pair could take another pair's. A
+    settings file with one correlation left blank keeps the others, and one
+    saved before the losses are uploaded again keeps them all. A file with
+    other columns is read whole, and lines such as Accountants PI are no
+    longer taken for counts. A Return periods tab, also in the report and the
+    workbook, has the value at risk and the TVaR from 1 in 5 to 1 in 1,000
+    years with their simulation error. One line and a catastrophe line are a
+    portfolio too.
+  o The Claims Simulator's report gives the 95% range of the 99.5% value at
+    risk no upper end below 768 simulations, where the largest total was shown
+    as one, and its charts of a heavy tail end a fifth beyond that value at
+    risk, with a note of what is above. Small parameters show with six
+    significant digits.
+  o The mean claim above a very large amount of a Burr distribution in
+    NetDisFit was 0 far above its scale.
+  o The vignette on reinsurance pricing had the Swiss Re curves the wrong way
+    round: Y1 has the most total losses and Y4 the fewest. The help of
+    risk_adjustment() says that its confidence level is of the discounted
+    reserves. The vignettes have new sections on large losses, comparing
+    reserving methods, catastrophe layers, quotes, the distribution of a
+    year's claims without simulation, and making a tariff of a model.
+  o buhlmann_straub() takes a group without a name, and leaves out periods
+    without weight: counted as periods, they made the variance within the
+    groups too low and the credibility too high.
   o A simulation's seed is checked the same way in every function, and what is
     not a seed is named.
 

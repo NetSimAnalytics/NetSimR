@@ -53,7 +53,8 @@ average: one number, or one for each calendar year of reporting.}
 
 \item{case_error}{The coefficient of variation of the error of the first case estimate.}
 
-\item{loss_ratio}{The expected loss ratio that the premiums are set for.}
+\item{loss_ratio}{The expected loss ratio that the premiums are set for, with the inflation up to the
+payment of the claims.}
 
 \item{seed}{A whole number for a reproducible run, or \code{NULL}.}
 }
@@ -81,7 +82,7 @@ Each accident year has a Poisson number of claims, with loss dates spread evenly
   \code{settlement_delay}, longer for large claims when \code{size_effect} is above 0:
   the mean is multiplied by the claim's size over the median size, to that power (and no
   more than 5 times). It is paid in one or more payments, one of them at settlement, in
-  random shares; the claims sizes are in the money of the start of the first year, and
+  random shares; the claim sizes are in the money of the start of the first year, and
   each payment is inflated to its date.
 
   The case estimate at reporting is the rest of the claim times \code{case_adequacy} and

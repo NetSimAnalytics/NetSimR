@@ -30,7 +30,7 @@ if (interactive()) {
 \code{\link{burning_cost}}, \code{\link{pareto_rating}},
   \code{\link{property_exposure_rating}}, \code{\link{casualty_exposure_rating}}
   and \code{\link{technical_premium}}, the methods of the application;
-  \code{\link{run_shiny_simulator}}, \code{\link{run_shiny_distribution_fitting_tool}},
-  \code{\link{run_shiny_glm_fitting_tool}} and \code{\link{run_shiny_reserving_tool}},
-  the package's other applications.
+  \code{\link{compare_reinsurance}}, \code{\link{cat_layer}} and
+  \code{\link{compare_quotes}}, those of its other tabs; and the package's other
+  applications.
 }
