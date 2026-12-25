@@ -403,6 +403,18 @@ rsv_server_development <- function(input, output, session, tool) {
     min(max(round(periods), 1), 1000)
   })
 
+  # when the tail is paid, for the methods that need it: NULL for as its curve falls while the payments fall
+  # with inflation, "curve" for always, or a number of periods
+  tail_payments <- reactive({
+    if (identical(or_default(input$tail_method, "none"), "none")) return(NULL)
+    if (identical(input$tail_payment, "always")) return("curve")
+    if (!identical(input$tail_payment, "even")) return(NULL)
+    periods <- input$tail_payment_periods
+    validate(need(is_number(periods) && isTRUE(periods >= 1 && periods <= 1000 && periods == round(periods)),
+                  "Enter the periods the tail is paid over on the Development tab: a whole number from 1 to 1,000."))
+    periods
+  })
+
   # the tail factor of each curve, fitted to the factors of the Development tab, and of Clark's
   # growth curves (LDF method, with the truncation of the More methods tab), with the IBNR each
   # gives the chain ladder: so the choice of a tail can be weighed against the others
@@ -582,7 +594,7 @@ rsv_server_development <- function(input, output, session, tool) {
   })
 
   list(excluded = excluded, last_triangle = last_triangle, generation = generation,
-       periods_used = periods_used, tail_setting = tail_setting, cl = cl, tail_periods = tail_periods,
+       periods_used = periods_used, tail_setting = tail_setting, cl = cl, tail_periods = tail_periods, tail_payments = tail_payments,
        tail_options = tail_options, mack = mack, backtest = backtest, entered = entered, set_entered = set_entered,
        factor_id = factor_id, development_settings = development_settings, averages_ibnr = averages_ibnr)
 }
@@ -1051,7 +1063,9 @@ rsv_server_more_methods <- function(input, output, session, tool) {
     tail <- if (past != 0) s$tail else cl()$tail
     checked(inflation_adjusted_chain_ladder(triangle(), past = past, future = rate(input$inflation_future),
                                             average = or_default(input$average, "volume"), periods = periods_used(), tail = tail,
-                                            tail_from = s$tail_from, tail_periods = s$tail_periods, exclude = excluded_now()))
+                                            tail_from = s$tail_from, tail_periods = s$tail_periods, exclude = excluded_now(),
+                                            # (without past inflation the tail is the Development tab's, given as a factor)
+                                            tail_payments = if (past != 0) tool$tail_payments() else reserving_tail_shares(cl(), tool$tail_payments())))
   })
 
   output$more_stats <- renderUI({
@@ -1071,7 +1085,11 @@ rsv_server_more_methods <- function(input, output, session, tool) {
                     accent = TRUE, note = if (!is.null(k)) paste0("Standard error ", netsimr_amount(k$total[["se"]]),
                                                                   "; chain ladder ", netsimr_amount(chain))),
       netsimr_stat_tile("IBNR with inflation", if (is.null(f)) netsimr_dash else netsimr_amount(f$total[["ibnr"]]), icon_name = "arrow-trend-up",
-                    note = if (!is.null(f)) paste0(netsimr_amount(f$total[["future_inflation"]]), " of future inflation"))
+                    note = if (!is.null(f)) paste0(netsimr_amount(f$total[["future_inflation"]]), " of future inflation",
+                                                   if (length(f$notes)) {
+                                                     if (rsv_growing_tail(f)) "; depends mostly on the tail's length, see Claims inflation" else
+                                                       "; may be too low for the tail, see Claims inflation"
+                                                   }))
     )
   })
 
@@ -1146,13 +1164,14 @@ rsv_server_more_methods <- function(input, output, session, tool) {
     t <- f$total
     total <- list("Total", netsimr_amount(t[["latest"]]), netsimr_amount(sum(chain$ibnr)), netsimr_amount(t[["ibnr_today"]]),
                   netsimr_amount(t[["future_inflation"]]), netsimr_amount(t[["ibnr"]]), netsimr_amount(t[["ultimate"]]))
-    netsimr_table(c("Origin", "Latest", "Chain ladder IBNR", "IBNR in today's money", "Future inflation", "IBNR", "Ultimate"),
+    tagList(rsv_tail_warning(f$notes), netsimr_table(
+              c("Origin", "Latest", "Chain ladder IBNR", "IBNR in today's money", "Future inflation", "IBNR", "Ultimate"),
               rows, total,
               c("The chain ladder of nominal claims carries the past's average inflation into the future;",
                 "here the past is restated in today's money and the future inflated at the rate you expect.",
-                "With the same rate for both, the result is close to the chain ladder's.",
+                if (!rsv_growing_tail(f)) "With the same rate for both, the result is close to the chain ladder's.",
                 rsv_inflation_tail_note(f),
-                rsv_inflation_factor_note(cl())))
+                rsv_inflation_factor_note(cl()))))
   })
 
   list(ave = ave, clark = clark, inflation = inflation)
@@ -1335,9 +1354,9 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     selected <- tryCatch(results()$ibnr, error = function(e) NULL)
     use_selected <- length(selected) == nrow(cl()$triangle) && all(is.finite(selected))
     d <- checked(discount_reserves(cl(), yield_curve = yield_curve(), period = period, timing = timing,
-                                   reserves = if (use_selected) selected))
+                                   tail_periods = tool$tail_payments(), reserves = if (use_selected) selected))
     d$basis <- if (use_selected) "selected" else "chain ladder"
-    d$notes <- rsv_period_note(triangle(), period, tool$data_period())
+    d$notes <- c(rsv_period_note(triangle(), period, tool$data_period()), if (cl()$tail != 1) rsv_tail_payments_note(d$tail_payments))
     d
   })
 
@@ -1428,7 +1447,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
   }, alt = "The chain ladder's future payments by calendar period, and their present value")
 
   output$cash_flow_table <- renderUI({
-    cf <- discounted()$cash_flows
+    cf <- rsv_first_periods(discounted()$cash_flows, c("payments", "present_value"))
     rows <- lapply(seq_len(nrow(cf)), function(i) {
       list(format(cf$period[i]), netsimr_amount(cf$payments[i], scale = cf$payments), netsimr_fmt(cf$term[i], 3), netsimr_percent(cf$spot_rate[i], 2),
            rsv_ratio(cf$discount_factor[i], 4), netsimr_amount(cf$present_value[i], scale = cf$present_value))
@@ -1446,7 +1465,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
                             list("Scaled for discounting by", rsv_ratio(r$scale, 4))),
                        note = "The bootstrap's quantile at the level less its mean, scaled by the discounted over the undiscounted reserve."))
     }
-    ro <- r$run_off
+    ro <- rsv_first_periods(r$run_off, "cost")
     rows <- lapply(seq_len(nrow(ro)), function(i) {
       list(format(ro$period[i]), netsimr_amount(ro$capital[i], scale = ro$capital), rsv_ratio(ro$taper[i], 4),
            rsv_ratio(ro$discount_factor[i], 4), netsimr_amount(ro$cost[i], scale = ro$cost))
@@ -1664,6 +1683,12 @@ rsv_server_report <- function(input, output, session, tool) {
       paste0(rsv_curve_label(fit$tail_curve$curve), " curve from factor ",
              fit$tail_curve$from, ", ", rsv_ratio(fit$tail, 4))
     } else if (fit$tail == 1) "None" else paste("Entered,", rsv_ratio(fit$tail, 4))
+    if (fit$tail != 1) {
+      paid <- quiet(tool$tail_payments())
+      tail_text <- paste0(tail_text, if (is.null(paid)) "; paid as its curve falls" else if (identical(paid, "curve")) {
+        "; paid as its curve falls, whatever the inflation"
+      } else paste("; paid evenly over", paid, if (paid == 1) "period" else "periods"))
+    }
     counts <- table(factor(r$method, levels = names(rsv_methods)))
     counts <- counts[counts > 0]
     list(
@@ -1938,6 +1963,11 @@ rsv_server_settings <- function(input, output, session, tool) {
     if (usable("coc_rate") && is.null(v$coc_regime)) updateSelectInput(session, "coc_regime", selected = "custom")
     # and one of before the bootstrap took the selected factors was of the volume-weighted ones
     if (usable("boot_n") && is.null(v$boot_factors)) bslib::update_switch("boot_factors", value = FALSE, session = session)
+    # and one of before it could be chosen when a tail is paid had it in the period after the triangle's last
+    if (usable("tail_method") && !identical(v$tail_method, "none") && is.null(v$tail_payment)) {
+      updateSelectInput(session, "tail_payment", selected = "even")
+      updateNumericInput(session, "tail_payment_periods", value = 1)
+    }
     for (id in names(rsv_settings_inputs)) {
       if (usable(id) && !id %in% c("periods", "tail_from")) update_setting_input(session, id, rsv_settings_inputs[[id]], v[[id]])
     }

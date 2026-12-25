@@ -721,6 +721,7 @@ rsv_settings_inputs <- c(
   listing_large_losses = "radio", listing_filter_col = "column", listing_filter_value = "column",
   backtest_diagonals = "select", tail_reason = "text", exclusion_reason = "text", method_reason = "textarea", cd_years = "numeric",
   average = "radio", periods = "select", tail_method = "select", tail_from = "select", tail_factor = "numeric", tail_periods = "numeric",
+  tail_payment = "select", tail_payment_periods = "numeric",
   yield_curve = "text", period_length = "select", payment_timing = "radio", ra_method = "radio", ra_level = "numeric",
   coc_regime = "select", coc_rate = "numeric", coc_taper = "numeric", coc_taper_floor = "numeric", ra_capital = "radio",
   sii_segment = "select",
@@ -767,13 +768,41 @@ rsv_inflation_factor_note <- function(cl) {
   }
 }
 
-# What to say beside it when its tail curve was fitted to the factors in today's money.
+# What to say beside it of its tail: a curve fitted to the factors in today's money, and when it is paid.
 rsv_inflation_tail_note <- function(f) {
-  if (!is.null(f$chain_ladder$tail_curve)) {
-    paste0("With claims inflation the tail curve is fitted to the factors in today's money: a tail factor of ", rsv_ratio(f$chain_ladder$tail, 4), ".",
-           if (f$chain_ladder$tail > 1 && any(f$future != 0)) paste(" The tail is taken to be paid in the period after the triangle's last,",
-                                                                    "so the later inflation of a longer tail is not in the figures."))
-  }
+  c(if (!is.null(f$chain_ladder$tail_curve)) {
+      paste0("With claims inflation the tail curve is fitted to the factors in today's money: a tail factor of ", rsv_ratio(f$chain_ladder$tail, 4), ".")
+    },
+    if (f$chain_ladder$tail != 1 && any(f$future != 0)) rsv_tail_payments_note(f$tail_payments))
+}
+
+# Whether inflation makes the payments of its tail grow, with the curve followed all the same.
+rsv_growing_tail <- function(f) length(f$notes) > 0 && length(f$tail_payments) > 1
+
+# The warning over a table of future inflation whose tail's payments grow with time, or would, or NULL.
+rsv_tail_warning <- function(notes) {
+  if (length(notes)) div(class = "alert alert-warning", role = "alert", icon("triangle-exclamation"), " ", notes)
+}
+
+# When a tail is paid, from the shares of it paid in each period after the triangle's last.
+rsv_tail_payments_note <- function(shares) {
+  k <- length(shares)
+  if (k == 1) return("The tail is taken to be paid in the period after the triangle's last.")
+  if (diff(range(shares)) < 1e-12) return(paste("The tail is taken to be paid evenly over the", k, "periods after the triangle's last."))
+  paste0("The tail is paid over ", k, " periods after the triangle's last as its curve falls, on average ",
+         netsimr_fmt(sum(shares * seq_len(k)), 3), " periods after it.")
+}
+
+# The rows of a table by future period for a page: the first `keep`, and one for all later ones, with the
+# sums of the columns `sums` and a dash elsewhere (a long tail has a hundred).
+rsv_first_periods <- function(d, sums, keep = 30) {
+  if (nrow(d) <= keep + 1) return(d)
+  rest <- d[keep + 1, ]
+  rest[] <- NA
+  rest[sums] <- colSums(d[-seq_len(keep), sums, drop = FALSE])
+  out <- rbind(d[seq_len(keep), ], rest)
+  out$period <- c(d$period[seq_len(keep)], paste(d$period[keep + 1], "to", d$period[nrow(d)]))
+  out
 }
 
 # Whether a bootstrap is centred on other factors than its model's volume-weighted ones.

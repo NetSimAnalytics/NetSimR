@@ -14,8 +14,9 @@
 #'   diagonal. A payment of calendar period \eqn{t} is taken to be made \code{timing}
 #'   of the way through it, at \eqn{(t - 1 + \code{timing}) \times \code{period}} years,
 #'   and discounted with the spot rate of that term, \eqn{(1 + r)^{-\textrm{term}}}. The
-#'   claims of a tail factor beyond the triangle are paid evenly over the
-#'   \code{tail_periods} periods after its last development period.
+#'   claims of a tail factor beyond the triangle are paid over the periods after its last
+#'   development period as the tail's curve falls, or as \code{tail_periods} says: see
+#'   \code{\link{inflation_adjusted_chain_ladder}}.
 #'
 #'   By default each origin's reserve is the chain ladder's IBNR. Other reserves, such
 #'   as the ultimates selected by Bornhuetter-Ferguson or Cape Cod less the latest
@@ -34,8 +35,9 @@
 #'   annual triangle, 0.25 for a quarterly one.
 #' @param timing When the payments of a period are made, as a share of the period: 0.5
 #'   (the default) for the middle, 0 for its start, 1 for its end.
-#' @param tail_periods The number of periods over which the claims of a tail factor are
-#'   paid. (To extrapolate a tail curve over another number of periods than
+#' @param tail_periods When the claims of a tail factor are paid: \code{NULL} (the default)
+#'   for as its curve falls, a number of periods to pay them evenly over, or the share paid
+#'   in each period. (To extrapolate a tail curve over another number of periods than
 #'   \code{chain_ladder()}'s default, give \code{x} as a \code{chain_ladder()} result.)
 #' @param reserves Each origin's reserve, in the order of the triangle's origins, or
 #'   \code{NULL} (the default) for the chain ladder's IBNR.
@@ -61,7 +63,7 @@
 #' head(be$cash_flows)
 # (the arguments after ... are matched only by their full names, so that chain_ladder()'s
 # tail is not taken for tail_periods)
-discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5, tail_periods = 1, reserves = NULL) {
+discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5, tail_periods = NULL, reserves = NULL) {
   cl <- reserving_development(x, ...)
   if (!is.numeric(yield_curve) || length(yield_curve) == 0 || any(!is.finite(yield_curve)) || any(yield_curve <= -1)) {
     stop("yield_curve must be one or more spot rates above -1, as shares (0.03 for 3%).", call. = FALSE)
@@ -72,16 +74,14 @@ discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5,
   if (!is.numeric(timing) || length(timing) != 1 || !is.finite(timing) || timing < 0 || timing > 1) {
     stop("timing must be a share of a period, from 0 to 1.", call. = FALSE)
   }
-  if (!is.numeric(tail_periods) || length(tail_periods) != 1 || !is.finite(tail_periods) || tail_periods < 1 ||
-      tail_periods != round(tail_periods)) {
-    stop("tail_periods must be a whole number of at least 1.", call. = FALSE)
-  }
+  shares <- as.vector(reserving_tail_shares(cl, tail_periods, "tail_periods"))
+  tail_periods <- length(shares)
   full <- cl$full_triangle
   n <- ncol(cl$triangle)
   m <- nrow(full)
   latest <- cl$latest_period
   # each origin's future payments by future calendar period: its development periods after
-  # the latest, then the tail spread over the tail periods
+  # the latest, then the tail in the shares of the periods after
   horizon <- n + tail_periods
   payments <- matrix(0, m, horizon)
   for (i in seq_len(m)) {
@@ -91,7 +91,7 @@ discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5,
     tail <- full[i, n + 1] - full[i, n]
     if (tail != 0) {
       offset <- n - latest[i]
-      payments[i, offset + seq_len(tail_periods)] <- payments[i, offset + seq_len(tail_periods)] + tail / tail_periods
+      payments[i, offset + seq_len(tail_periods)] <- payments[i, offset + seq_len(tail_periods)] + tail * shares
     }
   }
   if (!is.null(reserves)) {
@@ -105,7 +105,7 @@ discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5,
         claims <- cl$cdf[latest[i]] / cl$cdf[latest[i]:n]
         payments[i, seq_len(n - latest[i])] <- diff(claims)
         after <- n - latest[i] + seq_len(tail_periods)
-        payments[i, after] <- (cl$cdf[latest[i]] - claims[length(claims)]) / tail_periods
+        payments[i, after] <- (cl$cdf[latest[i]] - claims[length(claims)]) * shares
         own <- sum(payments[i, ])
       }
       if (own != 0) {
@@ -134,7 +134,7 @@ discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5,
     by_origin = by_origin, cash_flows = cash_flows,
     total = c(reserve = total_reserve, discounted = sum(discounted), discount = total_reserve - sum(discounted),
               mean_term = if (total_reserve != 0) sum(cash_flows$payments * term) / total_reserve else NA_real_),
-    yield_curve = yield_curve, period = period, timing = timing, chain_ladder = cl
+    yield_curve = yield_curve, period = period, timing = timing, chain_ladder = cl, tail_payments = shares
   ), class = "netsimr_discounted")
 }
 

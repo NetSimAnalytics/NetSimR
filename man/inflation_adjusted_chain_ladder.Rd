@@ -8,7 +8,8 @@ inflation_adjusted_chain_ladder(
   triangle,
   past = 0,
   future = if (length(past) == 1) past else 0,
-  ...
+  ...,
+  tail_payments = NULL
 )
 }
 \arguments{
@@ -26,13 +27,19 @@ for each future calendar period, nearest first. By default the same single rate 
 
 \item{...}{Arguments passed to \code{chain_ladder()} for the restated triangle,
 such as \code{average} or \code{tail}.}
+
+\item{tail_payments}{When the tail is paid: \code{NULL} (the default) for as its curve
+falls, a number of periods to pay it evenly over (1 for all of it in the period after
+the triangle's last), the share paid in each period, or \code{"curve"} for as its
+curve falls even when inflation makes the payments grow.}
 }
 \value{
 An object of class \code{netsimr_reserve}: a list with \code{by_origin}, a
   data frame with each origin's latest claims, ultimate and IBNR, the IBNR in
   today's money (before future inflation) and the cost of future inflation;
-  \code{total}; \code{chain_ladder}, the chain ladder of the restated triangle; and
-  \code{restated}, the triangle in today's money.
+  \code{total}; \code{chain_ladder}, the chain ladder of the restated triangle;
+  \code{restated}, the triangle in today's money; \code{tail_payments}, the shares of the
+  tail paid in each period after the triangle's last; and \code{notes}.
 }
 \description{
 The chain ladder of a triangle restated in today's money: past
@@ -48,8 +55,18 @@ The chain ladder of nominal claims projects the average inflation of the
   chain ladder of the restated cumulative triangle projects the future increments
   in today's money, and each is multiplied by the future inflation from the latest
   calendar period to its own. With no inflation the result is the chain ladder's.
-  A tail is paid in the calendar period after the triangle's last development
-  period.
+
+  A tail is paid over the periods after the triangle's last as its curve falls: in
+  each, the share of the tail that the curve's factor of that period develops. For a
+  tail factor given as a number, the exponential curve through the development factors
+  has the shares. \code{tail_payments} sets others.
+
+  The payments of an inverse power curve fall more and more slowly, so future inflation
+  can make them grow with time. The reserve would then depend mostly on
+  \code{tail_periods}, the periods \code{chain_ladder()} extrapolates the curve over. By
+  default such a tail is all paid in the period after the triangle's last, which may be
+  too low a reserve, and a warning says so and gives the reserve with the curve followed.
+  \code{tail_payments = "curve"} follows it all the same.
 }
 \examples{
 # 5\% a year in the past, 8\% expected in the future

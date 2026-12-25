@@ -10,7 +10,7 @@ discount_reserves(
   ...,
   period = 1,
   timing = 0.5,
-  tail_periods = 1,
+  tail_periods = NULL,
   reserves = NULL
 )
 }
@@ -29,8 +29,9 @@ annual triangle, 0.25 for a quarterly one.}
 \item{timing}{When the payments of a period are made, as a share of the period: 0.5
 (the default) for the middle, 0 for its start, 1 for its end.}
 
-\item{tail_periods}{The number of periods over which the claims of a tail factor are
-paid. (To extrapolate a tail curve over another number of periods than
+\item{tail_periods}{When the claims of a tail factor are paid: \code{NULL} (the default)
+for as its curve falls, a number of periods to pay them evenly over, or the share paid
+in each period. (To extrapolate a tail curve over another number of periods than
 \code{chain_ladder()}'s default, give \code{x} as a \code{chain_ladder()} result.)}
 
 \item{reserves}{Each origin's reserve, in the order of the triangle's origins, or
@@ -57,8 +58,9 @@ Each origin's projected payments of each future development period fall
   diagonal. A payment of calendar period \eqn{t} is taken to be made \code{timing}
   of the way through it, at \eqn{(t - 1 + \code{timing}) \times \code{period}} years,
   and discounted with the spot rate of that term, \eqn{(1 + r)^{-\textrm{term}}}. The
-  claims of a tail factor beyond the triangle are paid evenly over the
-  \code{tail_periods} periods after its last development period.
+  claims of a tail factor beyond the triangle are paid over the periods after its last
+  development period as the tail's curve falls, or as \code{tail_periods} says: see
+  \code{\link{inflation_adjusted_chain_ladder}}.
 
   By default each origin's reserve is the chain ladder's IBNR. Other reserves, such
   as the ultimates selected by Bornhuetter-Ferguson or Cape Cod less the latest

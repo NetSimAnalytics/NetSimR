@@ -10,7 +10,11 @@ rsv_added_settings <- list(counts_col = "none", cost_method = "payments per clai
 # The settings without those of rsv_added_settings that are not used
 rsv_without_unused <- function(values) {
   unused <- vapply(names(values), function(id) id %in% names(rsv_added_settings) && settings_same(values[[id]], rsv_added_settings[[id]]), logical(1))
-  values[!unused]
+  values <- values[!unused]
+  # when a tail is paid says nothing without one, and before it could be chosen a tail was paid in one period
+  at_once <- identical(values$tail_payment, "even") && settings_same(values$tail_payment_periods, 1)
+  if (at_once || identical(or_default(values$tail_method, "none"), "none")) values <- values[!startsWith(names(values), "tail_payment")]
+  values
 }
 
 # The example of a claims listing: simulated claims, whose true reserve is known. Made once a session.
@@ -96,15 +100,16 @@ rsv_server_average_cost <- function(input, output, session, tool) {
                                                               "column. The simulated claims example has them."))))
     rate <- function(x) if (is.numeric(x) && length(x) == 1 && is.finite(x)) x / 100 else 0
     # (a tail curve in today's money, as the payments are)
-    tail <- if (rate(input$inflation_past) != 0) tool$inflation()$chain_ladder$tail else cl()$tail
+    fit <- if (rate(input$inflation_past) != 0) tool$inflation()$chain_ladder else cl()
     checked(average_cost_reserve(counts, triangle(), or_default(input$cost_method, "payments per claim"), past = rate(input$inflation_past),
                                  future = rate(input$inflation_future), average = if (identical(input$average, "simple")) "simple" else "volume",
-                                 periods = tool$periods_used(), tail = tail))
+                                 periods = tool$periods_used(), tail = fit$tail,
+                                 tail_payments = reserving_tail_shares(fit, tool$tail_payments())))
   })
 
   output$cost_table <- renderUI({
     cells <- rsv_average_cost_cells(average_cost(), cl())
-    netsimr_cells_table(cells, rsv_average_cost_note(average_cost()), total = TRUE)
+    tagList(rsv_tail_warning(average_cost()$notes), netsimr_cells_table(cells, rsv_average_cost_note(average_cost()), total = TRUE))
   })
   output$cost_per_claim_table <- renderUI(rsv_per_claim_table(average_cost()))
   output$cost_plot <- netsimr_chart(function(dark) rsv_average_cost_chart(average_cost(), dark),
@@ -117,7 +122,8 @@ rsv_average_cost_note <- function(a) {
       "Each development period's payments per ultimate claim, in today's money, are paid on the ultimate claims of the later origins."
     } else "The cumulative payments per claim, in today's money, are developed by the chain ladder and multiplied by the ultimate claims.",
     "The ultimate claims are the chain ladder's of their number, and the future payments are inflated at the future claims inflation.",
-    "The average, the calendar periods and the tail are those of the Development tab, a tail curve fitted in today's money.")
+    "The average, the calendar periods and the tail are those of the Development tab, a tail curve fitted in today's money.",
+    if (any(a$future != 0) && length(a$tail_payments) > 1) rsv_tail_payments_note(a$tail_payments))
 }
 
 rsv_average_cost_cells <- function(a, cl) {

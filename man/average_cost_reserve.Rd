@@ -13,7 +13,8 @@ average_cost_reserve(
   average = c("volume", "simple"),
   periods = NULL,
   tail = 1,
-  counts_tail = 1
+  counts_tail = 1,
+  tail_payments = NULL
 )
 }
 \arguments{
@@ -36,6 +37,10 @@ cost, are averaged over the origins: \code{"volume"} (the default) or \code{"sim
 (the default) for all.}
 
 \item{tail, counts_tail}{The tail factors of the amounts and of the numbers of claims.}
+
+\item{tail_payments}{When the tail is paid, as for \code{\link{inflation_adjusted_chain_ladder}}.
+By default as an exponential curve through the development factors falls, as the tail is a
+factor.}
 }
 \value{
 An object of class \code{netsimr_reserve}: a list with \code{by_origin}, a data
@@ -44,7 +49,8 @@ An object of class \code{netsimr_reserve}: a list with \code{by_origin}, a data
   ultimate cost per claim; \code{total}; \code{per_claim}, the payments per claim (or
   average cost) by origin and development period in today's money; \code{averages}, the
   average of each development period (or its factor); \code{counts}, the chain ladder of
-  the counts; and the inflation used.
+  the counts; the inflation used; \code{tail_payments}, the shares of the tail paid in
+  each period after the triangle's last; and \code{notes}.
 }
 \description{
 Projects the number of claims and their average cost separately, with
