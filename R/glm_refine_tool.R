@@ -313,7 +313,7 @@ glm_rate_json <- function(rates, spec, tariff = NULL, created = Sys.time()) {
       lapply(seq_len(nrow(l)), function(i) as.list(l[i, ]))
     })
     list(name = name, variables = I(vars),
-         kind = if (length(vars) > 1) "interaction" else if (length(banded)) "band" else if (is.numeric(f[[vars]])) "number" else "level",
+         kind = if (length(vars) > 1) "interaction" else if (length(banded)) "band" else if (is.numeric(f[[vars]]) && !vars %in% rates$codes) "number" else "level",
          bands = if (length(banded)) limits,
          base = lapply(stats::setNames(vars, vars), function(v) if (is.numeric(f[[v]])) rates$base[[v]] else as.character(rates$base[[v]])),
          rows = lapply(seq_len(nrow(f)), function(i) {
@@ -351,7 +351,9 @@ glm_pricing_workbook <- function(rates, spec) {
   if (!length(rates$factors)) stop("the model has no rating factors", call. = FALSE)
   typed <- glm_typed_offsets(spec$formula)
   if (length(typed)) stop("the workbook does not price the formula's own ", typed[1], ": choose the column as the model's offset instead", call. = FALSE)
-  many <- vapply(rates$factors, function(f) length(glm_factor_variables(f)) > 1 && any(vapply(f[glm_factor_variables(f)], is.numeric, logical(1))), logical(1))
+  # (a number made levels by factor() is looked up at its own values, as text is)
+  is_number <- function(f) vapply(glm_factor_variables(f), function(v) is.numeric(f[[v]]) && !v %in% rates$codes, logical(1))
+  many <- vapply(rates$factors, function(f) length(glm_factor_variables(f)) > 1 && any(is_number(f)), logical(1))
   if (any(many)) {
     stop("the workbook cannot look up an interaction with a number (", paste(names(rates$factors)[many], collapse = ", "), "): put the number in bands", call. = FALSE)
   }
@@ -384,15 +386,24 @@ glm_pricing_workbook <- function(rates, spec) {
     found <- paste0("SUMPRODUCT(", within, "*(ROW(", from, ")-1))")
     paste0("IF(", found, "=0,NA(),", found, ")")
   }
+  # the row of a text key: MATCH takes "a" for "A" and reads * ? ~ as wildcards, so keys it could take for
+  # another are compared letter by letter
+  text_row <- function(key, range, keys) {
+    if (!anyDuplicated(tolower(keys)) && !any(grepl("[*?~]", keys))) return(paste0("MATCH(", key, ",", range, ",0)"))
+    found <- paste0("SUMPRODUCT(EXACT(", range, ",", key, ")*(ROW(", range, ")-1))")
+    paste0("IF(", found, "=0,NA(),", found, ")")
+  }
+  # what is typed in as text; TRUE and FALSE have other names in a spreadsheet of another language
+  typed_text <- function(cell, logical) if (logical) paste0("IF(ISLOGICAL(", cell, "),IF(", cell, ",\"TRUE\",\"FALSE\"),", cell, "&\"\")") else paste0(cell, "&\"\"")
   # (the tables of the numbers in bands come first, for the interactions that look a band up)
   formulas <- character(0)
   for (k in order(!names(rates$factors) %in% single)) {
     name <- names(rates$factors)[k]
     f <- rates$factors[[k]]
     vars <- glm_factor_variables(f)
-    keys <- if (length(vars) == 1) f[[vars]] else do.call(paste, c(lapply(vars, function(v) as.character(f[[v]])), sep = " | "))
     # (TRUE and FALSE as text, which a cell can hold beside the other levels)
-    if (!is.numeric(keys)) keys <- as.character(keys)
+    number <- length(vars) == 1 && is.numeric(f[[vars]])
+    keys <- if (number) f[[vars]] else do.call(paste, c(lapply(vars, function(v) glm_level_text(f[[v]])), sep = " | "))
     tables[[name]] <- pad(keys)
     tables[[paste(name, rates$relativity)]] <- pad(f$relativity)
     tables[[paste(name, "log")]] <- pad(f$effect)
@@ -406,16 +417,18 @@ glm_pricing_workbook <- function(rates, spec) {
     cell <- paste0("$B$", row_of[vars])
     formulas[k] <- if (length(vars) == 1 && banded) {
       paste0("=INDEX(", range(2), ",", band_row(vars), ")")
-    } else if (length(vars) == 1 && is.numeric(keys) && nrow(f) > 1) {
+    } else if (length(vars) == 1 && is_number(f) && nrow(f) > 1) {
       at <- paste0("MATCH(", cell, ",", range(1), ",1)")
       value <- function(offset, plus = "") paste0("INDEX(", range(offset), ",", at, plus, ")")
       paste0("=IF(", cell, "<=", glm_level_text(keys[1]), ",INDEX(", range(2), ",1),IF(", cell, ">=", glm_level_text(keys[nrow(f)]), ",INDEX(", range(2), ",", nrow(f),
              "),EXP(", value(3), "+(", cell, "-", value(1), ")/(", value(1, "+1"), "-", value(1), ")*(", value(3, "+1"), "-", value(3), "))))")
+    } else if (number) {
+      paste0("=INDEX(", range(2), ",MATCH(", cell, ",", range(1), ",0))")
     } else {
-      typed_in <- paste0(cell, if (!is.numeric(keys)) "&\"\"")
+      typed_in <- vapply(seq_along(vars), function(i) typed_text(cell[i], is.logical(f[[vars[i]]])), character(1))
       typed_in[banded] <- vapply(vars[banded], function(v) paste0("INDEX(", range_of(v, length(rates$bands[[v]]$typical)), ",", band_row(v), ")"), character(1))
       key <- paste(typed_in, collapse = "&\" | \"&")
-      paste0("=INDEX(", range(2), ",MATCH(", key, ",", range(1), ",0))")
+      paste0("=INDEX(", range(2), ",", text_row(key, range(1), keys), ")")
     }
   }
   names(formulas) <- names(rates$factors)
@@ -440,8 +453,8 @@ glm_pricing_workbook <- function(rates, spec) {
     f <- rates$factors[[name]]
     v <- f[[glm_factor_variables(f)]]
     if (name %in% names(rates$bands)) return(paste("A number, in one of:", paste(v, collapse = ", ")))
-    if (is.numeric(v)) return(paste("A number from", glm_level_text(min(v)), "to", glm_level_text(max(v))))
-    paste("One of:", paste(utils::head(as.character(v), 12), collapse = ", "), if (length(v) > 12) "... (see Tables)")
+    if (is_number(f)) return(paste("A number from", glm_level_text(min(v)), "to", glm_level_text(max(v))))
+    paste("One of:", paste(utils::head(glm_level_text(v), 12), collapse = ", "), if (length(v) > 12) "... (see Tables)")
   }, character(1)), rep("From the values above", length(crossed)),
   if (exposed) if (raw) "The offset as the file has it, on the scale of the link" else "As the model's exposure",
   if (logit) "The product of the column",

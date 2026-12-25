@@ -11,8 +11,24 @@ glm_rate_label <- function(rates) {
 
 # What a price takes beside the relativities, in brackets, "" for a model without an offset
 glm_times_exposure <- function(spec) {
-  words <- glm_offset_words(spec)
-  if (is.null(words)) "" else if (isFALSE(spec$offset_log)) paste0(" (times ", words, ")") else " (times its exposure)"
+  chosen <- glm_offset_words(spec)
+  typed <- glm_typed_offsets(spec$formula)
+  if (!length(typed)) return(if (is.null(chosen)) "" else if (isFALSE(spec$offset_log)) paste0(" (times ", chosen, ")") else " (times its exposure)")
+  # (an offset the formula has itself: offset(log(exposure)) multiplies the price by the exposure)
+  factor_of <- function(text) {
+    given <- str2lang(text)[[2]]
+    logged <- is.call(given) && identical(given[[1]], quote(log)) && length(given) == 2
+    words <- paste(deparse(if (logged) given[[2]] else given, width.cutoff = 500), collapse = " ")
+    if (logged) words else paste0("exp(", words, ")")
+  }
+  paste0(" (times ", paste(c(chosen, vapply(typed, factor_of, character(1))), collapse = " and "), ")")
+}
+
+# The values of a rating factor as the page and the report write them: whole numbers, such as a code or
+# 1,000,000, in full, and others with six digits
+glm_shown_values <- function(x) {
+  if (!is.numeric(x)) return(as.character(x))
+  netsimr_fmt(x, if (all(x == round(x), na.rm = TRUE)) 15 else 6)
 }
 
 # The chart of a rating factor (a data frame of glm_rate_table()'s factors): a line for a
@@ -36,10 +52,10 @@ glm_rate_chart <- function(f, rates, dark = FALSE, before = NULL) {
     first <- unique(f[[vars[1]]])
     lines <- lapply(seq_along(second), function(k) {
       rows <- f[[vars[2]]] == second[k]
-      list(name = paste(vars[2], "=", format(second[k])), values = y[rows][match(first, f[[vars[1]]][rows])],
+      list(name = paste(vars[2], "=", glm_shown_values(second)[k]), values = y[rows][match(first, f[[vars[1]]][rows])],
            colour = netsimr_palette[(k - 1) %% length(netsimr_palette) + 1])
     })
-    netsimr_category_chart(if (is.numeric(first)) netsimr_fmt(first, 4) else as.character(first), lines = lines,
+    netsimr_category_chart(glm_shown_values(first), lines = lines,
                        x_title = vars[1], y_title = y_title, dark = dark)
   }
 }
@@ -93,13 +109,21 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
                  Weights = spec$weights, Terms = if (nzchar(spec$formula)) spec$formula else "1")
   )))
 
+  # every term, as in the app: one that is aliased with others was not estimated and has dashes
+  estimates <- stats::coef(model)
   co <- summary(model)$coefficients
-  coefficients <- frame(Term = rownames(co), Estimate = netsimr_fmt(co[, 1], 5), `Std. error` = netsimr_fmt(co[, 2], 4),
-                        `p-value` = formatC(co[, 4], format = "g", digits = 3))
+  co <- co[match(names(estimates), rownames(co)), , drop = FALSE]
+  rownames(co) <- NULL
+  p_values <- ifelse(is.finite(co[, 4]), formatC(co[, 4], format = "g", digits = 3), netsimr_dash)
+  coefficients <- frame(Term = names(estimates), Estimate = netsimr_fmt(co[, 1], 5), `Std. error` = netsimr_fmt(co[, 2], 4), `p-value` = p_values)
   # the intercept's exp() is the base rate, not a relativity: a dash, as in the app
-  if (identical(spec$link, "log")) coefficients$Relativity <- ifelse(rownames(co) == "(Intercept)", netsimr_dash, netsimr_fmt(exp(co[, 1]), 4))
+  relativity <- switch(spec$link, log = "Relativity", logit = "Odds ratio")
+  if (!is.null(relativity)) coefficients[[relativity]] <- ifelse(names(estimates) == "(Intercept)", netsimr_dash, netsimr_fmt(exp(co[, 1]), 4))
+  coefficient_notes <- c(
+    if (!is.null(relativity)) paste0(relativity, ": exp(estimate); the intercept, which the others multiply, has none."),
+    if (anyNA(estimates)) "A dash marks a term that is aliased with others and was not estimated.")
   coefficient_section <- list(id = "coefficients", title = "Coefficients", content = netsimr_report_table(
-    coefficients, note = if (identical(spec$link, "log")) "Relativity: exp(estimate); the intercept's is the base rate, so it has none."))
+    coefficients, note = if (length(coefficient_notes)) paste(coefficient_notes, collapse = " ")))
 
   rates_section <- if (ok(r$rates) && length(r$rates$factors) > 0) {
     rates <- r$rates
@@ -107,15 +131,16 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
     factor_cards <- lapply(names(rates$factors), function(name) {
       f <- rates$factors[[name]]
       vars <- glm_factor_variables(f)
-      shown <- if (nrow(f) > 30) f[unique(round(seq(1, nrow(f), length.out = 30))), ] else f
-      table <- frame(Value = do.call(paste, c(lapply(vars, function(v) as.character(shown[[v]])), sep = ", ")),
+      # (the base among them, as the others are against it)
+      shown <- if (nrow(f) > 30) f[sort(union(round(seq(1, nrow(f), length.out = 30)), which(f$base))), ] else f
+      table <- frame(Value = do.call(paste, c(lapply(vars, function(v) glm_shown_values(shown[[v]])), sep = ", ")),
                      Rows = ifelse(is.na(shown$rows), netsimr_dash, format(shown$rows, big.mark = ",", scientific = FALSE)))
       table[[label]] <- netsimr_fmt(if (is.na(rates$relativity)) shown$effect else shown$relativity, 4)
       div(class = "two-col",
           netsimr_report_table(table, title = name,
                                note = paste0("Terms: ", paste(attr(f, "terms"), collapse = ", "), ". Base: ",
-                                             paste(vapply(vars, function(v) format(rates$base[[v]]), character(1)), collapse = ", "),
-                                             if (nrow(f) > 30) paste0(". 30 of its ", nrow(f), " values are shown.") else ".")),
+                                             paste(vapply(vars, function(v) glm_shown_values(rates$base[[v]]), character(1)), collapse = ", "),
+                                             if (nrow(f) > 30) paste0(". ", nrow(shown), " of its ", nrow(f), " values are shown.") else ".")),
           netsimr_report_chart(function(dark) glm_rate_chart(f, rates, dark), paste(label, "of", name), height = 4))
     })
     list(id = "rates", title = "Rate table", content = tagList(

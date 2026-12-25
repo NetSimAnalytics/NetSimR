@@ -75,7 +75,7 @@ GLMFittingToolUI <- function(request) {
           div(class = "sim-hero-title", "GLM Fitting Tool"),
           p(
             class = "sim-hero-text",
-            "Import data from a file or a database, fit generalised linear models, ",
+            paste0("Import data from a file", if (!netsimr_in_browser()) " or a database", ", fit generalised linear models, "),
             "compare formulas side by side and check actual against predicted ",
             "values across any explanatory variable."
           ),
@@ -95,7 +95,9 @@ GLMFittingToolUI <- function(request) {
             tags$ol(
               class = "sim-steps",
               tags$li(div(div(class = "sim-step-title", "Import"),
-                          div(class = "sim-step-text", "A CSV file, or a query on SQLite, SQL Server or PostgreSQL."))),
+                          div(class = "sim-step-text", if (netsimr_in_browser()) "A CSV or Excel file, or the example." else {
+                                "A CSV or Excel file, or a query on SQLite, SQL Server or PostgreSQL."
+                              }))),
               tags$li(div(div(class = "sim-step-title", "Fit"),
                           div(class = "sim-step-text", "Choose the response, family, link, offset, weights and formula."))),
               tags$li(div(div(class = "sim-step-title", "Compare"),
@@ -116,7 +118,7 @@ GLMFittingToolUI <- function(request) {
         div(
           class = "sim-stat",
           div(class = "sim-stat-label", icon("database"), "Data sources"),
-          div(class = "sim-stat-value", paste(c("CSV", "SQLite", "SQL Server", "PostgreSQL"),
+          div(class = "sim-stat-value", paste(c("CSV", "Excel", if (!netsimr_in_browser()) c("SQLite", "SQL Server", "PostgreSQL")),
                                               collapse = paste0(" ", intToUtf8(183), " ")))
         ),
         div(
@@ -143,7 +145,9 @@ GLMFittingToolUI <- function(request) {
       value = "data",
       icon = icon("table"),
 
-      netsimr_page_intro("Data", "Import a CSV or Excel file, an example, or the result of a database query."),
+      netsimr_page_intro("Data", if (netsimr_in_browser()) "Import a CSV or Excel file, or an example." else {
+        "Import a CSV or Excel file, an example, or the result of a database query."
+      }),
 
       netsimr_layout(
         netsimr_settings_card(

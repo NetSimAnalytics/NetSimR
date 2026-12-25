@@ -304,6 +304,14 @@ glm_outcome_words <- function(spec, data) {
   paste0("the probability that ", spec$response, " is anything but '", outcomes[1], "'")
 }
 
+# The warnings of a fit with one more. The likelihood of a count model of rates, such as claims per unit
+# of exposure weighted by it, warns of every value that is not whole: those are said once, in words.
+glm_add_warning <- function(warnings, w) {
+  message <- conditionMessage(w)
+  if (startsWith(message, "non-integer x = ")) message <- "the response has values that are not whole numbers, so the model has no AIC"
+  if (message %in% warnings) warnings else c(warnings, message)
+}
+
 # The fit of the GLM tool, apart from the tool: `spec` is the model the tool's inputs describe
 # (response, family, link, Tweedie power, formula terms, offset and whether it is logged,
 # weights, the share of rows held out and its seed) and `model_data` the imported data. It
@@ -361,8 +369,8 @@ glm_fit_model <- function(spec, model_data) {
         "a single value"
       } else if (glm_many_values(x)) {
         paste(format(length(unique(present)), big.mark = ",", scientific = FALSE), "different values")
-      } else if (glm_leaks_response(x, model_data[[spec$response]])) {
-        "zero exactly where the response is: part of the outcome, not a predictor"
+      } else {
+        glm_leak_reason(x, model_data[[spec$response]])
       }
       if (!is.null(reason)) stats::setNames(reason, column)
     }))
@@ -464,7 +472,7 @@ glm_fit_model <- function(spec, model_data) {
       stop(e)
     }),
     warning = function(w) {
-      warnings <<- c(warnings, conditionMessage(w))
+      warnings <<- glm_add_warning(warnings, w)
       invokeRestart("muffleWarning")
     }
   )

@@ -137,6 +137,19 @@ glm_compare_previous <- function(rates, previous) {
     }))
     effect <- if (is.null(before)) rep(NA_real_, nrow(f)) else anchored(values, numbers)
     out <- data.frame(rating_factor = name, level = f$level, previous = exp(effect), now = exp(f$effect), rows = f$rows, stringsAsFactors = FALSE)
+    # a value between two that both tables have says how far the saved table is read from the curve, not how
+    # the curve changed: tables of an earlier version have fewer values of the same curve
+    if (!is.null(before)) for (v in setdiff(names(numbers), names(rates$bands))) {
+      known <- suppressWarnings(as.numeric(tables[[name]]$values[[v]]))
+      if (anyNA(known)) next
+      known <- sort(unique(known))
+      i <- findInterval(numbers[[v]], known)
+      inside <- i > 0 & i < length(known) & !numbers[[v]] %in% known
+      between <- inside
+      between[inside] <- known[i[inside]] %in% numbers[[v]] & known[i[inside] + 1] %in% numbers[[v]]
+      out <- out[!between, , drop = FALSE]
+      numbers <- lapply(numbers, `[`, !between)
+    }
     # the levels that are no longer there (a number's values are only where the table is read)
     gone <- if (!length(numbers)) which(!before$level %in% f$level)
     if (length(gone)) {

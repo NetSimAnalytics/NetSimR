@@ -177,3 +177,28 @@ test_that("a text column of many values is no group of customers, and a settings
     expect_error(group_table(), "too many different values")
   })
 })
+
+test_that("a rate table saved with fewer values of a curve shows no change of the same model", {
+  d <- motor_policies
+  m <- stats::glm(stats::as.formula("claim_count ~ offset(log(exposure)) + ns(vehicle_value, 4) * region", env = glm_formula_env()), stats::poisson(), d)
+  now <- glm_rate_table(m, d)
+  read <- function(rates) {
+    path <- tempfile(fileext = ".csv")
+    utils::write.csv(csv_safe(glm_rate_table_long(rates)), path, row.names = FALSE)
+    glm_read_rate_table(path)
+  }
+  # its own table: every value compared, none without a rate
+  own <- glm_compare_previous(now, read(now))$table
+  expect_equal(nrow(own), sum(vapply(now$factors, nrow, integer(1))))
+  expect_equal(own$change, rep(0, nrow(own)), tolerance = 1e-9)
+  # one of an earlier version, with the values at quantiles only: the added ones would show changes of the reading
+  earlier <- NULL
+  local({
+    local_mocked_bindings(glm_filled_values = function(values, ...) values)
+    earlier <<- glm_rate_table(m, d)
+  })
+  expect_lt(sum(vapply(earlier$factors, nrow, integer(1))), nrow(own))
+  then <- glm_compare_previous(now, read(earlier))
+  expect_equal(then$table$change, rep(0, nrow(then$table)), tolerance = 1e-9)
+  expect_identical(unique(glm_compare_summary(then)$status), "Unchanged")
+})

@@ -281,3 +281,83 @@ test_that("a file whose columns read as another type is scored, or refused in pl
   new$age <- c("40", "n/a", "50")
   expect_error(glm_score(curve, new), "the file's column 'age' has text, such as '40', where the model has numbers")
 })
+
+#the predictions of a rate table read as the JSON says: on the straight line between two values of a number
+read_rate_table <- function(rates, d) {
+  eta <- rep(rates$constant, nrow(d))
+  for (f in rates$factors) {
+    vars <- glm_factor_variables(f)
+    number <- vars[vapply(vars, function(v) is.numeric(f[[v]]), logical(1))]
+    others <- setdiff(vars, number)
+    of <- function(x) if (length(others)) as.character(x[[others]]) else rep("", nrow(x))
+    for (level in unique(of(f))) {
+      row <- of(d) == level
+      at <- of(f) == level
+      eta[row] <- eta[row] + if (length(number)) stats::approx(f[[number]][at], f$effect[at], d[[number]][row], rule = 2)$y else f$effect[at]
+    }
+  }
+  exp(eta)
+}
+
+test_that("a number shown at quantiles has more values where a straight line would misread its curve", {
+  d <- rating_data()
+  set.seed(3)
+  d$value <- round(stats::rlnorm(nrow(d), 10, 0.6))
+  fit <- function(terms) stats::glm(stats::as.formula(paste("claims ~", terms), env = glm_formula_env()), stats::poisson(), d)
+  furthest <- function(terms) {
+    m <- fit(terms)
+    max(abs(read_rate_table(glm_rate_table(m, d), d) / stats::fitted(m) - 1))
+  }
+  # (up to 41% off for the few highest values, and 33% in the interaction, before)
+  expect_lt(furthest("bs(value, df = 5)"), 0.006)
+  expect_lt(furthest("bs(age, df = 8) * van"), 0.011)
+  expect_lt(furthest("age + cut(age, c(17, 40, 60, 90)) * region"), 0.011)
+  # the base is among the values of an interaction, and a straight line needs no more of them
+  line <- glm_rate_table(fit("age * van"), d)
+  crossed <- line$factors[[3]]
+  expect_true(line$base$age %in% crossed$age)
+  expect_true(all(crossed$effect[crossed$base] == 0) && any(crossed$base))
+  expect_lte(nrow(crossed), 26)
+  # a refined table keeps the values of the fitted one
+  m <- fit("bs(value, df = 5) + region")
+  tariff <- refine_relativities(m, d, list(region = list(max = 1.05)))
+  expect_identical(tariff$rates$factors$value$value, glm_rate_table(m, d)$factors$value$value)
+  expect_equal(read_rate_table(tariff$rates, d), predict(tariff, d), tolerance = 0.005)
+})
+
+test_that("a scored file says how many rows have a number outside the model's bands", {
+  d <- rating_data()
+  m <- stats::glm(claims ~ offset(log(exposure)) + cut(age, c(17, 40, 80)), stats::poisson(), d)
+  new <- d[1:6, ]
+  new$age <- c(18, 95, NA, 12, 40, 41)
+  new$exposure[6] <- -1
+  scored <- suppressWarnings(glm_score(m, new))
+  expect_identical(c(scored$predicted, scored$incomplete, scored$outside), c(2L, 1L, 3L))
+})
+
+test_that("the report writes whole numbers in full and every coefficient, and a price takes the offset of the formula", {
+  skip_server_on_cran()
+  expect_identical(glm_shown_values(c(50000, 100000, 1234567)), c("50,000", "100,000", "1,234,567"))
+  expect_identical(glm_shown_values(c(0.5, 1 / 3)), c("0.5", "0.333333"))
+  spec <- function(formula, offset = "None") list(formula = formula, offset = offset, offset_log = TRUE)
+  expect_identical(glm_times_exposure(spec("region + offset(log(exposure))")), " (times exposure)")
+  expect_identical(glm_times_exposure(spec("offset(log(a) + b) + region", "exposure")), " (times exposure and exp(log(a) + b))")
+  expect_identical(glm_times_exposure(spec("region", "exposure")), " (times its exposure)")
+  expect_identical(glm_times_exposure(spec("region")), "")
+  d <- rating_data()
+  d$value <- sample(c(1e5, 2e5, 1e6), nrow(d), TRUE)
+  d$twice <- 2 * d$value
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(d, path, row.names = FALSE)
+  shiny::testServer(GLMFittingToolServer, {
+    session$setInputs(data_source = "CSV File", csv_file = list(datapath = path, name = "claims.csv"), submit = 1)
+    session$setInputs(response_variable = "claims", glm_distribution = "poisson", link_function = "log", offset = "None", weights = "None",
+                      formula = "region + value + twice + offset(log(exposure))", holdout_share = "0", fit_model = 1)
+    html <- paste(readLines(output$download_glm_report, warn = FALSE), collapse = " ")
+    expect_match(html, ">100,000<", fixed = TRUE)
+    expect_no_match(html, "1e+05", fixed = TRUE)
+    expect_match(html, "<td[^>]*>twice</td>")
+    expect_match(html, "A dash marks a term that is aliased", fixed = TRUE)
+    expect_match(html, "in every rating factor (times exposure)", fixed = TRUE)
+  })
+})

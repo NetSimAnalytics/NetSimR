@@ -41,7 +41,8 @@ glm_predict_all <- function(model, data) {
     unseen <- glm_known_levels(model$original, data)$unseen
     data$netsimr_refined <- tariff_offset(model, data)
     rest <- glm_predict_all(model$model, data)
-    rest$unseen <- sum(unseen)
+    # (a level of a code that is smoothed into a curve has a price, though the model had not seen it)
+    rest$unseen <- sum(unseen & is.na(rest$predicted))
     return(rest)
   }
   known <- glm_known_levels(model, data)
@@ -208,7 +209,7 @@ glm_lift_table <- function(actual, predicted, sort_by, exposure = 1, weight = 1,
 # model is a fit of the tool (its call refers to model_data), data the rows it was fitted
 # to. Returns the path (each step's change, criterion and test deviance), the suggested
 # terms, the number of rows left out and the warnings of the fits.
-glm_stepwise <- function(model, data, candidates, criterion = c("AIC", "BIC"), test = NULL) {
+glm_stepwise <- function(model, data, candidates, criterion = c("AIC", "BIC"), test = NULL, not_tried = character(0)) {
   criterion <- match.arg(criterion)
   if (!is.finite(stats::AIC(model))) {
     stop("stepwise selection compares the ", criterion, ", which this model does not have: ", glm_no_aic_reason(model),
@@ -222,12 +223,15 @@ glm_stepwise <- function(model, data, candidates, criterion = c("AIC", "BIC"), t
   used <- intersect(unique(c(all.vars(start_formula), candidates, weights)), names(data))
   complete <- stats::complete.cases(data[used])
   if (sum(complete) < 2) stop("no rows have every candidate column present")
+  alone <- glm_single_valued(model, data[complete, used, drop = FALSE], candidates)
+  # (without them more rows may have every column)
+  if (length(alone)) return(glm_stepwise(model, data, setdiff(candidates, alone), criterion, test, c(not_tried, alone)))
   env <- glm_formula_env()
   env$model_data <- data[complete, , drop = FALSE]
   env$family_object <- glm_family_object(model$family$family, model$family$link)
-  warnings <- character(0)
+  warnings <- glm_not_tried(not_tried)
   quietly <- function(expr) withCallingHandlers(expr, warning = function(w) {
-    warnings <<- c(warnings, conditionMessage(w))
+    warnings <<- glm_add_warning(warnings, w)
     invokeRestart("muffleWarning")
   })
   # add1() and drop1() refit in the environment of the model's formula, so the formulas of
@@ -265,9 +269,11 @@ glm_stepwise <- function(model, data, candidates, criterion = c("AIC", "BIC"), t
       test_deviance[i] <- glm_unit_deviance(fit$family, actual, glm_predict_all(fit, test)$predicted, weight)
     }
   }
+  # (step() counts the dispersion of a Gamma or gaussian model as 2 in the BIC too, and BIC() as log(n))
+  shift <- (if (criterion == "BIC") stats::BIC(start) else stats::AIC(start)) - selected$anova$AIC[1]
   final <- attr(stats::terms(selected), "term.labels")
   list(
-    path = data.frame(change = ifelse(steps == "", "Start", steps), criterion = selected$anova$AIC,
+    path = data.frame(change = ifelse(steps == "", "Start", steps), criterion = selected$anova$AIC + shift,
                       test_deviance = test_deviance, stringsAsFactors = FALSE),
     terms = if (length(final)) paste(final, collapse = " + ") else "1",
     criterion = criterion,
@@ -285,19 +291,38 @@ glm_no_aic_reason <- function(model) {
          if (identical(model$family$family, "poisson")) " (model the count, with the exposure as the offset, to have one)")
 }
 
+# Why a column is part of the outcome rather than a predictor, which no policy has before its claims, or
+# NULL: a number that is zero exactly where the response is (the cost of the claims a claim count counts,
+# or the count of a cost), a flag with one of its two values exactly there, or a column with no value
+# anywhere there (the cost of a claim, or its type), which would leave every row without a claim out.
+# `y` is the response, whose first level of two is the zero of one that is text. Of fewer than ten rows
+# at zero, a flag or a missing value there may be chance.
+glm_leak_reason <- function(x, y) {
+  if (identical(x, y)) return(NULL)
+  if (is.character(y) || is.factor(y)) y <- if (length(unique(y[!is.na(y)])) == 2) glm_response_coded(factor(y))
+  if (is.null(y)) return(NULL)
+  zero <- !is.na(y) & y == 0
+  other <- !is.na(y) & y != 0
+  known <- !is.na(x)
+  if (!any(zero) || !any(other) || !any(known)) return(NULL)
+  enough <- sum(zero) >= 10
+  if (!any(known & zero)) return(if (enough) "no value where the response is zero: part of the outcome, not a predictor")
+  if (is.numeric(x) && all(x[known & zero] == 0) && all(x[known & other] != 0) && any(known & other)) {
+    return("zero exactly where the response is: part of the outcome, not a predictor")
+  }
+  flag <- unique(x[known & zero])
+  if (enough && !is.numeric(x) && length(flag) == 1 && any(known & other) && !any(x[known & other] == flag)) {
+    return(paste0("'", flag, "' exactly where the response is zero: part of the outcome, not a predictor"))
+  }
+  NULL
+}
+
+# Whether a column is part of the outcome rather than a predictor.
+glm_leaks_response <- function(x, y) !is.null(glm_leak_reason(x, y))
+
 # The columns a selection may add: every column except the response, offset and weights
 # that can be a predictor (some values, more than one value, and text with not too many
 # values, see glm_many_values()).
-# Whether a column is part of the outcome rather than a predictor: a number that is zero
-# exactly where the response is (the cost of the claims a claim count counts, or the
-# count of a cost), which no policy has before its claims.
-glm_leaks_response <- function(x, y) {
-  if (!is.numeric(x) || !is.numeric(y) || identical(x, y)) return(FALSE)
-  both <- !is.na(x) & !is.na(y)
-  zero <- y[both] == 0
-  any(zero) && !all(zero) && all((x[both] == 0) == zero)
-}
-
 glm_candidate_columns <- function(data, exclude = character(0)) {
   columns <- setdiff(names(data), exclude)
   columns[vapply(data[columns], function(x) {
@@ -319,7 +344,7 @@ glm_penalty_alpha <- c(lasso = 1, elastic = 0.5, ridge = 0)
 # kept when any of its levels is) and, given test rows, its deviance per row on them. The
 # fold of each row is drawn with seed, without touching the caller's random numbers.
 glm_penalised <- function(model, data, candidates, penalty = c("lasso", "elastic", "ridge"), test = NULL,
-                          folds = 5, seed = 1) {
+                          folds = 5, seed = 1, not_tried = character(0)) {
   penalty <- match.arg(penalty)
   if (!requireNamespace("glmnet", quietly = TRUE)) {
     stop("the lasso, the elastic net and ridge regression need the glmnet package: install.packages(\"glmnet\")")
@@ -344,6 +369,9 @@ glm_penalised <- function(model, data, candidates, penalty = c("lasso", "elastic
   used <- intersect(unique(c(all.vars(full), weights)), names(data))
   rows <- data[stats::complete.cases(data[used]), , drop = FALSE]
   if (nrow(rows) < 10 * folds) stop("too few rows with every column present for ", folds, "-fold cross-validation")
+  alone <- glm_single_valued(model, rows[used], candidates)
+  # (without them more rows may have every column)
+  if (length(alone)) return(glm_penalised(model, data, setdiff(candidates, alone), penalty, test, folds, seed, c(not_tried, alone)))
   frame <- stats::model.frame(full, rows, drop.unused.levels = TRUE)
   factors <- names(frame)[-1][vapply(frame[-1], function(x) is.character(x) || is.factor(x) || is.logical(x), logical(1))]
   for (f in factors) frame[[f]] <- factor(frame[[f]])
@@ -367,7 +395,7 @@ glm_penalised <- function(model, data, candidates, penalty = c("lasso", "elastic
                       if (is.null(family$variance_power)) 1.5 else family$variance_power)
   }
   fold <- glm_fold_ids(nrow(x), folds, seed)
-  warnings <- character(0)
+  warnings <- glm_not_tried(not_tried)
   fit <- withCallingHandlers(
     glmnet::cv.glmnet(x, y, family = glmnet_family, weights = weight, offset = offset,
                       alpha = glm_penalty_alpha[[penalty]], foldid = fold, type.measure = "deviance"),
@@ -420,6 +448,24 @@ glm_penalised <- function(model, data, candidates, penalty = c("lasso", "elastic
     left_out = nrow(data) - nrow(rows),
     warnings = unique(warnings)
   )
+}
+
+# The candidates with a single value in the rows a selection uses: they separate nothing, and as text they
+# stop the fit. A text column of the model's own terms with one there is an error, which says what to do.
+glm_single_valued <- function(model, rows, candidates) {
+  single <- names(rows)[vapply(rows, function(x) length(unique(x)) < 2, logical(1))]
+  # (not a number, such as an exposure of 1 for every policy, which the fit takes)
+  text <- single[!vapply(rows[single], is.numeric, logical(1))]
+  of_model <- intersect(text, unlist(lapply(attr(stats::terms(model), "term.labels"), function(x) all.vars(str2lang(x)))))
+  if (length(of_model)) {
+    stop("'", of_model[1], "' has a single value in the ", format(nrow(rows), big.mark = ",", scientific = FALSE),
+         " rows with every candidate column present. Choose the columns the selection may add, without those that are often missing", call. = FALSE)
+  }
+  intersect(candidates, single)
+}
+
+glm_not_tried <- function(columns) {
+  if (length(columns)) paste0("'", columns, "' was not tried: it has a single value in the rows with every column present") else character(0)
 }
 
 # The cross-validation fold of each of n rows: as even as can be, in a random order that is

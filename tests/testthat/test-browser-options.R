@@ -65,3 +65,16 @@ test_that("on the website every tool saves its downloads through the page", {
   local_mocked_bindings(netsimr_in_browser = function() TRUE)
   for (ui in uis) expect_identical(lengths(regmatches(head_of(ui), gregexpr(marker, head_of(ui), fixed = TRUE))), 1L)
 })
+
+test_that("the GLM tool names the data sources it has where it runs", {
+  page <- function() gsub("\\s+", " ", as.character(GLMFittingToolUI(NULL)))
+  html <- page()
+  expect_match(html, "A CSV or Excel file, or a query on SQLite, SQL Server or PostgreSQL.", fixed = TRUE)
+  expect_match(html, "from a file or a database, fit", fixed = TRUE)
+  # a web browser cannot reach a database
+  local_mocked_bindings(netsimr_in_browser = function() TRUE)
+  html <- page()
+  expect_match(html, "A CSV or Excel file, or the example.", fixed = TRUE)
+  expect_match(html, "Import data from a file, fit", fixed = TRUE)
+  expect_no_match(html, "SQL Server or PostgreSQL|or a database|a database query")
+})

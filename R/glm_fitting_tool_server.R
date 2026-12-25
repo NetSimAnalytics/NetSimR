@@ -345,9 +345,10 @@ glm_server_model <- function(input, output, session, tool) {
   has_holdout <- function(result) isTRUE(any(result$test))
 
   # predictions for every row of the data (NA where a variable is missing); with rows held out,
-  # for those too, and NA for a row with a value of a factor the training rows did not have
+  # for those too, and NA for a row with a value of a factor the training rows did not have. A row the
+  # fit left out only for its response, such as the cost per claim of a policy without claims, has one
   model_predictions <- function(result) {
-    if (has_holdout(result)) return(glm_predict_all(result$model, result$data)$predicted)
+    if (has_holdout(result) || length(result$model$na.action)) return(glm_predict_all(result$model, result$data)$predicted)
     unname(stats::predict(result$model, type = "response"))
   }
 
@@ -1049,7 +1050,8 @@ glm_server_rates <- function(input, output, session, tool) {
              need(!model_outdated(), "This model was fitted to data imported before: fit it again to see its rating table."))
     if (!is.null(tariff())) return(tariff()$rates)
     result <- fit_result()
-    netsimr_checked(glm_rate_table(model, result$data[!result$test, , drop = FALSE], tool$shown_values()), "No rating table: ")
+    # (the rows the fit used: a severity model has none of the policies without claims)
+    netsimr_checked(glm_rate_table(model, glm_rows_used(model, result$data), tool$shown_values()), "No rating table: ")
   })
 
   observeEvent(rate_table(), {
@@ -1108,8 +1110,9 @@ glm_server_rates <- function(input, output, session, tool) {
     rates <- chosen$rates
     vars <- glm_factor_variables(f)
     has_relativity <- !is.na(rates$relativity)
+    values <- lapply(vars, function(v) glm_shown_values(f[[v]]))
     rows <- lapply(seq_len(nrow(f)), function(i) {
-      c(lapply(vars, function(v) if (is.numeric(f[[v]])) netsimr_fmt(f[[v]][i], 6) else as.character(f[[v]][i])),
+      c(lapply(values, `[`, i),
         list(if (is.na(f$rows[i])) netsimr_dash else format(f$rows[i], big.mark = ",", scientific = FALSE), netsimr_fmt(f$effect[i], 4)),
         if (!is.null(chosen$before)) list(netsimr_fmt(chosen$before$relativity[i], 4)),
         if (has_relativity) list(netsimr_fmt(f$relativity[i], 4)))
@@ -1117,7 +1120,7 @@ glm_server_rates <- function(input, output, session, tool) {
     base <- which(f$base)
     note <- c(
       paste0("Terms: ", paste(attr(f, "terms"), collapse = ", "), ". The base is ",
-             paste(vapply(vars, function(v) paste0(v, " = ", if (is.numeric(rates$base[[v]])) netsimr_fmt(rates$base[[v]], 6) else as.character(rates$base[[v]])), character(1)), collapse = ", "), "."),
+             paste(vapply(vars, function(v) paste0(v, " = ", glm_shown_values(rates$base[[v]])), character(1)), collapse = ", "), "."),
       if (has_relativity && rates$relativity == "relativity") {
         paste0("A policy's prediction is the base rate times its relativity in every rating factor",
                glm_times_exposure(fit_result()$spec), ".")
@@ -1208,8 +1211,8 @@ glm_server_rates <- function(input, output, session, tool) {
     scored(result)
     left <- result$total - result$predicted
     showNotification(paste0("Scored ", format(result$predicted, big.mark = ",", scientific = FALSE), " of ", format(result$total, big.mark = ",", scientific = FALSE),
-                            " rows", if (left > 0) paste0("; ", format(left, big.mark = ",", scientific = FALSE), " have a missing value or a level ",
-                                                          "the model has not seen, and no prediction") else "", "."),
+                            " rows", if (left > 0) paste0("; ", format(left, big.mark = ",", scientific = FALSE), " have a missing value, or a level or ",
+                                                          "number the model has no rate for, and no prediction") else "", "."),
                      type = if (left > 0) "warning" else "message", duration = 8)
   }
 
@@ -1221,7 +1224,9 @@ glm_server_rates <- function(input, output, session, tool) {
       netsimr_help(paste0(format(s$predicted, big.mark = ",", scientific = FALSE), " of ", format(s$total, big.mark = ",", scientific = FALSE), " rows of ", s$name,
                       " scored", if (!is.null(tariff())) " with the tariff", ", in the column ", s$column, ".",
                       if (s$unseen > 0) paste0(" ", format(s$unseen, big.mark = ",", scientific = FALSE), " with a level the model has not seen.") else "",
-                      if (s$incomplete > 0) paste0(" ", format(s$incomplete, big.mark = ",", scientific = FALSE), " with a missing value.") else ""))
+                      if (s$incomplete > 0) paste0(" ", format(s$incomplete, big.mark = ",", scientific = FALSE), " with a missing value.") else "",
+                      if (s$outside > 0) paste0(" ", format(s$outside, big.mark = ",", scientific = FALSE),
+                                                " with a number the model has no rate for: outside its bands, or 0 or less where it takes the logarithm.") else ""))
     )
   })
 

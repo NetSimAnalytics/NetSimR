@@ -147,3 +147,12 @@ test_that("the outcome a binomial model predicts is said on the page and in the 
     expect_match(said(paste(readLines(output$download_glm_report, warn = FALSE), collapse = "\n")), words, fixed = TRUE)
   })
 })
+
+test_that("a frequency weighted by its exposure warns once that it has no AIC, not once for every value", {
+  d <- motor_policies
+  d$frequency <- d$claim_count / d$exposure
+  fit <- glm_fit_model(list(response = "frequency", family = "poisson", link = "log", formula = "region", offset = "None", offset_log = TRUE,
+                            weights = "exposure", holdout = "0", seed = 1L), d)
+  expect_identical(fit$warnings, "the response has values that are not whole numbers, so the model has no AIC")
+  expect_equal(unname(coef(fit$model)), unname(coef(glm(claim_count ~ region + offset(log(exposure)), poisson(), d))), tolerance = 1e-6)
+})
