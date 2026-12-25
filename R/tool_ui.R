@@ -138,8 +138,10 @@ netsimr_amount_input_js <- "
   /* text that is not a number is marked as invalid, and the server told through the input
      <id>_unread: the field's value is then NA, as for an empty field, which an optional
      field would otherwise take for 'none' */
+  var unread = {};
   function mark(el) {
     var bad = String(el.value).trim() !== '' && parse(el.value) === null;
+    unread[el.id] = bad;
     el.classList.toggle('is-invalid', bad);
     el.setAttribute('aria-invalid', bad ? 'true' : 'false');
     if (window.Shiny && Shiny.setInputValue && el.id) Shiny.setInputValue(el.id + '_unread', bad);
@@ -154,6 +156,8 @@ netsimr_amount_input_js <- "
   var binding = new Shiny.InputBinding();
   $.extend(binding, {
     find: function (scope) { return $(scope).find('input.sim-amount-input'); },
+    /* a field that the server draws again no longer has the text it could not read */
+    initialize: function (el) { if (unread[el.id] === true) mark(el); },
     getValue: function (el) { return parse(el.value); },
     /* as a number input: shiny turns an empty field into NA */
     getType: function () { return 'shiny.number'; },
