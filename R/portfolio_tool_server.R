@@ -61,10 +61,12 @@ pfo_server_lines <- function(input, output, session, tool) {
   }, ignoreInit = TRUE)
 
   line_id <- function(field, i) paste0("line_", field, "_", i)
-  # each line's values from a loaded settings file, a data frame like pfo_default_lines
+  # each line's values from a loaded settings file, a data frame like pfo_default_lines, its attribute
+  # "blank" the parameters the file has as blank
   loaded_lines <- reactiveVal(NULL)
   line_default <- function(i, field) {
     saved <- loaded_lines()
+    if (line_id(field, i) %in% attr(saved, "blank")) return(NA_real_)
     if (!is.null(saved) && i <= nrow(saved) && !is.na(saved[[field]][i])) return(saved[[field]][i])
     pfo_default_lines[[field]][i]
   }
@@ -141,6 +143,12 @@ pfo_server_lines <- function(input, output, session, tool) {
       sp <- c(number(line_value(i, "s1")), if (length(s$params) > 1) number(line_value(i, "s2")))
       validate(need(all(is.finite(fp)) && all(fp > 0), paste0("Enter the claim count parameters of ", name, ", above 0.")),
                need(all(is.finite(sp)), paste0("Enter the claim size parameters of ", name, ".")))
+      # (those a distribution cannot have, named as on the page: they would give an expected loss that is
+      # negative or looks right)
+      size <- sev_dist_options[[severity]]
+      size@param_labels <- s$params
+      problems <- distribution_param_problems(size, sp)
+      validate(need(length(problems) == 0, paste0("Claim size of ", name, ": ", paste(problems, collapse = "; "), ".")))
       list(name = name, frequency = frequency, frequency_params = fp, severity = severity, severity_params = sp)
     })
     names <- vapply(lines, function(l) l$name, character(1))
@@ -163,8 +171,12 @@ pfo_server_lines <- function(input, output, session, tool) {
 
   # an uploaded file of simulated losses, a column per line
   upload_data <- reactive({
-    netsimr_read_upload(input, input$upload_file, list(header = "upload_header", sep = "upload_sep", dec = "upload_dec"),
-                        "Upload a file of simulated losses, a column per line.", min_columns = 2)
+    # (one column is enough beside a catastrophe line)
+    df <- netsimr_read_upload(input, input$upload_file, list(header = "upload_header", sep = "upload_sep", dec = "upload_dec"),
+                              "Upload a file of simulated losses, a column per line.", min_columns = least_lines(), check_separator = TRUE)
+    validate(need(ncol(df) > 1 || length(netsimr_numeric_columns(df, or_default(input$upload_dec, "."))) == 1,
+                  "The file has one column, and it is not of numbers: check the separator and the decimal mark."))
+    df
   })
   observeEvent(upload_data(), {
     df <- upload_data()
@@ -221,6 +233,8 @@ pfo_server_lines <- function(input, output, session, tool) {
 
   # the lines' names, and their number
   line_names <- reactive(c(if (uploading()) names(upload_lines()) else names(model_lines()), cat_name()))
+  # (known without their names and parameters, one of which may be blank)
+  line_count <- reactive(if (uploading()) length(line_names()) else n_lines() + cat_table$used())
   # (slowed, so the correlation grid is not drawn again at each letter of a name)
   line_names_slow <- debounce(line_names, 700)
 
@@ -255,8 +269,11 @@ pfo_server_lines <- function(input, output, session, tool) {
         x <- l[[name]]
         list(name, netsimr_amount(mean(x)), netsimr_amount(stats::sd(x)), netsimr_amount(stats::quantile(x, 0.995, names = FALSE)))
       })
+      below <- names(l)[vapply(l, mean, numeric(1)) < 0]
       return(netsimr_table(c("Line", "Mean", "Standard deviation", "99.5th percentile"), rows,
-                       note = "Each column's simulated losses, as uploaded: the copula only reorders them."))
+                       note = c("Each column's simulated losses, as uploaded: the copula only reorders them.",
+                                if (length(below) > 0) paste0("The mean of ", paste0("'", below, "'", collapse = ", "), " is below 0. The tool takes a loss as a positive ",
+                                                              "amount: if the file has losses as negative ones, change the sign, or the capital is that of the best years."))))
     }
     l <- model_lines()
     m <- lapply(l, line_means)
@@ -282,7 +299,7 @@ pfo_server_lines <- function(input, output, session, tool) {
   list(n_lines = n_lines, line_id = line_id, loaded_lines = loaded_lines, line_default = line_default,
        line_value = line_value, shown_distribution = shown_distribution, model_lines = model_lines,
        line_means = line_means, upload_data = upload_data, upload_lines = upload_lines,
-       uploading = uploading, line_names = line_names, line_names_slow = line_names_slow, cat_table = cat_table,
+       uploading = uploading, line_names = line_names, line_count = line_count, line_names_slow = line_names_slow, cat_table = cat_table,
        cat_name = cat_name, cat_losses = cat_losses)
 }
 
@@ -307,7 +324,7 @@ pfo_server_dependence <- function(input, output, session, tool) {
     at <- vapply(columns[c(i, if (!cat) j)], column_number, numeric(1))
     paste0("corr_u", min(at), "_", if (cat) "cat" else max(at))
   }
-  is_cat <- function(j) tool$cat_table$used() && j == length(line_names())
+  is_cat <- function(j) tool$cat_table$used() && j == tool$line_count()
   # a loaded settings file's matrix, whether its last line is the catastrophe one, and its uploaded columns
   loaded_corr <- reactiveVal(NULL)
   corr_value <- function(i, j, columns = if (tool$uploading()) line_names()) {
@@ -758,7 +775,6 @@ pfo_server_settings <- function(input, output, session, tool) {
   corr_id <- tool$corr_id
   corr_value <- tool$corr_value
   line_id <- tool$line_id
-  line_names <- tool$line_names
   line_value <- tool$line_value
   loaded <- tool$loaded
   loaded_corr <- tool$loaded_corr
@@ -783,9 +799,9 @@ pfo_server_settings <- function(input, output, session, tool) {
         vapply(seq_len(k), function(i) number(line_value(i, field)), numeric(1))
       }
     }
-    names <- tryCatch(line_names(), error = function(e) NULL)
-    if (length(names) >= 2) {
-      k <- length(names)
+    # (a line without a name or with a blank parameter does not lose the correlations)
+    k <- tryCatch(tool$line_count(), error = function(e) 0)
+    if (k >= 2) {
       values$corr_matrix <- unlist(lapply(seq_len(k - 1), function(i) vapply((i + 1):k, function(j) number(corr_value(i, j)), numeric(1))))
     }
     if (length(input$upload_columns) > 0) values$upload_columns <- input$upload_columns
@@ -853,10 +869,17 @@ pfo_server_settings <- function(input, output, session, tool) {
                           stringsAsFactors = FALSE)
       lines$frequency[!lines$frequency %in% names(pfo_frequencies)] <- NA
       lines$severity[!lines$severity %in% names(pfo_severities)] <- NA
-      loaded_lines(lines)
       given <- expand.grid(field = names(lines), i = seq_len(k), stringsAsFactors = FALSE)
-      given <- given[!is.na(mapply(function(field, i) lines[[field]][i], given$field, given$i)), ]
-      tool$drawn$replace(line_id(given$field, given$i))
+      missing <- is.na(mapply(function(field, i) lines[[field]][i], given$field, given$i))
+      # (a parameter of the line's distribution that the file has as blank is blank again: the tool's own
+      # value for it would give losses that nobody entered)
+      blank <- missing & mapply(function(field, i) {
+        d <- if (startsWith(field, "f")) pfo_frequencies[[lines$frequency[i]]] else pfo_severities[[lines$severity[i]]]
+        field %in% c("f1", "f2", "s1", "s2") && length(v[[paste0("line_", field)]]) == k && length(d$params) >= as.numeric(substr(field, 2, 2))
+      }, given$field, given$i)
+      attr(lines, "blank") <- line_id(given$field, given$i)[blank]
+      loaded_lines(lines)
+      tool$drawn$replace(line_id(given$field, given$i)[!missing | blank])
       for (i in seq_len(k)) {
         for (field in c("frequency", "severity")) {
           if (!is.na(lines[[field]][i])) {
@@ -872,7 +895,7 @@ pfo_server_settings <- function(input, output, session, tool) {
         }
         updateTextInput(session, line_id("name", i), value = lines$name[i])
         for (field in c("f1", "f2", "s1", "s2")) {
-          if (!is.na(lines[[field]][i])) updateNumericInput(session, line_id(field, i), value = lines[[field]][i])
+          if (!is.na(lines[[field]][i]) || line_id(field, i) %in% attr(lines, "blank")) updateNumericInput(session, line_id(field, i), value = lines[[field]][i])
         }
       }
       updateNumericInput(session, "n_lines", value = k)

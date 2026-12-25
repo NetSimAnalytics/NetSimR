@@ -654,8 +654,8 @@ dft_server_severity <- function(input, output, session, tool) {
                                    if (sev_has_censoring()) paste(format(sum(sev_censored()), big.mark = ",", scientific = FALSE),
                                                                   "at their policy limits")),
                                  collapse = "; ")),
-      netsimr_stat_tile("Mean", netsimr_amount(mean(x), scale = x), icon_name = "bullseye"),
-      netsimr_stat_tile("Median", netsimr_amount(median(x), scale = x), icon_name = "arrows-left-right"),
+      netsimr_stat_tile("Mean", netsimr_amount(mean(x), scale = dft_mean_scale(x)), icon_name = "bullseye"),
+      netsimr_stat_tile("Median", netsimr_amount(median(x), scale = dft_mean_scale(x)), icon_name = "arrows-left-right"),
       netsimr_stat_tile("Coefficient of variation", netsimr_fmt(sd(x) / mean(x), 3), icon_name = "wave-square"),
       netsimr_stat_tile("Largest claim", netsimr_amount(max(x), scale = x), icon_name = "arrow-up-right-dots")
     )
@@ -665,6 +665,7 @@ dft_server_severity <- function(input, output, session, tool) {
     x <- severity_data()
     models <- sev_models()
     sorted <- sort(x)
+    scale <- dft_mean_scale(x)
     censoring <- sev_has_censoring()
     # with censoring, the distances are to the Kaplan-Meier estimate, and there is no A-D statistic
     ks <- vapply(models, function(m) {
@@ -680,7 +681,7 @@ dft_server_severity <- function(input, output, session, tool) {
         dft_param_cell(params[1], m$params[[1]], amounts = x),
         if (length(params) > 1) dft_param_cell(params[2], m$params[[2]], amounts = x) else dft_param_cell("", NA),
         if (length(params) > 2) dft_param_cell(params[3], m$params[[3]], amounts = x) else dft_param_cell("", NA),
-        if (is.infinite(m$mean)) "Infinite" else netsimr_amount(m$mean, scale = x),
+        if (is.infinite(m$mean)) "Infinite" else netsimr_amount(m$mean, scale = scale),
         netsimr_fmt(ks[i], 3),
         netsimr_fmt(ad[i], 4),
         dft_fmt_aic(2 * m$k - 2 * m$loglik)
@@ -703,10 +704,10 @@ dft_server_severity <- function(input, output, session, tool) {
       } else if (d > 0) {
         paste0("Fitted to the claims above the reporting threshold of ", netsimr_amount(d), " as claims from zero: the parameters ",
                "are of all claims, the means and the K-S distances of the claims above the threshold. Empirical mean ",
-               netsimr_amount(mean(x), scale = x), ". The Pareto and the generalised Pareto start at the threshold: they are of the claims ",
+               netsimr_amount(mean(x), scale = dft_mean_scale(x)), ". The Pareto and the generalised Pareto start at the threshold: they are of the claims ",
                "above it only.", dft_failed_fits_note(attr(models, "failed")))
       } else {
-        paste0("Empirical mean ", netsimr_amount(mean(x), scale = x), ". The Pareto starts at the smallest claim, the generalised Pareto ",
+        paste0("Empirical mean ", netsimr_amount(mean(x), scale = dft_mean_scale(x)), ". The Pareto starts at the smallest claim, the generalised Pareto ",
                "at zero. The Anderson-Darling statistic weighs the tails more than the K-S distance; for both, lower is closer.",
                dft_failed_fits_note(attr(models, "failed")))
       }
@@ -785,7 +786,8 @@ dft_server_severity <- function(input, output, session, tool) {
     x <- severity_data()
     levels <- dft_cte_levels
     censoring <- sev_has_censoring()
-    cells <- function(v) lapply(v, function(value) if (is.infinite(value)) "Infinite" else netsimr_amount(value, scale = x))
+    scale <- dft_mean_scale(x)
+    cells <- function(v) lapply(v, function(value) if (is.infinite(value)) "Infinite" else netsimr_amount(value, scale = scale))
     empirical <- if (censoring) rep(NA_real_, length(levels)) else dft_empirical_cte(x, levels)
     rows <- c(list(c(list("Claims"), cells(empirical))),
               lapply(sev_models(), function(m) c(list(m$name), cells(dft_model_cte(m, levels, x)))))
@@ -1282,6 +1284,13 @@ dft_server_exposure <- function(input, output, session, tool) {
   exposure_input <- eventReactive(input$execute_exposure_analysis, {
     df <- data()
     validate(need(!is.null(input$ec_loss_var) && input$ec_loss_var %in% names(df), "Choose the loss column."))
+    # (a column of text is not one of no deductibles or no limits)
+    for (id in c("ec_deductible_var", "ec_limit_var")) {
+      column <- input[[id]]
+      if (is.null(column) || !column %in% names(df) || all(is.na(df[[column]]) | !nzchar(trimws(as.character(df[[column]]))))) next
+      validate(need(any(is.finite(netsimr_as_numeric(df[[column]], or_default(input$dec, ".")))),
+                    paste0("The column ", column, " has no numbers: choose None or a numeric column (or check the decimal mark).")))
+    }
     rates <- dft_destruction_rates(df, input$ec_loss_var, input$ec_si_var, input$ec_deductible_var, input$ec_limit_var,
                                    or_default(input$dec, "."))
     validate(need(rates$has_sum_insured || !rates$above_one,
@@ -1886,7 +1895,7 @@ dft_server_report <- function(input, output, session, tool) {
                         `Rows left out` = left_out(s$dropped)),
         headline = if (!is.null(table$best)) list(label = "Closest severity", value = table$rows[[table$best]][[1]],
                                                   note = "Smallest K-S distance"),
-        tiles = list(Claims = count(length(x)), Mean = netsimr_amount(mean(x), scale = x), Median = netsimr_amount(median(x), scale = x),
+        tiles = list(Claims = count(length(x)), Mean = netsimr_amount(mean(x), scale = dft_mean_scale(x)), Median = netsimr_amount(median(x), scale = dft_mean_scale(x)),
                      `Coefficient of variation` = netsimr_fmt(sd(x) / mean(x), 3), `Largest claim` = netsimr_amount(max(x), scale = x)),
         table = table,
         # (the cumulative distributions across the page: their legend names eight models)

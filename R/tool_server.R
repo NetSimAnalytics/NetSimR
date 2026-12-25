@@ -52,7 +52,8 @@ netsimr_input_seed <- function(x) {
 # page (netsimr_file_options()): `ids` names their inputs, `header`, `sep`, `dec` and, on a page
 # that has it, `quote` (otherwise the double quote). Without a file, or when the file cannot be
 # read or has no rows (or fewer than `min_columns` columns), the outputs that use it show why.
-netsimr_read_upload <- function(input, file, ids, missing, min_columns = 1) {
+# `check_separator` says when the header shows that the file uses another separator.
+netsimr_read_upload <- function(input, file, ids, missing, min_columns = 1, check_separator = min_columns > 1) {
   validate(need(file, missing))
   quote <- if (is.null(ids$quote)) "\"" else or_default(input[[ids$quote]], "\"")
   df <- tryCatch(
@@ -77,7 +78,7 @@ netsimr_read_upload <- function(input, file, ids, missing, min_columns = 1) {
   others <- setdiff(c(";", "\t"), sep)
   # (only in the tools that need a table of several columns: the distribution fitting tool reads
   # such a file and says on its Data tab what to check, guessing the columns again once fixed)
-  if (min_columns > 1 && isTRUE(input[[ids$header]]) &&
+  if (check_separator && isTRUE(input[[ids$header]]) &&
       any(vapply(others, function(o) any(grepl(o, names(df), fixed = TRUE)), logical(1)))) {
     found <- others[vapply(others, function(o) any(grepl(o, names(df), fixed = TRUE)), logical(1))][1]
     validate(paste0("The header has a ", if (found == "\t") "tab" else paste0("'", found, "'"), " in it: the file seems to use ",
