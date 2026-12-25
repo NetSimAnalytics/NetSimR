@@ -688,6 +688,25 @@ Changes in Version 0.4.1
     groups too low and the credibility too high.
   o A simulation's seed is checked the same way in every function, and what is
     not a seed is named.
+  o munich_chain_ladder() and chain_ladder() no longer take rounding between
+    equal ratios for a spread. In periods where every origin was settled the
+    Munich ultimates could be many times too large.
+  o NetReserve no longer takes a premium column for the first development
+    period of a table with a row per origin, and a settings file with a
+    damaged number of periods no longer ends the session.
+  o NetGLM scores a file whose levels were read as TRUE and FALSE or as
+    numbers (F, or 01), which stopped with an error, and codes of 100000 and
+    more. It says in plain words why a model cannot be fitted: the logarithm
+    of 0, weights or a response that are all 0, or the response among the
+    terms.
+  o NetCapital refuses claim size parameters that a distribution cannot have
+    before the run too, keeps empty parameters and the correlations beside
+    them in its settings files, and says when the mean of uploaded losses is
+    below 0. simulate_portfolio() gives no diversification share when the
+    lines' value at risk is not above 0.
+  o NetDisFit shows the decimals of the mean of small whole claims.
+  o simulate_claims(), simulate_function() and the Claims Simulator say when a
+    claim count is too large to simulate.
 
 Changes in Version 0.4.0
 

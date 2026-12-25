@@ -47,7 +47,7 @@ An object of class \code{netsimr_portfolio}, a list with \code{losses}, a
   \code{summary}, a data frame with the mean, standard deviation, VaR and TVaR of
   each line and of the total, each line's capital (co-TVaR) and its share;
   \code{diversification}, the benefit in amount and as a share of the lines' VaR (NA when
-that is not above 0);
+  that is not above 0);
   \code{dependence}, a data frame with a row for each pair of lines: the correlation,
   Kendall's tau, the copula's tail dependence and the share of one line's worst 5\% and 1\%
   of years that are the other's too;
