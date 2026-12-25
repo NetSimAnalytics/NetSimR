@@ -156,6 +156,7 @@ No other package or published table is compared for these. The tests check them 
 | Annual terms of a layer | `annual_layer_loss()` | The losses behind each curve add up to its rate; simulated years with the same terms |
 | Limited expected values, increased limits | `limited_expected_value()`, `increased_limits_factors()` | Numerical integration of each distribution; the factors' formula |
 | Reinsurance programmes | `compare_reinsurance()` | What each treaty cedes of each claim; each year's commissions, corridor and reinstatement premiums by their formulas |
+| Search for a programme | `optimise_reinsurance()` | The figures of `compare_reinsurance()` for the same programmes; the layer's price by its formula on the same claims |
 | Catastrophe tables | `cat_loss_table()`, `cat_exceedance()`, `cat_layer()` | Exceedance curves and reinstatements by hand; events sampled at their rates; the premium balances |
 | Quotes | `compare_quotes()` | The technical premium's formula |
 | Portfolio capital | `simulate_portfolio()` | Each line keeps its distribution; the ranks follow the copula; allocations add up |

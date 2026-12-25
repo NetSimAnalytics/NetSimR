@@ -108,6 +108,7 @@ reference:
   - apply_deductible_limit
   - reinstatement_premium
   - compare_reinsurance
+  - optimise_reinsurance
   - aggregate_distribution
   - quantile.netsimr_aggregate
   - aggregate_tvar

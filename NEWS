@@ -1,5 +1,11 @@
 Changes in Version 0.4.1
 
+  o New function optimise_reinsurance() tries every combination of the
+    retentions, limits, quota shares and reinstatements given on the same
+    simulated claims, and finds the one worth the most, or with the lowest
+    capital or margin, within a capital or a budget. It says which others are
+    as good within the simulation's error. NetTreaty has it on its Programmes
+    tab, under Search for a layer.
   o compare_reinsurance() takes a sliding scale and a profit commission, a
     loss corridor and a loss ratio cap for quota share and surplus treaties,
     and for a layer an annual aggregate deductible, a rate for each
