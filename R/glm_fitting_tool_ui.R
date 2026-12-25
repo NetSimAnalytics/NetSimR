@@ -275,6 +275,7 @@ GLMFittingToolUI <- function(request) {
         netsimr_result_tabs(
           id = "model_results_tabs",
           bslib::nav_panel("Coefficients", uiOutput("coefficients_table")),
+          bslib::nav_panel("Significance", uiOutput("term_tests_table")),
           bslib::nav_panel("Summary", verbatimTextOutput("model_summary"))
         ),
         bslib::card(
@@ -453,7 +454,8 @@ GLMFittingToolUI <- function(request) {
             netsimr_help("One line per rating factor; edit or delete a line to change it. The rates above, the scored file, the rate impact and the ",
                      "report use the tariff; the Model and Validation tabs stay with the fitted model. A factor in an interaction cannot be refined.")
           )
-        )
+        ),
+        glm_combined_card()
       )
     ),
 

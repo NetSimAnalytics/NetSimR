@@ -28,6 +28,8 @@ GLMFittingToolServer <- function(input, output, session) {
   tool <- c(tool, glm_server_refine(input, output, session, tool))
   tool <- c(tool, glm_server_impact(input, output, session, tool))
   tool <- c(tool, glm_server_rates(input, output, session, tool))
+  tool <- c(tool, glm_server_combined(input, output, session, tool))
+  tool$card$combined <- tool$combined
   tool <- c(tool, glm_server_card(input, output, session, tool))
   tool <- c(tool, glm_server_selection(input, output, session, tool))
   tool <- c(tool, glm_server_settings(input, output, session, tool))
@@ -499,7 +501,21 @@ glm_server_model <- function(input, output, session, tool) {
     )
   })
 
-  list(current_spec = current_spec, fit_result = fit_result, has_holdout = has_holdout,
+  # whether each term is worth its parameters
+  term_tests <- reactive({
+    validate(need(input$fit_model, "Choose the model and click Fit model."))
+    model <- fitted_model()
+    validate(need(!is.null(model), paste("The model could not be fitted:", fit_result()$error)))
+    netsimr_checked(glm_term_tests(model), "The terms could not be tested: ")
+  })
+  output$term_tests_table <- renderUI({
+    tests <- term_tests()
+    validate(need(nrow(tests$table) > 0, "The model has no terms to test."))
+    cells <- glm_term_test_cells(tests)
+    netsimr_html_table(names(cells), lapply(seq_len(nrow(cells)), function(i) as.list(cells[i, ])), note = glm_term_test_note(tests))
+  })
+
+  list(current_spec = current_spec, term_tests = term_tests, fit_result = fit_result, has_holdout = has_holdout,
        model_predictions = model_predictions, model_actuals = model_actuals, model_exposure = model_exposure,
        model_weights = model_weights, outcome_words = outcome_words, shown_predictions = shown_predictions, fitted_model = fitted_model,
        model_outdated = model_outdated, outdated_note = outdated_note, model_facts = model_facts)
@@ -1261,6 +1277,7 @@ glm_server_rates <- function(input, output, session, tool) {
         used = if (any(v$test)) "test rows" else "training rows", y_title = validation_y_title(v),
         bar_name = validation_bar_name(v), words = validation_words(v), response = result$spec$response,
         impact = tool$impact_for_report(), tariff = applied$tariff, tariff_measures = applied$measures, outcome = tool$outcome_words(),
+        tests = quiet(tool$term_tests()), combined = quiet(tool$card$combined()),
         card = tool$card$report()
       ), sign_off = {
         # the settings the model was fitted with, and those of the tables and charts, and the
