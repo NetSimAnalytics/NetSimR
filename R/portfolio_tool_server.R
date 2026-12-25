@@ -533,6 +533,13 @@ pfo_server_capital <- function(input, output, session, tool) {
     pfo_rank_chart(p$losses[[x]], p$losses[[y]], x, y, dark)
   }, alt = "The ranks of two lines' simulated losses, one point per simulated year")
 
+  # the same capital shared by each method
+  allocation <- reactive({
+    measure <- if (identical(input$allocation_measure, "var")) "var" else "tvar"
+    pfo_allocation(current()$portfolio, measure)
+  })
+  output$allocation_table <- renderUI(do.call(netsimr_table, pfo_allocation_table(allocation())))
+
   output$return_table <- renderUI(do.call(netsimr_table, pfo_return_table(current()$portfolio)))
   output$dependence_table <- renderUI(do.call(netsimr_table, pfo_dependence_table(current()$portfolio)))
 
@@ -574,7 +581,7 @@ pfo_server_capital <- function(input, output, session, tool) {
       netsimr_write_csv(data.frame(simulation = seq_len(nrow(p$losses)), p$losses, check.names = FALSE), file)
     }
   )
-  list(run_spec = run_spec, result = result, current = current, stale = stale, copulas_compared = copulas_compared)
+  list(run_spec = run_spec, result = result, current = current, stale = stale, allocation = allocation, copulas_compared = copulas_compared)
 }
 
 # The Standard formula tab of the portfolio tool: its outputs and observers. `tool` holds what the
@@ -715,6 +722,7 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
         Summary = summary,
         Lines = pfo_line_rows(r$spec, setdiff(p$summary$line, "total")),
         Diversification = data.frame(measure = names(p$diversification), value = unname(p$diversification)),
+        `Allocation methods` = tool$allocation()$amounts,
         `Return periods` = pfo_return_periods(p),
         Correlation = data.frame(line = rownames(R), R, check.names = FALSE),
         Dependence = p$dependence,
@@ -736,7 +744,7 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
       standard <- grepl("^sf_", names(current_values))
       with$settings <- c(with$settings[!grepl("^sf_", names(with$settings))], current_values[standard])
       write_portfolio_report(file, r$portfolio, r$spec, sf = quiet(sf_result()), sign_off = tool$sign_off$report(with),
-                             copulas = quiet(tool$copulas_compared()))
+                             copulas = quiet(tool$copulas_compared()), allocation = quiet(tool$allocation()))
     }
   )
 
