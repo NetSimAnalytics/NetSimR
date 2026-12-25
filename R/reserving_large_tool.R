@@ -55,10 +55,11 @@ rsv_read_layers <- function(text) {
   lines <- netsimr_text_lines(text)
   if (!length(lines)) return(data.frame(retention = numeric(0), limit = numeric(0), share = numeric(0)))
   amount <- function(x) {
-    x <- tolower(gsub("[, ]", "", x))
+    x <- tolower(gsub(" ", "", x))
     if (x %in% c("unlimited", "inf")) return(Inf)
     by <- if (grepl("k$", x)) 1e3 else if (grepl("m$", x)) 1e6 else 1
-    suppressWarnings(as.numeric(sub("[km]$", "", x))) * by
+    # (a comma is between thousands: "4,5m" is not 45 million)
+    netsimr_as_numeric(sub("[km]$", "", x)) * by
   }
   rows <- lapply(seq_along(lines), function(i) {
     m <- regmatches(lines[i], regexec("^(.+?)\\s+xs\\s+(.+?)(\\s+(at|@)\\s*([0-9.]+)\\s*%)?$", lines[i], ignore.case = TRUE, perl = TRUE))[[1]]

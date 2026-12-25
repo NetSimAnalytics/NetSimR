@@ -74,3 +74,18 @@ test_that("the Munich chain ladder needs matching positive triangles", {
   expect_equal(nrow(mcl$by_origin), 12)
   expect_match(utils::capture.output(print(mcl)), "Total", all = FALSE)
 })
+
+test_that("paid and incurred that differ by rounding alone are settled", {
+  # (each claim's case reserve is taken down to nothing step by step, which leaves the last digits)
+  example <- rsv_example_input("claims")
+  m <- munich_chain_ladder(example$triangle, example$incurred)
+  exact <- munich_chain_ladder(round(example$triangle, 6), round(example$incurred, 6))
+  expect_equal(m$total, exact$total, tolerance = 1e-6)
+  expect_lt(abs(m$total[["ultimate_paid"]] / m$total[["chain_ladder_incurred"]] - 1), 0.05)
+  expect_equal(m$total[["ultimate_ratio"]], 1, tolerance = 0.01)
+  # the same ratios in every origin: the chain ladders, without a correction
+  paid <- raa_triangle * rep(seq(0.5, 1, length.out = 10), each = 10)
+  alike <- munich_chain_ladder(paid, raa_triangle)$by_origin
+  expect_equal(alike$ultimate_paid, alike$chain_ladder_paid)
+  expect_equal(alike$ultimate_incurred, alike$chain_ladder_incurred)
+})

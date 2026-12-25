@@ -863,3 +863,48 @@ test_that("large claims left out of a listing are left out of the paid and incur
   expect_equal(unname(build(100, "cap")$incurred[1, ]), c(170, 190))
   expect_error(build(1, "exclude"), "Every claim is above")
 })
+
+test_that("the premium, incurred claims and claim count of a file are not taken for its development or amounts", {
+  skip_server_on_cran()
+  sent <- list()
+  local_mocked_bindings(updateSelectizeInput = function(session, inputId, ..., selected = NULL) sent[[inputId]] <<- selected)
+  guess <- function(...) {
+    file <- tempfile(fileext = ".csv")
+    on.exit(unlink(file))
+    writeLines(c(...), file)
+    sent <<- list()
+    shiny::testServer(reserving_tool_Server, {
+      session$setInputs(data_source = "upload", file1 = list(datapath = file, name = "data.csv"), data_includes_header = TRUE, sep = ",", dec = ".")
+      expect_false(session$isClosed())
+    })
+    unlist(sent[c("development_col", "value_col", "incurred_col", "counts_col", "premium_col")])
+  }
+  # a table with a row per origin: a premium left out of the choices would be its first development period
+  for (header in c("year,premium,12,24", "year,premium,Dev 1,Dev 2", "year,premium,reported 12,reported 24", "year,12,24,premium")) {
+    expect_identical(guess(header, "2023,100,150,1000", "2024,120,,1100")[["premium_col"]], "premium")
+  }
+  # a claims listing has no development column
+  listing <- guess("claim_id,loss_date,payment_date,paid,incurred", "1,2023-02-01,2023-05-01,10,12", "2,2024-02-01,2024-05-01,10,12")
+  expect_identical(unname(listing[c("value_col", "incurred_col")]), c("paid", "incurred"))
+  # nor is a date of report that of a payment
+  guess("claim_id,report_date,loss_date,transaction_date,paid", "1,2023-03-01,2023-02-01,2023-05-01,10", "2,2024-03-01,2024-02-01,2024-05-01,10")
+  expect_identical(unlist(sent[c("listing_origin_col", "listing_date_col")], use.names = FALSE), c("loss_date", "transaction_date"))
+  counted <- guess("year,dev,claims_no,paid,premium", "2023,1,5,100,1000", "2023,2,2,50,1000", "2024,1,6,110,1100")
+  expect_identical(unname(counted), c("dev", "paid", "none", "claims_no", "premium"))
+})
+
+test_that("a settings file with more or less than one value for a choice does not end the session", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file))
+  for (value in list(c("1", "2"), character(0), NA_character_)) {
+    write_settings_file(list(data_source = "example", example = "motor", periods = value, tail_from = value), file, rsv_settings_tool, rsv_settings_version)
+    shiny::testServer(reserving_tool_Server, {
+      session$setInputs(data_source = "example", example = "raa")
+      session$setInputs(load_settings = list(datapath = file, name = "damaged.txt"))
+      session$setInputs(example = "motor")
+      expect_false(session$isClosed())
+      expect_equal(nrow(cl()$triangle), 12)
+    })
+  }
+})
