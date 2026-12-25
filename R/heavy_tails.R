@@ -54,12 +54,13 @@ burr_moments <- function(alpha, gamma, scale) {
 
 # The mean claim above v, E[X | X > v]: with u = (v/scale)^gamma / (1 + (v/scale)^gamma),
 # scale alpha B(1 + 1/gamma, alpha - 1/gamma) times the upper tail at u of that Beta
-# distribution, over S(v). Infinite for alpha gamma <= 1.
+# distribution, over S(v). Infinite for alpha gamma <= 1. (That upper tail is the lower tail at
+# 1 - u of the Beta with its parameters exchanged: far above the scale u itself rounds to 1.)
 burr_tail_mean <- function(v, alpha, gamma, scale) {
   if (alpha * gamma <= 1) return(rep(Inf, length(v)))
   z <- gamma * (log(pmax(v, 0)) - log(scale))
   scale * alpha * exp(lbeta(1 + 1 / gamma, alpha - 1 / gamma) +
-                        stats::pbeta(stats::plogis(z), 1 + 1 / gamma, alpha - 1 / gamma, lower.tail = FALSE, log.p = TRUE) +
+                        stats::pbeta(stats::plogis(-z), alpha - 1 / gamma, 1 + 1 / gamma, log.p = TRUE) +
                         alpha * log1pexp(z))
 }
 

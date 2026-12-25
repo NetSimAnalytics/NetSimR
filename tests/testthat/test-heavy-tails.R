@@ -33,6 +33,8 @@ test_that("the Burr functions are those of the distribution", {
   }
   expect_equal(burr_tail_mean(0, alpha, gamma, scale), burr_moments(alpha, gamma, scale)[1])
   expect_equal(burr_tail_mean(c(10, 100), 0.5, 2, scale), c(Inf, Inf))
+  #far above the scale it is that of a Pareto of index alpha gamma
+  expect_equal(burr_tail_mean(c(1e6, 1e8), 0.7, 3, 10), c(1e6, 1e8) * 2.1 / 1.1)
   #alpha = 1 is the log-logistic, and gamma = 1 the Lomax
   expect_equal(exp(burr_log_survival(300, 1, 2.5, 400)), 1 / (1 + (300 / 400)^2.5))
   expect_equal(exp(burr_log_survival(300, 2.5, 1, 400)), (400 / (400 + 300))^2.5)

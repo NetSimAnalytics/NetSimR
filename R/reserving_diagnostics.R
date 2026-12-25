@@ -179,7 +179,10 @@ reserving_latest_rows <- function(latest, n) {
 #'
 #'   The two adjustments are made separately, from the data as given, as Friedland
 #'   describes. The latest diagonal is unchanged by either. The adjusted triangles
-#'   then go to \code{\link{chain_ladder}} or the other methods.
+#'   then go to \code{\link{chain_ladder}} or the other methods. In a triangle with more
+#'   origins than development periods, the oldest origins reached the last period before
+#'   the latest diagonal, so their last values are restated like the rest of the past:
+#'   take their claims from the triangles as given (a note names these origins).
 #' @param paid,incurred Triangles of cumulative paid and incurred claims, as for
 #'   \code{\link{chain_ladder}}, with values in the same cells.
 #' @param reported,settled Triangles of the cumulative number of claims reported
@@ -296,6 +299,12 @@ berquist_sherman <- function(paid, incurred, reported, settled, trend = 0, ultim
   if (length(extended)) {
     notes <- c(notes, paste0("The adjusted settled claims of origin", if (length(extended) > 1) "s", " ", paste(extended, collapse = ", "),
                              " go beyond their latest, so their paid claims are extended along the last segment."))
+  }
+  # (origins complete before the latest diagonal: their last values are of the past, and restated)
+  complete <- rownames(P)[last_row[latest] != seq_len(m)]
+  if (length(complete)) {
+    notes <- c(notes, paste0("The last values of origin", if (length(complete) > 1) "s", " ", paste(complete, collapse = ", "),
+                             " are before the latest diagonal and are restated too: take their claims from the triangles as given."))
   }
   structure(list(paid = adjusted_paid, incurred = adjusted_incurred, settled = adjusted_settled,
                  average_case = adjusted_average, disposal_rate = disposal,
