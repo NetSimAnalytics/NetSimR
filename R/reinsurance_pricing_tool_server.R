@@ -151,13 +151,11 @@ xlp_server_experience <- function(input, output, session, tool) {
     df <- loss_upload()
     columns <- names(df)
     numbers <- netsimr_numeric_columns(df, or_default(input$loss_dec, "."))
-    year <- keep_column("loss_year_col", columns, or_default(netsimr_guess_column(numbers, "year|uwy|ay|accident|underwriting|period"),
-                                                             numbers[1]))
-    amount <- keep_column("loss_amount_col", columns,
-                          or_default(netsimr_guess_column(numbers, "amount|loss|incurred|claim|value|cost|gross", year),
-                                     setdiff(numbers, year)[1]))
-    updateSelectizeInput(session, "loss_year_col", choices = columns, selected = year)
-    updateSelectizeInput(session, "loss_amount_col", choices = columns, selected = amount)
+    guess <- xlp_guess_pair(numbers, "year|uwy|(^|[^a-z])[au]y([^a-z]|$)|accident|underwriting|period", "amount|loss|incurred|claim|value|cost|gross")
+    year <- keep_column("loss_year_col", columns, guess[1])
+    amount <- keep_column("loss_amount_col", columns, guess[2])
+    updateSelectizeInput(session, "loss_year_col", choices = columns, selected = year, options = list(placeholder = "Choose the column"))
+    updateSelectizeInput(session, "loss_amount_col", choices = columns, selected = amount, options = list(placeholder = "Choose the column"))
   })
 
   losses <- reactive({
@@ -491,16 +489,15 @@ xlp_server_exposure <- function(input, output, session, tool) {
     df <- profile_upload()
     columns <- names(df)
     numbers <- netsimr_numeric_columns(df, or_default(input$profile_dec, "."))
-    size <- keep_column("size_col", columns, or_default(netsimr_guess_column(numbers, "sum|insured|tsi|mpl|pml|limit|size|value"),
-                                                        numbers[1]))
-    premium <- keep_column("premium_col", columns, or_default(netsimr_guess_column(numbers, "prem|gnpi|epi", size),
-                                                              setdiff(numbers, size)[1]))
-    ratio <- keep_column("loss_ratio_col", columns,
-                         or_default(netsimr_guess_column(numbers, "loss.?ratio|^lr$|elr", c(size, premium)), "none"))
+    ratio_guess <- or_default(netsimr_guess_column(numbers, "loss.?ratio|^lr$|elr"), "none")
+    guess <- xlp_guess_pair(numbers, "sum|insured|tsi|mpl|pml|limit|size|value", "prem|gnpi|epi", ratio_guess)
+    size <- keep_column("size_col", columns, guess[1])
+    premium <- keep_column("premium_col", columns, guess[2])
+    ratio <- keep_column("loss_ratio_col", columns, if (ratio_guess %in% c(size, premium)) "none" else ratio_guess)
     band <- keep_column("band_col", columns, or_default(netsimr_guess_column(columns, "band|label|name|range", c(size, premium, ratio)),
                                                         "none"))
-    updateSelectizeInput(session, "size_col", choices = columns, selected = size)
-    updateSelectizeInput(session, "premium_col", choices = columns, selected = premium)
+    updateSelectizeInput(session, "size_col", choices = columns, selected = size, options = list(placeholder = "Choose the column"))
+    updateSelectizeInput(session, "premium_col", choices = columns, selected = premium, options = list(placeholder = "Choose the column"))
     updateSelectizeInput(session, "loss_ratio_col", choices = c("None" = "none", columns), selected = ratio)
     updateSelectizeInput(session, "band_col", choices = c("None" = "none", columns), selected = band)
   })

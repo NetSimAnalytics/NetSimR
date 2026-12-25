@@ -170,10 +170,10 @@ sim_settings_validate <- function(inputs, version = sim_settings_version) {
 #' Show a message about saving or loading settings
 #'
 #' @param message The text to show.
-#' @param type "message" or "error"; errors stay on screen for longer.
+#' @param type "message", "warning" or "error"; the last two stay on screen for longer.
 #' @noRd
 sim_settings_notify <- function(message, type = "message") {
-  showNotification(message, type = type, duration = if (identical(type, "error")) 8 else 5)
+  showNotification(message, type = type, duration = switch(type, error = 8, warning = 12, 5))
 }
 
 #' Compare an input value with the value a settings file asks for
@@ -228,16 +228,21 @@ sim_settings_apply_update <- function(session, id, kind, value) {
 #' except two that stay in the page and would otherwise keep the values of earlier settings:
 #' the truncation switch is set to the file's value (FALSE when the file has none, e.g. for
 #' another severity), and the slice fields beyond the loaded number of slices are cleared.
+#' The ids that the settings need and have no value for are the attribute \code{missing}.
 #' @noRd
 sim_settings_plan <- function(inputs) {
   layers_with_deductible <- c("Unlimited Layer", "Limited Layer", "Exclude Layer")
   layers_with_limit <- c("Limited Layer", "Exclude Layer")
   same <- sim_settings_values_match
   entries <- list()
+  missing <- character(0)
   add <- function(id, kind, gate = NULL, value = inputs[[id]], reset = FALSE) {
-    if (is.null(value) || length(value) == 0) return(invisible(NULL))
+    #(a number saved blank is a value, and a choice or a switch that is NA is not)
+    if (is.null(value) || length(value) == 0 || (length(value) == 1 && is.na(value) && kind != "numeric")) {
+      missing <<- c(missing, id)
+      return(invisible(NULL))
+    }
     if (length(value) == 1 && is.na(value)) {
-      if (kind != "numeric") return(invisible(NULL))
       value <- NA_real_
     }
     entries[[length(entries) + 1]] <<- list(id = id, kind = kind, value = value, gate = gate, reset = reset)
@@ -335,7 +340,40 @@ sim_settings_plan <- function(inputs) {
     add(id, sim_history_settings[[id]], reset = waits,
         gate = if (waits) function(input) same(input[["histories-severity"]], history_severity))
   }
-  entries
+  structure(entries, missing = missing)
+}
+
+#' What a settings file does not have
+#'
+#' @param inputs The named list of saved input values.
+#' @return The names, as on the page, of the settings that the options of the file need and that
+#' it has no value for. How the run is processed is left out, as it changes no result, and so is
+#' the Claim histories tab when the file has nothing of it.
+#' @noRd
+sim_settings_missing <- function(inputs) {
+  ids <- setdiff(attr(sim_settings_plan(inputs), "missing"), "processing")
+  histories <- ids %in% names(sim_history_settings)
+  part <- any(names(sim_history_settings) %in% names(inputs)) && any(histories)
+  ids <- ids[!histories]
+  names <- c(
+    freqDistr = "frequency distribution", sevDistr = "severity distribution", numberOfSimulations = "number of simulations",
+    seedSetBinary = "custom seed", seedValue = "seed value", pareto_slice_times = "number of Pareto slices",
+    sevCapBinary = "severity cap", sev_cap_amount = "severity cap amount",
+    reinsuranceStructureEEL = "EEL structure", reinsurance_structure_eel_deductible_amount = "EEL deductible amount",
+    reinsurance_structure_eel_limit_amount = "EEL limit amount", reinsuranceStructureLimitedReinstatements = "limited reinstatements",
+    reinsuranceStructureReinstatementLimit = "number of reinstatements", reinsuranceStructureAL = "AL structure",
+    reinsurance_structure_al_deductible_amount = "AL deductible amount", reinsurance_structure_al_limit_amount = "AL limit amount"
+  )
+  for (kind in list(list(freq_dist_options[[or_default(inputs$freqDistr, "")]], "of the frequency"),
+                    list(sev_dist_options[[or_default(inputs$sevDistr, "")]], "of the severity"))) {
+    if (!is.null(kind[[1]])) names[kind[[1]]@paramIDs] <- paste(kind[[1]]@param_labels, kind[[2]])
+  }
+  out <- vapply(ids, function(id) {
+    if (id %in% names(names)) return(names[[id]])
+    i <- as.integer(sub("slice_pareto_param_", "", id, fixed = TRUE))
+    paste(if (i %% 2 == 1) "alpha" else "threshold", "of slice", (i + 1) %/% 2)
+  }, character(1), USE.NAMES = FALSE)
+  unique(c(out, if (part) "some settings of Claim histories"))
 }
 
 #' The settings a run uses
@@ -535,7 +573,12 @@ sim_settings_io_server <- function(input, output, session, remember = NULL, appl
     deadline <<- Sys.time() + timeout_seconds
     pending(later)
 
-    sim_settings_notify(loaded_message)
+    missing <- sim_settings_missing(inputs)
+    if (length(missing)) {
+      if (length(missing) > 6) missing <- c(missing[1:5], paste(length(missing) - 5, "more"))
+      loaded_message <- paste0(loaded_message, " It does not have these, which stay as they are on the page: ", paste(missing, collapse = ", "), ".")
+    }
+    sim_settings_notify(loaded_message, if (length(missing)) "warning" else "message")
     invisible(TRUE)
   }
 

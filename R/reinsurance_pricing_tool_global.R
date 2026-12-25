@@ -66,10 +66,29 @@ xlp_layer_label <- function(deductible, limit) {
   paste(if (is.finite(limit)) netsimr_amount(limit) else "Unlimited", "xs", netsimr_amount(deductible))
 }
 
+# The two columns that a file must have, by their names: c(first, second) of `numbers`, the columns of
+# numbers, by a pattern each. One whose name says nothing is "", for the user to choose, as a wrong one
+# would give a rate without an error; it may be the one column of numbers that is left. `not` are columns
+# known to be something else, and numbers of claims or policies are never taken.
+xlp_guess_pair <- function(numbers, first, second, not = NULL) {
+  names <- setdiff(numbers, c(not, "none"))
+  named <- names[!grepl("(^|[^a-z])(no|nr|num|number|id|ref|reference)([^a-z]|$)", names, ignore.case = TRUE)]
+  one <- or_default(netsimr_guess_column(named, first), "")
+  two <- or_default(netsimr_guess_column(named, second, one), "")
+  if (nzchar(one) != nzchar(two) && length(names) == 2) {
+    left <- setdiff(names, c(one, two))
+    if (nzchar(one)) two <- left else one <- left
+  }
+  c(one, two)
+}
+
 # The losses and their years from an uploaded table, as numbers.
 xlp_upload_losses <- function(df, year, amount, dec = ".") {
   has <- function(column) !is.null(column) && nzchar(column) && column %in% names(df)
-  if (!has(year) || !has(amount)) stop("Choose the year and amount columns.", call. = FALSE)
+  if (!has(year) || !has(amount)) {
+    stop("Choose the ", if (has(amount)) "year column" else if (has(year)) "amount column" else "year and amount columns",
+         " of the losses: the names in the file do not say which ", if (has(year) || has(amount)) "it is" else "they are", ".", call. = FALSE)
+  }
   if (identical(year, amount)) stop("Choose different columns for the year and the amount.", call. = FALSE)
   years <- netsimr_as_numeric(df[[year]], dec)
   amounts <- netsimr_as_numeric(df[[amount]], dec)
@@ -88,7 +107,10 @@ xlp_upload_losses <- function(df, year, amount, dec = ".") {
 xlp_upload_profile <- function(df, type, size, premium, loss_ratio = NULL, band = NULL, dec = ".") {
   has <- function(column) !is.null(column) && nzchar(column) && !identical(column, "none") && column %in% names(df)
   size_label <- if (identical(type, "casualty")) "policy limit" else "sum insured"
-  if (!has(size) || !has(premium)) stop("Choose the ", size_label, " and premium columns.", call. = FALSE)
+  if (!has(size) || !has(premium)) {
+    stop("Choose the ", if (has(premium)) paste(size_label, "column") else if (has(size)) "premium column" else paste(size_label, "and premium columns"),
+         " of the profile: the names in the file do not say which ", if (has(size) || has(premium)) "it is" else "they are", ".", call. = FALSE)
+  }
   chosen <- c(size, premium, if (has(loss_ratio)) loss_ratio, if (has(band)) band)
   if (anyDuplicated(chosen)) stop("Choose a different column for each of the profile's values.", call. = FALSE)
   sizes <- netsimr_as_numeric(df[[size]], dec)

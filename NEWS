@@ -707,6 +707,14 @@ Changes in Version 0.4.1
   o NetDisFit shows the decimals of the mean of small whole claims.
   o simulate_claims(), simulate_function() and the Claims Simulator say when a
     claim count is too large to simulate.
+  o NetTreaty leaves the year, amount, sum insured or premium column of an
+    uploaded file empty when the names in the file do not say which it is, as
+    in another language, and shows no rate until it is chosen. It took the
+    first columns of numbers, which could be a claim's number.
+  o The Claims Simulator names the settings that a settings file does not have,
+    which stay as they are on the page.
+  o NetCapital simulates lines with a mean of up to 10 million claims a year,
+    and says so above that.
 
 Changes in Version 0.4.0
 

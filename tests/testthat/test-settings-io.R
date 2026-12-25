@@ -335,3 +335,36 @@ test_that("a settings file of the multiprocessing switch loads as a processing c
   local_mocked_bindings(netsimr_in_browser = function() TRUE)
   expect_length(sim_settings_plan(list(processing = "single")), 0)
 })
+
+test_that("a settings file without some of its settings loads, and says which", {
+  skip_server_on_cran()
+  # nothing is missing from a full file or an example, nor how the run is processed or a tab the file has nothing of
+  expect_length(sim_settings_missing(custom_settings), 0)
+  for (example in sim_settings_examples) expect_length(sim_settings_missing(example), 0)
+  without <- function(ids) custom_settings[setdiff(names(custom_settings), ids)]
+  expect_identical(sim_settings_missing(without(c("beta", "normal_sd", "slice_pareto_param_4", "sev_cap_amount", "reinsuranceStructureAL"))),
+                   c("AL structure", "beta (scale) of the frequency", "Standard deviation of the severity", "threshold of slice 2", "severity cap amount"))
+  # a switch that is NA was left as it was without a word; a number saved blank is a value
+  odd <- custom_settings
+  odd$sevCapBinary <- NA
+  odd$beta <- NA_real_
+  expect_identical(sim_settings_missing(odd), "severity cap")
+  expect_identical(sim_settings_missing(c(custom_settings, list("histories-years" = 10))), "some settings of Claim histories")
+
+  notes <- character()
+  local_mocked_bindings(
+    sim_settings_apply_update = function(session, id, kind, value) NULL,
+    sim_settings_notify = function(message, type = "message") notes <<- c(notes, paste(type, message))
+  )
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file), add = TRUE)
+  shiny::testServer(sim_settings_io_server, {
+    sim_settings_write(without("beta"), file)
+    session$setInputs(settingsIO_load = list(datapath = file, name = "short.txt"))
+    sim_settings_write(list(sevDistr = "Exponential", rate = 0.001), file)
+    session$setInputs(settingsIO_load = list(datapath = file, name = "severity.txt"))
+  })
+  expect_identical(notes[1], paste("warning Settings loaded from 'short.txt'. It does not have these, which stay as they are on the page:",
+                                   "beta (scale) of the frequency."))
+  expect_match(notes[2], "on the page: frequency distribution, EEL structure, AL structure, custom seed, severity cap, number of simulations.", fixed = TRUE)
+})

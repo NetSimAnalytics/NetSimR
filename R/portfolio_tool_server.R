@@ -142,7 +142,9 @@ pfo_server_lines <- function(input, output, session, tool) {
       fp <- c(number(line_value(i, "f1")), if (length(f$params) > 1) number(line_value(i, "f2")))
       sp <- c(number(line_value(i, "s1")), if (length(s$params) > 1) number(line_value(i, "s2")))
       validate(need(all(is.finite(fp)) && all(fp > 0), paste0("Enter the claim count parameters of ", name, ", above 0.")),
-               need(all(is.finite(sp)), paste0("Enter the claim size parameters of ", name, ".")))
+               need(all(is.finite(sp)), paste0("Enter the claim size parameters of ", name, ".")),
+               need(prod(fp) <= pfo_max_claims, paste0(name, " has a mean of ", netsimr_amount(prod(fp)), " claims a year, and the most that can be simulated is ",
+                                                       netsimr_amount(pfo_max_claims), ". Use a smaller claim count, or upload the line's simulated losses.")))
       # (those a distribution cannot have, named as on the page: they would give an expected loss that is
       # negative or looks right)
       size <- sev_dist_options[[severity]]
