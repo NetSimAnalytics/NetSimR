@@ -564,15 +564,14 @@ pfo_server_capital <- function(input, output, session, tool) {
       r <- current()
       out <- r$portfolio$summary
       out <- cbind(out, pfo_run_settings(r))
-      utils::write.csv(csv_safe(out), file, row.names = FALSE)
+      netsimr_write_csv(out, file)
     }
   )
   output$download_losses <- downloadHandler(
     filename = function() "portfolio_losses.csv",
     content = function(file) {
       p <- current()$portfolio
-      utils::write.csv(csv_safe(data.frame(simulation = seq_len(nrow(p$losses)), p$losses, check.names = FALSE)), file,
-                       row.names = FALSE)
+      netsimr_write_csv(data.frame(simulation = seq_len(nrow(p$losses)), p$losses, check.names = FALSE), file)
     }
   )
   list(run_spec = run_spec, result = result, current = current, stale = stale, copulas_compared = copulas_compared)
@@ -698,7 +697,7 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
   output$download_sf <- downloadHandler(
     filename = function() "standard_formula.csv",
     content = function(file) {
-      utils::write.csv(csv_safe(pfo_sf_download(sf_result())), file, row.names = FALSE)
+      netsimr_write_csv(pfo_sf_download(sf_result()), file)
     }
   )
 

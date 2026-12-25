@@ -242,7 +242,7 @@ sim_histories_tab_server <- function(id) {
 
     output$download_listing <- downloadHandler(
       filename = function() "simulated_claims_listing.csv",
-      content = function(file) utils::write.csv(current()$histories$transactions, file, row.names = FALSE)
+      content = function(file) netsimr_write_csv(current()$histories$transactions, file)
     )
     output$download_excel <- downloadHandler(
       filename = function() "simulated_claims.xlsx",

@@ -637,7 +637,7 @@ sim_server_downloads <- function(input, output, session, tool) {
         duration = 2
       )
       #the data are unrounded and write.csv keeps 15 significant digits; only the screen rounds
-      write.csv(last_run()$data, file, row.names = FALSE)
+      netsimr_write_csv(last_run()$data, file)
     }
   )
 

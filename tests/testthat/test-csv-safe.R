@@ -53,3 +53,18 @@ test_that("numbers and dashes held as text stay as they are, and text that is no
   expect_no_warning(safe <- csv_safe(data.frame(x = c(bad, "ok"))))
   expect_identical(charToRaw(safe$x[1])[1:2], charToRaw("'="))
 })
+
+test_that("a downloaded CSV file has a byte order mark only when it needs one, and reads back as it was", {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path), add = TRUE)
+  mark <- as.raw(c(0xef, 0xbb, 0xbf))
+  d <- data.frame(name = c("Z\u00fcrich", "caf\u00e9", "=1+1"), amount = c(1.5, NA, -3), stringsAsFactors = FALSE)
+  netsimr_write_csv(d, path)
+  expect_identical(readBin(path, "raw", 3), mark)
+  back <- netsimr_read_data(path)
+  expect_identical(names(back), names(d))
+  expect_identical(back$name, c(d$name[1:2], "'=1+1"))
+  netsimr_write_csv(data.frame(name = "Zurich", amount = NA), path, na = "")
+  expect_false(identical(readBin(path, "raw", 3), mark))
+  expect_identical(readLines(path), c("\"name\",\"amount\"", "\"Zurich\","))
+})

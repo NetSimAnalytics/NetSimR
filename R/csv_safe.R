@@ -23,3 +23,12 @@ csv_safe <- function(df) {
   }
   df
 }
+
+# Writes a downloaded CSV file, its text safe for a spreadsheet. A file with other letters than those of
+# English has a UTF-8 byte order mark, without which Excel reads them wrong; one without needs none, and
+# is read by any program as it is.
+netsimr_write_csv <- function(data, file, na = "NA") {
+  utils::write.csv(csv_safe(data), file, row.names = FALSE, na = na, fileEncoding = "UTF-8")
+  bytes <- readBin(file, "raw", file.size(file))
+  if (any(bytes > as.raw(0x7f))) writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), bytes), file)
+}

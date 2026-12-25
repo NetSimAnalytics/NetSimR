@@ -682,7 +682,7 @@ glm_server_downloads <- function(input, output, session, tool) {
       # with rows held out, which rows the model was fitted to
       if (has_holdout(result)) data[[make.unique(c(names(data), "sample"))[ncol(data) + 1]]] <- ifelse(result$test, "test", "training")
       #text from the uploaded data that a spreadsheet would read as a formula is written as text
-      utils::write.csv(csv_safe(data), file, row.names = FALSE)
+      netsimr_write_csv(data, file)
     }
   )
 
@@ -692,7 +692,7 @@ glm_server_downloads <- function(input, output, session, tool) {
     content = function(file) {
       #the levels are values of the uploaded data, so they are written as text where a
       #spreadsheet would read them as a formula
-      utils::write.csv(csv_safe(glm_relativity_table(downloadable_model())), file, row.names = FALSE)
+      netsimr_write_csv(glm_relativity_table(downloadable_model()), file)
     }
   )
 
@@ -1144,7 +1144,7 @@ glm_server_rates <- function(input, output, session, tool) {
 
   output$download_rate_table <- downloadHandler(
     filename = function() "glm_rate_table.csv",
-    content = function(file) utils::write.csv(csv_safe(glm_rate_table_long(rate_table())), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(glm_rate_table_long(rate_table()), file)
   )
 
   # the rate table in a workbook: the base rate and every factor on one sheet, a sheet per
@@ -1236,7 +1236,7 @@ glm_server_rates <- function(input, output, session, tool) {
     content = function(file) {
       s <- scored()
       validate(need(!is.null(s), "Upload a file to score first."))
-      utils::write.csv(csv_safe(s$data), file, row.names = FALSE)
+      netsimr_write_csv(s$data, file)
     }
   )
 

@@ -459,11 +459,11 @@ xlp_server_experience <- function(input, output, session, tool) {
 
   output$download_burning_cost <- downloadHandler(
     filename = function() "burning_cost_by_year.csv",
-    content = function(file) utils::write.csv(csv_safe(bc()$by_year), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(bc()$by_year, file)
   )
   output$download_losses <- downloadHandler(
     filename = function() "indexed_losses.csv",
-    content = function(file) utils::write.csv(csv_safe(bc()$losses), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(bc()$losses, file)
   )
 
   list(bc_for = bc_for, pareto_for = pareto_for, read_upload = read_upload, keep_column = keep_column, loss_upload = loss_upload, losses = losses,
@@ -663,7 +663,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
 
   output$download_exposure <- downloadHandler(
     filename = function() "exposure_rating.csv",
-    content = function(file) utils::write.csv(csv_safe(xlp_exposure_download(exposure())), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(xlp_exposure_download(exposure()), file)
   )
 
   list(profile_upload = profile_upload, profile = profile, curve = curve, severity = severity,
@@ -886,7 +886,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
       p$deductible <- lay$deductible
       p$limit <- lay$limit
       p$rating_premium <- rating()$premium
-      utils::write.csv(csv_safe(p), file, row.names = FALSE)
+      netsimr_write_csv(p, file)
     }
   )
 
@@ -1236,7 +1236,7 @@ xlp_server_programmes <- function(input, output, session, tool) {
 
   output$download_programmes <- downloadHandler(
     filename = function() "reinsurance_programmes.csv",
-    content = function(file) utils::write.csv(csv_safe(current_programmes()$summary), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(current_programmes()$summary, file)
   )
 
   list(prog_defaults = prog_defaults, prog_fields = prog_fields, prog_rows = prog_rows, prog_id = prog_id,

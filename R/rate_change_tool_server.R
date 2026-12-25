@@ -387,7 +387,7 @@ rch_server_rates <- function(input, output, session, tool) {
   })
   output$download_policies <- downloadHandler(
     filename = function() "rate_change_policies.csv",
-    content = function(file) utils::write.csv(csv_safe(rch_export(tool$renewals_data(), result())), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(rch_export(tool$renewals_data(), result()), file)
   )
 
   # the tables of the workbook and the report: the class, the columns chosen on the tabs, the month
@@ -617,7 +617,7 @@ rch_server_plan <- function(input, output, session, tool) {
   })
   output$download_plan <- downloadHandler(
     filename = function() "plan_against_actual.csv",
-    content = function(file) utils::write.csv(csv_safe(plan()$by_year), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(plan()$by_year, file)
   )
 
   plan_name <- function() switch(plan_source(), example = "The example, made-up years", upload = paste("The years of", input$plan_file$name), "The years entered")

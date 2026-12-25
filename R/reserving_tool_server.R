@@ -868,15 +868,14 @@ rsv_server_ultimates <- function(input, output, session, tool) {
     content = function(file) {
       r <- results()
       r$cdf <- 1 / r$developed
-      utils::write.csv(csv_safe(r), file, row.names = FALSE)
+      netsimr_write_csv(r, file)
     }
   )
   output$download_triangle <- downloadHandler(
     filename = function() "projected_triangle.csv",
     content = function(file) {
       full <- cl()$full_triangle
-      utils::write.csv(csv_safe(data.frame(origin = rownames(full), full, check.names = FALSE, stringsAsFactors = FALSE)),
-                       file, row.names = FALSE)
+      netsimr_write_csv(data.frame(origin = rownames(full), full, check.names = FALSE, stringsAsFactors = FALSE), file)
     }
   )
 
@@ -1011,7 +1010,7 @@ rsv_server_roll_forward <- function(input, output, session, tool) {
                                              alt = "Ultimate of each origin at the previous valuation and at this one")
   output$download_roll <- downloadHandler(
     filename = function() "roll_forward.csv",
-    content = function(file) utils::write.csv(csv_safe(rolled()$by_origin), file, row.names = FALSE, na = "")
+    content = function(file) netsimr_write_csv(rolled()$by_origin, file, na = "")
   )
 
   list(valuation = valuation, from_file = from_file, rolled = rolled)
@@ -1306,7 +1305,7 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
     content = function(file) {
       b <- current_boot()
       out <- data.frame(simulation = seq_along(b$total_reserves), b$reserves, total = b$total_reserves, check.names = FALSE)
-      utils::write.csv(csv_safe(out), file, row.names = FALSE)
+      netsimr_write_csv(out, file)
     }
   )
 
@@ -1526,7 +1525,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
   })
   output$download_claims_dev <- downloadHandler(
     filename = function() "claims_development.csv",
-    content = function(file) utils::write.csv(csv_safe(claims_dev()$table), file, row.names = FALSE, na = "")
+    content = function(file) netsimr_write_csv(claims_dev()$table, file, na = "")
   )
 
   list(yield_curve = yield_curve, discounted = discounted, sii_reserve = sii_reserve, ra = ra, horizons = horizons, claims_dev = claims_dev)
@@ -1638,7 +1637,7 @@ rsv_server_paid_incurred <- function(input, output, session, tool) {
   })
   output$download_munich <- downloadHandler(
     filename = function() "paid_incurred.csv",
-    content = function(file) utils::write.csv(csv_safe(munich()$by_origin), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(munich()$by_origin, file)
   )
 
   list(munich = munich, munich_colours = munich_colours, case_os = case_os)

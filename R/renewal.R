@@ -245,7 +245,7 @@ xlp_server_renewal <- function(input, output, session, tool) {
   )
   output$download_renewal_csv <- downloadHandler(
     filename = function() "reinsurance_quotes.csv",
-    content = function(file) utils::write.csv(csv_safe(as.data.frame(unclass(renewal()$quotes))), file, row.names = FALSE)
+    content = function(file) netsimr_write_csv(as.data.frame(unclass(renewal()$quotes)), file)
   )
   # how the technical prices were made
   rnw_basis <- function() {
