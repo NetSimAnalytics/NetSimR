@@ -164,7 +164,8 @@ its floor, or <code>NULL</code> (the default) for the regime's. A taper of 1 is 
 <p>The cost of capital method projects the capital <code>capital</code> held now over the
   run-off of the reserves, in proportion to the reserve still to be paid at the start
   of each period, and charges <code>coc_rate</code> of it for each period, discounted to
-  now, as the Solvency II risk margin is found:
+  now, as the Solvency II risk margin is found. The capital does not go below 0, as it
+  would where payments still to come are negative (recoveries):
   $$RA = CoC \sum_{t \ge 0} \max(\lambda^t, f) \, SCR(t) \, (1 + r_{t+1})^{-(t+1)}$$
   where \(SCR(t)\) is the capital at the start of year \(t + 1\), and the taper
   \(\lambda\) with its floor \(f\) reduces the capital of later years. The

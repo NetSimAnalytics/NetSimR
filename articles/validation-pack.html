@@ -140,7 +140,7 @@ tables</strong></td>
 </tr>
 <tr class="even">
 <td align="left"><strong>Automated tests</strong></td>
-<td align="left">837 tests with 5,729 checks written in them, run on
+<td align="left">914 tests with 6,136 checks written in them, run on
 Windows, macOS and Linux when the code changes</td>
 </tr>
 <tr class="odd">
@@ -947,43 +947,43 @@ copula; allocations add up</td>
 <tbody>
 <tr class="odd">
 <td align="left">Reserving, IFRS 17 and Solvency II</td>
-<td align="right">114</td>
-<td align="right">947</td>
+<td align="right">121</td>
+<td align="right">1,000</td>
 </tr>
 <tr class="even">
 <td align="left">Claim sizes and distribution fitting</td>
-<td align="right">156</td>
-<td align="right">1,142</td>
+<td align="right">167</td>
+<td align="right">1,221</td>
 </tr>
 <tr class="odd">
 <td align="left">Simulation and capital</td>
-<td align="right">190</td>
-<td align="right">1,164</td>
+<td align="right">195</td>
+<td align="right">1,183</td>
 </tr>
 <tr class="even">
 <td align="left">Pricing and rate monitoring</td>
-<td align="right">102</td>
-<td align="right">795</td>
+<td align="right">133</td>
+<td align="right">932</td>
 </tr>
 <tr class="odd">
 <td align="left">Reinsurance</td>
-<td align="right">37</td>
-<td align="right">321</td>
+<td align="right">44</td>
+<td align="right">370</td>
 </tr>
 <tr class="even">
 <td align="left">The tools in a browser</td>
 <td align="right">54</td>
-<td align="right">293</td>
+<td align="right">297</td>
 </tr>
 <tr class="odd">
 <td align="left">Reports, charts, settings and other</td>
-<td align="right">184</td>
-<td align="right">1,067</td>
+<td align="right">200</td>
+<td align="right">1,133</td>
 </tr>
 <tr class="even">
 <td align="left"><strong>In all</strong></td>
-<td align="right">837</td>
-<td align="right">5,729</td>
+<td align="right">914</td>
+<td align="right">6,136</td>
 </tr>
 </tbody>
 </table>
@@ -1109,9 +1109,38 @@ many claims</td>
 <code><a href="../reference/risk_adjustment_horizons.html">risk_adjustment_horizons()</a></code>, NetReserve’s
 confidence level by horizon</td>
 <td align="left">On the website or in a development version before 25
-December 2026, for years developed by quarter or by month: the row “One
-year” was over the next development period only, so its confidence level
-was too high for a year</td>
+December 2026, for a triangle developed by quarter or by month: the row
+“One year” was over the next development period only, so its confidence
+level was too high for a year. NetReserve’s other one-year figures had
+the same name</td>
+</tr>
+<tr class="odd">
+<td align="left">
+<code><a href="../reference/discount_reserves.html">discount_reserves()</a></code>, NetReserve’s IFRS 17
+tab</td>
+<td align="left">On the website or in a development version before 25
+December 2026: a reserve was given for an origin without claims yet,
+such as a Bornhuetter-Ferguson one. It was discounted as if paid in the
+next period, so the discount was too low</td>
+</tr>
+<tr class="even">
+<td align="left"><code><a href="../reference/risk_adjustment.html">risk_adjustment()</a></code></td>
+<td align="left">By the cost of capital, for a triangle whose later
+payments are negative (recoveries, or incurred claims that fall): the
+capital of those periods was below 0, so the risk adjustment was too
+low</td>
+</tr>
+<tr class="odd">
+<td align="left">NetReserve</td>
+<td align="left">A settings file with premiums, loss ratios or methods
+was loaded, and another triangle with the same origins was then chosen
+or uploaded: it kept those of the file instead of its own</td>
+</tr>
+<tr class="even">
+<td align="left">NetReserve</td>
+<td align="left">Origins were months, quarters or half-years and the
+length of a development period was left at a year: the reserves were
+discounted over too long a time</td>
 </tr>
 <tr class="odd">
 <td align="left"><code><a href="../reference/sii_premium_reserve_risk.html">sii_premium_reserve_risk()</a></code></td>
@@ -1140,6 +1169,83 @@ even when other methods were selected</td>
 <td align="left">NetGLM</td>
 <td align="left">The rate table had variables in an interaction, which
 were shown at another base than the one stated</td>
+</tr>
+<tr class="even">
+<td align="left">NetGLM</td>
+<td align="left">Policies had the same prediction, as in a model of
+rating factors with few levels: the Gini coefficient and the lift chart
+depended on the order of the file. The Gini of a model that cannot tell
+the policies apart was not 0</td>
+</tr>
+<tr class="odd">
+<td align="left">NetGLM</td>
+<td align="left">The model used a number in bands, by
+<code><a href="https://rdrr.io/r/base/cut.html" class="external-link">cut()</a></code>: the rate table read between points across the limits
+of the bands. Also a number of a narrow range, such as a latitude, for
+which the table had only a few values. The predictions and scored files
+of a fitted model were right</td>
+</tr>
+<tr class="even">
+<td align="left">NetGLM</td>
+<td align="left">Terms were selected with a penalty, for a model with
+<code>ns()</code>, <code>bs()</code> or <code><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly()</a></code> and rows
+held out: the test deviance was of other curves than the model’s</td>
+</tr>
+<tr class="odd">
+<td align="left">NetGLM’s pricing workbook, rate table as JSON and rate
+impact</td>
+<td align="left">On the website or in a development version before 25
+December 2026. The workbook and the JSON: the offset was already a
+logarithm, and was multiplied instead of its exponential. The rate
+impact: the model was fitted again with an exposure in another place
+(weights or offset) after the policies were loaded</td>
+</tr>
+<tr class="even">
+<td align="left">NetDisFit, Sliced and Piecewise tabs</td>
+<td align="left">The claims had policy limits: those at a limit counted
+as losses of that size, so the Pareto tails were too light. The Severity
+tab allows for limits, and was right</td>
+</tr>
+<tr class="odd">
+<td align="left">NetDisFit</td>
+<td align="left">A file without a column of policy limits was used after
+the example with limits: its first column of numbers was taken for them.
+Also the BIC of a table of counts with weights, which took the rows as
+the number of observations</td>
+</tr>
+<tr class="even">
+<td align="left">NetTreaty</td>
+<td align="left">Settings saved on the example were loaded and other
+losses then uploaded, or the other way round: they were priced on the
+premiums and factors by year of the first</td>
+</tr>
+<tr class="odd">
+<td align="left">NetCapital</td>
+<td align="left">A settings file was loaded after lines had been taken
+off the page: a line whose boxes had been there kept its old values. On
+the website or in a development version before 25 December 2026, also
+when the number of lines changed beside a catastrophe line, whose
+correlations moved to another line, or when a pasted correlation matrix
+was in another order than the lines</td>
+</tr>
+<tr class="even">
+<td align="left">NetTreaty’s and NetCapital’s catastrophe tables</td>
+<td align="left">On the website or in a development version before 25
+December 2026: the table’s column of years was not named as one, and the
+days or another column were taken for it</td>
+</tr>
+<tr class="odd">
+<td align="left">NetRateChange</td>
+<td align="left">On the website or in a development version before 25
+December 2026: the new business in the table of price adequacy included
+policies without a technical premium. Also a column set to None was
+chosen again when the file was read again</td>
+</tr>
+<tr class="even">
+<td align="left">Every tool that reads files</td>
+<td align="left">A column of an Excel file was blank for its first 1,000
+rows: its later amounts were left out. Also a number such as 0,653 was
+read as 653 with a decimal point chosen</td>
 </tr>
 </tbody>
 </table>
@@ -1303,7 +1409,7 @@ All 10 checks passed.</code></pre>
 </tr></tbody>
 </table>
 <div class="checked">
-<p>Made on 24 December 2026 from the package’s source. General
+<p>Made on 25 December 2026 from the package’s source. General
 information, not legal or regulatory advice. The current pack is at <a href="https://netsimr.netsimanalytics.com/articles/validation-pack.html">netsimr.netsimanalytics.com/articles/validation-pack.html</a>.
 Found something wrong or missing? <a href="https://github.com/NetSimAnalytics/NetSimR/issues" class="external-link">Tell
 us</a>.</p>

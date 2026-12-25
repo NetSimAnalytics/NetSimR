@@ -745,7 +745,7 @@ one part in 100 million.
 | fitdistrplus | 1.2.6      |
 | statmod      | 1.5.3      |
 
-Built on 24 December 2026. The [source of this
+Built on 25 December 2026. The [source of this
 page](https://github.com/NetSimAnalytics/NetSimR/blob/main/vignettes/articles/validation.Rmd)
 has all the code, including that of the tables.
 

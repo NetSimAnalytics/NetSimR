@@ -74,6 +74,10 @@ A number between two values of its table has the relativity of the
 straight line between their logarithms, and one beyond the table that of
 its first or last value.
 
+A number the model uses only in bands, by `cut` with its breaks, has a
+relativity for each band, named as in `set = c("Over 25 to 40" = 0.9)`.
+To `smooth` it instead makes a curve of its values.
+
 A factor that is part of an interaction cannot be refined, as its
 relativity depends on the other variable.
 

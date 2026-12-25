@@ -54,7 +54,8 @@ A list of class `netsimr_method_comparison`: `summary`, a data frame
 with a row for each method: the mean reserve, its bias (the mean error
 over the mean reserve needed), its error (the root mean squared error
 over the same), the share of the portfolios in which it was too low, and
-those it could not reserve; `reserves`, the reserves of each portfolio
+those it could not reserve (the bias and the error are `NA` when no
+portfolio needs a reserve); `reserves`, the reserves of each portfolio
 and the one needed; and `needed`, the mean reserve needed.
 
 ## See also

@@ -1603,7 +1603,7 @@ body {
           </div>
         </div>
         <h1>Reinsurance Pricing Report</h1>
-        <p class="report-date">Generated 24 December 2026, 20:54</p>
+        <p class="report-date">Generated 25 December 2026, 00:12</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1716,8 +1716,12 @@ body {
               <dd>LogNormal (11, 1.5)</dd>
               <dt>Simulated years</dt>
               <dd>20,000</dd>
+              <dt>Seed</dt>
+              <dd>1</dd>
               <dt>Level</dt>
               <dd>99.5%</dd>
+              <dt>Reinsurer's loading</dt>
+              <dd>25%</dd>
               <dt>Cost of capital</dt>
               <dd>10%</dd>
             </dl>
@@ -2106,7 +2110,7 @@ body {
               </tr>
             </tbody>
           </table>
-          <p class="table-note">Expected loss: the premium times the loss ratio of 55.0%. Layer, of sum insured: the layer's deductible and top as shares of the band's sum insured; the layer share is the exposure curve's increase between them (Swiss Re Y3 (c = 3)). A simulated property portfolio: bands of sum insured with their risks, average sum insured and premium.</p>
+          <p class="table-note">Expected loss: the premium times the loss ratio of 55%. Layer, of sum insured: the layer's deductible and top as shares of the band's sum insured; the layer share is the exposure curve's increase between them (Swiss Re Y3 (c = 3)). A simulated property portfolio: bands of sum insured with their risks, average sum insured and premium.</p>
         </div>
         <div class="two-col">
           <div class="chart-card">
@@ -2235,6 +2239,58 @@ body {
           <p class="table-note">Reinsurance premium: the premiums paid less any ceding commission, with the expected reinstatement premiums. Margin: that premium less the expected recoveries. Capital: the mean net result less the result of the 1-in-200 bad year (its 0.5% quantile). Value: 10% of the capital relief less the margin, positive when the capital saved is worth more than the reinsurance costs.</p>
         </div>
         <div class="table-card">
+          <h3>Terms of the programmes</h3>
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>Programme</th>
+                <th class="num">Surplus treaty</th>
+                <th class="num">Quota share</th>
+                <th class="num">Layer</th>
+                <th class="num">Stop loss</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Quota share 30%</td>
+                <td class="num">—</td>
+                <td class="num">30%, commission 25%</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td>Layer 4m xs 1m</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">4,000,000 xs 1,000,000, 1 reinstatement at 100%, premium priced</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td>Stop loss</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">30,000,000 xs 45,000,000, premium priced</td>
+              </tr>
+              <tr>
+                <td>Quota share 20% and layer 4m xs 1m</td>
+                <td class="num">—</td>
+                <td class="num">20%, commission 25%</td>
+                <td class="num">4,000,000 xs 1,000,000, 1 reinstatement at 100%, premium priced</td>
+                <td class="num">—</td>
+              </tr>
+              <tr>
+                <td>Surplus 4 lines</td>
+                <td class="num">4 lines above 1,000,000, commission 30%</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">In the order they apply. Priced: the expected loss with the reinsurer's loading of 25% of the premium.</p>
+        </div>
+        <div class="table-card">
           <h3>The layer priced, without simulation</h3>
           <table class="report-table">
             <thead>
@@ -2284,7 +2340,7 @@ body {
               </tr>
             </tbody>
           </table>
-          <p class="table-note">The layer of 4,000,000 xs 1,000,000 of the Layer tab, with its annual terms, on the claim count and claim size of the gross portfolio beside: worked out with a Fourier transform, so the figures have no seed and no simulation error.</p>
+          <p class="table-note">The layer of 4,000,000 xs 1,000,000 of the Layer tab, with its annual terms, on the gross portfolio (claim count Poisson (200), claim size LogNormal (11, 1.5)): worked out with a Fourier transform, so the figures have no seed and no simulation error.</p>
         </div>
         <div class="chart-card">
           <h3>Capital and margin</h3>
@@ -2428,7 +2484,7 @@ sign_results: c("Expected layer loss" = 3434321.4796805792, "Technical premium" 
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 24 December 2026, 20:54
+         · 25 December 2026, 00:12
       </footer>
     </main>
   </div>

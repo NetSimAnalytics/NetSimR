@@ -95,9 +95,10 @@ last development period.
 By default each origin's reserve is the chain ladder's IBNR. Other
 reserves, such as the ultimates selected by Bornhuetter-Ferguson or Cape
 Cod less the latest claims, can be given in `reserves`: each is paid in
-the same proportions as the chain ladder pays that origin (an origin the
-chain ladder has nothing left to pay pays its reserve in the next
-period).
+the same proportions as the chain ladder pays that origin. An origin
+with no claims yet, whose chain ladder reserve is 0, pays its reserve in
+the proportions the development factors give an origin of its age; one
+that is fully developed pays it in the next period.
 
 The spot rates of the yield curve are given for terms of 1, 2, 3, ...
 years; a term between two is interpolated linearly, one before the first

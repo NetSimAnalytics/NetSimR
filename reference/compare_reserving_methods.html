@@ -130,7 +130,8 @@ for), <code>"cape cod"</code> (paid), <code>"payments per claim"</code> and <cod
     <p>A list of class <code>netsimr_method_comparison</code>: <code>summary</code>, a data frame
   with a row for each method: the mean reserve, its bias (the mean error over the mean
   reserve needed), its error (the root mean squared error over the same), the share of
-  the portfolios in which it was too low, and those it could not reserve;
+  the portfolios in which it was too low, and those it could not reserve (the bias and
+  the error are <code>NA</code> when no portfolio needs a reserve);
   <code>reserves</code>, the reserves of each portfolio and the one needed; and
   <code>needed</code>, the mean reserve needed.</p>
     </div>

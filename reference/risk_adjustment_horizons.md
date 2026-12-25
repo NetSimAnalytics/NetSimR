@@ -77,10 +77,13 @@ scales the reserve and its errors by the ratio of the discounted to the
 undiscounted reserve.
 
 The one-year error is over the triangle's next development period. When
-that is shorter than a year, as with years developed by quarter or a
-`discounted` with a `period` below 1, the row is named after the period,
-and its confidence level is higher than a one-year one: use a yearly
-triangle for that.
+that is shorter than a year, the row is named after the period, and its
+confidence level is higher than a one-year one: use a yearly triangle
+for that. The length of a period is the `period` of `discounted`.
+Without `discounted` it is read from the names of the origins when these
+plainly are months, quarters or half-years (`"2024-01"`, `"Jan 2024"`,
+`"2024 Q1"`, `"2024 H1"`), and years developed by quarter are known by
+their shape; otherwise a period is taken to be a year.
 
 ## See also
 

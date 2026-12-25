@@ -1,9 +1,9 @@
 # Price an occurrence layer on a catastrophe model's losses
 
 Applies an excess of loss layer to each event of a year loss table, with
-its reinstatements and aggregate deductible in the order the events
-happen, and prices it: the expected recovery, its standard deviation,
-and the technical premium with a load for the capital or the volatility.
+its reinstatements and aggregate deductible over each year, and prices
+it: the expected recovery, its standard deviation, and the technical
+premium with a load for the capital or the volatility.
 
 ## Usage
 

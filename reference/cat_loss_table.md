@@ -75,8 +75,9 @@ cat_loss_table(
 - order:
 
   The name of a column that orders the events of a year (a day or a
-  date), or `NULL` for the order of the rows. It decides which events
-  use up a layer's reinstatements first.
+  date), or `NULL` for the order of the rows. It orders the events of
+  the result; what a layer recovers in a year, up to its reinstatements,
+  is the same in any order.
 
 - seed:
 

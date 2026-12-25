@@ -101,7 +101,8 @@ An object of class `netsimr_rate_change`, a list with
 
   one row with the counts, the premiums, the amounts of each step, the
   premium change, the rate change, the retention, and the price adequacy
-  with the share of the premium written below the technical premium.
+  with the share of the premium written below the technical premium and
+  the policies without one (`unpriced`).
 
 - by:
 

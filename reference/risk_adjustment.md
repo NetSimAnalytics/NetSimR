@@ -90,11 +90,13 @@ level is `level`.
 The cost of capital method projects the capital `capital` held now over
 the run-off of the reserves, in proportion to the reserve still to be
 paid at the start of each period, and charges `coc_rate` of it for each
-period, discounted to now, as the Solvency II risk margin is found:
-\$\$RA = CoC \sum\_{t \ge 0} \max(\lambda^t, f) \\ SCR(t) \\ (1 +
-r\_{t+1})^{-(t+1)}\$\$ where \\SCR(t)\\ is the capital at the start of
-year \\t + 1\\, and the taper \\\lambda\\ with its floor \\f\\ reduces
-the capital of later years. The `regime` sets the rate, taper and floor
+period, discounted to now, as the Solvency II risk margin is found. The
+capital does not go below 0, as it would where payments still to come
+are negative (recoveries): \$\$RA = CoC \sum\_{t \ge 0} \max(\lambda^t,
+f) \\ SCR(t) \\ (1 + r\_{t+1})^{-(t+1)}\$\$ where \\SCR(t)\\ is the
+capital at the start of year \\t + 1\\, and the taper \\\lambda\\ with
+its floor \\f\\ reduces the capital of later years. The `regime` sets
+the rate, taper and floor
 ([`cost_of_capital_regimes`](https://netsimr.netsimanalytics.com/reference/cost_of_capital_regimes.md)):
 Solvency II's 6% without a taper until 29 January 2027, and 4.75% with a
 taper of 0.96 a year down to 50% from 30 January 2027; Solvency UK's 4%,
