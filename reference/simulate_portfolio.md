@@ -68,10 +68,10 @@ frame with a column per line and the `total`, one row per simulation;
 `summary`, a data frame with the mean, standard deviation, VaR and TVaR
 of each line and of the total, each line's capital (co-TVaR) and its
 share; `diversification`, the benefit in amount and as a share of the
-lines' VaR; `dependence`, a data frame with a row for each pair of
-lines: the correlation, Kendall's tau, the copula's tail dependence and
-the share of one line's worst 5% and 1% of years that are the other's
-too; and the copula settings.
+lines' VaR (NA when that is not above 0); `dependence`, a data frame
+with a row for each pair of lines: the correlation, Kendall's tau, the
+copula's tail dependence and the share of one line's worst 5% and 1% of
+years that are the other's too; and the copula settings.
 
 ## Details
 

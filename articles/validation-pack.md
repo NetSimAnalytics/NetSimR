@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
-| **Automated tests** | 1,037 tests with 6,906 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,061 tests with 7,006 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -194,14 +194,14 @@ properties that must hold.
 
 | Area                                 | Tests | Checks written in them |
 |:-------------------------------------|------:|-----------------------:|
-| Reserving, IFRS 17 and Solvency II   |   166 |                  1,276 |
-| Claim sizes and distribution fitting |   188 |                  1,352 |
-| Simulation and capital               |   228 |                  1,347 |
-| Pricing and rate monitoring          |   164 |                  1,139 |
+| Reserving, IFRS 17 and Solvency II   |   174 |                  1,304 |
+| Claim sizes and distribution fitting |   190 |                  1,359 |
+| Simulation and capital               |   232 |                  1,364 |
+| Pricing and rate monitoring          |   173 |                  1,186 |
 | Reinsurance                          |    77 |                    610 |
 | The tools in a browser               |    60 |                    322 |
-| Reports, charts, settings and other  |   154 |                    860 |
-| **In all**                           | 1,037 |                  6,906 |
+| Reports, charts, settings and other  |   155 |                    861 |
+| **In all**                           | 1,061 |                  7,006 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -242,11 +242,14 @@ it is released):
 | [`discount_reserves()`](https://netsimr.netsimanalytics.com/reference/discount_reserves.md) | A `tail` was given as a whole number, such as 2: it was left out. Any other tail stopped with an error |
 | [`inflation_adjusted_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/inflation_adjusted_chain_ladder.md) | There was a tail, and origins fully developed before the latest diagonal |
 | [`munich_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/munich_chain_ladder.md) | Paid equalled incurred for every origin in a development period: ultimates were missing |
+| [`munich_chain_ladder()`](https://netsimr.netsimanalytics.com/reference/munich_chain_ladder.md), NetReserve | Every origin was settled in some development periods, with paid and incurred that differed by rounding only: the rounding was taken for a spread, and the ultimates could be many times too large, or missing |
+| [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md), NetReserve | The last link ratios were equal but for rounding: the extrapolated sigma came from the rounding. The standard error of the one triangle tried moved by 0.03% |
 | [`chain_ladder()`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md), NetReserve | The first development period had a single link ratio, as after link ratios were left out: its sigma was 0, and so could be that of a later period with a single one. The standard errors were too low |
 | [`clark_growth()`](https://netsimr.netsimanalytics.com/reference/clark_growth.md) | The origins were longer than the development periods, such as years developed by quarter: the first periods of an origin, when part of its claims are still to happen, were taken as full ones |
 | [`clark_growth()`](https://netsimr.netsimanalytics.com/reference/clark_growth.md) | The truncation was between the last two development periods, such as 9.5 for a triangle of 10: the oldest origin had a negative reserve |
 | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md), NetCapital | A line had losses in fewer years than the level leaves, such as 1 in 200 at 99.5%, so that its VaR was 0: its TVaR was its mean. Its share of the capital was right. Also when a named correlation matrix was in another order than the lines |
 | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md), NetCapital | A line was called “total”: the figures shown for it were those of the portfolio |
+| [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md), NetCapital | The lines’ value at risk added up to 0 or less: the diversification benefit was given as a share of it, which says nothing |
 | [`aggregate_distribution()`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md), NetTreaty’s layer without simulation | On the website or in a development version before 25 December 2026: only part of the claims reached the layer. Its expected loss and its percentiles were too low, more so for a high layer and for many claims |
 | [`aggregate_distribution()`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md), NetTreaty’s layer without simulation | On the website or in a development version before 26 December 2026: the annual deductible was a whole number of limits, so the years without a loss were too few. Also with a very heavy tail, or a limit very far above the claims, for which the steps were too wide: the percentiles were wrong |
 | [`risk_adjustment_horizons()`](https://netsimr.netsimanalytics.com/reference/risk_adjustment_horizons.md), NetReserve’s confidence level by horizon | On the website or in a development version before 25 December 2026, for a triangle developed by quarter or by month: the row “One year” was over the next development period only, so its confidence level was too high for a year |
@@ -270,6 +273,7 @@ it is released):
 | NetReserve | Link ratios were left out: the actual against expected claims and the chain ladder with inflation still used them |
 | NetReserve | The tail was changed after the bootstrap was run: the percentiles were still those with the old tail |
 | NetReserve | The development year was before the accident year in the file, and the suggested columns were kept: the triangle was read the other way round |
+| NetReserve | A table with a row per origin had a premium column before its periods, and the suggested columns were kept: the premium was read as the first development period |
 | NetReserve | A settings file was loaded for the triangle already on the page: its link ratios left out, periods and start of the tail were not used |
 | NetGLM | The rate table had variables in an interaction, which were shown at another base than the one stated |
 | NetGLM | Policies had the same prediction, as in a model of rating factors with few levels: the lift chart depended on the order of the file. With an exposure, the Gini coefficient was a little too high, and that of a model that cannot tell the policies apart was not 0 |
@@ -284,6 +288,7 @@ it is released):
 | NetDisFit | A file without a column of policy limits was used after the example with limits: its first column of numbers was taken for them. Also the BIC of a table of counts with weights, which took the rows as the number of observations |
 | NetDisFit | A zero-inflated model was fitted to counts of which one was far above the mean: its AIC was 2e300. Also the mean claim above an amount very far above the scale of a Burr distribution, which was 0 |
 | NetDisFit | The AIC of the Pareto above a threshold was 2 too high: it counted two parameters |
+| NetDisFit, Exposure curve tab | On the website or in a development version before 26 December 2026: the column of limits had 0 for no limit. Every such loss was taken as one at its limit |
 | NetTreaty | Settings saved on the example were loaded and other losses then uploaded, or the other way round: they were priced on the premiums and factors by year of the first |
 | NetTreaty | A settings file was loaded with its losses or profile already on the page: the columns and first year on the page stayed. Also when an amount in the programmes could not be read, such as 4m: it was taken as empty |
 | NetTreaty’s Renewal tab | On the website or in a development version before 26 December 2026: the history of a layer could show more than its cover |
