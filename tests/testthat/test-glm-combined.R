@@ -88,6 +88,37 @@ test_that("the product prices every policy at its frequency times its average cl
   expect_identical(rates$codes, "code")
 })
 
+test_that("an interaction of a number has a rate at every value of it in the product", {
+  d <- combined_data()
+  a <- function(formula) combined_fit(combined_spec(formula = formula), d)$rates
+  b <- function(formula) combined_fit(severity_spec(formula), d)$rates
+  one <- transform(d, exposure = 1)
+  #bands or a curve in one model's interaction, and the number a code in the other: every code has them
+  for (first in c("cut(age, c(17, 30, 50, 90)) * region", "age * region")) {
+    rates <- glm_combined_rates(a(first), b("factor(age)"), c("claim_count", "average_cost"))
+    expect_identical(sort(unique(rates$factors[[grep("region", names(rates$factors), value = TRUE)[2]]]$age)), sort(rates$factors$age$age))
+    known <- d$age %in% rates$factors$age$age
+    expected <- stats::predict(glm_fit_model(combined_spec(formula = first), d)$model, one[known, ], type = "response") *
+      stats::predict(glm_fit_model(severity_spec("factor(age)"), d)$model, d[known, ], type = "response")
+    expect_equal(combined_price(rates, d[known, ]), unname(expected), tolerance = 1e-8)
+  }
+  #two numbers: on the lines between the values of both, and no value is said to have no rate
+  d$score <- round(seq(0, 10, length.out = nrow(d)), 2)
+  both <- glm_combined_rates(a("age * score + region"), b("vehicle + age"), c("claim_count", "average_cost"))
+  expect_null(both$missing)
+  expected <- stats::predict(glm_fit_model(combined_spec(formula = "age * score + region"), d)$model, transform(d, exposure = 1), type = "response") *
+    stats::predict(glm_fit_model(severity_spec("vehicle + age"), d)$model, d, type = "response")
+  expect_equal(combined_price(both, d), unname(expected), tolerance = 1e-6)
+  #a code that is text in the other model's file, whatever its size
+  d$code <- c(100000L, 200000L, 350000L)[d$age %% 3 + 1]
+  first <- a("factor(code)")
+  d$code <- as.character(d$code)
+  d$code[which(d$claim_count > 0)[1:40]] <- "A1"
+  mixed <- glm_combined_rates(first, b("code"), c("claim_count", "average_cost"))
+  expect_identical(mixed$factors$code$code, c("100000", "200000", "350000"))
+  expect_identical(mixed$missing$level, "A1")
+})
+
 test_that("a level that one model does not have is left out and named", {
   d <- combined_data()
   d$region[d$region == "West" & d$claim_count > 0] <- "North"
@@ -121,6 +152,11 @@ test_that("the tool keeps a rate table, multiplies the next by it and saves the 
     choose(combined_spec(), 1)
     expect_match(output$term_tests_table$html, "dispersion allowed for")
     expect_null(output$combine_result)
+    #a model whose rates cannot be made says why, not that there is none
+    session$setInputs(refinements = "nothing: max 2", refine_refit = TRUE)
+    notes <- character(0)
+    testthat::with_mocked_bindings(session$setInputs(combine_keep = 0), showNotification = function(ui, ...) notes <<- c(notes, as.character(ui)))
+    expect_match(notes, "no rating factor 'nothing'", fixed = TRUE)
     session$setInputs(refinements = "region: East = 1.25", refine_refit = TRUE)
     session$setInputs(combine_keep = 1)
     expect_match(output$combine_kept$html, "as refined")
@@ -133,6 +169,10 @@ test_that("the tool keeps a rate table, multiplies the next by it and saves the 
     expect_equal(rates$factors$region$relativity[rates$factors$region$region == "East"], 1.25)
     session$setInputs(combine_factor = "vehicle")
     expect_match(output$combine_table$html, "Together")
+    expect_no_match(output$combine_table$html, "outside a model")
+    session$setInputs(combine_factor = "age")
+    expect_match(output$combine_table$html, "At a value outside a model.*s own data, its relativity is that of the nearest value")
+    session$setInputs(combine_factor = "vehicle")
     expect_match(output$combine_result$html, "times its exposure")
     long <- utils::read.csv(output$download_combined, check.names = FALSE, fileEncoding = "UTF-8-BOM")
     expect_equal(long$relativity, long$claim_count * long$average_cost, tolerance = 1e-8)

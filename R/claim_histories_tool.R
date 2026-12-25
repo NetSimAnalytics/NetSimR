@@ -155,27 +155,31 @@ sim_histories_tab_server <- function(id) {
       v <- function(id) number(input[[id]])
       years <- v("years")
       claims <- v("claims")
-      validate(need(is.finite(v("first_year")) && v("first_year") == round(v("first_year")) && v("first_year") >= 1950, "Enter the first accident year."),
+      delays <- c(v("report_delay"), v("settlement_delay"))
+      severity <- or_default(input$severity, "LogNormal")
+      validate(need(is.finite(v("first_year")) && v("first_year") == round(v("first_year")) && v("first_year") >= 1950 && v("first_year") <= 2100, "Enter the first accident year, from 1950 to 2100."),
                need(is.finite(years) && years == round(years) && years >= 2 && years <= 30, "The accident years must be a whole number from 2 to 30."),
-               need(is.finite(claims) && claims > 0 && claims * years <= 2e5, "The claims must be above 0, and at most 200,000 over the years."),
+               need(is.finite(claims) && claims > 0 && !isTRUE(claims * years > 2e5), "The claims must be above 0, and at most 200,000 over the years."),
                need(is.finite(v("s1")) && is.finite(v("s2")), "Enter the parameters of the claim size."),
                netsimr_need_amount(input, "cap", "the largest claim"),
                need(is.na(v("cap")) || v("cap") > 0, "The largest claim must be above 0, or empty for none."),
-               need(is.finite(v("cap")) || !identical(input$severity, "Pareto") || v("s1") <= 0 || v("s1") > 1,
-                    "The mean claim size is infinite with an alpha of at most 1: enter the largest claim."),
-               need(is.finite(v("inflation")) && v("inflation") > -100, "Enter the claims inflation, above -100%."),
+               need(is.finite(v("cap")) || !isTRUE(distribution_moments(sev_dist_options, severity, c(v("s1"), v("s2")))[["mean"]] == Inf),
+                    paste0("The mean claim size is infinite", if (severity == "Pareto") " with an alpha of at most 1" else " with these parameters", ": enter the largest claim.")),
+               need(is.finite(v("inflation")) && v("inflation") > -100 && v("inflation") <= 1000, "Enter the claims inflation, above -100% and at most 1,000%."),
                need(is.finite(v("loss_ratio")) && v("loss_ratio") > 0, "Enter the loss ratio, above 0%."),
-               need(is.finite(v("payments")) && v("payments") >= 1, "The mean number of payments must be at least 1."),
-               need(is.finite(v("report_delay")) && v("report_delay") >= 0 && is.finite(v("settlement_delay")) && v("settlement_delay") >= 0, "Enter the delays, at least 0 years."))
+               # (the highest values keep a run within the memory: a claim has a row for each payment, and the
+               # inflation a level for each year until the last is settled)
+               need(is.finite(v("payments")) && v("payments") >= 1 && v("payments") <= 100, "The mean number of payments must be from 1 to 100."),
+               need(all(is.finite(delays)) && all(delays >= 0) && all(delays <= 100), "Enter the delays, from 0 to 100 years."))
       change <- or_default(input$change, "none")
       by_year <- 1
       if (change != "none") {
-        validate(need(is.finite(v("change_size")) && v("change_size") > 0, "Enter the size of the change, above 0."),
+        validate(need(is.finite(v("change_size")) && v("change_size") >= 0.01 && v("change_size") <= 100, "Enter the size of the change, from 0.01 to 100 times."),
                  need(is.finite(v("change_year")) && v("change_year") > v("first_year") && v("change_year") <= v("first_year") + years - 1,
                       "The change must be from a year after the first and not after the last."))
         by_year <- c(rep(1, v("change_year") - v("first_year")), v("change_size"))
       }
-      list(first_year = v("first_year"), years = years, claims = claims, severity = or_default(input$severity, "LogNormal"), severity_params = c(v("s1"), v("s2")),
+      list(first_year = v("first_year"), years = years, claims = claims, severity = severity, severity_params = c(v("s1"), v("s2")),
            severity_cap = if (is.finite(v("cap"))) v("cap"), report_delay = v("report_delay"), settlement_delay = v("settlement_delay"), payments = v("payments"),
            size_effect = if (isTRUE(input$size_effect)) 0.15 else 0, inflation = v("inflation") / 100, settlement_speed = if (change == "speed") by_year else 1,
            case_adequacy = if (change == "case") by_year else 1, loss_ratio = v("loss_ratio") / 100)
@@ -232,7 +236,7 @@ sim_histories_tab_server <- function(id) {
       a <- arguments()
       n <- number(input$portfolios)
       validate(need(is.finite(n) && n >= 10 && n <= 500 && n == round(n), "The portfolios must be a whole number from 10 to 500."),
-               need(n * a$claims * a$years <= 5e6, "That is too many claims to simulate: use fewer portfolios or claims."))
+               need(!isTRUE(n * a$claims * a$years > 5e6), "That is too many claims to simulate: use fewer portfolios or claims."))
       withProgress(message = "Simulating and reserving the portfolios", value = 0, {
         x <- netsimr_checked(do.call(compare_reserving_methods, c(list(n = n), a, list(seed = seed(), progress = function(done) setProgress(done)))))
       })

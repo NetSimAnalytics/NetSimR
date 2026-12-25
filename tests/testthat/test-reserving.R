@@ -324,6 +324,11 @@ test_that("text dates order the origins by date, whichever way they are written"
   # other labels are as before
   expect_identical(reserving_origin_levels(c("2022-23", "2021-22")), c("2021-22", "2022-23"))
   expect_identical(reserving_origin_levels(c("AY10", "AY9")), c("AY9", "AY10"))
+  # accents as a file has them, in the session's own encoding, which text read from a file is not marked with
+  file <- tempfile(fileext = ".csv")
+  on.exit(unlink(file))
+  writeBin(charToRaw(enc2utf8("origin,dev,paid\nAnn\u00e9e 10,1,120\nAnn\u00e9e 9,1,100\nAnn\u00e9e 9,2,150\n")), file)
+  expect_identical(enc2utf8(unname(rownames(as_triangle(netsimr_read_data(file), "origin", "dev", "paid")))), c("Ann\u00e9e 9", "Ann\u00e9e 10"))
 })
 
 test_that("a triangle's values and development periods are read as numbers or refused", {
@@ -390,4 +395,14 @@ test_that("a first period with a single link ratio is said to have no sigma, and
   expect_equal(cl$sigma[["3-4"]], cl$sigma[["2-3"]])
   # a triangle with no other note keeps the one it had
   expect_identical(chain_ladder(taylor_ashe_triangle, sigma = "Mack")$notes, "Sigma of 9-10 (a single link ratio) set by Mack's rule.")
+})
+
+test_that("a spread that is only rounding is no spread", {
+  # the first two origins of a period with the same link ratio, but for the last digit of one
+  same <- raa_triangle
+  same[1:2, 9] <- same[1:2, 8] * 1.02
+  rounded <- same
+  rounded[2, 9] <- same[2, 9] * (1 + 4e-16)
+  expect_equal(chain_ladder(rounded)$sigma, chain_ladder(same)$sigma)
+  expect_identical(reserving_deviation(c(1, 1 + 1e-15, 1.001, NA), 1) == 0, c(TRUE, TRUE, FALSE, NA))
 })

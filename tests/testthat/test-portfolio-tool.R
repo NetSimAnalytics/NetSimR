@@ -363,3 +363,72 @@ test_that("the columns chosen are kept for another file with all of them, not fo
   })
   expect_identical(chosen, list(c("Motor", "Property"), c("Motor", "Fire", "Theft"), c("Cyber", "Motor")))
 })
+
+test_that("parameters a distribution cannot have give a message, not an expected loss", {
+  skip_server_on_cran()
+  testServer(portfolio_tool_Server, {
+    session$setInputs(line_source = "model", n_lines = 2, cat_source = "none", line_severity_1 = "Gamma", line_s1_1 = -1, line_s2_1 = 5000)
+    expect_error(output$lines_stats, "Claim size of Motor: parameter 'shape' must be greater than 0")
+    session$setInputs(line_severity_1 = "LogNormal", line_s1_1 = -1, line_s2_1 = -1)
+    expect_error(output$lines_table, "parameter 'sdlog' must be at least 0")
+    #a meanlog below 0 is one of claims below 1
+    session$setInputs(line_s2_1 = 1)
+    expect_match(output$lines_table$html, "LogNormal, mean")
+  })
+})
+
+test_that("a parameter left blank is blank again after loading, and does not lose the correlations", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file))
+  inputs <- list(line_source = "model", n_lines = 3, cat_source = "none", corr_mode = "matrix", corr_all = 0.25)
+  testServer(portfolio_tool_Server, {
+    do.call(session$setInputs, c(inputs, list(line_name_2 = "Fire", line_f1_2 = NA, line_s2_2 = NA, corr_1_2 = 0.6, corr_1_3 = 0.1, corr_2_3 = 0.4)))
+    file.copy(output$save_settings, file, overwrite = TRUE)
+  })
+  testServer(portfolio_tool_Server, {
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    do.call(session$setInputs, inputs)
+    session$setInputs(load_settings = list(datapath = file, name = "blank.txt"))
+    #(the box on the page is emptied, and a line not on the page is blank too)
+    expect_identical(sent$line_f1_2$value, "NA")
+    expect_null(sent$line_f2_2$value)
+    expect_error(model_lines(), "Enter the claim count parameters of Fire")
+    expect_equal(c(corr_value(1, 2), corr_value(1, 3), corr_value(2, 3)), c(0.6, 0.1, 0.4))
+    session$setInputs(line_f1_2 = 5, line_s2_2 = 1000)
+    expect_equal(model_lines()$Fire$severity_params, c(1.8, 1000))
+  })
+})
+
+test_that("a file of one column is a portfolio beside a catastrophe line, and losses with the wrong sign are noted", {
+  skip_server_on_cran()
+  one <- tempfile(fileext = ".csv")
+  negative <- tempfile(fileext = ".csv")
+  on.exit(unlink(c(one, negative)))
+  set.seed(1)
+  utils::write.csv(data.frame(motor = stats::rexp(1000)), one, row.names = FALSE)
+  utils::write.csv(data.frame(motor = -1000 * stats::rexp(1000), fire = -1000 * stats::rexp(1000)), negative, row.names = FALSE)
+  semicolons <- tempfile(fileext = ".csv")
+  writeLines(c("motor;fire", rep("1;2", 1000)), semicolons)
+  testServer(portfolio_tool_Server, {
+    session$setInputs(line_source = "upload", upload_header = TRUE, upload_sep = ",", upload_dec = ".", cat_source = "example", cat_seed = 1,
+                      cat_retention = NA, copula = "gaussian", corr_mode = "all", corr_all = 0.2, level = "0.99", seed = 1,
+                      upload_file = list(datapath = one, name = "one.csv"))
+    session$setInputs(upload_columns = "motor")
+    session$setInputs(run = 1)
+    expect_identical(names(current()$portfolio$losses), c("motor", "Catastrophe", "total"))
+    #a file of another separator still says so, and one column alone is not a portfolio
+    session$setInputs(upload_file = list(datapath = semicolons, name = "semicolons.csv"))
+    expect_error(upload_data(), "separator")
+    session$setInputs(upload_file = list(datapath = one, name = "one.csv"), cat_source = "none")
+    expect_error(upload_data(), "one column")
+    #losses as negative amounts: the diversification is not a share of a VaR below 0
+    session$setInputs(upload_file = list(datapath = negative, name = "negative.csv"))
+    session$setInputs(upload_columns = c("motor", "fire"))
+    expect_match(output$lines_table$html, "The mean of 'motor', 'fire' is below 0")
+    session$setInputs(run = 2)
+    expect_true(is.na(current()$portfolio$diversification[["benefit_share"]]))
+    expect_output(print(current()$portfolio), "\\(the lines' VaR of -")
+  })
+})

@@ -13,8 +13,22 @@ glm_effect_at <- function(rates, name, x) {
   text <- function(d, v) {
     if (is.null(rates$bands[[v]]) || !is.numeric(d[[v]])) glm_level_text(d[[v]]) else glm_band_text(rates$bands[[v]], d[[v]])
   }
-  # (of two numbers, the straight line is of the first, and the other is at one of its values)
-  curve <- utils::head(curve, 1)
+  # (between two values of a second number too, the straight line between the effects at them)
+  if (length(curve) > 1) {
+    second <- curve[2]
+    values <- sort(unique(f[[second]]))
+    lower <- pmax(findInterval(x[[second]], values), 1)
+    upper <- pmin(lower + 1, length(values))
+    share <- ifelse(upper == lower, 0, pmax((x[[second]] - values[lower]) / (values[upper] - values[lower]), 0))
+    end <- function(i) {
+      at <- rates
+      # (each effect at a value of the table, which the number then has as a level)
+      at$codes <- c(at$codes, second)
+      x[[second]] <- values[i]
+      glm_effect_at(at, name, x)
+    }
+    return(ifelse(share == 0, end(lower), (1 - share) * end(lower) + share * end(upper)))
+  }
   key <- function(d) do.call(paste, c(lapply(setdiff(vars, curve), function(v) text(d, v)), sep = "\r"))
   if (!length(curve)) return(f$effect[match(key(x), key(f))])
   out <- rep(NA_real_, nrow(x))
@@ -36,7 +50,7 @@ glm_combined_values <- function(v, tables, values) {
   tables <- tables[in_table]
   bands <- lapply(tables, function(t) t$bands[[v]])
   banded <- !vapply(bands, is.null, logical(1))
-  all_values <- unlist(lapply(values, function(x) if (is.numeric(x)) x else as.character(x)))
+  all_values <- unlist(if (all(vapply(values, is.numeric, logical(1)))) values else lapply(values, glm_level_text))
   if (all(banded)) {
     if (length(bands) == 1) return(list(values = unname(bands[[1]]$typical), bands = bands[[1]]))
     if (bands[[1]]$right != bands[[2]]$right) {
@@ -92,8 +106,10 @@ glm_combined_rates <- function(first, second, labels = c("first", "second")) {
     if (is.null(x) || is.null(b)) x else unname(b$typical[as.character(x)])
   }
   shown <- lapply(vars_of, function(vars) NULL)
-  for (name in names_all) {
+  for (name in names_all[order(lengths(vars_of))]) {
     shown[[name]] <- lapply(stats::setNames(nm = vars_of[[name]]), function(v) {
+      # (an interaction has every value of a code, as nothing is read between two of them)
+      if (length(vars_of[[name]]) > 1 && isTRUE(shown[[v]][[v]]$code)) return(shown[[v]][[v]])
       glm_combined_values(v, tables, Filter(Negate(is.null), lapply(tables, numbers_of, name = name, v = v)))
     })
   }
@@ -110,7 +126,7 @@ glm_combined_rates <- function(first, second, labels = c("first", "second")) {
     values <- shown[[v]][[v]]$values
     if (is.factor(values)) values <- as.character(values)
     asked <- Filter(Negate(is.null), lapply(tables, base_of, v = v))
-    asked <- unlist(lapply(asked, function(b) if (is.numeric(values)) suppressWarnings(as.numeric(as.character(b))) else as.character(b)))
+    asked <- unlist(lapply(asked, function(b) if (is.numeric(values)) suppressWarnings(as.numeric(as.character(b))) else glm_level_text(b)))
     at <- c(asked, if (is.numeric(values)) values else as.character(values))
     known <- Reduce(`&`, lapply(tables, function(t) if (is.null(t$factors[[v]])) TRUE else is.finite(glm_effect_at(t, v, stats::setNames(data.frame(at, stringsAsFactors = FALSE), v)))))
     if (!any(known)) stop("the two models have no value of '", v, "' in common", call. = FALSE)
@@ -251,9 +267,11 @@ glm_combined_card <- function() {
 glm_server_combined <- function(input, output, session, tool) {
   kept <- reactiveVal(NULL)
   observeEvent(input$combine_keep, {
-    rates <- tryCatch(tool$rate_table(), error = function(e) NULL)
-    if (is.null(rates)) {
-      showNotification("Fit a model on the Model tab first, then keep its rate table.", type = "warning", duration = 6)
+    rates <- tryCatch(tool$rate_table(), error = function(e) e)
+    if (inherits(rates, "error")) {
+      # (a model whose table cannot be made, or is of data imported before, has its own reason)
+      why <- if (is.null(tryCatch(tool$fit_result()$model, error = function(e) NULL))) "" else conditionMessage(rates)
+      showNotification(if (nzchar(why)) why else "Fit a model on the Model tab first, then keep its rate table.", type = "warning", duration = 6)
       return(invisible(NULL))
     }
     if (!identical(rates$link, "log")) {
@@ -311,9 +329,12 @@ glm_server_combined <- function(input, output, session, tool) {
     req(name %in% names(rates$factors))
     cells <- glm_combined_cells(rates, name)
     base <- attr(cells, "base")
+    f <- rates$factors[[name]]
+    curved <- any(vapply(f[setdiff(glm_factor_variables(f), rates$codes)], is.numeric, logical(1)))
     netsimr_html_table(names(cells), lapply(seq_len(nrow(cells)), function(i) as.list(cells[i, ])), best = base, best_label = "Base", class = "dft-table-scroll",
                        note = paste0("A policy's claims cost is the base rate times the relativity of every factor", glm_times_exposure(rates$spec),
-                                     ". The base values are those of ", rates$labels[1], "."))
+                                     ". The base values are those of ", rates$labels[1], ".",
+                                     if (curved) " At a value outside a model's own data, its relativity is that of the nearest value in them."))
   })
 
   downloadable <- function() {

@@ -562,7 +562,8 @@ test_that("shares, terms and currencies are read, converted, saved and loaded ba
     rch_upload_inputs(session, file)
     expect_error(result(), "exchange rate of EUR")
     expect_match(output$exchange_inputs$html, "1 EUR is")
-    do.call(session$setInputs, stats::setNames(list(0.85), rch_exchange_id("EUR")))
+    #(the page reports the box of the most frequent, which shows 1)
+    do.call(session$setInputs, stats::setNames(list(1, 0.85), c(rch_exchange_id("GBP"), rch_exchange_id("EUR"))))
     expect_equal(result()$total, direct$total)
     expect_match(output$steps_table$html, "Share and term")
     expect_true("currency" %in% segments())
@@ -606,4 +607,73 @@ test_that("the rate index is on the page, in the report and in the workbook", {
   expect_true(chart$ylim[1] > 0)
   several <- rch_index_chart(rate_index(plan_history))
   expect_identical(vapply(several$legend, `[[`, "", "label"), c("Property", "Liability", "Cyber", "Total"))
+})
+
+test_that("a file of plans without the rate changes is read, and its own errors are told", {
+  book <- plan_history[plan_history$class == "Cyber", c("year", "premium", "plan_loss_ratio", "actual_loss_ratio")]
+  expect_null(rch_mixed_units(book, FALSE))
+  shiny::testServer(rate_change_tool_Server, {
+    session$setInputs(source = "upload", plan_source = "upload", plan_trend = 4, plan_next = 0, sign_status = "draft", plan_header = TRUE,
+                      plan_sep = ",", plan_dec = ".", plan_units = "share", plan_file = rch_csv(book))
+    expect_match(output$plan_stats$html, "Actual less plan", fixed = TRUE)
+    expect_equal(plan()$by_class, plan_against_actual(book, 0.04, 0)$by_class)
+    session$setInputs(plan_file = rch_csv(book[-2, ]))
+    expect_error(plan(), "must follow each other")
+  })
+})
+
+test_that("a book without a column to show it by has its workbook", {
+  skip_if_not_installed("readxl")
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, rch_csv(data.frame(expiring_premium = c(100, 200), renewing_premium = c(110, 190))))
+    expect_length(segments(), 0)
+    expect_identical(readxl::excel_sheets(output$download_excel), c("Summary", "Steps", "Policies", "Basis"))
+  })
+})
+
+test_that("a currency has no rate of 1 of its own when another has a rate already", {
+  book <- function(currency) rch_csv(data.frame(expiring_premium = 100, renewing_premium = 110, currency = currency))
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, book(c("GBP", "GBP", "USD")))
+    expect_equal(exchange_value("GBP"), 1)
+    do.call(session$setInputs, stats::setNames(list(1, 0.75), c(rch_exchange_id("GBP"), rch_exchange_id("USD"))))
+    expect_equal(result()$total$expiring_premium, 275)
+    #a file with most in a third currency: its rate is asked for, not taken as that of the pound
+    session$setInputs(file = book(c("EUR", "EUR", "GBP")))
+    expect_error(result(), "Enter the exchange rate of EUR")
+    do.call(session$setInputs, stats::setNames(list(0.85), rch_exchange_id("EUR")))
+    expect_equal(result()$total$expiring_premium, 270)
+  })
+})
+
+test_that("the policies without a class have its name in the largest changes too", {
+  book <- renewal_book[1:60, ]
+  high <- which(!is.na(book$expiring_premium) & !is.na(book$renewing_premium))[1]
+  book$class[high] <- NA
+  book$renewing_premium[high] <- 1e9
+  book[c("renewing_limit", "renewing_deductible")] <- book[c("expiring_limit", "expiring_deductible")]
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, rch_csv(book))
+    expect_match(output$largest$html, "(no class)", fixed = TRUE)
+  })
+})
+
+test_that("an index is not taken for a rate change, nor a share for premiums of the whole policy", {
+  expect_identical(rch_guess_plan_columns(c("Year", "Rate index", "Exposure rate", "Rate change"))[["actual_rate_change"]], "Rate change")
+  expect_identical(rch_guess_plan_columns(c("Year", "Rate index"))[["actual_rate_change"]], "")
+  shares <- c("Expiring signed line", "Renewing signed line")
+  expect_identical(unname(rch_guess_columns(c("Expiring GWP", "Renewing GWP", shares))[c("expiring_share", "renewing_share")]), shares)
+  whole <- rch_guess_columns(c("Expiring GWP (100%)", "Renewing GWP (100%)", shares))
+  expect_identical(unname(whole[c("expiring_premium", "expiring_share", "renewing_share")]), c("Expiring GWP (100%)", "", ""))
+})
+
+test_that("the shares of the two years written in two ways are refused, not taken for a fall of 99%", {
+  columns <- c(expiring_premium = "Exp", renewing_premium = "Ren", expiring_share = "Exp line", renewing_share = "Ren line")
+  book <- function(old, new) data.frame(Exp = c(100, 200, 300), Ren = c(110, 210, 330), `Exp line` = old, `Ren line` = new, check.names = FALSE)
+  expect_error(rch_renewals(book(c("50%", "40%", "10%"), c(50, 45, 10)), columns), "'Exp line' and 'Ren line' look written in two ways")
+  expect_error(rch_renewals(book(c(50, 40, 10), c(0.5, 0.45, 0.1)), columns), "in the same way")
+  same <- rch_renewals(book(c("50%", "40%", "10%"), c("50%", "45%", "10%")), columns)
+  expect_equal(rate_change(same)$total$rate_change, rate_change(rch_renewals(book(c(50, 40, 10), c(50, 45, 10)), columns))$total$rate_change)
+  #one policy that starts from a line of almost nothing is no such mistake
+  expect_no_error(rch_renewals(book(c(0.01, 0.4, 0.1), c(0.5, 0.45, 0.1)), columns))
 })

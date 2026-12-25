@@ -32,6 +32,8 @@ glm_read_rate_table <- function(path) {
   plain <- function(x) sub("^'(?=[-=+@\t\r])", "", as.character(x), perl = TRUE)
   df$rating_factor <- plain(df$rating_factor)
   df$level <- plain(df$level)
+  # (a level without text is an empty cell of a workbook)
+  df$level[is.na(df$level)] <- ""
   df$effect <- suppressWarnings(as.numeric(df$effect))
   if (!df$rating_factor[1] %in% c("Base rate", "Base odds") || !all(is.finite(df$effect))) {
     stop("it has no base rate or base odds in its first row, or an effect that is not a number", call. = FALSE)

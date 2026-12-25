@@ -222,7 +222,8 @@ sim_settings_apply_update <- function(session, id, kind, value) {
 #' @param inputs The named list of saved input values.
 #' @return A list of entries with \code{id}, \code{kind}, \code{value} and, for the
 #' fields applied later, a \code{gate} function of the input object that returns TRUE
-#' once the field can be set. A number saved blank empties its field, which would otherwise
+#' once the field can be set, and \code{reset}, TRUE for a field that its choice sets to a default:
+#' its value is sent even when the field already holds it. A number saved blank empties its field, which would otherwise
 #' keep the value on the page. Saved values that the chosen options do not use are left out,
 #' except two that stay in the page and would otherwise keep the values of earlier settings:
 #' the truncation switch is set to the file's value (FALSE when the file has none, e.g. for
@@ -233,13 +234,13 @@ sim_settings_plan <- function(inputs) {
   layers_with_limit <- c("Limited Layer", "Exclude Layer")
   same <- sim_settings_values_match
   entries <- list()
-  add <- function(id, kind, gate = NULL, value = inputs[[id]]) {
+  add <- function(id, kind, gate = NULL, value = inputs[[id]], reset = FALSE) {
     if (is.null(value) || length(value) == 0) return(invisible(NULL))
     if (length(value) == 1 && is.na(value)) {
       if (kind != "numeric") return(invisible(NULL))
       value <- NA_real_
     }
-    entries[[length(entries) + 1]] <<- list(id = id, kind = kind, value = value, gate = gate)
+    entries[[length(entries) + 1]] <<- list(id = id, kind = kind, value = value, gate = gate, reset = reset)
     invisible(NULL)
   }
   #empties a numeric field that is always in the page
@@ -330,9 +331,9 @@ sim_settings_plan <- function(inputs) {
   #size wait for it, as its choice sets them to its defaults (see sim_histories_tab_server)
   history_severity <- inputs[["histories-severity"]]
   for (id in names(sim_history_settings)) {
-    add(id, sim_history_settings[[id]], gate = if (id %in% c("histories-s1", "histories-s2") && !is.null(history_severity)) {
-      function(input) same(input[["histories-severity"]], history_severity)
-    })
+    waits <- id %in% c("histories-s1", "histories-s2") && !is.null(history_severity)
+    add(id, sim_history_settings[[id]], reset = waits,
+        gate = if (waits) function(input) same(input[["histories-severity"]], history_severity))
   }
   entries
 }
@@ -562,7 +563,8 @@ sim_settings_io_server <- function(input, output, session, remember = NULL, appl
         keep[[length(keep) + 1]] <- entry
         next
       }
-      if (sim_settings_values_match(current, entry$value)) {
+      #(the default its choice gives a field may be on its way to it, so its value is sent at least once)
+      if (sim_settings_values_match(current, entry$value) && !(isTRUE(entry$reset) && entry$attempts == 0)) {
         #done: a field rebuilt later starts from the remembered value, and a value the
         #user types from now on must not be set back (it was, on slow machines, when a
         #value that had just arrived had to hold for a moment before it counted)

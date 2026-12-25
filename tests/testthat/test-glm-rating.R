@@ -361,3 +361,43 @@ test_that("the report writes whole numbers in full and every coefficient, and a 
     expect_match(html, "in every rating factor (times exposure)", fixed = TRUE)
   })
 })
+
+test_that("a whole number made levels keeps its rates whatever its size, and dates are refused in plain words", {
+  d <- rating_data()
+  #100000 is the level "100000" of a whole number, and "1e+05" of another
+  d$code <- c(100000L, 200000L, 350000L)[d$age %% 3 + 1]
+  for (codes in list(d$code, as.numeric(d$code))) {
+    d$code <- codes
+    m <- stats::glm(claims ~ offset(log(exposure)) + factor(code) + region, stats::poisson(), d)
+    f <- glm_rate_table(m, d)$factors$code
+    expect_equal(f$code, c(100000, 200000, 350000))
+    expect_equal(f$rows, as.numeric(table(d$code)))
+    for (type in list(as.integer, as.numeric)) {
+      scored <- glm_score(m, transform(d[1:50, ], code = type(code)))
+      expect_equal(scored$data$prediction, unname(stats::predict(m, d[1:50, ], type = "response")))
+    }
+  }
+  d$start <- as.Date("2025-01-01") + d$age
+  expect_error(glm_rate_table(stats::glm(claims ~ start, stats::poisson(), d), d), "'start' has dates", fixed = TRUE)
+})
+
+test_that("a file whose rows are all F, or all codes with leading zeros, is scored as the model's levels", {
+  d <- rating_data()
+  d$gender <- ifelse(d$van, "F", "M")
+  d$trade <- c("01", "02", "A1")[d$age %% 3 + 1]
+  m <- stats::glm(claims ~ offset(log(exposure)) + gender * region + factor(trade) + age, stats::poisson(), d)
+  tariff <- refine_relativities(m, d, list(age = list(max = 1.05), trade = list(max = 1.05)))
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  rows <- which(d$gender == "F" & d$trade != "A1")[1:40]
+  utils::write.csv(d[rows, ], path, row.names = FALSE)
+  #(read.csv's rule takes F for FALSE)
+  policies <- glm_read_policies(path, list())
+  expect_type(policies$gender, "logical")
+  scored <- glm_score(m, policies, "claims")
+  expect_identical(c(scored$predicted, scored$unseen), c(40L, 0L))
+  expect_equal(scored$data$prediction, unname(stats::predict(m, d[rows, ], type = "response")))
+  expect_equal(predict(tariff, policies), predict(tariff, d[rows, ]))
+  #a level the model does not know is still none of its own
+  expect_identical(glm_file_levels(c(1, 7, NA), c("01", "02")), c("01", "7", NA))
+})

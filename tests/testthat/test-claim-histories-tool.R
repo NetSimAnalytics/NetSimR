@@ -46,6 +46,28 @@ test_that("the methods are tested, with a change of practice", {
   }, args = list(id = "histories"))
 })
 
+test_that("values that no portfolio has are refused with their range", {
+  skip_server_on_cran()
+  testServer(sim_histories_tab_server, {
+    do.call(session$setInputs, utils::modifyList(history_inputs, list(change = "speed")))
+    # (R's own messages showed, such as "cannot allocate vector of size 28807946.9 Gb", or the run took minutes)
+    for (odd in list(list(id = "inflation", value = 1e300, says = "at most 1,000%"), list(id = "settlement_delay", value = 1e15, says = "from 0 to 100 years"),
+                     list(id = "payments", value = 1e6, says = "from 1 to 100"), list(id = "first_year", value = 1e6, says = "from 1950 to 2100"),
+                     list(id = "change_size", value = 1e-9, says = "from 0.01 to 100 times"))) {
+      do.call(session$setInputs, stats::setNames(list(odd$value), odd$id))
+      expect_error(arguments(), odd$says)
+      do.call(session$setInputs, history_inputs[odd$id])
+    }
+    # (this one asked for severity_cap, an argument of the function behind the tab)
+    session$setInputs(s2 = 40)
+    expect_error(arguments(), "infinite with these parameters: enter the largest claim", fixed = TRUE)
+    session$setInputs(s2 = 1)
+    # one message for one empty field
+    session$setInputs(portfolios = NA, test = 1)
+    expect_error(tested(), "^The portfolios must be a whole number from 10 to 500[.]$")
+  }, args = list(id = "histories"))
+})
+
 test_that("the test of the methods says how many portfolios each could not reserve", {
   skip_server_on_cran()
   testServer(sim_histories_tab_server, {
@@ -136,6 +158,19 @@ test_that("the simulator's settings file holds the tab's settings, and the sign-
   expect_true(plan[["histories-s1"]]$gate(list("histories-severity" = "Pareto")))
   expect_null(plan[["histories-years"]]$gate)
   expect_named(sim_settings_used(back), c("freqDistr", "lamda"))
+  # a parameter that the page already holds is sent all the same: the default of the claim size loaded is on
+  # its way to it, and took its place
+  sent <- character(0)
+  local_mocked_bindings(sim_settings_apply_update = function(session, id, kind, value) sent <<- c(sent, paste(id, value)),
+                        sim_settings_notify = function(message, type = "message") NULL)
+  shiny::testServer(shiny_simulator_server, {
+    set_page_inputs(session)
+    session$setInputs("histories-severity" = "Gamma", "histories-s1" = 2.2, "histories-s2" = 3000)
+    session$setInputs(settingsIO_load = list(name = "settings.txt", datapath = file))
+    sent <<- character(0)
+    session$setInputs("histories-severity" = "Pareto")
+    expect_setequal(sent, c("histories-s1 2.2", "histories-s2 5000"))
+  })
   back[["histories-severity"]] <- "Cauchy"
   expect_match(sim_settings_validate(back), "unknown claim size of the claim histories")
 })

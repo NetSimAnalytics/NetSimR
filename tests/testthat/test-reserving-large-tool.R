@@ -96,3 +96,9 @@ test_that("the horizons say in the tool's words that they need a reserve", {
     expect_error(horizons(), "needs a chain ladder reserve above 0")
   })
 })
+
+test_that("a decimal comma in a layer is refused, not read as thousands", {
+  expect_error(rsv_read_layers("4,5m xs 1m"), "is not as")
+  expect_error(rsv_read_layers("750,000 xs 250,00"), "is not as")
+  expect_equal(rsv_read_layers("1,250,000 xs 2.5m")$limit, 1250000)
+})

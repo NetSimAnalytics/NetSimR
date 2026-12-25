@@ -179,3 +179,23 @@ test_that("the destruction rates chart allows for the losses paid at a limit", {
     expect_match(ec_text(output$destruction_note), "Kaplan-Meier")
   })
 })
+
+test_that("a limit of 0 is no limit, and a column of deductibles without numbers is not taken for none", {
+  losses <- data.frame(loss = c(10, 50, 100, 30, 80), si = 100, limit = c(0, 50, -1, NA, 200), deductible = c(-5, 5, 0, NA, 0))
+  rates <- dft_destruction_rates(losses, "loss", "si", "deductible", "limit")
+  expect_identical(rates$censored, c(FALSE, TRUE, FALSE, FALSE, FALSE))
+  expect_equal(rates$truncation, c(0, 0.05, 0, 0, 0))
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  losses$text <- "5 percent"
+  losses$empty <- NA
+  utils::write.csv(losses, path, row.names = FALSE, na = "")
+  shiny::testServer(distribution_fitting_tool_Server, {
+    session$setInputs(file1 = list(datapath = path, name = "losses.csv"), data_includes_header = TRUE, sep = ",", quote = "\"", dec = ".", ec_boot = 0)
+    session$setInputs(ec_loss_var = "loss", ec_si_var = "si", ec_deductible_var = "text", ec_limit_var = "none", execute_exposure_analysis = 1)
+    expect_error(exposure_input(), "The column text has no numbers")
+    session$setInputs(ec_deductible_var = "empty", execute_exposure_analysis = 2)
+    expect_equal(exposure_input()$truncation, rep(0, 5))
+  })
+})

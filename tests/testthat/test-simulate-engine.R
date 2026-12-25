@@ -262,6 +262,15 @@ test_that("out-of-range distribution parameters are named in the error", {
   expect_range_error("Claim amount.*at least 0", sevDistr = "Fixed_Severity", sev_params = -10)
 })
 
+test_that("more claims than any memory holds are refused with the reason", {
+  #(it was R's own error, "invalid 'times' value", also in the app)
+  run <- function(...) simulate_claims(10, "Poisson", 1e300, "LogNormal", c(6, 1), seed = 1, ...)
+  expect_error(run(), "too many claims to simulate: about 1e+301 in 10 simulations", fixed = TRUE)
+  expect_error(run(eel_layer = "Unlimited Layer", eel_deductible = 100, gross = FALSE), "too many claims to simulate", fixed = TRUE)
+  #a total that is drawn in one step needs no claims
+  expect_equal(nrow(simulate_claims(10, "Poisson", 1e300, "Fixed_Severity", 1, seed = 1)), 10)
+})
+
 test_that("negative means are valid for the Normal and the Log-Normal", {
   expect_equal(nrow(run_simulation(numOfSimulations = 100, sev_params = c(-1, 0.5))), 100)
   expect_equal(nrow(run_simulation(numOfSimulations = 100, sevDistr = "Normal", sev_params = c(-100, 500),

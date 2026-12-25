@@ -22,6 +22,21 @@ test_that("an amount field reads thousands separators, and not a decimal comma a
   expect_identical(shown, c("1000000", "1000000", "1250", "none", "none", "-1200.5", "0.653", "1000000", "none", "none", "none", "12345"))
 })
 
+test_that("an amount field drawn again is not still marked as unread", {
+  skip_if_not_installed("jsonlite")
+  sent <- run_script(c(
+    "var binding, sent = []; var Shiny = { InputBinding: function () {}, inputBindings: { register: function (b) { binding = b; } },",
+    "  setInputValue: function (id, value) { sent.push(id + ' ' + value); } };",
+    "var window = { Shiny: Shiny }, on = {}; var $ = function (el) { return { on: function (name, f) { on[name] = f; } }; }; $.extend = Object.assign;",
+    netsimr_amount_input_js,
+    "function field(text) { return { id: 'premium', value: text, classList: { toggle: function () {} }, setAttribute: function () {} }; }",
+    "var typed = field(''); binding.initialize(typed); binding.subscribe(typed, function () {});",
+    "typed.value = '50k'; on['change.simAmount']();",
+    "binding.initialize(field('')); binding.initialize(field('')); console.log(JSON.stringify(sent));"))
+  #(the premium of the simulator, drawn again empty, was still said not to be a number)
+  expect_identical(sent, c("premium_unread true", "premium_unread false"))
+})
+
 test_that("a pasted column reads the comma of 0,653 as a decimal one", {
   skip_if_not_installed("jsonlite")
   page <- c(

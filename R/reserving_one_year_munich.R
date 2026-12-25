@@ -134,20 +134,24 @@ munich_chain_ladder <- function(paid, incurred, sigma = c("log-linear", "Mack"))
       rows <- latest >= j
       q[j] <- sum(numerator[rows, j]) / sum(denominator[rows, j])
       if (sum(rows) > 1) {
-        rho[j] <- sqrt(sum(denominator[rows, j] * (numerator[rows, j] / denominator[rows, j] - q[j])^2) / (sum(rows) - 1))
+        rho[j] <- sqrt(sum(denominator[rows, j] * reserving_deviation(numerator[rows, j] / denominator[rows, j], q[j])^2) / (sum(rows) - 1))
       }
     }
     known <- which(is.finite(rho) & rho > 0)
     if (anyNA(rho)) {
-      if (length(known) < 2) {
+      few <- sum(is.finite(rho)) < 2
+      if (length(known) < 2 && (few || all(abs(P - I) <= 1e-10 * I, na.rm = TRUE))) {
         # every ratio of a period the same (as when the paid and incurred triangles are equal)
         # leaves no spread to estimate the sigmas from
-        stop(if (sum(is.finite(rho)) >= 2) paste("The paid to incurred ratios do not vary between origins (are the paid and incurred",
-                                                 "triangles the same?), so the Munich chain ladder cannot estimate their spread.") else
+        stop(if (!few) paste("The paid to incurred ratios do not vary between origins (are the paid and incurred",
+                             "triangles the same?), so the Munich chain ladder cannot estimate their spread.") else
                "Too few origins to estimate the Munich chain ladder.", call. = FALSE)
       }
-      fit <- stats::lm.fit(cbind(1, known), log(rho[known]))$coefficients
-      rho[is.na(rho)] <- exp(fit[1] + fit[2] * which(is.na(rho)))
+      # (origins that all have the same ratios have no spread to extrapolate, and no correction)
+      rho[is.na(rho)] <- if (length(known) < 2) 0 else {
+        fit <- stats::lm.fit(cbind(1, known), log(rho[known]))$coefficients
+        exp(fit[1] + fit[2] * which(is.na(rho)))
+      }
     }
     list(q = q, rho = rho)
   }
