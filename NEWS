@@ -591,10 +591,18 @@ Changes in Version 0.4.1
     periods with a single ratio, whose sigma was too low.
   o NetReserve fits a tail curve again to the factors in today's money when
     there is claims inflation. The curve of the nominal factors holds the past
-    inflation, which was then counted twice: the IBNR was too high. The page
-    says that the tail is taken to be paid in the period after the triangle's
-    last. The actual against expected table names the origins without an
-    expected development.
+    inflation, which was then counted twice: the IBNR was too high. The actual
+    against expected table names the origins without an expected development.
+  o inflation_adjusted_chain_ladder(), average_cost_reserve() and
+    discount_reserves() pay a tail over the periods after the triangle's last
+    as its curve falls, where all of it was paid in the next one: the reserve
+    with future inflation was too low, and the discounted reserve too high.
+    tail_payments (tail_periods in discount_reserves()) sets other periods,
+    and 1 gives the figures of before, as does a settings file of NetReserve
+    saved before. NetReserve has the choice on its Development tab. When the
+    inflation makes the payments of a slow tail grow with time, as with an
+    inverse power curve, a warning says so and gives the reserve with the tail
+    paid at once.
   o NetGLM's rate table has more values where a straight line between two
     would misread a curve by over 0.5%, as with bs(), ns() and their
     interactions, mostly among the largest values. The BIC of its stepwise

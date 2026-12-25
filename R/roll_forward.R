@@ -122,7 +122,29 @@ reserving_later_factors <- function(cl, periods = 40) {
   curve <- tryCatch(reserving_tail_curve(cl$factors, "exponential"), error = function(e) NULL)
   if (is.null(curve) || curve$stopped) return(NULL)
   steps <- log(curve$fitted(n + seq_len(curve$periods)))
-  cl$tail^(steps[seq_len(periods)] / sum(steps))
+  cl$tail^(steps[seq_len(min(periods, length(steps)))] / sum(steps))
+}
+
+# The shares of a tail paid in each period after the triangle's last, which sum to 1: as its curve
+# falls (reserving_later_factors()), or, with `payments`, evenly over that number of periods or in the
+# shares given. All in the next period for a chain ladder whose tail has no curve, or none (NULL).
+# `name` is the argument that errors are about.
+reserving_tail_shares <- function(cl, payments = NULL, name = "tail_payments") {
+  if (!is.null(payments)) {
+    ok <- is.numeric(payments) && length(payments) > 0 && all(is.finite(payments))
+    if (ok && length(payments) == 1 && payments >= 1 && payments == round(payments)) return(rep(1 / payments, payments))
+    if (ok && length(payments) > 1 && all(payments >= 0) && abs(sum(payments) - 1) < 1e-6) return(payments / sum(payments))
+    stop(name, " must be a whole number of at least 1, or the shares of the tail paid in each period, which sum to 1.", call. = FALSE)
+  }
+  later <- if (!is.null(cl)) reserving_later_factors(cl, Inf)
+  if (is.null(later)) return(1)
+  developed <- cumprod(later)
+  end <- length(developed)
+  if (developed[end] == 1) return(1)
+  shares <- diff(c(1, developed)) / (developed[end] - 1)
+  # (the last ten-thousandth of the tail is paid with the period before it)
+  kept <- max(1, sum(rev(cumsum(rev(shares))) > 1e-4))
+  c(shares[seq_len(kept - 1)], sum(shares[kept:end]))
 }
 
 #' @rdname reserving_valuation

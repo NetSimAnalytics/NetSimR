@@ -296,7 +296,7 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
                           } else "The selected IBNR, ", "paid as the chain ladder pays it. Spot rates ", paste(formatC(100 * d$yield_curve, format = "f", digits = 2), collapse = ", "),
                           "% for 1, 2, 3, ... years; payments ", c("0" = "at the start", "0.5" = "mid-period", "1" = "at the end")[[
                             as.character(d$timing)]], " of each period", " of a ", rsv_period_name(d$period), ".",
-                          if (length(d$notes)) paste0(" ", d$notes))),
+                          if (length(d$notes)) paste0(" ", paste(d$notes, collapse = " ")))),
           netsimr_report_chart(function(dark) {
             cf <- d$cash_flows
             netsimr_category_chart(as.character(cf$period),

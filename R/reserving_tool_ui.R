@@ -275,6 +275,13 @@ reserving_tool_UI <- function(request) {
           ),
           conditionalPanel(
             condition = "input.tail_method != 'none'",
+            selectInput("tail_payment", "Tail paid", selectize = FALSE, choices = c("As its curve falls" = "curve", "Evenly over periods" = "even")),
+            conditionalPanel(
+              condition = "input.tail_payment == 'even'",
+              numericInput("tail_payment_periods", "Paid over (periods)", value = 1, min = 1, max = 1000, step = 1)
+            ),
+            netsimr_help("For the methods with claims inflation and the discounting of the IFRS 17 tab, which need to know when it is paid.",
+                         "A factor you enter is paid as an exponential curve falls."),
             textInput("tail_reason", "Reason for the tail (optional)")
           ),
           tags$hr(class = "sim-divider"),

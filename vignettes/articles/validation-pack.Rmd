@@ -142,7 +142,7 @@ No other package or published table is compared for these. The tests check them 
 | Triangles from a claims listing | `claims_triangle()` | The triangle of periods worked out by hand; the latest diagonal is every payment to date |
 | Bornhuetter-Ferguson, Benktander, Cape Cod | `bornhuetter_ferguson()`, `cape_cod()` | Their formulas |
 | Berquist-Sherman, case outstanding, Bondy's tail | `berquist_sherman()`, `case_outstanding()`, `chain_ladder(tail = "bondy")` | Their formulas on small triangles |
-| Inflation-adjusted chain ladder | `inflation_adjusted_chain_ladder()` | A small triangle by hand; no inflation gives the chain ladder |
+| Inflation-adjusted chain ladder | `inflation_adjusted_chain_ladder()` | A small triangle by hand; no inflation gives the chain ladder. With a tail, the reserve of a triangle whose development follows the curve exactly |
 | Average cost per claim | `average_cost_reserve()` | Payments per claim by hand; with all claims known at once, the simple chain ladder |
 | Large losses, gross and net | `large_losses()`, `gross_to_net_reserve()` | Each claim ceded layer by layer; on simulated claims the reserve is on average the one needed |
 | Simulated claim histories | `simulate_claim_histories()`, `compare_reserving_methods()` | The triangles are those of the listing; every claim is paid in full |
@@ -216,6 +216,7 @@ If you used one of these versions for the case described, work the figure out ag
 | NetReserve | A settings file with premiums, loss ratios or methods was loaded, and another triangle with the same origins was then chosen or uploaded: it kept those of the file instead of its own |
 | NetReserve | Origins were months, quarters or half-years and the length of a development period was left at a year: the reserves were discounted over too long a time |
 | NetReserve | Claims inflation was used with a fitted tail: the past inflation in the curve was counted twice, so the IBNR was too high. `inflation_adjusted_chain_ladder()` with the name of a curve was right |
+| `inflation_adjusted_chain_ladder()`, `discount_reserves()`, NetReserve | There was a tail: all of it was paid in the period after the triangle's last. With future inflation the reserve was too low, and discounted it was too high, the more so the longer the tail |
 | NetReserve, claims listing | On the website or in a development version before 26 December 2026: large claims were left out, with both paid and incurred amounts: each left out its own, and the claim counts none. Also in `claims_triangle()`, when claim numbers were blank in a text file: they were taken as one claim |
 | `sii_premium_reserve_risk()` | Geographical diversification was given for segments that can't have it, or below 1/18: it was used. Also when undertaking-specific parameters had no names: they were left out |
 | `burning_cost()`, `pareto_rating()` | Values by year had no names, and the premium's years were not in order |
@@ -275,7 +276,7 @@ If you used one of these versions for the case described, work the figure out ag
 
 | Area | What it doesn't do |
 |:---|:---|
-| Reserving | Mack's and the one-year standard errors are the chain ladder's, not those of the other methods. The bootstrap is of the over-dispersed Poisson model. No dependence between classes is modelled |
+| Reserving | Mack's and the one-year standard errors are the chain ladder's, not those of the other methods. The bootstrap is of the over-dispersed Poisson model. No dependence between classes is modelled. With future claims inflation the reserve of a slow tail, such as an inverse power curve's, depends mostly on the number of periods it is extrapolated over: a warning says when |
 | IFRS 17 | One class at a time, and only the liability for incurred claims. Past estimates are rebuilt unless you supply those on record. There is no measurement of the liability for remaining coverage |
 | Solvency II | Premium and reserve risk of the standard formula only: no catastrophe, lapse, market or counterparty risk. The risk margin runs the capital off in proportion to the reserves |
 | Simulation | Claim numbers and sizes are independent. Results carry simulation error: compare several seeds before relying on a high percentile |

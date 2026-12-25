@@ -115,6 +115,8 @@ tailed$total[c("ultimate", "ibnr", "se")]
 chain_ladder(raa_triangle, tail = "bondy")$tail
 ```
 
+The methods that need to know when the tail is paid, those with claims inflation and the discounting, pay it over the next periods as its curve falls. `tail_payments` sets another number of periods. An inverse power curve falls so slowly that future inflation can make its payments grow: a warning then says that the reserve depends on how far the curve is extrapolated.
+
 ## 4. Methods with premiums
 
 The chain ladder relies only on each origin's own claims, which for the latest origins are few. The Bornhuetter-Ferguson method adds an a priori ultimate, premium times an expected loss ratio, and keeps the latest claims plus the share of the a priori still to develop. Benktander iterates the method once more, and the Cape Cod estimates the loss ratio from the triangle itself. The simulated motor portfolio has premiums:
