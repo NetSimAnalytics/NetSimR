@@ -77,7 +77,7 @@ test_that("the correlations above the diagonal make a symmetric matrix, by row",
   expect_equal(R, t(R))
   expect_equal(diag(R), rep(1, 4))
   expect_equal(pfo_correlation_matrix(3, 0.3)[3, 1], 0.3)
-  expect_error(pfo_upload_lines(data.frame(a = 1:200, b = c(NA, 2:200)), c("a", "b")), "'b' has")
+  expect_error(pfo_upload_lines(data.frame(a = 1:200, b = c(NA, 2:200)), c("a", "b")), "'b' has.*first in row 1\\)")
   expect_error(pfo_upload_lines(data.frame(a = 1:200), "a"), "at least two columns")
   # the Lines tab asks for the 1,000 rows the capital needs
   expect_error(pfo_upload_lines(data.frame(a = 1:500, b = 1:500), c("a", "b")), "has 500 rows")
@@ -118,6 +118,9 @@ test_that("a total column or a line named total is not taken for a line", {
 test_that("the claims simulator's download gives its total claims, not its counts, as the line", {
   expect_identical(pfo_guess_columns(c("simulation", "claim_counts", "total_claims", "gross_claims", "largest_claim",
                                        "number_of_reinstatements_used")), "total_claims")
+  # words that only begin like a simulation number, or hold a count, are lines
+  lines <- c("Accountants PI", "Identity theft", "Simple motor", "Discount stores", "Rowing clubs")
+  expect_identical(pfo_guess_columns(c("SimulationID", "sim_no", "Year", "Row number", "ClaimCount", "claim count", lines)), lines)
 })
 
 test_that("the rank chart orders tied losses the same way each time and leaves the session's random numbers alone", {
@@ -160,7 +163,12 @@ test_that("the capital is named for what it is, thin tails are noted, and the do
     skip_if_not_installed("writexl")
     skip_if_not_installed("readxl")
     sheets <- readxl::excel_sheets(output$download_excel)
-    expect_true(all(c("Standard formula", "Standard formula total") %in% sheets))
+    expect_true(all(c("Standard formula", "Standard formula total", "Lines") %in% sheets))
+    lines <- as.data.frame(readxl::read_excel(output$download_excel, "Lines"))
+    expect_identical(lines$Line, c("Motor", "Property", "Liability"))
+    expect_identical(lines[["Claim size"]][2], "Pareto (1.8, 20000)")
+    spec <- list(described = list(A = list(frequency = "Poisson", frequency_params = 0.004, severity = "Pareto", severity_params = c(1.5, 1e5))))
+    expect_identical(unlist(pfo_line_rows(spec, "A"), use.names = FALSE), c("A", "Poisson (0.004)", "Pareto (1.5, 100000)"))
   })
 })
 
@@ -221,4 +229,137 @@ test_that("an unreadable retention of the catastrophe line is not taken as none"
     session$setInputs(cat_retention_unread = TRUE)
     expect_error(cat_losses(), "retention of the catastrophe reinsurance as a number")
   })
+})
+
+test_that("the correlations of uploaded columns stay with their columns, also in a file saved before the losses are uploaded again", {
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(c(path, file)))
+  set.seed(1)
+  utils::write.csv(data.frame(A = stats::rexp(1000), B = stats::rexp(1000), C = stats::rexp(1000), D = stats::rexp(1000)), path, row.names = FALSE)
+  losses <- list(datapath = path, name = "sims.csv")
+  settings <- list(line_source = "model", n_lines = 3, upload_header = TRUE, upload_sep = ",", upload_dec = ".", cat_source = "none", copula = "gaussian",
+                   corr_mode = "matrix", corr_all = 0.1, level = "0.99", seed = 1)
+  shiny::testServer(portfolio_tool_Server, {
+    do.call(session$setInputs, utils::modifyList(settings, list(line_source = "upload")))
+    session$setInputs(upload_file = losses)
+    session$setInputs(upload_columns = c("A", "B", "C", "D"))
+    do.call(session$setInputs, stats::setNames(list(0.8, 0.3, 0.5), c(corr_id(1, 2), corr_id(2, 3), corr_id(3, 4))))
+    session$setInputs(upload_columns = c("B", "C", "D"))
+    expect_equal(correlation()["B", "C"], 0.3)
+    expect_equal(correlation()["C", "D"], 0.5)
+    session$setInputs(upload_columns = c("D", "C", "A", "B"))
+    expect_equal(correlation()[upper.tri(diag(4))], c(0.5, 0.1, 0.1, 0.1, 0.3, 0.8))
+    file.copy(output$save_settings, file, overwrite = TRUE)
+  })
+  shiny::testServer(portfolio_tool_Server, {
+    do.call(session$setInputs, settings)
+    session$setInputs(load_settings = list(datapath = file, name = "four.txt"))
+    session$setInputs(line_source = "upload")
+    # saved again without the losses, it still has their columns and correlations
+    again <- read_settings_file(output$save_settings, pfo_settings_tool)$values
+    expect_identical(again[c("upload_columns", "corr_matrix")], read_settings_file(file, pfo_settings_tool)$values[c("upload_columns", "corr_matrix")])
+    session$setInputs(upload_file = losses)
+    session$setInputs(upload_columns = c("B", "A"))
+    expect_equal(correlation()["A", "B"], 0.8)
+  })
+})
+
+test_that("a correlation left blank does not lose the others of a settings file", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".txt")
+  on.exit(unlink(file))
+  inputs <- list(line_source = "model", n_lines = 3, cat_source = "none", corr_mode = "matrix", corr_all = 0.25)
+  shiny::testServer(portfolio_tool_Server, {
+    do.call(session$setInputs, c(inputs, list(corr_1_2 = 0.6, corr_1_3 = NA, corr_2_3 = 0.4)))
+    file.copy(output$save_settings, file, overwrite = TRUE)
+  })
+  shiny::testServer(portfolio_tool_Server, {
+    do.call(session$setInputs, inputs)
+    session$setInputs(load_settings = list(datapath = file, name = "blank.txt"))
+    expect_equal(c(corr_value(1, 2), corr_value(1, 3), corr_value(2, 3)), c(0.6, NA, 0.4))
+  })
+})
+
+test_that("few claims a year are not shown as none, and claim sizes too large to be numbers are named", {
+  skip_server_on_cran()
+  shiny::testServer(portfolio_tool_Server, {
+    session$setInputs(line_source = "model", n_lines = 2, cat_source = "none", line_f1_1 = 0.3, line_f1_2 = 0.004, n_sims = 1000, level = "0.99", copula = "gaussian",
+                      corr_mode = "all", corr_all = 0.2, seed = 1)
+    expect_match(output$lines_stats$html, "0.304", fixed = TRUE)
+    # an amount typed as the meanlog
+    session$setInputs(line_s1_1 = 5000, line_f1_1 = 5)
+    expect_match(output$lines_stats$html, "logarithm of an amount", fixed = TRUE)
+    session$setInputs(run = 1)
+    expect_error(result(), "losses of Motor are too large to be numbers")
+  })
+})
+
+test_that("the capital at each return period agrees with the run, and its range covers the capital of many years", {
+  netsimr_local_seed(1)
+  make <- function(n, seed) simulate_portfolio(list(a = stats::rlnorm(n, 8, 1), b = stats::rgamma(n, 2, 1e-4)), 0.4, n = n, level = 0.99, seed = seed)
+  p <- make(5000, 1)
+  r <- pfo_return_periods(p)
+  at <- r[r$return_period == 100, ]
+  expect_equal(c(at$var, at$tvar), unlist(p$summary[3, c("var", "tvar")], use.names = FALSE))
+  expect_equal(at$stand_alone_var, p$diversification[["stand_alone_var"]])
+  expect_equal(at$diversification, p$diversification[["benefit_share"]])
+  true <- pfo_return_periods(make(200000, 2))
+  runs <- lapply(1:60, function(s) pfo_return_periods(make(1000, s)))
+  covered <- vapply(runs, function(x) x$var_low <= true$var & (is.na(x$var_high) | x$var_high >= true$var), logical(nrow(true)))
+  expect_gt(mean(covered), 0.92)
+  # the standard error is the spread of the TVaR from run to run (1 in 10 years)
+  expect_equal(mean(vapply(runs, function(x) x$tvar_se[2], 0)), stats::sd(vapply(runs, function(x) x$tvar[2], 0)), tolerance = 0.3)
+  # one year beyond the 1 in 1,000 VaR has no upper end and no standard error
+  expect_true(is.na(runs[[1]]$var_high[8]) && is.na(runs[[1]]$tvar_se[8]))
+  expect_match(as.character(do.call(netsimr_table, pfo_return_table(make(1000, 3)))), "From", fixed = TRUE)
+})
+
+test_that("the chart of the total leaves out the few years far beyond the capital, and says so", {
+  total <- c(stats::qexp(stats::ppoints(5000)), 500, 1000)
+  chart <- pfo_total_chart(total, 6, 8)
+  expect_lt(chart$xlim[2], 20)
+  expect_match(chart$x_title, "(2 larger years not drawn)", fixed = TRUE)
+  expect_identical(pfo_total_chart(total[1:5000], 6, 8)$x_title, "Total annual loss")
+})
+
+test_that("the report shows the correlations with the decimals they have", {
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(file))
+  netsimr_local_seed(1)
+  p <- simulate_portfolio(list(a = stats::rexp(1000), b = stats::rexp(1000)), 0.999, n = 1000, seed = 1)
+  write_portfolio_report(file, p, list(source = "sims.csv", seed = 1))
+  html <- paste(readLines(file, warn = FALSE), collapse = "\n")
+  expect_match(html, "0.999", fixed = TRUE)
+  expect_match(html, "uploaded from sims.csv.", fixed = TRUE)
+  expect_match(html, "Capital by return period", fixed = TRUE)
+})
+
+test_that("the columns chosen are kept for another file with all of them, not for one with some of them", {
+  skip_server_on_cran()
+  file <- function(...) {
+    path <- tempfile(fileext = ".csv")
+    utils::write.csv(as.data.frame(lapply(c(...), function(name) stats::setNames(data.frame(1:1000), name))), path, row.names = FALSE)
+    list(datapath = path, name = "sims.csv")
+  }
+  files <- list(file("Motor", "Property", "Cyber"), file("Motor", "Fire", "Theft"))
+  saved <- tempfile(fileext = ".txt")
+  on.exit(unlink(c(saved, vapply(files, `[[`, "", "datapath"))))
+  writeLines(c("NetSimRSettings: Portfolio capital tool", "SettingsVersion: 1", "line_source: \"upload\"", "upload_columns: c(\"Cyber\", \"Motor\")"), saved)
+  chosen <- NULL
+  shiny::testServer(portfolio_tool_Server, {
+    session$setInputs(line_source = "upload", upload_header = TRUE, upload_sep = ",", upload_dec = ".", cat_source = "none", upload_columns = c("Motor", "Property"))
+    session$setInputs(upload_file = files[[1]])
+    session$setInputs(upload_file = files[[2]])
+    # a settings file for the first of them, while the second is there: its columns wait for their file
+    session$setInputs(load_settings = list(datapath = saved, name = "saved.txt"))
+    session$setInputs(upload_file = files[[1]])
+  }, session = {
+    s <- shiny::MockShinySession$new()
+    unlockBinding("sendInputMessage", s)
+    s$sendInputMessage <- function(inputId, message) if (inputId == "upload_columns") chosen <<- c(chosen, list(unlist(message$value)))
+    s
+  })
+  expect_identical(chosen, list(c("Motor", "Property"), c("Motor", "Fire", "Theft"), c("Cyber", "Motor")))
 })

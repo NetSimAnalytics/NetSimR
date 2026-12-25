@@ -2,6 +2,32 @@
 #Report of the portfolio capital tool
 ##############
 
+# What each line of a run is: its claim count and claim size distributions with their parameters, or the
+# file its losses are from, and the catastrophe line's table and layer. For the report and the workbook.
+pfo_line_rows <- function(spec, lines) {
+  frame <- function(...) data.frame(..., check.names = FALSE, stringsAsFactors = FALSE)
+  described <- spec$described
+  # (100000, not 1e+05)
+  text_of <- function(name, params) {
+    number <- function(x) format(x, digits = 10, scientific = if (abs(x) >= 1e-6 && abs(x) < 1e15) FALSE else NA)
+    paste0(name, " (", paste(vapply(params, number, ""), collapse = ", "), ")")
+  }
+  rows <- if (!is.null(described)) {
+    frame(Line = names(described),
+          `Claim count` = vapply(described, function(l) text_of(l$frequency, l$frequency_params), character(1)),
+          `Claim size` = vapply(described, function(l) text_of(l$severity, l$severity_params), character(1)), row.names = NULL)
+  } else {
+    frame(Line = lines, Source = rep(spec$source, length(lines)))
+  }
+  cat_line <- spec$catastrophe
+  if (!is.null(cat_line)) {
+    text <- paste0(cat_line$source, ", ", or_default(cat_line$layer, "gross"), " (gross average annual loss ", netsimr_amount(cat_line$gross_mean), ")")
+    if (!is.null(described)) rows <- rbind(rows, frame(Line = cat_line$name, `Claim count` = "Catastrophe table", `Claim size` = text)) else
+      rows$Source[rows$Line == cat_line$name] <- text
+  }
+  rows
+}
+
 # Writes the portfolio tool's report: the capital of the portfolio, its lines and their
 # dependence, each line's figures and capital, and the charts. `portfolio` is the result of
 # simulate_portfolio(), `spec` the run's settings (the lines described, the source, the
@@ -30,29 +56,17 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
   ))
 
   described <- spec$described
-  line_rows <- if (!is.null(described)) {
-    frame(Line = names(described),
-          `Claim count` = vapply(described, function(l) paste0(l$frequency, " (", paste(vapply(l$frequency_params, format, ""), collapse = ", "), ")"),
-                                 character(1)),
-          `Claim size` = vapply(described, function(l) paste0(l$severity, " (", paste(vapply(l$severity_params, format, ""), collapse = ", "), ")"),
-                                character(1)))
-  } else {
-    frame(Line = lines$line, Source = rep(spec$source, nrow(lines)))
-  }
-  cat_line <- spec$catastrophe
-  if (!is.null(cat_line)) {
-    text <- paste0(cat_line$source, ", ", or_default(cat_line$layer, "gross"), " (gross average annual loss ", netsimr_amount(cat_line$gross_mean), ")")
-    if (!is.null(described)) line_rows <- rbind(line_rows, frame(Line = cat_line$name, `Claim count` = "Catastrophe table", `Claim size` = text)) else
-      line_rows$Source[line_rows$Line == cat_line$name] <- text
-  }
+  line_rows <- pfo_line_rows(spec, lines$line)
   R <- p$correlation
-  corr <- frame(Line = rownames(R), stats::setNames(as.data.frame(formatC(R, format = "f", digits = 2), stringsAsFactors = FALSE),
+  # (two decimals, or more when the correlations have them)
+  decimals <- Find(function(d) max(abs(R - round(R, d))) < 1e-9, 2:4, nomatch = 5)
+  corr <- frame(Line = rownames(R), stats::setNames(as.data.frame(formatC(R, format = "f", digits = decimals), stringsAsFactors = FALSE),
                                                     colnames(R)))
   model <- list(id = "model", title = "Lines and dependence", content = tagList(
     div(class = "two-col",
         netsimr_report_table(line_rows, text_cols = seq_along(line_rows), title = "Lines",
                              note = if (!is.null(described)) "Each line simulated with simulate_claims(): its claim count and claim size distributions, with their parameters." else
-                               paste("Simulated losses uploaded from", spec$source, ".")),
+                               paste0("Simulated losses uploaded from ", spec$source, ".")),
         netsimr_report_table(corr, title = "Correlations of the copula",
                              note = "The correlations of the copula's normal draws, which give the ranks of the lines' losses.")),
     netsimr_report_settings(list(Simulation = list(
@@ -74,7 +88,8 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
       "its VaR (co-TVaR, the Euler allocation of the TVaR), so they add up to the total's TVaR; it includes the line's",
       "expected loss.", pfo_tail_note(p)), collapse = " ")),
     netsimr_report_chart(function(dark) pfo_capital_chart(s, p$level, dark), "Each line's own VaR and its allocated TVaR",
-                         title = "TVaR allocated by line")
+                         title = "TVaR allocated by line"),
+    netsimr_report_html_table(pfo_return_table(p), "Capital by return period, with its simulation error")
   ))
 
   dependence <- list(id = "dependence", title = "Dependence in the bad years", content = tagList(

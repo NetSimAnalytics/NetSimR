@@ -31,6 +31,19 @@ test_that("the draws have the strength asked for and share their worst years", {
   expect_equal(colMeans(z), c(0.5, 0.5), tolerance = 0.02)
 })
 
+test_that("lines with losses in few years do not share the years without any as their worst", {
+  netsimr_local_seed(4)
+  n <- 20000
+  rare <- function(p) ifelse(stats::runif(n) < p, stats::rexp(n), 0)
+  p <- simulate_portfolio(list(a = rare(0.005), b = rare(0.01), c = stats::rexp(n)), 0, n = n, seed = 1)
+  # (independent lines: 5% and 1%, where the order of the rows gave 80% and more for the first pair)
+  expect_equal(p$dependence$shared_95, rep(0.05, 3), tolerance = 0.2)
+  expect_lt(max(p$dependence$shared_99), 0.03)
+  # and the same rare losses in both lines are shared
+  same <- simulate_portfolio(list(a = 1:n, b = 1:n), 0.99999, n = n, seed = 1)
+  expect_gt(same$dependence$shared_99, 0.98)
+})
+
 test_that("one strength is needed, and a correlation of 0 is independence", {
   R <- matrix(c(1, 0.5, 0.2, 0.5, 1, 0.3, 0.2, 0.3, 1), 3)
   expect_error(simulate_portfolio(three(1000), R, "gumbel", n = 1000), "one strength")
