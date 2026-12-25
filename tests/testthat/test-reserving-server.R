@@ -796,11 +796,10 @@ test_that("the back-test tries the latest 3 and 5 years, and claims inflation sa
 test_that("a tail curve with claims inflation is fitted to the factors in today's money", {
   skip_server_on_cran()
   shiny::testServer(reserving_tool_Server, {
-    session$setInputs(data_source = "example", example = "taylor_ashe", tail_method = "inverse power", tail_from = "1", tail_periods = 50,
-                      inflation_past = 5, inflation_future = 5)
     # paid as its curve falls, where the inflation makes the payments grow
-    session$setInputs(tail_payment = "curve")
-    expect_warning(inflation(), "grow again with time")
+    suppressWarnings(session$setInputs(data_source = "example", example = "taylor_ashe", tail_method = "inverse power", tail_from = "1",
+                                       tail_periods = 50, inflation_past = 5, inflation_future = 5, tail_payment = "curve"))
+    expect_match(suppressWarnings(inflation())$notes, "grow again with time")
     expect_match(ui_text(output$inflation_table), "The tail is paid over 50 periods after the triangle's last as its curve falls", fixed = TRUE)
     expect_match(output$inflation_table$html, "alert-warning.*extrapolate over fewer periods")
     expect_no_match(ui_text(output$inflation_table), "close to the chain ladder", fixed = TRUE)
