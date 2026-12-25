@@ -38,6 +38,7 @@ glm_response_coded <- function(x) {
 glm_predict_all <- function(model, data) {
   # a tariff (refine_relativities()): the rest of its model, with the refined effects as the offset
   if (inherits(model, "netsimr_tariff")) {
+    data <- glm_match_types(model$original, data)
     unseen <- glm_known_levels(model$original, data)$unseen
     data$netsimr_refined <- tariff_offset(model, data)
     rest <- glm_predict_all(model$model, data)
@@ -93,19 +94,53 @@ glm_class_columns <- function(classes, columns) {
 }
 
 # The data with its columns of the types the model was fitted with, where a file has read them as another:
-# the codes of a text column as text when they are all numbers, and a blank column as one of its type
+# a column of levels with the model's own (glm_file_levels()), a number that is also made levels by factor()
+# as whole numbers or not (200000 is the level "200000" or "2e+05"), and a blank column as one of its type
 glm_match_types <- function(model, data) {
   classes <- attr(stats::terms(model), "dataClasses")
-  for (variable in unique(unlist(glm_class_columns(classes, names(data))))) {
+  columns <- glm_class_columns(classes, names(data))
+  # (whether a term is the levels of the column: the column itself, or factor() of it)
+  of_levels <- function(term, variable) {
+    if (term == variable) return(classes[[term]] %in% c("character", "factor"))
+    call <- str2lang(term)
+    deparse(call[[1]]) %in% c("factor", "as.factor") && identical(call[[2]], as.name(variable))
+  }
+  for (variable in unique(unlist(columns))) {
     x <- data[[variable]]
     class <- if (variable %in% names(classes)) classes[[variable]] else ""
-    if (class %in% c("character", "factor") && !is.character(x) && !is.factor(x)) {
-      data[[variable]] <- glm_level_text(x)
-    } else if (is.logical(x) && length(x) && all(is.na(x)) && class != "logical") {
-      data[[variable]] <- as.numeric(x)
+    uses <- names(classes)[vapply(columns, function(v) variable %in% v, logical(1))]
+    levels <- vapply(uses, of_levels, logical(1), variable = variable)
+    known <- unlist(model$xlevels[intersect(uses[levels], names(model$xlevels))], use.names = FALSE)
+    if (is.logical(x) && length(x) && all(is.na(x)) && class != "logical") {
+      data[[variable]] <- if (class %in% c("character", "factor")) as.character(x) else as.numeric(x)
+    } else if (class %in% c("character", "factor") || all(levels)) {
+      if (is.numeric(x) || is.logical(x)) data[[variable]] <- glm_file_levels(x, known)
+    } else if (is.numeric(x) && length(known) && !anyNA(suppressWarnings(as.numeric(known)))) {
+      if (any(grepl("e", known, fixed = TRUE))) {
+        data[[variable]] <- as.numeric(x)
+      } else if (!is.integer(x) && all(is.na(x) | (x == round(x) & abs(x) <= .Machine$integer.max))) {
+        data[[variable]] <- as.integer(x)
+      }
     }
   }
   data
+}
+
+# Levels that a file has read as numbers or as TRUE and FALSE, as the model's text: 1 is "01", and FALSE
+# is "F", where the model knows those and not "1" and "FALSE"
+glm_file_levels <- function(x, known) {
+  if (is.logical(x)) {
+    level <- function(words) c(intersect(words, known), words)[1]
+    return(ifelse(x, level(c("TRUE", "T", "true", "True")), level(c("FALSE", "F", "false", "False"))))
+  }
+  # (each different number once, for a file of many policies)
+  different <- unique(x)
+  if (length(different) < length(x)) return(glm_file_levels(different, known)[match(x, different)])
+  text <- glm_level_text(x)
+  other <- which(!is.na(text) & !text %in% known)
+  at <- match(x[other], suppressWarnings(as.numeric(known)))
+  text[other[!is.na(at)]] <- known[at[!is.na(at)]]
+  text
 }
 
 # The words of the validation charts: what the rows are sorted by (the predicted rate, per unit

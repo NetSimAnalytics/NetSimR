@@ -21,6 +21,14 @@ test_that("a saved rate table reads back, and against its own rates nothing chan
   expect_equal(same$table$change, rep(0, nrow(same$table)), tolerance = 1e-8)
   expect_equal(same$base[["previous"]], same$base[["now"]], tolerance = 1e-8)
   expect_identical(glm_compare_summary(same)$status, c("Unchanged", "Unchanged"))
+  #a level without text, an empty cell of the workbook
+  skip_if_not_installed("readxl")
+  d$region[d$region == "N"] <- ""
+  blank <- glm_rate_table(stats::glm(claims ~ offset(log(exposure)) + age + region, stats::poisson(), d), d)
+  book <- tempfile(fileext = ".xlsx")
+  on.exit(unlink(book), add = TRUE)
+  netsimr_write_excel(list(`Rate table` = glm_rate_table_long(blank)), book)
+  expect_identical(glm_compare_summary(glm_compare_previous(blank, glm_read_rate_table(book)))$status, c("Unchanged", "Unchanged"))
   utils::write.csv(d, path, row.names = FALSE)
   expect_error(glm_read_rate_table(path), "not a rate table saved by this tool")
 })

@@ -314,5 +314,10 @@ glm_fit_error_hint <- function(message, spec) {
                       "claim sizes, import the claim rows only (a WHERE in the SQL query, or a file of the claims), or use ",
                       "Tweedie for policy rows with zero claims.")
   }
+  # (glm()'s own words ask for an argument the tool does not have)
+  if (grepl("cannot find valid starting values", message, fixed = TRUE)) {
+    message <- paste0("the ", spec$family, " family with the ", spec$link, " link needs a response ", if (identical(spec$link, "inverse")) "other than 0" else "above 0",
+                      " in every row. Choose the identity link, or for claims with zeros the Tweedie family.")
+  }
   message
 }

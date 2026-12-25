@@ -25,6 +25,22 @@ test_that("the tool's fit stops with a message the tool can show", {
   expect_error(glm_fit_model(glm_spec(formula = "claim_count ~ region"), motor_policies), "only the terms after ~")
   expect_error(glm_fit_model(glm_spec(formula = "system('x')"), motor_policies), "may only use")
   expect_error(glm_fit_model(glm_spec(offset = "region"), motor_policies), "offset column must be numeric")
+  #what R says of these does not tell a user what to change
+  d <- motor_policies[1:500, ]
+  d$none <- 0
+  d$from <- seq_len(nrow(d)) - 1
+  expect_error(glm_fit_model(glm_spec(formula = "ns(log(from), 3)"), d), "'log(from)' is infinite in 1 row, as the logarithm of 0 is", fixed = TRUE)
+  expect_error(glm_fit_model(glm_spec(formula = "log(from) + region"), d), "'log(from)' is infinite", fixed = TRUE)
+  expect_no_error(glm_fit_model(glm_spec(formula = "pmax(log(from), 0) + region"), d))
+  expect_error(glm_fit_model(glm_spec(formula = "claim_count + region"), d), "'claim_count' is in the formula too")
+  expect_error(glm_fit_model(glm_spec(formula = "region = 1"), d), "could not be read: it has an =")
+  expect_error(glm_fit_model(glm_spec(weights = "none"), d), "every weight in 'none' is 0")
+  expect_error(glm_fit_model(glm_spec(response = "none"), d), "'none' is 0 in every row")
+  spec <- glm_spec(response = "claim_cost", family = "gaussian", link = "log", offset = "None")
+  message <- tryCatch(glm_fit_model(spec, d), error = conditionMessage)
+  expect_match(glm_fit_error_hint(message, spec), "the gaussian family with the log link needs a response above 0")
+  #a model without coefficients has an empty table of them
+  expect_identical(nrow(glm_relativity_table(glm_fit_model(glm_spec(formula = "0"), d)$model)), 0L)
 })
 
 test_that("a column name that is not syntactic is quoted in a formula", {
