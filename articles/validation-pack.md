@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
-| **Automated tests** | 1,061 tests with 7,006 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,065 tests with 7,036 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -196,12 +196,12 @@ properties that must hold.
 |:-------------------------------------|------:|-----------------------:|
 | Reserving, IFRS 17 and Solvency II   |   174 |                  1,304 |
 | Claim sizes and distribution fitting |   190 |                  1,359 |
-| Simulation and capital               |   232 |                  1,364 |
+| Simulation and capital               |   233 |                  1,368 |
 | Pricing and rate monitoring          |   173 |                  1,186 |
-| Reinsurance                          |    77 |                    610 |
-| The tools in a browser               |    60 |                    322 |
-| Reports, charts, settings and other  |   155 |                    861 |
-| **In all**                           | 1,061 |                  7,006 |
+| Reinsurance                          |    78 |                    625 |
+| The tools in a browser               |    61 |                    326 |
+| Reports, charts, settings and other  |   156 |                    868 |
+| **In all**                           | 1,065 |                  7,036 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
