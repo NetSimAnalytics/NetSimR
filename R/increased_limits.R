@@ -114,6 +114,9 @@ increased_limits_factors <- function(limits, basic_limit, severity, severity_par
 
 is_riebesell <- function(severity) is.character(severity) && length(severity) == 1 && identical(tolower(severity), "riebesell")
 
+# The slope of the Riebesell curve
+riebesell_slope <- function(x, z) log2(1 + z) * x^(log2(1 + z) - 1)
+
 # The Riebesell factors in the place of the limited expected value of a claim: only their ratios count
 riebesell_curve <- function(params, pareto_thresholds, pareto_alphas) {
   z <- suppressWarnings(as.numeric(unlist(params)))

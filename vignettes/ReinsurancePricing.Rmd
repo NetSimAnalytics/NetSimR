@@ -102,14 +102,23 @@ casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6, sev
                          severity_params = c(meanlog = 10, sdlog = 2), loss_ratio = 0.65)
 ```
 
-## 6. Blending and the premium
+## 6. The annual terms
+
+The burning cost applies an annual aggregate deductible and the limit of the reinstatements to each past year. The Pareto and the exposure rates are before them: `annual_layer_loss()` works out the distribution of the layer's losses in a year from either rating, with the losses coming one by one at a constant rate, and the rate after the terms. With one reinstatement the layer pays at most twice its limit in a year:
+
+```{r annual terms}
+annual <- annual_layer_loss(exposure, aggregate_limit = 2 * 4e6, rating_premium = 60e6)
+annual
+```
+
+## 7. Blending and the premium
 
 The experience and exposure rates are blended with a credibility weight. Limited fluctuation credibility gives the experience the weight \(\sqrt{n / n_{full}}\) for \(n\) losses in the layer; the standard of 1,082 losses for full credibility is a strict one for a layer, and a lower one is often chosen:
 
 ```{r blend}
 z <- credibility_weight(bc$n_layer_losses, full = 100)
 z
-rate <- z * bc$rate + (1 - z) * exposure$rate
+rate <- z * bc$rate + (1 - z) * annual$rate
 expected_loss <- rate * 60e6
 expected_loss
 ```
@@ -127,7 +136,7 @@ premium
 
 The upfront premium is `r round(100 * premium$rate_on_line)`% of the limit, a rate on line typical of a working layer, which pays back the limit in `r formatC(premium$payback, format = "f", digits = 1)` years. For the distribution of the layer's annual losses and reinstatement premiums, simulate the portfolio with `simulate_claims()`, using the Pareto fitted here for the large losses.
 
-## 7. A catastrophe layer
+## 8. A catastrophe layer
 
 For natural catastrophes the losses come from a catastrophe model, as a table of events with their annual rates and losses, or of simulated years with their events. `cat_loss_table()` reads either one, and simulates the years of a table of events. `cat_exceedance()` gives the loss of each return period, for the largest event of the year (OEP) and for its total (AEP):
 
@@ -146,7 +155,7 @@ cat_exceedance(losses, return_periods = c(10, 50, 100, 200))
 cat_layer(losses, retention = 5e6, limit = 2e7, reinstatements = 1, sd_load = 0.3)
 ```
 
-## 8. The quotes of a renewal
+## 9. The quotes of a renewal
 
 `compare_quotes()` sets the premiums quoted for each layer against the technical ones, and against the expiring premiums:
 

@@ -77,7 +77,19 @@ aggregate_distribution <- function(frequency, frequency_params, severity, severi
   if (is.finite(reinstatements) && is.infinite(limit)) stop("reinstatements need a limit.", call. = FALSE)
   if (!is.numeric(points) || length(points) != 1 || !is.finite(points) || points < 256 || points > 2^22) stop("points must be from 256 to 4,194,304.", call. = FALSE)
   if (!is.null(upper)) amount(upper, "upper", strict = TRUE)
-  most_points <- if (missing(points)) 2^19 else 0
+  total <- aggregate_total(frequency_id, fp, survival, severity_cap, deductible, limit, reinstatements, aggregate_deductible, points, upper, if (missing(points)) 2^19 else 0)
+  structure(c(total, list(frequency = count@distr_label, frequency_params = fp, severity = sev_dist_options[[claims_distribution_id(severity, sev_dist_options, "severity")]]@distr_label,
+                          severity_params = severity_params, deductible = deductible, limit = limit, reinstatements = reinstatements, aggregate_deductible = aggregate_deductible)),
+            class = "netsimr_aggregate")
+}
+
+# The distribution of a year's total for a claim count (its id and parameters) and a claim size given by the
+# probability that a claim is above an amount: what aggregate_distribution() and annual_layer_loss() share.
+# The grid grows to `most_points` where a heavy tail needs it. A list of the distribution, its mean, standard
+# deviation and probability of a year without a loss, and the check of the grid's mean.
+aggregate_total <- function(frequency_id, fp, survival, severity_cap = NULL, deductible = 0, limit = Inf, reinstatements = Inf, aggregate_deductible = 0,
+                            points = 2^16, upper = NULL, most_points = 2^19) {
+  count <- freq_dist_options[[frequency_id]]
   points <- 2^ceiling(log2(points))
 
   # the largest claim and the largest total on the grid
@@ -150,10 +162,8 @@ aggregate_distribution <- function(frequency, frequency_params, severity, severi
     x <- x[!duplicated(group)]
   }
   mean <- sum(x * total)
-  structure(list(distribution = data.frame(amount = x, probability = total), mean = mean, sd = sqrt(max(sum((x - mean)^2 * total), 0)), p_zero = if (is.null(p_zero)) sum(total[x <= 0]) else p_zero,
-                 check = check, frequency = count@distr_label, frequency_params = fp, severity = sev_dist_options[[claims_distribution_id(severity, sev_dist_options, "severity")]]@distr_label,
-                 severity_params = severity_params, deductible = deductible, limit = limit, reinstatements = reinstatements, aggregate_deductible = aggregate_deductible),
-            class = "netsimr_aggregate")
+  list(distribution = data.frame(amount = x, probability = total), mean = mean, sd = sqrt(max(sum((x - mean)^2 * total), 0)), p_zero = if (is.null(p_zero)) sum(total[x <= 0]) else p_zero,
+       check = check)
 }
 
 # The probability that a claim is above an amount, with its Pareto tail and cap

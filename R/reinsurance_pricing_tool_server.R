@@ -367,7 +367,7 @@ xlp_server_experience <- function(input, output, session, tool) {
       netsimr_stat_tile("Burning cost", netsimr_percent(b$rate, 2), icon_name = "fire", accent = TRUE, note = "Of subject premium"),
       netsimr_stat_tile("Expected layer loss", netsimr_amount(b$expected_loss), icon_name = "coins", note = "Burning cost"),
       netsimr_stat_tile("Pareto", if (pareto_ok) netsimr_percent(p$rate, 2) else netsimr_dash, icon_name = "chart-line",
-                    note = if (pareto_ok) paste0("Alpha ", formatC(p$alpha, format = "f", digits = 2)) else "Not available")
+                    note = if (pareto_ok) paste0("Alpha ", formatC(p$alpha, format = "f", digits = 2), if (xlp_annual_terms(layer())) "; before the annual terms") else "Not available")
     )
   })
 
@@ -523,13 +523,11 @@ xlp_server_exposure <- function(input, output, session, tool) {
   observeEvent(input$severity, {
     s <- xlp_severities[[input$severity]]
     if (is.null(s)) return()
-    if (own_updates$is_echo("severity", input$severity)) {
-      updateNumericInput(session, "severity_p1", label = s$params[1])
-      if (length(s$params) > 1) updateNumericInput(session, "severity_p2", label = s$params[2])
-      return()
+    # (a settings file sets the values itself)
+    from_file <- own_updates$is_echo("severity", input$severity)
+    for (j in seq_along(s$params)) {
+      updateNumericInput(session, paste0("severity_p", j), label = s$params[j], value = if (!from_file) s$defaults[j])
     }
-    updateNumericInput(session, "severity_p1", label = s$params[1], value = s$defaults[1])
-    if (length(s$params) > 1) updateNumericInput(session, "severity_p2", label = s$params[2], value = s$defaults[2])
   }, ignoreInit = TRUE)
 
   curve <- reactive({
@@ -552,10 +550,10 @@ xlp_server_exposure <- function(input, output, session, tool) {
     id <- or_default(input$severity, "LogNormal")
     s <- xlp_severities[[id]]
     validate(need(!is.null(s), "Choose a claim size distribution."))
-    params <- c(number(input$severity_p1), if (length(s$params) > 1) number(input$severity_p2))
+    params <- vapply(seq_along(s$params), function(j) number(input[[paste0("severity_p", j)]]), numeric(1))
     validate(need(all(is.finite(params)), "Enter the parameters of the claim size distribution."))
     tail <- NULL
-    if (isTRUE(input$severity_tail)) {
+    if (isTRUE(input$severity_tail) && id != "Riebesell") {
       threshold <- number(input$severity_tail_threshold)
       alpha <- number(input$severity_tail_alpha)
       validate(need(is.finite(threshold) && threshold > 0, "Enter the tail threshold, above 0."),
@@ -593,7 +591,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
                     note = paste("Of a premium of", netsimr_amount(e$subject_premium))),
       netsimr_stat_tile("Exposure rate", netsimr_percent(e$rate, 2), icon_name = "percent", accent = TRUE, note = "Of subject premium"),
       netsimr_stat_tile("Expected layer loss", netsimr_amount(e$rate * r$premium), icon_name = "flag-checkered",
-                    note = paste("At the rating year's premium of", netsimr_amount(r$premium)))
+                    note = paste0("At the rating year's premium of ", netsimr_amount(r$premium), if (xlp_annual_terms(layer())) ", before the annual terms"))
     )
   })
 
@@ -628,7 +626,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
         paste0("Layer, of sum insured: the layer's deductible and top as shares of the band's sum insured; the layer",
                " share is the exposure curve's increase between them (", e$curve$label, ").")
       } else {
-        paste0("The layer share is the layer's part of the limited expected value of a claim up to the policy limit (",
+        paste0("The layer share is the layer's part of the ", if (identical(e$severity$id, "Riebesell")) "factor of" else "limited expected value of a claim up to", " the policy limit (",
                xlp_severity_text(e$severity), ").")
       },
       profile()$description
@@ -688,40 +686,40 @@ xlp_server_pricing <- function(input, output, session, tool) {
       result <- tryCatch(expr, error = function(e) e)
       if (inherits(result, "error")) list(rate = NA_real_, note = conditionMessage(result)) else result
     }
-    # a rate whose expected loss is more than the layer pays in a year is not a price for it: the
-    # exposure and Pareto rates do not allow for the limit of the reinstatements
-    payable <- function(rate) {
-      terms <- if (is.null(lay)) layer() else lay
-      premium <- rating()$premium
-      most <- (1 + terms$reinstatements) * terms$limit
-      if (is.finite(rate) && rate * premium > most) {
-        stop("Its expected loss of ", netsimr_amount(rate * premium), " is more than the layer can pay in a year with its reinstatements (",
-             netsimr_amount(most), "): the losses would use up the cover. Raise the deductible or the reinstatements.", call. = FALSE)
+    terms <- if (is.null(lay)) layer() else lay
+    premium <- rating()$premium
+    # the exposure and the Pareto ratings are before the annual terms: the rate after them, with the
+    # reinstated cover used, from the distribution of the layer's losses in a year. (The burning cost
+    # applies them to each past year.)
+    after_terms <- function(x) {
+      if (!xlp_annual_terms(terms)) {
+        return(list(rate = x$rate, before = x$rate, used = if (terms$reinstatements > 0) x$rate * premium / terms$limit else 0))
       }
-      rate
+      a <- annual_layer_loss(x, terms$aggregate_deductible, terms$aggregate_limit, premium)
+      list(rate = a$rate, before = x$rate, used = a$reinstated)
     }
     burning <- rate_of({
       b <- bc()
-      list(rate = payable(b$rate), n = b$n_layer_losses, note = NULL)
+      list(rate = b$rate, used = reinstated_share(b$rate * premium, terms, past_years_of(b)), n = b$n_layer_losses, note = NULL)
     })
     par <- rate_of({
       p <- pareto()
       if (inherits(p, "error")) stop(conditionMessage(p))
-      list(rate = payable(p$rate), n = p$n, note = NULL)
+      c(after_terms(p), list(n = p$n, note = NULL))
     })
-    expo <- rate_of(list(rate = payable(exposure()$rate), note = NULL))
+    expo <- rate_of(c(after_terms(exposure()), list(note = NULL)))
     method <- or_default(input$experience_method, "burning_cost")
     experience_rate <- if (identical(method, "pareto")) par else burning
     weight <- or_default(input$experience_weight, 50) / 100
     blended <- if (is.finite(experience_rate$rate) && is.finite(expo$rate)) {
-      list(rate = weight * experience_rate$rate + (1 - weight) * expo$rate, note = NULL)
+      list(rate = weight * experience_rate$rate + (1 - weight) * expo$rate, used = weight * experience_rate$used + (1 - weight) * expo$used, note = NULL)
     } else if (is.finite(experience_rate$rate)) {
       # (the weight said everywhere is the one used: all of the rating that is available)
       weight <- 1
-      list(rate = experience_rate$rate, note = "The exposure rating is not available, so the blend is the experience rate.")
+      list(rate = experience_rate$rate, used = experience_rate$used, note = "The exposure rating is not available, so the blend is the experience rate.")
     } else if (is.finite(expo$rate)) {
       weight <- 0
-      list(rate = expo$rate, note = "The experience rating is not available, so the blend is the exposure rate.")
+      list(rate = expo$rate, used = expo$used, note = "The experience rating is not available, so the blend is the exposure rate.")
     } else {
       list(rate = NA_real_, note = "Neither rating is available.")
     }
@@ -732,7 +730,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
   method_rates <- reactive(method_rates_for(NULL, bc, pareto, exposure))
 
   # the past years' layer losses at the rating year's premium, from the burning cost, or NULL:
-  # they give the reinstated cover each method can expect to use
+  # they give the reinstated cover the burning cost can expect to use
   past_years_of <- function(b) {
     if (is.null(b) || !(b$expected_loss > 0)) return(NULL)
     used <- b$by_year[b$by_year$included, ]
@@ -741,7 +739,6 @@ xlp_server_pricing <- function(input, output, session, tool) {
     list(losses = used$at_rating_premium, weights = weights,
          expected_loss = stats::weighted.mean(used$at_rating_premium, weights))
   }
-  past_years <- reactive(past_years_of(tryCatch(bc(), error = function(e) NULL)))
 
   # the expected reinstated cover as a share of the limit, for an expected loss: the past
   # years' layer losses scaled so that their (weighted) mean is that expected loss, each
@@ -760,7 +757,6 @@ xlp_server_pricing <- function(input, output, session, tool) {
     m <- method_rates()
     lay <- layer()
     r <- rating()
-    years <- past_years()
     methods <- c("Burning cost", "Pareto", "Exposure", "Blended")
     rows <- lapply(methods, function(name) {
       rate <- m[[name]]$rate
@@ -771,7 +767,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
       }
       el <- rate * r$premium
       tp <- technical_premium(el, lay$limit, loading = r$loading, reinstatements = lay$reinstatements,
-                              reinstatement_rate = lay$reinstatement_rate, used = reinstated_share(el, lay, years))
+                              reinstatement_rate = lay$reinstatement_rate, used = m[[name]]$used)
       data.frame(method = name, rate = rate, expected_loss = el, total_premium = tp$total_premium,
                  upfront_premium = tp$upfront_premium, reinstatement_premium = tp$reinstatement_premium,
                  rate_on_line = tp$rate_on_line, payback = tp$payback, note = or_default(m[[name]]$note, ""))
@@ -779,7 +775,8 @@ xlp_server_pricing <- function(input, output, session, tool) {
     out <- do.call(rbind, rows)
     attr(out, "experience") <- m$experience
     attr(out, "weight") <- m$weight
-    attr(out, "reinstated_from_years") <- !is.null(years)
+    # what the annual terms take off the rates that are before them
+    attr(out, "terms_take") <- vapply(m[c("Pareto", "Exposure")], function(x) if (is.finite(x$rate) && x$before > 0) 1 - x$rate / x$before else NA_real_, numeric(1))
     out
   })
 
@@ -834,8 +831,14 @@ xlp_server_pricing <- function(input, output, session, tool) {
     c(if (any(with_note)) paste0(p$method[with_note], ": ", p$note[with_note]),
       paste0("Blended: ", round(100 * attr(p, "weight")), "% ", attr(p, "experience"), " and ",
              round(100 * (1 - attr(p, "weight"))), "% exposure."),
-      if (is.finite(lay$aggregate_limit) || lay$aggregate_deductible > 0) {
-        "The aggregate terms apply to the burning cost only; the Pareto and exposure rates are before them."
+      if (xlp_annual_terms(lay)) {
+        take <- attr(p, "terms_take")
+        take <- take[is.finite(take)]
+        paste0("The annual terms (", paste(c(if (lay$aggregate_deductible > 0) paste("a deductible of", netsimr_amount(lay$aggregate_deductible)),
+                                             if (is.finite(lay$aggregate_limit)) paste("at most", netsimr_amount(lay$aggregate_limit), "a year")), collapse = ", "),
+               ") apply to every method: to each past year of the burning cost",
+               if (length(take)) paste0(", and to the year's losses that the ", paste(tolower(names(take)), collapse = " and the "),
+                                        " rating expects, one by one at a constant rate, where they take off ", paste(netsimr_percent(take, 1), collapse = " and ")), ".")
       })
   }
 
@@ -846,11 +849,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
     reinstatement_note <- if (lay$reinstatements > 0) {
       paste0("The reinstatement premium is the expected reinstated cover, at ", netsimr_percent_typed(lay$reinstatement_rate),
              " of the upfront premium; the cover each method expects to use is ",
-             if (isTRUE(attr(p, "reinstated_from_years"))) {
-               "that of the past years' layer losses at the rating year's premium, scaled to its expected loss."
-             } else {
-               "its expected loss over the limit, as the burning cost's years are not available."
-             })
+             "that of the past years for the burning cost, of the distribution of the year's losses for the Pareto and the exposure rates, and their mix for the blend.")
     }
     list(header = c("Method", "Rate", "Expected loss", "Upfront premium", "Reinstatement premium", "Rate on line"),
          rows = pricing_rows(p), note = c(
@@ -905,7 +904,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
     )
   })
 
-  list(method_rates = method_rates, method_rates_for = method_rates_for, past_years = past_years, past_years_of = past_years_of, reinstated_share = reinstated_share,
+  list(method_rates = method_rates, method_rates_for = method_rates_for, past_years_of = past_years_of, reinstated_share = reinstated_share,
        pricing = pricing, pricing_rows = pricing_rows, pricing_notes = pricing_notes,
        pricing_table = pricing_table)
 }
@@ -1432,7 +1431,7 @@ xlp_server_report <- function(input, output, session, tool) {
                    `Burning cost` = list(value = netsimr_percent(b$rate, 2), note = "Of subject premium"),
                    `Expected layer loss` = list(value = netsimr_amount(b$expected_loss), note = "Burning cost"),
                    Pareto = list(value = if (!is.null(pa)) netsimr_percent(pa$rate, 2) else netsimr_dash,
-                                 note = if (!is.null(pa)) paste0("Alpha ", formatC(pa$alpha, format = "f", digits = 2)) else "Not available")),
+                                 note = if (!is.null(pa)) paste0("Alpha ", formatC(pa$alpha, format = "f", digits = 2), if (xlp_annual_terms(lay)) "; before the annual terms") else "Not available")),
       tables = list(list(table = bc_table(), title = "Burning cost by year")),
       charts = list(figure("burning_cost_plot", "Burning cost by year", wide = TRUE),
                     figure("losses_plot", "Large losses against the layer", wide = TRUE),
@@ -1445,7 +1444,7 @@ xlp_server_report <- function(input, output, session, tool) {
                                               if (property) e$curve$label else xlp_severity_text(e$severity))),
                    `Ground-up loss` = list(value = netsimr_amount(e$ground_up_loss), note = paste("Of a premium of", netsimr_amount(e$subject_premium))),
                    `Exposure rate` = list(value = netsimr_percent(e$rate, 2), note = "Of subject premium"),
-                   `Expected layer loss` = list(value = netsimr_amount(e$rate * rt$premium), note = "At the rating year's premium")),
+                   `Expected layer loss` = list(value = netsimr_amount(e$rate * rt$premium), note = paste0("At the rating year's premium", if (xlp_annual_terms(lay)) ", before the annual terms"))),
       tables = list(list(table = exposure_table(), title = "Bands of the risk profile")),
       charts = list(figure("band_plot", "Expected layer loss by band"),
                     figure("curve_plot", if (property) "Exposure curve" else "Limited expected value"))

@@ -168,15 +168,18 @@ test_that("the pricing blends the rates and gives the technical premium", {
     xlp_page_inputs(session)
     p <- pricing()
     bc_rate <- xlp_example_burning_cost()$rate
-    exposure_rate <- property_exposure_rating(xl_property_profile, 1e6, 4e6, "Y3", 0.55)$rate
+    #the exposure rate after the limit of one reinstatement, by the distribution of the year's losses
+    annual <- annual_layer_loss(property_exposure_rating(xl_property_profile, 1e6, 4e6, "Y3", 0.55), aggregate_limit = 8e6, rating_premium = 6e7)
+    exposure_rate <- annual$rate
+    expect_lt(exposure_rate, annual$rate_before)
+    expect_equal(p$rate[p$method == "Exposure"], exposure_rate)
     expect_equal(p$rate[p$method == "Blended"], 0.5 * bc_rate + 0.5 * exposure_rate)
     blended_loss <- (0.5 * bc_rate + 0.5 * exposure_rate) * 6e7
-    #the reinstated cover from the burning cost's years at the rating premium, scaled to the expected loss,
-    #each year weighted by its on-level premium as the burning cost weighs it
+    #the reinstated cover from the burning cost's years at the rating premium, each year weighted by its
+    #on-level premium as the burning cost weighs it, mixed with that of the exposure rating's year
     years <- xlp_example_burning_cost()$by_year
     w <- years$onlevel_premium
-    used <- stats::weighted.mean(pmin(years$at_rating_premium * blended_loss / stats::weighted.mean(years$at_rating_premium, w),
-                                      4e6), w) / 4e6
+    used <- 0.5 * stats::weighted.mean(pmin(years$at_rating_premium, 4e6), w) / 4e6 + 0.5 * annual$reinstated
     tp <- technical_premium(blended_loss, 4e6, loading = 0.25, reinstatements = 1, reinstatement_rate = 1, used = used)
     expect_equal(p$upfront_premium[p$method == "Blended"], tp$upfront_premium)
     expect_lt(used, blended_loss / 4e6)
@@ -187,6 +190,11 @@ test_that("the pricing blends the rates and gives the technical premium", {
     session$setInputs(reinstatements = 1)
     expect_match(xlp_ui_text(output$pricing_stats), netsimr_amount(tp$upfront_premium), fixed = TRUE)
     expect_match(xlp_ui_text(output$pricing_table), "Reinstatement premium")
+    expect_match(xlp_ui_text(output$pricing_table), "apply to every method")
+    #without annual terms every rate is the rating's own
+    session$setInputs(reinstatements = NA)
+    expect_equal(pricing()$rate[p$method == "Exposure"], annual$rate_before)
+    session$setInputs(reinstatements = 1)
     expect_match(xlp_ui_text(output$glance_table), "Burning cost")
     expect_match(xlp_ui_text(output$layer_stats), "4,000,000 xs 1,000,000")
     #the Pareto as the experience, all weight on it
@@ -330,7 +338,7 @@ test_that("the reinstated share scales the past years to the method's expected l
     xlp_page_inputs(session)
     do.call(session$setInputs, stats::setNames(list(5e6), year_id("premium", 1)))
     b <- bc()
-    years <- past_years()
+    years <- past_years_of(b)
     expect_equal(stats::weighted.mean(years$losses, years$weights), b$expected_loss)
     # scaled to the expected loss, the uncapped years average it
     big <- list(reinstatements = 1e6, limit = layer()$limit)
@@ -410,7 +418,7 @@ test_that("NetTreaty rates the layer with a curve file from NetDisFit", {
   })
 })
 
-test_that("a rate that is more than the layer can pay in a year is left out, with the reason", {
+test_that("a rate that is more than the layer can pay in a year is limited to its cover", {
   skip_server_on_cran()
   shiny::testServer(reinsurance_pricing_tool_Server, {
     xlp_page_inputs(session)
@@ -418,9 +426,9 @@ test_that("a rate that is more than the layer can pay in a year is left out, wit
     #from the ground up the exposure rate costs more than the cover of two limits
     session$setInputs(deductible = 0)
     p <- pricing()
-    expect_true(is.na(p$rate[p$method == "Exposure"]))
-    expect_match(p$note[p$method == "Exposure"], "more than the layer can pay in a year")
-    expect_match(xlp_ui_text(output$pricing_table), "more than the layer can pay in a year")
+    expect_gt(exposure()$rate * 6e7, 8e6)
+    expect_lte(p$expected_loss[p$method == "Exposure"], 8e6)
+    expect_gt(p$expected_loss[p$method == "Exposure"], 7.5e6)
     expect_no_error(output$pricing_stats)
     expect_no_error(output$method_plot)
     #unlimited reinstatements pay it
@@ -686,4 +694,32 @@ test_that("a profile or losses of thousands of rows show the largest, and the to
   observed <- Filter(function(l) identical(l$name, "Losses (share above)"), chart$layers)[[1]]
   expect_lt(length(observed$x), 3002)
   expect_equal(observed$y[match(c(1001000, 6000000), observed$x)], c(4999 / 5000, 0))
+})
+
+test_that("the casualty rating takes the distributions of three parameters and the Riebesell curve", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(profile_example = "casualty", severity = "Burr", severity_p1 = 1.8, severity_p2 = 0.9, severity_p3 = 1e5)
+    expected <- function(...) casualty_exposure_rating(xl_casualty_profile, 1e6, 4e6, ..., loss_ratio = 0.55)$rate
+    expect_equal(exposure()$rate, expected("Burr", c(1.8, 0.9, 1e5)))
+    session$setInputs(severity = "Generalised_Pareto", severity_p1 = 0, severity_p2 = 6e4, severity_p3 = 0.6)
+    expect_equal(exposure()$rate, expected("Generalised Pareto", c(0, 6e4, 0.6)))
+    expect_no_error(output$curve_plot)
+    #the Riebesell curve has no tail, whatever the switch it hides says
+    session$setInputs(severity = "Riebesell", severity_p1 = 0.2, severity_tail = TRUE, severity_tail_threshold = 5e5, severity_tail_alpha = 1.5)
+    expect_equal(exposure()$rate, expected("Riebesell", 0.2))
+    expect_match(xlp_ui_text(output$exposure_table), "part of the factor of the policy limit")
+    expect_no_error(output$curve_plot)
+    expect_true(all(is.finite(pricing()$rate)))
+    session$setInputs(severity_p1 = 1.2)
+    expect_error(exposure(), "above 0 and below 1")
+  })
+  #every distribution of the page starts with parameters it takes
+  for (id in names(xlp_severities)) {
+    s <- xlp_severities[[id]]
+    expect_length(s$params, length(s$defaults))
+    rate <- casualty_exposure_rating(xl_casualty_profile, 1e6, 4e6, id, s$defaults, loss_ratio = 0.55)$rate
+    expect_true(rate > 0 && rate < 0.55, info = id)
+  }
 })

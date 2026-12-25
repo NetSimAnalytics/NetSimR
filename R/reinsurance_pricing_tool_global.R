@@ -45,7 +45,11 @@ xlp_severities <- list(
   LogNormal = list(label = "LogNormal", params = c("meanlog", "sdlog"), defaults = c(10, 2)),
   Gamma = list(label = "Gamma", params = c("shape", "scale"), defaults = c(0.5, 200000)),
   Exponential = list(label = "Exponential", params = "rate", defaults = 1e-5),
-  Pareto = list(label = "Pareto", params = c("alpha", "x_m (minimum)"), defaults = c(1.5, 100000))
+  Pareto = list(label = "Pareto", params = c("alpha", "x_m (minimum)"), defaults = c(1.5, 100000)),
+  Weibull = list(label = "Weibull", params = c("shape", "scale"), defaults = c(0.4, 50000)),
+  Burr = list(label = "Burr", params = c("alpha", "gamma", "scale"), defaults = c(1.8, 0.9, 100000)),
+  Generalised_Pareto = list(label = "Generalised Pareto", params = c("location", "scale", "shape"), defaults = c(0, 60000, 0.6)),
+  Riebesell = list(label = "Riebesell (increased limits)", params = "Rise when the limit doubles (0.2 for 20%)", defaults = 0.2)
 )
 
 # The colours of the pricing charts, for the light or dark theme.
@@ -191,8 +195,11 @@ xlp_property_curve_chart <- function(curve, dark = FALSE) {
 xlp_casualty_curve_chart <- function(lev, label, limits, deductible, limit, dark = FALSE) {
   top <- max(limits, if (is.finite(limit)) deductible + limit else deductible)
   x <- seq(0, top, length.out = 201)
-  series <- list(list(name = label, x = x, y = lev(x), colour = xlp_chart_colours(dark)$accent))
-  netsimr_line_chart(series, "Claim size cap", "Limited expected value", dark,
+  # (the Riebesell curve has no mean claim: it is shown as factors of the largest limit's)
+  factors <- identical(label, "Riebesell curve")
+  y <- if (factors) lev(x) / lev(top) else lev(x)
+  series <- list(list(name = label, x = x, y = y, colour = xlp_chart_colours(dark)$accent))
+  netsimr_line_chart(series, if (factors) "Limit" else "Claim size cap", if (factors) paste("Factor, over that of a limit of", netsimr_amount(top)) else "Limited expected value", dark,
                  vlines = c(deductible, if (is.finite(limit)) deductible + limit))
 }
 
@@ -285,7 +292,7 @@ xlp_settings_inputs <- c(
   profile_source = "radio", profile_example = "select", profile_type = "radio", profile_header = "switch",
   profile_sep = "radio", profile_dec = "radio", band_col = "column", size_col = "column", premium_col = "column",
   loss_ratio_col = "column", loss_ratio = "numeric", curve = "select", curve_c = "numeric", curve_b = "numeric",
-  curve_g = "numeric", severity = "select", severity_p1 = "numeric", severity_p2 = "numeric",
+  curve_g = "numeric", severity = "select", severity_p1 = "numeric", severity_p2 = "numeric", severity_p3 = "numeric",
   severity_tail = "switch", severity_tail_threshold = "numeric", severity_tail_alpha = "numeric",
   experience_method = "radio", experience_weight = "slider", full_credibility = "numeric",
   prog_frequency = "select", prog_severity = "select", prog_f1 = "numeric", prog_f2 = "numeric", prog_f3 = "numeric",
@@ -344,3 +351,6 @@ xlp_exposure_download <- function(e) {
 xlp_payback_text <- function(payback) {
   if (length(payback) != 1 || !is.finite(payback)) "none (no expected loss)" else paste(formatC(payback, format = "f", digits = 1), "years")
 }
+
+# Whether a layer has annual terms: an aggregate deductible, or a limit on its reinstatements
+xlp_annual_terms <- function(layer) is.finite(layer$aggregate_limit) || layer$aggregate_deductible > 0

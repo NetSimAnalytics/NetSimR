@@ -311,7 +311,8 @@ pricing_exposure_result <- function(type, bands, deductible, limit, extra) {
 #'   the expected layer loss), \code{expected_loss} (the layer's), \code{rate} (the
 #'   expected layer loss as a share of the subject premium), \code{subject_premium},
 #'   \code{ground_up_loss}, the layer and the curve or severity.
-#' @seealso \code{\link{increased_limits_factors}}, \code{\link{burning_cost}} and \code{\link{pareto_rating}}, the experience
+#' @seealso \code{\link{annual_layer_loss}} for an annual aggregate deductible or limit,
+#'   \code{\link{increased_limits_factors}}, \code{\link{burning_cost}} and \code{\link{pareto_rating}}, the experience
 #'   rating of a layer, and \code{\link{technical_premium}}.
 #' @family reinsurance pricing functions
 #' @export
@@ -660,7 +661,8 @@ print.netsimr_burning_cost <- function(x, ...) {
 #'   their total divided by the total on-level premium. The expected part of a large
 #'   loss in the layer is \eqn{E[\min(X, d + l)] - E[\min(X, d)]} for a Pareto with
 #'   minimum \eqn{t} (\code{\link{ParetoCappedMean}}), which needs a deductible of at
-#'   least the threshold. Aggregate terms are not applied.
+#'   least the threshold. Annual aggregate terms are not applied:
+#'   \code{\link{annual_layer_loss}} does.
 #' @inheritParams burning_cost
 #' @param threshold The threshold of the Pareto, in the money of the rating year: the
 #'   losses above it, indexed, are used. At most the deductible.
