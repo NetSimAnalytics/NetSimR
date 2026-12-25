@@ -61,14 +61,16 @@ sim_fmt_amount <- function(x, digits = 2) {
 #' How the simulator's report and its Compare tab write the amounts of the settings
 #'
 #' As they were entered, so that a run can be repeated from what is written: a limit of 1.125
-#' (in millions) is 1.125 and not 1.12. With up to \code{digits} decimals (more for a smaller
-#' amount, fewer for one too large for a double to hold them), without the zeros at their end.
+#' (in millions) is 1.125 and not 1.12. With up to \code{digits} decimals (more for an amount or a
+#' parameter below 1, for six significant digits: a probability of 0.01234 was 0.0123; fewer for one
+#' too large for a double to hold them), without the zeros at their end.
 #' Vectorised.
 #' @noRd
 sim_fmt_entered <- function(x, digits = 6) {
   vapply(as.numeric(x), function(v) {
     held <- if (is.finite(v) && v != 0) max(0, 14 - floor(log10(abs(v)))) else digits
-    text <- trimws(sim_fmt_amount(v, min(max(digits, display_digits(v)), held)))
+    six <- if (v != 0 && isTRUE(abs(v) < 1)) 5 - floor(log10(abs(v))) else 0
+    text <- trimws(sim_fmt_amount(v, min(max(digits, six), held)))
     sub("\\.0+$", "", sub("(\\.[0-9]*[1-9])0+$", "\\1", text))
   }, character(1))
 }
@@ -153,7 +155,8 @@ sorted_tvar <- function(sorted, p) {
 #' that tie with VaR included), and \code{stats$tail_count995} the simulations that TVaR
 #' 99.5% averages. The 95% range for the mean is the normal approximation
 #' mean +/- 1.96 standard errors; when no total is negative its lower end is kept at zero
-#' or above, as the mean of such totals cannot be negative.
+#' or above, as the mean of such totals cannot be negative. The 95% range for VaR 99.5% has no
+#' upper end (NA) when the simulations are too few to give one.
 #'
 #' @param settings The list of \code{simulate_function} arguments used for the run.
 #' @param results The data frame returned by \code{simulate_function}, or a numeric
@@ -254,10 +257,10 @@ summarise_simulation <- function(settings, results) {
   if (sorted[1] >= 0 && !is.na(mean_ci[1])) mean_ci[1] <- max(mean_ci[1], 0)
   p_tail <- 0.995
   spread <- 1.96 * sqrt(n * p_tail * (1 - p_tail))
-  var995_ci <- c(
-    sorted[max(1, floor(n * p_tail - spread))],
-    sorted[min(n, ceiling(n * p_tail + spread))]
-  )
+  #(below 768 simulations no total is far enough out for the upper end: the largest of 200 is
+  #above the true VaR in 63% of runs only, so there is none, NA)
+  upper <- ceiling(n * p_tail + spread)
+  var995_ci <- c(sorted[max(1, floor(n * p_tail - spread))], if (upper <= n) sorted[upper] else NA_real_)
 
   stats <- list(
     mean = totals_mean,

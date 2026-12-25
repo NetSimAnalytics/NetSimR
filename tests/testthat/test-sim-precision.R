@@ -93,6 +93,13 @@ test_that("the amounts of the settings are written as entered", {
   for (amount in c("2.375", "1.125", "0.125")) expect_match(shown, paste0(">\\s*", amount, "\\s*<"), label = amount)
 })
 
+test_that("small parameters are written with six digits, so that runs can be repeated and told apart", {
+  #a rate of 1 in 81,234 was written as 0.0000123, a mean of 81,301, and a probability of 0.01234 as 0.0123
+  expect_identical(sim_fmt_entered(c(1 / 81234, 0.01234, 0.5, 9), 4), c("0.0000123101", "0.01234", "0.5", "9"))
+  s <- base_settings(freqDistr = "Binomial", freq_params = c(200, 0.01234), sevDistr = "Exponential", sev_params = 1 / 81234)
+  expect_match(sim_tab_describe_settings(s), "p = 0.01234) / Exponential (Rate = 0.0000123101)", fixed = TRUE)
+})
+
 test_that("a small share is not written as zero", {
   #the chance that a remote layer is hit was 0.00%, beside an expected loss
   expect_identical(sim_fmt_percent(c(1.5e-05, 0, 0.0123, -2e-06), 2), c("0.0015%", "0.00%", "1.23%", "-0.0002%"))

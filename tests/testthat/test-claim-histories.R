@@ -24,6 +24,17 @@ test_that("the triangles are those of the listing, and every claim is paid in fu
   expect_output(print(h), "true ultimate")
 })
 
+test_that("the paid and the incurred of a settled claim agree to the cent in the listing", {
+  # the movements were rounded one by one, which left half of the settled claims with a cent or two outstanding
+  h <- simulate_claim_histories(years = 4, claims = 100, inflation = 0.05, seed = 2)
+  left <- tapply(h$transactions$incurred - h$transactions$paid, h$transactions$claim, sum)
+  settled <- h$claims$settlement_date[match(names(left), h$claims$claim)] <= h$valuation_date
+  expect_gt(sum(settled), 100)
+  expect_lt(max(abs(left[settled])), 0.001)
+  all <- rbind(h$transactions, h$future)
+  expect_equal(as.numeric(tapply(all$paid, all$claim, sum)[h$claims$claim]), round(h$claims$ultimate, 2))
+})
+
 test_that("a seed repeats the claims and leaves the caller's random numbers", {
   set.seed(5)
   before <- .Random.seed
@@ -67,6 +78,26 @@ test_that("the methods are compared against the reserve needed", {
   expect_error(compare_reserving_methods(2, claim = 3), "by their names")
   expect_error(compare_reserving_methods(2, methods = "none"))
   expect_output(print(r), "Bias")
+})
+
+test_that("the premiums give their loss ratio, with the inflation up to the payments", {
+  # it was 80% for a ratio of 70% (one late payment), which showed Bornhuetter-Ferguson 16% too low
+  ratio <- function(...) {
+    b <- simulate_claim_histories(years = 5, claims = 6000, ..., loss_ratio = 0.7, seed = 1)$by_origin
+    sum(b$ultimate) / sum(b$premium)
+  }
+  expect_equal(ratio(severity = "Fixed_Severity", severity_params = 1000, settlement_delay = 3, payments = 1, inflation = 0.1), 0.7, tolerance = 0.01)
+  expect_equal(ratio(severity = "Gamma", severity_params = c(2, 1000), settlement_delay = 2, size_effect = 1, inflation = c(0, 0.2, 0.1)), 0.7,
+               tolerance = 0.02)
+  # a claim size below zero counts as zero
+  expect_equal(ratio(severity = "Normal", severity_params = c(1000, 1500)), 0.7, tolerance = 0.03)
+})
+
+test_that("the methods that allow for inflation follow one that changes", {
+  # a change of rate counts from the year's start: payments per claim was 4% too low here, and 2.4% with noise
+  r <- compare_reserving_methods(6, years = 6, claims = 4000, severity = "Fixed_Severity", severity_params = 1000, settlement_delay = 1,
+                                 inflation = c(0, 0, 0, 0, 0.2), methods = "payments per claim", seed = 1)
+  expect_lt(abs(r$summary$bias), 0.015)
 })
 
 test_that("portfolios that need no reserve have no bias or error", {

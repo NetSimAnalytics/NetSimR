@@ -79,6 +79,17 @@ test_that("each simulator chart spec has the axes and data the script draws", {
   many <- sim_report_counts_spec(stats::rpois(2000, 400), q)
   expect_match(many$layers[[1]]$labels[1], "^[0-9,]+ (to [0-9,]+ )?claims$")
 
+  #a heavy tail ends the charts a fifth beyond VaR 99.5%, or beyond the mean where it is larger still
+  expect_identical(sim_report_chart_end(c(1, 1e6), 100, c(20, 100)), 120)
+  expect_identical(sim_report_chart_end(c(1, 1e6), 100, c(2000, 100)), 2400)
+  expect_identical(sim_report_chart_end(c(1, 200), 100, c(20, 100)), Inf)
+  ends <- sim_report_histogram_spec(c(1, 2, 3, 1000), 2, 3, "Total", format, 0, 4, end = 4)
+  expect_equal(sum(ends$layers[[1]]$y1), 3)
+  expect_lte(ends$xmax, 4)
+  cdf <- sim_report_cdf_spec(c(0, 0, 5, 1000), 5, "Ceded", function(x, p) quantile(x, p, names = FALSE), format, 0, end = 10)
+  expect_equal(cdf$xmax, 10)
+  expect_equal(max(cdf$layers[[2]]$x), 10)
+
   cdf <- sim_report_cdf_spec(c(0, 0, 5, 10), 10, "Ceded", q, format, 0)
   expect_identical(layer_types(cdf), c("vline", "line"))
   expect_true(cdf$layers[[2]]$step)

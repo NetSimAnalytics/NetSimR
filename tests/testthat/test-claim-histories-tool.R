@@ -39,7 +39,22 @@ test_that("the methods are tested, with a change of practice", {
     session$setInputs(change_year = 2030)
     expect_error(arguments(), "after the last")
     session$setInputs(change = "none", severity = "Pareto", s1 = 0.9, s2 = 1000, run = 1)
-    expect_error(current(), "infinite")
+    #(it asked for severity_cap, an argument of the function behind the tab)
+    expect_error(current(), "infinite.*enter the largest claim")
+    session$setInputs(cap = 1e6, run = 2)
+    expect_s3_class(current()$histories, "netsimr_claim_histories")
+  }, args = list(id = "histories"))
+})
+
+test_that("the test of the methods says how many portfolios each could not reserve", {
+  skip_server_on_cran()
+  testServer(sim_histories_tab_server, {
+    do.call(session$setInputs, utils::modifyList(history_inputs, list(claims = 1, years = 2, change_year = 2019)))
+    session$setInputs(test = 1)
+    s <- tested()$result$summary
+    failed <- s$failed[s$method == "chain ladder paid"]
+    expect_gt(failed, 0)
+    expect_match(output$methods$html, paste0("Chain ladder, paid ", failed, " of 10"), fixed = TRUE)
   }, args = list(id = "histories"))
 })
 

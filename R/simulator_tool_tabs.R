@@ -81,17 +81,9 @@ sim_tab_fmt_pct <- function(p, digits = 1) {
 #'   "Poisson (lamda = 5) / Log-Normal (mu = 8, sigma = 1.5), EEL Limited Layer 200,000 xs 50,000, AL none".
 #' @noRd
 sim_tab_describe_settings <- function(s) {
-  #values too large for a readable fixed format (e.g. 1e308) use the report's scientific
-  #format, "1.000e+308", instead of printing hundreds of digits
-  huge <- function(x) is.finite(x) & abs(x) >= 1e15
   fmt <- function(x) if (is_number(x)) sim_fmt_entered(x) else "?"
-  #four decimals, or more for a small parameter (an Exponential rate of 1e-5, say, which four
-  #would show as 0), with the trailing zeros stripped
-  fmt_param <- function(x) {
-    out <- vapply(x, function(v) sub("\\.?0+$", "", formatC(v, format = "f", digits = max(4, display_digits(v)))), character(1))
-    out[huge(x)] <- formatC(x[huge(x)], format = "e", digits = 3)
-    out
-  }
+  #as the report writes them, without thousands separators
+  fmt_param <- function(x) gsub(",", "", sim_fmt_entered(x, 4), fixed = TRUE)
 
   distr_text <- function(options, id, values) {
     known <- is.character(id) && length(id) == 1 && id %in% names(options)

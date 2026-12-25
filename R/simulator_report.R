@@ -44,6 +44,22 @@ sim_report_histogram_totals <- function(x, zero_share = mean(x == 0)) {
   list(values = if (zeros_dropped) x[x != 0] else x, zeros_dropped = zeros_dropped)
 }
 
+#' Where the charts of the totals' distribution end
+#'
+#' With a heavy tail the axis up to the largest total leaves nothing to read: a Log-Normal of sigma 2
+#' had 93% of its totals in the first of the histogram's 80 bars. The charts then end a fifth beyond
+#' the 99.5% point and the figures they mark, and the report says what lies beyond.
+#' @param x The finite totals drawn.
+#' @param q995 Their 99.5% point.
+#' @param marks The amounts marked on the charts.
+#' @return The end of the axis, or Inf when the largest total is within twice of it.
+#' @noRd
+sim_report_chart_end <- function(x, q995, marks) {
+  if (!length(x)) return(Inf)
+  end <- signif(1.2 * max(q995, marks[is.finite(marks)]), 2)
+  if (is.finite(end) && end > 0 && max(x) > 2 * end) end else Inf
+}
+
 # The report's charts are drawn by the page itself (netsimr_report_ichart(), R/report_charts.R),
 # from the specs below, so they follow the page's theme and show the values under the pointer.
 
@@ -87,8 +103,9 @@ sim_report_bars <- function(x0, x1, y, total, labels = NULL) {
 # The histogram of the totals `x` (see sim_report_histogram_totals()), with dashed lines at their
 # mean and their VaR 99.5% where these are finite, whose legend writes them with `fmt_amount`;
 # `label` names the totals, `digits` the decimals of the amounts and `total` the number of
-# simulations, of which the tooltip gives each bar's share.
-sim_report_histogram_spec <- function(x, mean_total, var995, label, fmt_amount, digits, total) {
+# simulations, of which the tooltip gives each bar's share. The totals above `end` are left out.
+sim_report_histogram_spec <- function(x, mean_total, var995, label, fmt_amount, digits, total, end = Inf) {
+  x <- x[x <= end]
   if (length(x) == 0) return(list(message = "Every total is infinite, so there is nothing to draw."))
   x_lim <- sim_report_amount_range(x)
   #every total equal: one bar a twelfth of the axis wide
@@ -142,8 +159,8 @@ sim_report_return_period_spec <- function(series, ylab, max_return_period, quant
 
 # The cumulative distribution of the totals `claims`, with a dashed line at their VaR 99.5%
 # where it is finite; `label` names the totals, `quantile_of(x, p)` gives their quantiles and
-# `digits` the decimals of the amounts.
-sim_report_cdf_spec <- function(claims, var995, label, quantile_of, fmt_amount, digits) {
+# `digits` the decimals of the amounts. The chart ends at `end`, when it is finite.
+sim_report_cdf_spec <- function(claims, var995, label, quantile_of, fmt_amount, digits, end = Inf) {
   cdf_probs <- seq(0, 1, length.out = 1001)
   cdf_x <- quantile_of(claims, cdf_probs)
   #with infinite totals the curve stops below 100%, at the share of finite totals
@@ -152,6 +169,11 @@ sim_report_cdf_spec <- function(claims, var995, label, quantile_of, fmt_amount, 
   cdf_x <- cdf_x[finite]
   cdf_probs <- cdf_probs[finite]
   x_lim <- sim_report_amount_range(cdf_x)
+  if (end < x_lim[2]) {
+    x_lim[2] <- end
+    cdf_probs <- cdf_probs[cdf_x <= end]
+    cdf_x <- cdf_x[cdf_x <= end]
+  }
   marker <- sim_report_marker(var995, paste("VaR 99.5%", fmt_amount(var995)), "red")
   #the step runs from the left edge of the chart to the right one, so a single total reads as
   #a step at that total; totals of -Inf lie left of every amount drawn
@@ -370,15 +392,26 @@ sim_report_facts <- function(settings, results) {
     ""
   }
 
+  #where the charts of the distribution end, and what lies beyond
+  chart_end <- if (length(plot_claims)) {
+    sim_report_chart_end(plot_claims, quantile_of_vec(plot_claims, 0.995), c(claims_mean, var995))
+  } else Inf
+  beyond_note <- if (is.finite(chart_end)) {
+    paste0(" The chart ends at ", fmt_amount(chart_end), ": ", fmt_prob(mean(claims > chart_end)),
+           " of simulations are above it, up to ", fmt_amount(st$max), ".")
+  } else {
+    ""
+  }
+
   #return periods are only drawn where at least 10 simulations lie beyond them
   max_return_period <- n / 10
 
   #a chart of the report, which the page draws from `spec()`, the chart's spec (R/report_charts.R)
   chart_card <- function(spec, title, note, alt) netsimr_report_ichart(spec, alt, title = title, note = note)
   draw_histogram <- function() {
-    sim_report_histogram_spec(plot_claims, claims_mean, var995, modelled_label, fmt_amount, amount_digits, n)
+    sim_report_histogram_spec(plot_claims, claims_mean, var995, modelled_label, fmt_amount, amount_digits, n, chart_end)
   }
-  draw_cdf <- function() sim_report_cdf_spec(claims, var995, modelled_label, quantile_of_vec, fmt_amount, amount_digits)
+  draw_cdf <- function() sim_report_cdf_spec(claims, var995, modelled_label, quantile_of_vec, fmt_amount, amount_digits, chart_end)
   draw_counts <- function() sim_report_counts_spec(counts, quantile_of_vec)
   draw_return_periods <- function(series, ylab) {
     sim_report_return_period_spec(series, ylab, max_return_period, quantile_of_vec)
@@ -424,7 +457,7 @@ sim_report_facts <- function(settings, results) {
        modelled_label = modelled_label, has_gross = has_gross, finite_claims = finite_claims,
        n_infinite = n_infinite, both_infinities = both_infinities, infinite_note = infinite_note,
        undefined_text = undefined_text, zero_share = zero_share, histogram_totals = histogram_totals,
-       plot_claims = plot_claims, zero_note = zero_note, max_return_period = max_return_period,
+       plot_claims = plot_claims, zero_note = zero_note, beyond_note = beyond_note, max_return_period = max_return_period,
        chart_card = chart_card, draw_histogram = draw_histogram, draw_cdf = draw_cdf,
        draw_counts = draw_counts, draw_return_periods = draw_return_periods, off = off,
        report_table = report_table, report_section = report_section, has_deductible = has_deductible,
@@ -847,7 +880,8 @@ sim_report_statistics <- function(r) {
     Value = c(
       fmt_amount(standard_error),
       if (is.na(standard_error)) dash else paste(fmt_amount(st$mean_ci[1]), "to", fmt_amount(st$mean_ci[2])),
-      paste(fmt_amount(st$var995_ci[1]), "to", fmt_amount(st$var995_ci[2])),
+      if (is.na(st$var995_ci[2])) paste(fmt_amount(st$var995_ci[1]), "or more") else
+        paste(fmt_amount(st$var995_ci[1]), "to", fmt_amount(st$var995_ci[2])),
       fmt_int(st$beyond_var995)
     ),
     stringsAsFactors = FALSE
@@ -876,7 +910,8 @@ sim_report_statistics <- function(r) {
       tags$p(class = "table-note", paste0(
         "The range for the mean is a normal approximation (the mean plus or minus 1.96 standard errors), ",
         "which is rough for heavy-tailed totals; when no total is negative it is kept at zero or above. ",
-        "The count at or beyond VaR 99.5% includes totals equal to VaR, so ties (e.g. many zero totals) can make it large."
+        "The count at or beyond VaR 99.5% includes totals equal to VaR, so ties (e.g. many zero totals) can make it large.",
+        if (is.na(st$var995_ci[2])) " This run has too few simulations to give the range for VaR 99.5% an upper end."
       ))
     ),
     accuracy_warning
@@ -939,6 +974,7 @@ sim_report_charts <- function(r) {
   n_undefined <- r$n_undefined
   report_section <- r$report_section
   zero_note <- r$zero_note
+  beyond_note <- r$beyond_note
 
   return_period_card <- if (max_return_period >= 5) {
     #colours are palette names, so each theme's copy of the chart uses its own colours
@@ -971,10 +1007,10 @@ sim_report_charts <- function(r) {
     )),
     if (!is.null(infinite_note)) div(class = "callout callout-warning", infinite_note),
     chart_card(draw_histogram, "Distribution of total claims",
-               paste0("Dashed lines mark the mean and the 99.5% VaR of all simulations.", zero_note),
+               paste0("Dashed lines mark the mean and the 99.5% VaR of all simulations.", zero_note, beyond_note),
                "Histogram of total claims"),
     return_period_card,
-    chart_card(draw_cdf, "Cumulative distribution", "Share of simulations with total claims at or below each amount.",
+    chart_card(draw_cdf, "Cumulative distribution", paste0("Share of simulations with total claims at or below each amount.", beyond_note),
                "Cumulative distribution of total claims")
   )
   charts

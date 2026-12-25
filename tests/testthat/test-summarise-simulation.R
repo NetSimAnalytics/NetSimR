@@ -97,6 +97,16 @@ test_that("the statistics follow their definitions", {
   expect_equal(st$zero_share, 0)
 })
 
+test_that("the range for VaR 99.5% has no upper end when the simulations cannot give one", {
+  #the largest of 200 totals was taken for it, and the range held the true VaR in 61% of runs, not 95%
+  few <- summarise_simulation(base_settings(), as.numeric(1:200))$stats$var995_ci
+  expect_equal(few, c(197, NA))
+  expect_false(anyNA(summarise_simulation(base_settings(), as.numeric(1:800))$stats$var995_ci))
+  html <- simulation_report_words(base_settings(numOfSimulations = 200), hand_results(200))
+  expect_match(html, "197.00 or more", fixed = TRUE)
+  expect_match(html, "too few simulations to give the range", fixed = TRUE)
+})
+
 test_that("VaR agrees with stats::quantile type 7 on random totals", {
   res <- run_simulation(numOfSimulations = 1000)
   sm <- summarise_simulation(base_settings(), res)
