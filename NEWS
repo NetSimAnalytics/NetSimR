@@ -37,6 +37,8 @@ Changes in Version 0.4.1
   o New function allocate_capital() shares a portfolio's capital between its
     lines by five methods: Euler, covariance, in proportion, last in and
     Shapley. NetCapital shows them on its Capital tab.
+  o NetCapital simulates a line on worker processes when that is faster, as the
+    simulator's Auto does: a run of some seconds a line, with the same results.
   o NetGLM tests the significance of each term of a model, and multiplies the
     rate table of a frequency model and that of a severity model into one, to
     download as CSV, JSON or a pricing workbook.

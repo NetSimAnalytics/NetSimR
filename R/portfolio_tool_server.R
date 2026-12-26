@@ -461,8 +461,7 @@ pfo_server_capital <- function(input, output, session, tool) {
   result <- eventReactive(input$run, {
     spec <- run_spec()
     out <- withProgress(message = "Simulating the portfolio", value = 0.2, {
-      netsimr_checked(simulate_portfolio(spec$lines, correlation = spec$correlation, copula = spec$copula, df = spec$df, n = spec$n,
-                                 level = spec$level, seed = spec$seed))
+      netsimr_checked(pfo_simulate(spec))
     })
     unusable <- names(out$losses)[!vapply(out$losses, function(x) all(is.finite(x)), logical(1))]
     validate(need(length(unusable) == 0, paste0("The simulated losses of ", unusable[1], " are too large to be numbers: check its claim size parameters ",
