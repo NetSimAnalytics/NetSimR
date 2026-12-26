@@ -64,9 +64,12 @@ reinsurance_pricing_tool_Server <- function(input, output, session) {
                sign_off = sign_off)
   tool <- c(tool, xlp_server_layer(input, output, session, tool))
   tool <- c(tool, xlp_server_experience(input, output, session, tool))
+  tool <- c(tool, xlp_server_experience_rates(input, output, session, tool))
   tool <- c(tool, xlp_server_exposure(input, output, session, tool))
   tool <- c(tool, xlp_server_pricing(input, output, session, tool))
   tool <- c(tool, xlp_server_programmes(input, output, session, tool))
+  tool <- c(tool, xlp_server_portfolio(input, output, session, tool))
+  tool <- c(tool, xlp_server_comparison(input, output, session, tool))
   tool <- c(tool, xlp_server_search(input, output, session, tool))
   tool <- c(tool, xlp_server_catastrophe(input, output, session, tool))
   tool <- c(tool, xlp_server_renewal(input, output, session, tool))
@@ -118,15 +121,12 @@ xlp_server_layer <- function(input, output, session, tool) {
 # The Experience tab of the reinsurance pricing tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 xlp_server_experience <- function(input, output, session, tool) {
-  add_chart <- tool$add_chart
   attempt <- tool$attempt
-  layer <- tool$layer
   loaded <- tool$loaded
-  loaded_files <- tool$loaded_files
   loaded_by_year <- tool$loaded_by_year
-  typed_by_year <- tool$typed_by_year
+  loaded_files <- tool$loaded_files
   number <- tool$number
-  rating <- tool$rating
+  typed_by_year <- tool$typed_by_year
 
   read_upload <- function(file, prefix) {
     netsimr_read_upload(input, file, list(header = paste0(prefix, "_header"), sep = paste0(prefix, "_sep"),
@@ -301,6 +301,21 @@ xlp_server_experience <- function(input, output, session, tool) {
     )
   })
 
+  list(read_upload = read_upload, keep_column = keep_column, loss_upload = loss_upload, losses = losses,
+       years = years, generation = generation, year_id = year_id, year_defaults = year_defaults,
+       year_values = year_values)
+}
+
+# The rates of the Experience tab, the burning cost and the Pareto, with their table and charts.
+xlp_server_experience_rates <- function(input, output, session, tool) {
+  add_chart <- tool$add_chart
+  attempt <- tool$attempt
+  layer <- tool$layer
+  losses <- tool$losses
+  number <- tool$number
+  rating <- tool$rating
+  year_values <- tool$year_values
+
   # the experience in the form of burning_cost() and pareto_rating()
   experience <- reactive({
     v <- year_values()
@@ -465,10 +480,8 @@ xlp_server_experience <- function(input, output, session, tool) {
     content = function(file) netsimr_write_csv(bc()$losses, file)
   )
 
-  list(bc_for = bc_for, pareto_for = pareto_for, read_upload = read_upload, keep_column = keep_column, loss_upload = loss_upload, losses = losses,
-       years = years, generation = generation, year_id = year_id, year_defaults = year_defaults,
-       year_values = year_values, experience = experience, bc = bc, pareto = pareto, bc_table = bc_table,
-       losses_chart = losses_chart, pareto_text = pareto_text)
+  list(bc_for = bc_for, pareto_for = pareto_for, experience = experience, bc = bc, pareto = pareto,
+       bc_table = bc_table, losses_chart = losses_chart, pareto_text = pareto_text)
 }
 
 # The Exposure tab of the reinsurance pricing tool: its outputs and observers. `tool` holds what the
@@ -934,15 +947,9 @@ xlp_server_pricing <- function(input, output, session, tool) {
 # The Programmes tab of the reinsurance pricing tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 xlp_server_programmes <- function(input, output, session, tool) {
-  add_chart <- tool$add_chart
-  attempt <- tool$attempt
   layer <- tool$layer
-  loaded <- tool$loaded
   number <- tool$number
-  own_updates <- tool$own_updates
   profile <- tool$profile
-  rating <- tool$rating
-  severity <- tool$severity
 
   # the programmes of the grid: by default a quota share, a layer (the Layer tab's starting
   # one, named for its figures, as it does not follow that tab), a stop loss, a quota share with
@@ -1144,6 +1151,18 @@ xlp_server_programmes <- function(input, output, session, tool) {
     out
   })
 
+  list(prog_defaults = prog_defaults, prog_fields = prog_fields, prog_rows = prog_rows, prog_id = prog_id,
+       loaded_programmes = loaded_programmes, prog_value = prog_value, programme_list = programme_list)
+}
+
+# The gross portfolio of the Programmes tab: the claim counts and sizes, chosen or from a fitted model.
+xlp_server_portfolio <- function(input, output, session, tool) {
+  loaded <- tool$loaded
+  number <- tool$number
+  own_updates <- tool$own_updates
+  rating <- tool$rating
+  severity <- tool$severity
+
   # the gross portfolio: a claim count and a claim size distribution, each with up to three
   # parameters, and the Pareto slices of a fitted model that was loaded
   prog_models <- list(frequency = xlp_prog_frequencies, severity = xlp_prog_severities)
@@ -1254,6 +1273,19 @@ xlp_server_programmes <- function(input, output, session, tool) {
       portfolio = list(frequency = prog_model_text(frequency), severity = prog_model_text(severity), tail = prog_tail_text())
     )
   })
+
+  list(prog_models = prog_models, prog_param_id = prog_param_id, prog_slices = prog_slices,
+       set_prog_model = set_prog_model, prog_model = prog_model, prog_model_text = prog_model_text,
+       prog_tail_text = prog_tail_text, portfolio_spec = portfolio_spec)
+}
+
+# The comparison of the programmes on the Programmes tab, run on the simulated portfolio, with its table and charts.
+xlp_server_comparison <- function(input, output, session, tool) {
+  add_chart <- tool$add_chart
+  attempt <- tool$attempt
+  portfolio_spec <- tool$portfolio_spec
+  programme_list <- tool$programme_list
+
   # everything a comparison is made with, to run it and to see whether it has changed since
   programmes_spec <- reactive({
     spec <- portfolio_spec()
@@ -1347,12 +1379,8 @@ xlp_server_programmes <- function(input, output, session, tool) {
     content = function(file) netsimr_write_csv(current_programmes()$summary, file)
   )
 
-  list(prog_defaults = prog_defaults, prog_fields = prog_fields, prog_rows = prog_rows, prog_id = prog_id,
-       loaded_programmes = loaded_programmes, prog_value = prog_value, programme_list = programme_list,
-       prog_models = prog_models, prog_param_id = prog_param_id, prog_slices = prog_slices,
-       set_prog_model = set_prog_model, prog_model = prog_model, prog_model_text = prog_model_text, prog_tail_text = prog_tail_text,
-       programmes_run = programmes_run, current_programmes = current_programmes, programmes_stale = programmes_stale,
-       programme_table = programme_table, portfolio_spec = portfolio_spec)
+  list(programmes_run = programmes_run, current_programmes = current_programmes, programmes_stale = programmes_stale,
+       programme_table = programme_table)
 }
 
 # The Report tab of the reinsurance pricing tool: its outputs and observers. `tool` holds what the

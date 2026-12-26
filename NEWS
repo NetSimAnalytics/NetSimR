@@ -67,6 +67,14 @@ Changes in Version 0.4.1
     data period and limits, the reason for each rating factor, its rates
     against a rate table saved before, how it does on new experience, and
     actual against expected by group of customers. They go in the report.
+  o NetGLM's Rates tab shows how far its rate table is from the model at the
+    rows fitted, at most and on average, where a number is read between the
+    values shown.
+  o NetGLM reads a column of percentages, such as "5%", as shares (0.05), as
+    a workbook keeps them, and says so. It took them for text, so each
+    percentage was a level of its own.
+  o NetGLM undoes whatever a query on a SQL Server database might change: it
+    runs in a transaction that is never saved.
   o NetGLM saves its rate table as JSON too, for a rating engine, and as an
     Excel workbook that prices a policy with formulas.
   o The tools compare the settings on screen with a saved settings file: a
@@ -74,7 +82,8 @@ Changes in Version 0.4.1
     results, to download as a change log.
   o NetReserve has a Large losses tab: from a claims listing it reserves the
     claims above a threshold on their own and gives the reserve gross and net
-    of excess of loss layers. New functions large_losses() and
+    of excess of loss layers, with the averages, calendar periods and tail
+    of the Development tab. New functions large_losses() and
     gross_to_net_reserve() do the same in R.
   o New function average_cost_reserve() reserves from the number of claims and
     their cost, by payments per claim or by average cost, with past and future

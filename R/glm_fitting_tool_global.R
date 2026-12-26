@@ -302,13 +302,17 @@ glm_tool_odbc_value <- function(x) {
   paste0("{", gsub("}", "}}", if (is.null(x)) "" else x, fixed = TRUE), "}")
 }
 
-# Runs a query through an ODBC connection string and always closes the connection.
+# Runs a query through an ODBC connection string and always closes the connection. A driver may take the
+# request for a read-only connection as a hint, and SQL Server has no session that only reads, so the query
+# runs in a transaction that is always undone: what a function it calls might change is not kept.
 glm_tool_query_odbc <- function(connection_string, sql) {
   glm_tool_check_select(sql)
   con <- RODBC::odbcDriverConnect(connection = connection_string, readOnlyOptimize = TRUE)
   # odbcDriverConnect() returns -1 with a warning instead of an error when it cannot connect
   if (!inherits(con, "RODBC")) stop("could not connect to the database")
   on.exit(RODBC::odbcClose(con), add = TRUE)
+  if (!isTRUE(RODBC::odbcSetAutoCommit(con, FALSE) %in% 0:1)) stop("the database did not start a transaction, which keeps the import from changing it")
+  on.exit(RODBC::odbcEndTran(con, commit = FALSE), add = TRUE, after = FALSE)
   result <- RODBC::sqlQuery(con, sql)
   # RODBC returns a character vector with the error text instead of signalling an error
   if (!is.data.frame(result)) stop(paste(result, collapse = "\n"))

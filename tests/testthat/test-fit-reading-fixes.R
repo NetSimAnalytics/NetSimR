@@ -317,3 +317,20 @@ test_that("empty cells of text are missing, and NA read as missing is said", {
   # a rate table's level can be NA
   expect_identical(netsimr_read_data(path, missing = character(0))$region, c("NA", NA, NA, "EU", "NA"))
 })
+
+test_that("a column of percentages becomes shares in NetGLM, and one of mixed units stays as it is", {
+  expect_equal(netsimr_percent_shares(c("5%", "12.5 %", "-3%", "(2%)", "1,250%", "0", "", NA, "-")),
+               c(0.05, 0.125, -0.03, -0.02, 12.5, 0, NA, NA, NA))
+  expect_equal(netsimr_percent_shares(c("5,5%", paste0("7", intToUtf8(160), "%")), dec = ","), c(0.055, 0.07))
+  # a number without the sign may be 7% or 700%, and words with one are not numbers
+  for (x in list(c("5%", "7"), c("5% off", "10% off"), c("10-20%", "20-30%"), c("a", "%"), c("over 5%", "under 5%"), character(0))) {
+    expect_null(netsimr_percent_shares(x))
+  }
+  invalid <- "caf\xe9 5%"
+  expect_null(netsimr_percent_shares(c("5%", invalid)))
+  df <- netsimr_convert_number_columns(data.frame(discount = c("5%", "10%"), paid = c("1,200", "3"), code = c("a", "b"), stringsAsFactors = FALSE))
+  expect_equal(df$discount, c(0.05, 0.1))
+  expect_equal(df$paid, c(1200, 3))
+  expect_identical(attr(df, "netsimr_notes"), "Percentages are read as shares, 5% as 0.05: discount.")
+  expect_null(attr(netsimr_convert_number_columns(df["code"]), "netsimr_notes"))
+})

@@ -384,3 +384,12 @@ netsimr_report_chart_rows <- function(charts) {
   })
   tagList(first, pairs)
 }
+
+# Whether a part of a report was worked out: neither missing nor the error that says why
+netsimr_report_has <- function(x) !is.null(x) && !inherits(x, "error")
+
+# A table's cells with its column names as they are, and one with a last row of totals (a list, one for each column)
+netsimr_report_frame <- function(...) data.frame(..., check.names = FALSE, stringsAsFactors = FALSE)
+netsimr_report_total <- function(df, total) {
+  rbind(df, stats::setNames(as.data.frame(lapply(total, as.character), stringsAsFactors = FALSE), names(df)))
+}

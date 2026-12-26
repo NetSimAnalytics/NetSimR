@@ -481,10 +481,33 @@ netsimr_date_columns <- function(df) {
   }, logical(1))]
 }
 
+# The shares of a column of percentages: 0.05 for "5%", as a workbook keeps a cell that shows 5%. NULL for
+# another column: one with a number that has no percent sign (but 0), whose unit is not known, or with
+# under 90% numbers.
+netsimr_percent_shares <- function(x, dec = ".") {
+  # (bytes, not characters: a value need not be valid text)
+  has <- function(pattern) grepl(pattern, x, useBytes = TRUE)
+  if (!any(has("%"))) return(NULL)
+  signed <- has("^[^%]*[0-9][^0-9A-Za-z%]*%[[:space:])]*$")
+  zero <- has("^[[:space:]]*[-+]?0+([.,]0*)?[[:space:]]*$")
+  if (!any(signed) || any(has("[0-9]") & !signed & !zero)) return(NULL)
+  x[signed] <- sub("[^0-9A-Za-z)%]*%", "", x[signed], useBytes = TRUE)
+  if (!length(netsimr_numeric_columns(list(x = x), dec))) return(NULL)
+  signif(netsimr_as_numeric(x, dec) / 100, 12)
+}
+
 # A data frame with its text columns that are mostly numbers (netsimr_numeric_columns(), such as
-# "1,200" with a thousands separator) converted to numbers.
+# "1,200" with a thousands separator) converted to numbers, and percentages to shares, which its notes say.
 netsimr_convert_number_columns <- function(df, dec = ".") {
   text_columns <- names(df)[vapply(df, is.character, logical(1))]
+  shares <- Filter(Negate(is.null), lapply(df[text_columns], netsimr_percent_shares, dec = dec))
+  df[names(shares)] <- shares
+  if (length(shares)) {
+    attr(df, "netsimr_notes") <- c(attr(df, "netsimr_notes"), paste0(
+      "Percentages are read as shares, 5% as 0.05: ", paste(utils::head(names(shares), 5), collapse = ", "),
+      if (length(shares) > 5) paste(" and", length(shares) - 5, "more"), "."))
+  }
+  text_columns <- setdiff(text_columns, names(shares))
   for (column in netsimr_numeric_columns(df[text_columns], dec)) {
     # (whole numbers stay whole: read as a group, 100000 would be "1e+05")
     typed <- utils::type.convert(df[[column]], as.is = TRUE, dec = dec)

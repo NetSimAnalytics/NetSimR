@@ -432,3 +432,32 @@ test_that("the chart of a three-way interaction is where its table is not all 1"
   # eight lines spread over the values, the last with them
   expect_true("value = 20" %in% words)
 })
+
+test_that("the rate table's distance from the model is that of its predictions at the rows fitted", {
+  library(splines)
+  d <- motor_policies
+  model <- glm(claim_count ~ ns(age, 4) + region + ns(vehicle_value, 3) + offset(log(exposure)), poisson, d)
+  rates <- glm_rate_table(model, d, max_values = 10)
+  off <- glm_table_error(rates, model, d)
+  gap <- abs(read_rate_table(rates, d) * d$exposure / fitted(model) - 1)
+  expect_false(off$exact)
+  expect_equal(c(off$largest, off$average), c(max(gap), mean(gap)))
+  expect_match(glm_table_error_value(off), "%$")
+  expect_identical(glm_table_error_value(utils::modifyList(off, list(average = 2e-5)), "average"), "under 0.01%")
+  # none where every value is in the table, odds with the logit link, and the prediction itself without a relativity
+  exact <- glm(claim_count ~ region + offset(log(exposure)), poisson, d)
+  none <- glm_table_error(glm_rate_table(exact, d), exact, d)
+  expect_lt(none$largest, 1e-9)
+  expect_identical(glm_table_error_value(none), "None")
+  odds <- glm(as.numeric(claim_count > 0) ~ ns(vehicle_value, 3), binomial, d)
+  expect_identical(glm_table_error(glm_rate_table(odds, d, 10), odds, d)$of, "odds")
+  plain <- glm(claim_count ~ ns(vehicle_value, 3), gaussian, d)
+  table <- glm_rate_table(plain, d, 10)
+  off <- glm_table_error(table, plain, d)
+  expect_false(off$relative)
+  expect_equal(off$largest, max(abs(table$constant + approx(table$factors[[1]][[1]], table$factors[[1]]$effect, d$vehicle_value, rule = 2)$y - fitted(plain))))
+  # a tariff against its own prediction
+  tariff <- refine_relativities(model, d, list(region = list(max = 1.05)), max_values = 10)
+  off <- glm_table_error(tariff$rates, tariff, glm_rows_used(model, d))
+  expect_equal(off$largest, max(abs(read_rate_table(tariff$rates, d) * d$exposure / predict(tariff, d) - 1)), tolerance = 1e-6)
+})

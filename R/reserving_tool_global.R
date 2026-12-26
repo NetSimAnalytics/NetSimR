@@ -522,7 +522,8 @@ rsv_mack_test_rows <- function(t) {
   )
 }
 
-# The name of a tail curve, as the tool shows it.
+# The averages of the link ratios in words, and the name of a tail curve, as the tool shows them.
+rsv_average_words <- c(volume = "volume-weighted averages", simple = "simple averages", regression = "regressions through the origin")
 rsv_curve_label <- function(curve) {
   c(exponential = "Exponential", `inverse power` = "Inverse power", bondy = "Bondy")[[curve]]
 }

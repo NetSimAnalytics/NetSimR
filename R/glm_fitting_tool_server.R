@@ -126,11 +126,11 @@ glm_server_data <- function(input, output, session, tool) {
           quote = or_default(input$csv_quote, "\""),
           dec = or_default(input$csv_dec, ".")
         )
-        netsimr_show_read_notes(df_input)
         # numbers with thousands separators ("1,200") are read as text: text columns that are
-        # mostly numbers become numbers, as in the distribution fitting tool
+        # mostly numbers become numbers, as in the distribution fitting tool, and percentages shares
         dec <- or_default(input$csv_dec, ".")
         df_input <- netsimr_convert_number_columns(df_input, dec)
+        netsimr_show_read_notes(df_input)
       }
       if (!is.data.frame(df_input) || ncol(df_input) == 0 || nrow(df_input) == 0) {
         return(import_error("The file or query returned no rows."))
@@ -1105,8 +1105,15 @@ glm_server_rates <- function(input, output, session, tool) {
   }
   tools_title <- function(x) paste0(toupper(substring(x, 1, 1)), substring(x, 2))
 
+  # how far the rate table is from the model, or the tariff, that it is of
+  table_error <- reactive({
+    model <- fitted_model()
+    glm_table_error(rate_table(), or_default(tariff(), model), glm_rows_used(model, fit_result()$data))
+  })
+
   output$rate_stats <- renderUI({
     rates <- rate_table()
+    off <- quiet(table_error())
     result <- fit_result()
     score <- scored()
     exposure <- model_exposure(result)$name
@@ -1128,6 +1135,12 @@ glm_server_rates <- function(input, output, session, tool) {
                       switch(rates$link, log = "Every prediction is the base rate times the relativities",
                              logit = "Every policy's odds are the base odds times the odds ratios",
                              "The effects add up on the scale of the link")),
+      if (!is.null(off)) {
+        netsimr_stat_tile("Largest table error", sub("^u", "U", glm_table_error_value(off)), icon_name = "bullseye",
+                          note = if (off$exact) paste("The table gives the", off$of, "of every row fitted") else
+                            paste0("Table against ", if (is.null(tariff())) "model" else "tariff", ", of the ", off$of, " of ",
+                                   format(off$rows, big.mark = ",", scientific = FALSE), " rows; ", glm_table_error_value(off, "average"), " on average"))
+      },
       netsimr_stat_tile("Scored", if (is.null(score)) netsimr_dash else format(score$predicted, big.mark = ",", scientific = FALSE), icon_name = "file-import",
                     note = if (is.null(score)) "Upload a file of policies to score it" else
                       paste("of", format(score$total, big.mark = ",", scientific = FALSE), "rows of", score$name))
@@ -1285,7 +1298,7 @@ glm_server_rates <- function(input, output, session, tool) {
                              v$weight[rows], bands = validation_bands())
       write_glm_report(file, list(
         source = result$import$source, rows = nrow(result$data), left_out = length(result$model$na.action), spec = result$spec, model = model,
-        rates = tryCatch(rate_table(), error = function(e) e), training = training, test = test, lift = lift,
+        rates = tryCatch(rate_table(), error = function(e) e), table_error = quiet(table_error()), training = training, test = test, lift = lift,
         lorenz = glm_gini_curve(v$actual[rows], v$predicted[rows], v$exposure[rows], v$weight[rows]),
         used = if (any(v$test)) "test rows" else "training rows", y_title = validation_y_title(v),
         bar_name = validation_bar_name(v), words = validation_words(v), response = result$spec$response,

@@ -5,7 +5,6 @@
 # What each line of a run is: its claim count and claim size distributions with their parameters, or the
 # file its losses are from, and the catastrophe line's table and layer. For the report and the workbook.
 pfo_line_rows <- function(spec, lines) {
-  frame <- function(...) data.frame(..., check.names = FALSE, stringsAsFactors = FALSE)
   described <- spec$described
   # (100000, not 1e+05)
   text_of <- function(name, params) {
@@ -13,16 +12,16 @@ pfo_line_rows <- function(spec, lines) {
     paste0(name, " (", paste(vapply(params, number, ""), collapse = ", "), ")")
   }
   rows <- if (!is.null(described)) {
-    frame(Line = names(described),
+    netsimr_report_frame(Line = names(described),
           `Claim count` = vapply(described, function(l) text_of(l$frequency, l$frequency_params), character(1)),
           `Claim size` = vapply(described, function(l) text_of(l$severity, l$severity_params), character(1)), row.names = NULL)
   } else {
-    frame(Line = lines, Source = rep(spec$source, length(lines)))
+    netsimr_report_frame(Line = lines, Source = rep(spec$source, length(lines)))
   }
   cat_line <- spec$catastrophe
   if (!is.null(cat_line)) {
     text <- paste0(cat_line$source, ", ", or_default(cat_line$layer, "gross"), " (gross average annual loss ", netsimr_amount(cat_line$gross_mean), ")")
-    if (!is.null(described)) rows <- rbind(rows, frame(Line = cat_line$name, `Claim count` = "Catastrophe table", `Claim size` = text)) else
+    if (!is.null(described)) rows <- rbind(rows, netsimr_report_frame(Line = cat_line$name, `Claim count` = "Catastrophe table", `Claim size` = text)) else
       rows$Source[rows$Line == cat_line$name] <- text
   }
   rows
@@ -39,7 +38,6 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
   lines <- s[s$line != "total", ]
   d <- p$diversification
   label <- paste0(format(100 * p$level), "%")
-  frame <- function(...) data.frame(..., check.names = FALSE, stringsAsFactors = FALSE)
 
   key <- list(id = "key-results", title = "Key results", content = tagList(
     tags$p(class = "section-intro", paste0(nrow(lines), " lines, ", format(p$n, big.mark = ",", scientific = FALSE), " simulated years, ",
@@ -60,7 +58,7 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
   R <- p$correlation
   # (two decimals, or more when the correlations have them)
   decimals <- Find(function(d) max(abs(R - round(R, d))) < 1e-9, 2:4, nomatch = 5)
-  corr <- frame(Line = rownames(R), stats::setNames(as.data.frame(formatC(R, format = "f", digits = decimals), stringsAsFactors = FALSE),
+  corr <- netsimr_report_frame(Line = rownames(R), stats::setNames(as.data.frame(formatC(R, format = "f", digits = decimals), stringsAsFactors = FALSE),
                                                     colnames(R)))
   model <- list(id = "model", title = "Lines and dependence", content = tagList(
     div(class = "two-col",
@@ -75,10 +73,10 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
       Seed = if (is.null(spec$seed)) "None" else format(spec$seed))))
   ))
 
-  by_line <- rbind(frame(Line = lines$line, Mean = netsimr_amount(lines$mean), `Standard deviation` = netsimr_amount(lines$sd),
+  by_line <- rbind(netsimr_report_frame(Line = lines$line, Mean = netsimr_amount(lines$mean), `Standard deviation` = netsimr_amount(lines$sd),
                          VaR = netsimr_amount(lines$var), TVaR = netsimr_amount(lines$tvar), `Allocated TVaR` = netsimr_amount(lines$capital),
                          Share = netsimr_percent(lines$capital_share)),
-                   frame(Line = "Total", Mean = netsimr_amount(total$mean), `Standard deviation` = netsimr_amount(total$sd),
+                   netsimr_report_frame(Line = "Total", Mean = netsimr_amount(total$mean), `Standard deviation` = netsimr_amount(total$sd),
                          VaR = netsimr_amount(total$var), TVaR = netsimr_amount(total$tvar), `Allocated TVaR` = netsimr_amount(total$capital),
                          Share = netsimr_percent(total$capital_share)))
   names(by_line)[4:5] <- paste(c("VaR", "TVaR"), label)
@@ -101,7 +99,7 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
   standard <- if (!is.null(sf)) {
     b <- sf$by_segment
     t <- sf$total
-    rows <- frame(Segment = paste0(b$segment, ". ", b$name), `Premium volume` = netsimr_amount(b$premium),
+    rows <- netsimr_report_frame(Segment = paste0(b$segment, ". ", b$name), `Premium volume` = netsimr_amount(b$premium),
                   `Reserve volume` = netsimr_amount(b$reserve), `Premium SD` = netsimr_percent(b$premium_sd, 1),
                   `Reserve SD` = netsimr_percent(b$reserve_sd, 1),
                   `Geographical diversification` = formatC(b$geographical_diversification, format = "f", digits = 4),

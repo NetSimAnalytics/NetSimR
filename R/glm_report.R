@@ -75,7 +75,7 @@ glm_rate_chart <- function(f, rates, dark = FALSE, before = NULL) {
 # out, or on the training rows without them.
 #
 # `r` is a list of what the tool shows: source and rows (of the data), spec (the model's
-# choices), model, rates (glm_rate_table(), or an error), training and test (the deviance,
+# choices), model, rates (glm_rate_table(), or an error), table_error (glm_table_error(), if any), training and test (the deviance,
 # Gini and rows of each set; test NULL without rows held out), lift (glm_lift_table() of
 # the set charted), lorenz (glm_gini_curve()), used (the label of that set), y_title and
 # bar_name (the lift chart's titles), response, tests (glm_term_tests()) and combined, the product of the
@@ -83,10 +83,8 @@ glm_rate_chart <- function(f, rates, dark = FALSE, before = NULL) {
 #
 # (a tariff or its measures may be the error that says why the refinements cannot be applied)
 write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
-  ok <- function(x) !is.null(x) && !inherits(x, "error")
   model <- r$model
   spec <- r$spec
-  frame <- function(...) data.frame(..., check.names = FALSE, stringsAsFactors = FALSE)
   fmt <- function(x, digits = 4) if (length(x) == 1 && is.finite(x)) netsimr_fmt(x, digits) else netsimr_dash
   aic <- stats::AIC(model)
   explained <- if (model$null.deviance > 0) 1 - model$deviance / model$null.deviance else NA_real_
@@ -126,7 +124,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   co <- co[match(names(estimates), rownames(co)), , drop = FALSE]
   rownames(co) <- NULL
   p_values <- ifelse(is.finite(co[, 4]), formatC(co[, 4], format = "g", digits = 3), netsimr_dash)
-  coefficients <- frame(Term = names(estimates), Estimate = netsimr_fmt(co[, 1], 5), `Std. error` = netsimr_fmt(co[, 2], 4), `p-value` = p_values)
+  coefficients <- netsimr_report_frame(Term = names(estimates), Estimate = netsimr_fmt(co[, 1], 5), `Std. error` = netsimr_fmt(co[, 2], 4), `p-value` = p_values)
   # the intercept's exp() is the base rate, not a relativity: a dash, as in the app
   relativity <- switch(spec$link, log = "Relativity", logit = "Odds ratio")
   if (!is.null(relativity)) coefficients[[relativity]] <- ifelse(names(estimates) == "(Intercept)", netsimr_dash, netsimr_fmt(exp(co[, 1]), 4))
@@ -139,7 +137,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
       netsimr_report_table(glm_term_test_cells(r$tests), title = "Significance of each term", note = glm_term_test_note(r$tests))
     }))
 
-  rates_section <- if (ok(r$rates) && length(r$rates$factors) > 0) {
+  rates_section <- if (netsimr_report_has(r$rates) && length(r$rates$factors) > 0) {
     rates <- r$rates
     label <- glm_rate_label(rates)
     factor_cards <- lapply(names(rates$factors), function(name) {
@@ -147,7 +145,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
       vars <- glm_factor_variables(f)
       # (the base among them, as the others are against it)
       shown <- if (nrow(f) > 30) f[sort(union(round(seq(1, nrow(f), length.out = 30)), which(f$base))), ] else f
-      table <- frame(Value = do.call(paste, c(lapply(vars, function(v) glm_shown_values(shown[[v]])), sep = ", ")),
+      table <- netsimr_report_frame(Value = do.call(paste, c(lapply(vars, function(v) glm_shown_values(shown[[v]])), sep = ", ")),
                      Rows = ifelse(is.na(shown$rows), netsimr_dash, format(shown$rows, big.mark = ",", scientific = FALSE)))
       table[[label]] <- netsimr_fmt(if (is.na(rates$relativity)) shown$effect else shown$relativity, 4)
       div(class = "two-col",
@@ -170,6 +168,9 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
                           glm_times_exposure(spec), ".")
                  } else
                    ": the effects add up on the scale of the link.")
+        }, if (!is.null(r$table_error) && !r$table_error$exact) {
+          paste0(" At the rows fitted, the ", r$table_error$of, " read from the tables is at most ", glm_table_error_value(r$table_error), " from the ",
+                 if (is.null(r$tariff)) "model's" else "tariff's own", ", and ", glm_table_error_value(r$table_error, "average"), " on average.")
         }, if (!is.null(r$tariff)) " These are the tariff's rates: the fitted model with the refinements below. The coefficients and the validation are the fitted model's.")),
       factor_cards
     ))
@@ -204,7 +205,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
     tags$li("The deviance per row measures how far the predictions are from the actual values: on rows held out it shows how the model does on data it has not seen."),
     tags$li("The Gini coefficient measures how well the predictions rank the rows, from 0 (no better than chance) up."),
     if (!is.null(r$impact)) tags$li("The rate impact compares each policy's premium now with the one proposed: the changes, and the premium at stake, not whether customers stay."),
-    if (ok(r$rates)) tags$li(switch(
+    if (netsimr_report_has(r$rates)) tags$li(switch(
       if (identical(r$rates$link, "logit")) "logit" else if (identical(r$rates$relativity, "relativity")) "log" else "other",
       log = "The rate table gives every prediction as a base rate times a relativity for each rating factor, so a rating engine can price with it.",
       logit = "The rate table gives every policy's odds as the base odds times an odds ratio for each rating factor, so a rating engine can price with it.",

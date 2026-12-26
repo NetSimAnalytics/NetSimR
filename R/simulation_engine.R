@@ -264,6 +264,209 @@ find_missing_simulation_settings <- function(settings) {
   problems
 }
 
+# The largest of each simulation's values, a simulation without any being 0; id holds the simulation numbers
+# 1 to n. With a few claims per simulation, the claims are sorted by simulation and size (a radix sort), and
+# each simulation's largest is the last of its claims; with many, split() into one group per simulation is
+# faster, with id made a factor directly, without as.factor()'s sort.
+sim_largest_by_simulation <- function(values, id, n) {
+  if (!length(values)) return(numeric(n))
+  if (length(values) <= 50 * n) {
+    claims <- tabulate(id, n)
+    largest <- numeric(n)
+    has <- claims > 0
+    largest[has] <- values[order(id, values, method = "radix")][cumsum(claims)[has]]
+    return(largest)
+  }
+  groups <- split(values, structure(id, levels = as.character(seq_len(n)), class = "factor"))
+  vapply(groups, function(x) if (length(x)) max(x) else 0, numeric(1), USE.NAMES = FALSE)
+}
+
+# More claims than any memory holds (80 GB for their sizes alone) are refused with the reason: R's own
+# error for them is "invalid 'times' value".
+sim_check_claims_fit <- function(claims, simulations) {
+  if (claims > 1e10) {
+    stop("There are too many claims to simulate: about ", format(claims, digits = 3), " in ", simulations,
+         " simulations. Use a smaller claim count.", call. = FALSE)
+  }
+}
+
+# The function that simulates a chunk, given its number: the claim counts and totals of chunk_sizes[i] simulations.
+# `model` is the severity (severity_model()), `slices` its Pareto slices or NULL, `cap` the largest claim or Inf, and
+# `eel` the structure, deductible and limit for each claim. `one_step` draws each total in one step, and `large`, the
+# probability and the tail quantiles of the claims above the deductible, draws those only.
+#
+# It is sent to the workers with what it was made from, and nothing else: each argument is evaluated here, as
+# one that is not would take the caller's variables along.
+sim_chunk_function <- function(chunk_sizes, freq_object, freq_params, sev_object, sev_params, model, slices, cap, eel, largest_claims, one_step, large) {
+  for (argument in names(formals())) force(get(argument))
+  rm(argument)
+  function(i) {
+    this_n <- chunk_sizes[i]
+
+    if (!is.null(large)) {
+      #split the claim counts into large claims (above the deductible) and the rest,
+      #and draw only the large claims, from the tail of the severity
+      counts <- freq_object@split_func(this_n, freq_params, large$prob)
+      totals <- numeric(this_n)
+      largest <- numeric(this_n)
+      n_large <- sum(counts$large)
+      sim_check_claims_fit(n_large, this_n)
+      if (n_large > 0) {
+        large_claims <- pmin(large$tail_quantile(stats::runif(n_large, min = 0, max = large$prob)), cap)
+        ceded <- apply_deductible_limit(
+          large_claims
+          ,reinsurance_structure = eel$structure
+          ,deductible = eel$deductible
+          ,limit = eel$limit
+        )
+        large_id <- rep.int(seq_len(this_n), counts$large)
+        totals[counts$large > 0] <- rowsum(ceded, large_id, reorder = FALSE)
+        #the claims not drawn cede nothing, so the largest ceded claim is among those drawn
+        if (largest_claims) largest <- sim_largest_by_simulation(ceded, large_id, this_n)
+      }
+      return(list(claim_counts = counts$total, total_claims = totals, gross_claims = NULL, largest_claim = largest))
+    }
+
+    #simulate claim counts for this chunk
+    counts <- freq_object@simulate_func(this_n, freq_params)
+
+    if (one_step) {
+      totals <- sev_object@sum_func(counts, sev_params)
+      return(list(claim_counts = counts, total_claims = totals, gross_claims = totals))
+    }
+
+    total_claims_needed <- sum(counts)
+    sim_check_claims_fit(total_claims_needed, this_n)
+
+    #edge case: chunk has zero claims across all simulations
+    if(total_claims_needed == 0){
+      return(list(claim_counts = counts, total_claims = rep(0, this_n), gross_claims = rep(0, this_n),
+                  largest_claim = rep(0, this_n)))
+    }
+
+    sim_id <- rep.int(seq_len(this_n), counts)
+
+    #simulate all individual severities for the chunk in one vectorised call
+    claims <- model$draw(total_claims_needed)
+
+    #pareto slices: claims above the first threshold are redrawn from the spliced tail
+    if (!is.null(slices)) {
+      above <- claims > slices$first_threshold
+      if (any(above)) claims[above] <- slices$draw_above_first(sum(above))
+    }
+
+    #apply severity cap
+    claims <- apply_severity_cap(
+      claims
+      ,severity_cap_boolean = is.finite(cap)
+      ,severity_cap_amount = cap
+    )
+
+    #keep the gross claims (after tail adjustments and the cap, before any reinsurance)
+    gross_claims <- claims
+
+    #apply EEL deductible/limit per individual claim
+    claims <- apply_deductible_limit(
+      claims
+      ,reinsurance_structure = eel$structure
+      ,deductible = eel$deductible
+      ,limit = eel$limit
+    )
+
+    #sum individual claims back to simulation-level totals, gross and after the EEL structure;
+    #simulations with no claims keep a total of zero (the claims come in the order of their simulations)
+    sum_up <- function(x) {
+      sums <- numeric(this_n)
+      sums[counts > 0] <- rowsum(x, sim_id, reorder = FALSE)
+      sums
+    }
+    totals <- sum_up(claims)
+    gross_totals <- if (identical(eel$structure, "No Reinsurance Structure")) totals else sum_up(gross_claims)
+    #each simulation's largest single claim, on the basis of its total before the aggregate step
+    largest <- if (largest_claims) sim_largest_by_simulation(claims, sim_id, this_n)
+
+    return(list(claim_counts = counts, total_claims = totals, gross_claims = gross_totals, largest_claim = largest))
+  }
+}
+
+# The results of every chunk, each with its own random stream (chunk_seeds): in this session or shared between
+# worker processes, as multiprocessing and workers of simulate_claims() say. claims_drawn, the claims the
+# run is expected to draw, and one_step, whether each total is drawn in one step, tell "auto" how long it takes.
+sim_run_chunks <- function(run_chunk, chunk_sizes, chunk_seeds, multiprocessing, workers, progress, claims_drawn, one_step) {
+  #run chunks, optionally in parallel across chunks (not per-simulation); "auto" goes to the
+  #workers only when that is expected to be faster (see netsimr_parallel_plan()), and a run
+  #of a single chunk stays in this session unless a cluster is given (the results are the
+  #same either way, as each chunk has its own random stream)
+  if (is.character(multiprocessing) && !identical(multiprocessing, "auto")) {
+    stop("multiprocessing must be TRUE, FALSE or \"auto\".", call. = FALSE)
+  }
+  auto <- identical(multiprocessing, "auto")
+  if (isTRUE(multiprocessing) || auto) netsimr_check_workers(workers)
+  n_chunks <- length(chunk_sizes)
+  chunk_results <- vector("list", n_chunks)
+  # the progress is reported about 200 times in a run, not after each of its (perhaps 100,000)
+  # chunks, whose updates alone slowed a run in the app
+  report_every <- max(1L, as.integer(ceiling(n_chunks / 200)))
+  chunk_count <- function(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
+  run_here <- function(chunks) {
+    for (i in chunks) {
+      assign(".Random.seed", chunk_seeds[[i]], envir = globalenv())
+      chunk_results[[i]] <<- run_chunk(i)
+      if (is.function(progress) && (i %% report_every == 0 || i == n_chunks)) {
+        progress(i / n_chunks, paste("Chunk", chunk_count(i), "of", chunk_count(n_chunks)))
+      }
+    }
+  }
+  remaining <- seq_len(n_chunks)
+  parallel_run <- (isTRUE(multiprocessing) && (n_chunks >= 2 || inherits(workers, "cluster"))) || (auto && n_chunks >= 2)
+  if (parallel_run && auto) {
+    is_cluster <- inherits(workers, "cluster")
+    #"auto" times the second chunk in this session (the first also compiles the code) and
+    #decides from it how to run the rest; a run of two chunks is judged from its size alone
+    measured <- NULL
+    if (n_chunks >= 3) {
+      run_here(1L)
+      #(proc.time(), as system.time() would first collect the garbage, a twentieth of a second)
+      started <- proc.time()[["elapsed"]]
+      run_here(2L)
+      seconds <- proc.time()[["elapsed"]] - started
+      remaining <- seq.int(3L, n_chunks)
+      measured <- seconds * sum(chunk_sizes[remaining]) / chunk_sizes[2]
+    }
+    #a cluster runs warm; a function starts all the available cores; a number is started as it is
+    planned <- netsimr_parallel_plan(
+      claims = claims_drawn, simulations = sum(chunk_sizes), n_chunks = length(remaining),
+      one_step = one_step, running = if (is_cluster) length(workers),
+      start = if (is.numeric(workers)) workers else if (is.function(workers)) netsimr_available_cores(),
+      single = measured
+    )
+    parallel_run <- planned > 0
+    if (parallel_run && is.null(workers)) workers <- planned
+  }
+  netsimr_last_run$parallel <- FALSE
+  netsimr_last_run$workers <- 0L
+  if (parallel_run) {
+    #reuse a cluster the caller gives (e.g. the app keeps warm workers), or the one a function
+    #given as workers returns (left running for the caller); otherwise start workers for this
+    #call and shut them down afterwards
+    cluster <- workers
+    if (is.function(cluster)) cluster <- cluster()
+    if (!inherits(cluster, "cluster")) {
+      cluster <- netsimr_start_workers(cluster)
+      on.exit(netsimr_stop_workers(cluster), add = TRUE)
+    }
+    netsimr_last_run$parallel <- TRUE
+    netsimr_last_run$workers <- length(cluster)
+    if (is.function(progress)) {
+      progress((min(remaining) - 1) / n_chunks, paste("On", length(cluster), "parallel workers"))
+    }
+    chunk_results[remaining] <- run_chunks_on_workers(cluster, run_chunk, chunk_seeds[remaining], remaining)
+  } else {
+    run_here(remaining)
+  }
+  chunk_results
+}
+
 #' Simulate insurance claims with reinsurance structures
 #'
 #' A function to simulate frequency - severity of insurance claims using chunked vectorisation.
@@ -474,31 +677,12 @@ simulate_function <- function(
   sum_in_one_step <- isTRUE(shortcuts) && is.null(slices) && !isTRUE(sevCapBinary) && !truncate &&
     identical(reinsuranceStructureEEL, "No Reinsurance Structure") && !is.null(sev_object@sum_func) &&
     !isTRUE(largest_claims)
-  #the largest of each simulation's values, a simulation without any being 0; id holds the
-  #simulation numbers 1 to n. With a few claims per simulation, the claims are sorted by
-  #simulation and size (a radix sort), and each simulation's largest is the last of its
-  #claims; with many, split() into one group per simulation is faster, with id made a factor
-  #directly, without as.factor()'s sort
-  largest_by_simulation <- function(values, id, n) {
-    if (!length(values)) return(numeric(n))
-    if (length(values) <= 50 * n) {
-      claims <- tabulate(id, n)
-      largest <- numeric(n)
-      has <- claims > 0
-      largest[has] <- values[order(id, values, method = "radix")][cumsum(claims)[has]]
-      return(largest)
-    }
-    groups <- split(values, structure(id, levels = as.character(seq_len(n)), class = "factor"))
-    vapply(groups, function(x) if (length(x)) max(x) else 0, numeric(1), USE.NAMES = FALSE)
-  }
-  draw_large_claims_only <- isTRUE(shortcuts) && !isTRUE(gross) &&
-    reinsuranceStructureEEL %in% c("Unlimited Layer", "Limited Layer") && !is.null(freq_object@split_func)
-  if (draw_large_claims_only) {
-    eel_deductible <- reinsurance_structure_eel_deductible_amount
-    final_survival <- if (is.null(slices)) model$survival else slices$survival
-    final_tail_quantile <- if (is.null(slices)) model$tail_quantile else slices$tail_quantile
+  large <- if (isTRUE(shortcuts) && !isTRUE(gross) && reinsuranceStructureEEL %in% c("Unlimited Layer", "Limited Layer") &&
+               !is.null(freq_object@split_func)) {
+    deductible <- reinsurance_structure_eel_deductible_amount
+    tail_of <- if (is.null(slices)) model else slices
     #a claim cedes something only above the deductible; a cap at or below it cedes nothing
-    large_prob <- if (cap <= eel_deductible) 0 else final_survival(eel_deductible)
+    list(prob = if (cap <= deductible) 0 else tail_of$survival(deductible), tail_quantile = tail_of$tail_quantile)
   }
 
   #chunks: by default about a million claims each, to keep memory use flat
@@ -516,7 +700,6 @@ simulate_function <- function(
 
   #random numbers: one L'Ecuyer-CMRG stream per chunk, derived from a single seed, so that
   #sequential and parallel runs agree; the caller's generator is restored afterwards
-  global_env <- globalenv()
   if (isTRUE(seedSetBinary)) {
     base_seed <- seedValue
   } else {
@@ -528,191 +711,13 @@ simulate_function <- function(
   netsimr_local_seed(base_seed, kind = "L'Ecuyer-CMRG")
   chunk_seeds <- netsimr_random_streams(n_chunks)
 
-  #more claims than any memory holds (80 GB for their sizes alone) are refused with the reason: R's own
-  #error for them is "invalid 'times' value"
-  check_claims_fit <- function(claims, simulations) {
-    if (claims > 1e10) {
-      stop("There are too many claims to simulate: about ", format(claims, digits = 3), " in ", simulations,
-           " simulations. Use a smaller claim count.", call. = FALSE)
-    }
-  }
-
-  #simulations for one chunk
-  simulate_chunk <- function(this_n){
-
-    if (draw_large_claims_only) {
-      #split the claim counts into large claims (above the deductible) and the rest,
-      #and draw only the large claims, from the tail of the severity
-      counts <- freq_object@split_func(this_n, freq_params, large_prob)
-      totals <- numeric(this_n)
-      largest <- numeric(this_n)
-      n_large <- sum(counts$large)
-      check_claims_fit(n_large, this_n)
-      if (n_large > 0) {
-        large_claims <- pmin(final_tail_quantile(stats::runif(n_large, min = 0, max = large_prob)), cap)
-        ceded <- apply_deductible_limit(
-          large_claims
-          ,reinsurance_structure = reinsuranceStructureEEL
-          ,deductible = eel_deductible
-          ,limit = reinsurance_structure_eel_limit_amount
-        )
-        large_id <- rep.int(seq_len(this_n), counts$large)
-        totals[counts$large > 0] <- rowsum(ceded, large_id, reorder = FALSE)
-        #the claims not drawn cede nothing, so the largest ceded claim is among those drawn
-        if (isTRUE(largest_claims)) largest <- largest_by_simulation(ceded, large_id, this_n)
-      }
-      return(list(claim_counts = counts$total, total_claims = totals, gross_claims = NULL, largest_claim = largest))
-    }
-
-    #simulate claim counts for this chunk
-    counts <- freq_object@simulate_func(this_n, freq_params)
-
-    if (sum_in_one_step) {
-      totals <- sev_object@sum_func(counts, sev_params)
-      return(list(claim_counts = counts, total_claims = totals, gross_claims = totals))
-    }
-
-    total_claims_needed <- sum(counts)
-    check_claims_fit(total_claims_needed, this_n)
-
-    #edge case: chunk has zero claims across all simulations
-    if(total_claims_needed == 0){
-      return(list(claim_counts = counts, total_claims = rep(0, this_n), gross_claims = rep(0, this_n),
-                  largest_claim = rep(0, this_n)))
-    }
-
-    sim_id <- rep.int(seq_len(this_n), counts)
-
-    #simulate all individual severities for the chunk in one vectorised call
-    claims <- model$draw(total_claims_needed)
-
-    #pareto slices: claims above the first threshold are redrawn from the spliced tail
-    if (!is.null(slices)) {
-      above <- claims > slices$first_threshold
-      if (any(above)) claims[above] <- slices$draw_above_first(sum(above))
-    }
-
-    #apply severity cap
-    claims <- apply_severity_cap(
-      claims
-      ,severity_cap_boolean = isTRUE(sevCapBinary)
-      ,severity_cap_amount = sev_cap_amount
-    )
-
-    #keep the gross claims (after tail adjustments and the cap, before any reinsurance)
-    gross_claims <- claims
-
-    #apply EEL deductible/limit per individual claim
-    claims <- apply_deductible_limit(
-      claims
-      ,reinsurance_structure = reinsuranceStructureEEL
-      ,deductible = reinsurance_structure_eel_deductible_amount
-      ,limit = reinsurance_structure_eel_limit_amount
-    )
-
-    #sum individual claims back to simulation-level totals, gross and after the EEL structure;
-    #simulations with no claims keep a total of zero (the claims come in the order of their simulations)
-    sum_up <- function(x) {
-      sums <- numeric(this_n)
-      sums[counts > 0] <- rowsum(x, sim_id, reorder = FALSE)
-      sums
-    }
-    totals <- sum_up(claims)
-    gross_totals <- if (identical(reinsuranceStructureEEL, "No Reinsurance Structure")) totals else sum_up(gross_claims)
-    #each simulation's largest single claim, on the basis of its total before the aggregate step
-    largest <- if (isTRUE(largest_claims)) largest_by_simulation(claims, sim_id, this_n)
-
-    return(list(claim_counts = counts, total_claims = totals, gross_claims = gross_totals, largest_claim = largest))
-  }
-  run_chunk <- function(i) simulate_chunk(chunk_sizes[i])
-
-  #run chunks, optionally in parallel across chunks (not per-simulation); "auto" goes to the
-  #workers only when that is expected to be faster (see netsimr_parallel_plan()), and a run
-  #of a single chunk stays in this session unless a cluster is given (the results are the
-  #same either way, as each chunk has its own random stream)
-  if (is.character(multiprocessing) && !identical(multiprocessing, "auto")) {
-    stop("multiprocessing must be TRUE, FALSE or \"auto\".", call. = FALSE)
-  }
-  auto <- identical(multiprocessing, "auto")
-  if (isTRUE(multiprocessing) || auto) netsimr_check_workers(workers)
-  chunk_results <- vector("list", n_chunks)
-  # the progress is reported about 200 times in a run, not after each of its (perhaps 100,000)
-  # chunks, whose updates alone slowed a run in the app
-  report_every <- max(1L, as.integer(ceiling(n_chunks / 200)))
-  chunk_count <- function(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
-  run_here <- function(chunks) {
-    for (i in chunks) {
-      assign(".Random.seed", chunk_seeds[[i]], envir = global_env)
-      chunk_results[[i]] <<- run_chunk(i)
-      if (is.function(progress) && (i %% report_every == 0 || i == n_chunks)) {
-        progress(i / n_chunks, paste("Chunk", chunk_count(i), "of", chunk_count(n_chunks)))
-      }
-    }
-  }
-  remaining <- seq_len(n_chunks)
-  parallel_run <- (isTRUE(multiprocessing) && (n_chunks >= 2 || inherits(workers, "cluster"))) || (auto && n_chunks >= 2)
-  if (parallel_run && auto) {
-    is_cluster <- inherits(workers, "cluster")
-    #"auto" times the second chunk in this session (the first also compiles the code) and
-    #decides from it how to run the rest; a run of two chunks is judged from its size alone
-    measured <- NULL
-    if (n_chunks >= 3) {
-      run_here(1L)
-      #(proc.time(), as system.time() would first collect the garbage, a twentieth of a second)
-      started <- proc.time()[["elapsed"]]
-      run_here(2L)
-      seconds <- proc.time()[["elapsed"]] - started
-      remaining <- seq.int(3L, n_chunks)
-      measured <- seconds * sum(chunk_sizes[remaining]) / chunk_sizes[2]
-    }
-    claims_drawn <- if (sum_in_one_step) {
-      0
-    } else if (draw_large_claims_only) {
-      expected_claims * large_prob * numOfSimulations
-    } else {
-      expected_claims * numOfSimulations
-    }
-    #a cluster runs warm; a function starts all the available cores; a number is started as it is
-    planned <- netsimr_parallel_plan(
-      claims = claims_drawn, simulations = numOfSimulations, n_chunks = length(remaining),
-      one_step = sum_in_one_step, running = if (is_cluster) length(workers),
-      start = if (is.numeric(workers)) workers else if (is.function(workers)) netsimr_available_cores(),
-      single = measured
-    )
-    parallel_run <- planned > 0
-    if (parallel_run && is.null(workers)) workers <- planned
-  }
-  netsimr_last_run$parallel <- FALSE
-  netsimr_last_run$workers <- 0L
-  if (parallel_run) {
-    #reuse a cluster the caller gives (e.g. the app keeps warm workers), or the one a function
-    #given as workers returns (left running for the caller); otherwise start workers for this
-    #call and shut them down afterwards
-    cluster <- workers
-    if (is.function(cluster)) cluster <- cluster()
-    if (!inherits(cluster, "cluster")) {
-      cluster <- netsimr_start_workers(cluster)
-      on.exit(netsimr_stop_workers(cluster), add = TRUE)
-    }
-    netsimr_last_run$parallel <- TRUE
-    netsimr_last_run$workers <- length(cluster)
-    if (is.function(progress)) {
-      progress((min(remaining) - 1) / n_chunks, paste("On", length(cluster), "parallel workers"))
-    }
-    #keep objects the workers do not need (e.g. a Shiny progress callback, or the cluster
-    #itself, or the chunks already run) out of the chunk closure, which is sent to the workers
-    #with its environment
-    progress <- NULL
-    settings <- NULL
-    workers <- NULL
-    done <- chunk_results
-    chunk_results <- NULL
-    done[remaining] <- run_chunks_on_workers(cluster, run_chunk, chunk_seeds[remaining], remaining)
-    chunk_results <- done
-    rm(done)
-  } else {
-    run_here(remaining)
-  }
+  run_chunk <- sim_chunk_function(
+    chunk_sizes, freq_object, freq_params, sev_object, sev_params, model, slices, cap,
+    eel = list(structure = reinsuranceStructureEEL, deductible = reinsurance_structure_eel_deductible_amount,
+               limit = reinsurance_structure_eel_limit_amount),
+    largest_claims = isTRUE(largest_claims), one_step = sum_in_one_step, large = large)
+  claims_drawn <- if (sum_in_one_step) 0 else expected_claims * numOfSimulations * if (is.null(large)) 1 else large$prob
+  chunk_results <- sim_run_chunks(run_chunk, chunk_sizes, chunk_seeds, multiprocessing, workers, progress, claims_drawn, sum_in_one_step)
 
   data <- sim_bind_chunks(chunk_results, gross = gross, largest_claims = largest_claims)
   rm(chunk_results)
