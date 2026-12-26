@@ -27,7 +27,9 @@ optimise_reinsurance(
   coc_rate = 0.1,
   seed = NULL,
   pareto_thresholds = NULL,
-  pareto_alphas = NULL
+  pareto_alphas = NULL,
+  parallel = "auto",
+  workers = NULL
 )
 }
 \arguments{
@@ -76,6 +78,14 @@ R session is restored after a run with a seed.}
 \item{pareto_thresholds, pareto_alphas}{Pareto slices of the claim size, as in
 \code{\link{simulate_claims}}: increasing claim sizes above which the tail of the
 severity is a Pareto, and the alpha of each. \code{NULL} (the default) for none.}
+
+\item{parallel}{"auto" (the default) to share the programmes between worker processes when that is expected to be
+at least a quarter faster, which takes a search of some seconds; TRUE to do so always, or FALSE to try them all in
+this session. The results are the same either way.}
+
+\item{workers}{The workers of a parallel run: \code{NULL} (the default) for up to one per available core, a number
+of workers (both started for the call and shut down after it), or a cluster from \code{parallel::makeCluster()},
+which is used and left running. See \code{\link{simulate_claims}}.}
 }
 \value{
 An object of class \code{netsimr_programme_search}, a list with \code{programmes}, a data frame with a

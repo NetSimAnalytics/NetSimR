@@ -41,6 +41,12 @@
 #'   reinsurance premiums a year, less commission. \code{NULL} for no limit.
 #' @param sd_loading The share of the standard deviation of a layer's yearly recoveries in its price.
 #' @param minimum_rate The lowest price of a layer, as a share of its limit (the rate on line).
+#' @param parallel "auto" (the default) to share the programmes between worker processes when that is expected to be
+#'   at least a quarter faster, which takes a search of some seconds; TRUE to do so always, or FALSE to try them all in
+#'   this session. The results are the same either way.
+#' @param workers The workers of a parallel run: \code{NULL} (the default) for up to one per available core, a number
+#'   of workers (both started for the call and shut down after it), or a cluster from \code{parallel::makeCluster()},
+#'   which is used and left running. See \code{\link{simulate_claims}}.
 #' @return An object of class \code{netsimr_programme_search}, a list with \code{programmes}, a data frame with a
 #'   row per programme (its \code{quota_share}, \code{retention}, \code{limit}, \code{reinstatements} and
 #'   \code{layer_premium}, the columns of \code{\link{compare_reinsurance}}'s summary, and whether it is
@@ -64,7 +70,8 @@
 optimise_reinsurance <- function(frequency, frequency_params, severity, severity_params, premium, retentions, limits, quota_shares = 0,
                                  commission = 0, reinstatements = Inf, reinstatement_rate = 1, objective = c("value", "capital", "margin"),
                                  max_capital = NULL, max_premium = NULL, sd_loading = 0, minimum_rate = 0, n = 10000, level = 0.995,
-                                 loading = 0.25, coc_rate = 0.1, seed = NULL, pareto_thresholds = NULL, pareto_alphas = NULL) {
+                                 loading = 0.25, coc_rate = 0.1, seed = NULL, pareto_thresholds = NULL, pareto_alphas = NULL,
+                                 parallel = "auto", workers = NULL) {
   objective <- match.arg(objective)
   model <- gross_model(frequency, frequency_params, severity, severity_params, premium, n, level, loading, pareto_thresholds, pareto_alphas)
   values <- function(x, name, what, ok) {
@@ -83,6 +90,9 @@ optimise_reinsurance <- function(frequency, frequency_params, severity, severity
   for (x in c("reinstatement_rate", "sd_loading", "minimum_rate")) one(get(x), x, "one number of at least 0", function(x) x >= 0)
   for (x in c("max_capital", "max_premium")) if (!is.null(get(x))) one(get(x), x, "one amount, or NULL", function(x) TRUE)
 
+  if (!identical(parallel, "auto")) claims_check_flag(parallel, "parallel")
+  netsimr_check_workers(workers)
+
   grid <- expand.grid(reinstatements = reinstatements, limit = limits, retention = retentions, quota_share = quota_shares)[4:1]
   # (an unlimited layer has nothing to reinstate)
   grid$reinstatements[is.infinite(grid$limit)] <- Inf
@@ -100,10 +110,12 @@ optimise_reinsurance <- function(frequency, frequency_params, severity, severity
     check_seed(seed)
     netsimr_local_seed(seed)
   }
-  run <- function(programmes, parts = NULL) search_run(gross_claims(model, n), programmes, premium, loading, sd_loading, minimum_rate, level, coc_rate, min(retentions), parts)
+  run <- function(programmes, parts = NULL, parallel = FALSE) {
+    search_run(gross_claims(model, n), programmes, premium, loading, sd_loading, minimum_rate, level, coc_rate, min(retentions), parts, parallel, workers)
+  }
   # the parts of the years for the standard errors, each with at least one year beyond the level
   parts <- if (n / 10 * (1 - level) >= 1 - 1e-9) rep_len(seq_len(10), n)
-  tried <- run(programmes, parts)
+  tried <- run(programmes, parts, parallel)
   out <- data.frame(programme = names, grid, tried$summary, stringsAsFactors = FALSE, row.names = NULL)
   out$allowed <- (if (is.null(max_capital)) TRUE else out$capital <= max_capital) & (if (is.null(max_premium)) TRUE else out$reinsurance_premium <= max_premium)
   # no other needs as little capital for a margin as low
@@ -158,29 +170,88 @@ search_names <- function(grid) {
 
 # The figures of `programmes`, the first of them no reinsurance, on simulated `claims`: the columns of
 # compare_reinsurance()'s summary with each layer's premium, and in `parts` the same for each part of the years.
-search_run <- function(claims, programmes, premium, loading, sd_loading, minimum_rate, level, coc_rate, smallest, parts) {
+# The programmes are tried a chunk at a time, on worker processes when `parallel` says so.
+search_run <- function(claims, programmes, premium, loading, sd_loading, minimum_rate, level, coc_rate, smallest, parts, parallel = FALSE, workers = NULL) {
   # claims up to the smallest retention never reach a layer: their sum by year is enough
   large <- claims$sizes > smallest
-  ends <- cumsum(tabulate(rep.int(seq_len(claims$n), claims$counts)[large], claims$n))
-  by_year <- function(x) diff(c(0, c(0, cumsum(x))[ends + 1]))
+  by_year <- claims_by_year(cumsum(tabulate(rep.int(seq_len(claims$n), claims$counts)[large], claims$n)))
   sizes <- claims$sizes[large]
   claims <- list(n = claims$n, sizes = sizes, by_year = by_year, gross = claims$gross, small = claims$gross - by_year(sizes))
-  figures <- function(runs, rows) {
-    results <- vapply(runs, function(r) r$result[rows], numeric(length(rows)))
-    of <- function(what) vapply(runs, function(r) mean(r[[what]][rows]), numeric(1))
-    programmes_summary(seq_along(runs), results, of("ceded"), of("paid"), level, coc_rate)[-1]
-  }
-  # a hundred programmes at a time, as each keeps its result of every year
-  groups <- split(seq_along(programmes), (seq_along(programmes) - 1) %/% 100)
-  none <- programme_result(list(), claims, premium, loading)
   years <- c(list(seq_len(claims$n)), if (!is.null(parts)) split(seq_len(claims$n), parts))
-  done <- lapply(groups, function(g) {
-    runs <- lapply(programmes[g], programme_result, claims = claims, premium = premium, loading = loading, sd_loading = sd_loading, minimum_rate = minimum_rate)
-    # (without reinsurance first in each group, which the capital relief is against)
-    list(figures = lapply(years, function(rows) figures(c(list(none), runs), rows)[-1, ]), upfront = vapply(runs, `[[`, numeric(1), "layer_premium"))
-  })
+  # at most 25 programmes in a chunk, as each keeps its result of every year, and enough chunks to share out
+  size <- min(25, ceiling(length(programmes) / 24))
+  chunks <- split(programmes, (seq_along(programmes) - 1) %/% size)
+  try_chunk <- search_chunk(chunks, claims, years, level, coc_rate,
+                            list(premium = premium, loading = loading, sd_loading = sd_loading, minimum_rate = minimum_rate))
+  done <- search_chunks(length(chunks), try_chunk, parallel, workers, search_bytes(claims, size))
   joined <- lapply(seq_along(years), function(k) do.call(rbind, lapply(done, function(d) d$figures[[k]])))
   list(summary = data.frame(layer_premium = unlist(lapply(done, `[[`, "upfront"), use.names = FALSE), joined[[1]], row.names = NULL), parts = joined[-1])
+}
+
+# A function of the number of a chunk of programmes that gives their figures on the claims: over all the years and each
+# part of them. (Made on its own, so that what goes to a worker with it is what it needs and no more.)
+search_chunk <- function(chunks, claims, years, level, coc_rate, terms) {
+  none <- programme_result(list(), claims, terms$premium, terms$loading)$result
+  unreinsured <- vapply(years, function(rows) programme_capital(none[rows], level), numeric(1))
+  rm(none)
+  # (a promise would take the environment it comes from with it)
+  force(chunks)
+  force(coc_rate)
+  function(i) {
+    runs <- lapply(chunks[[i]], function(p) do.call(programme_result, c(list(p, claims), terms)))
+    figures <- lapply(seq_along(years), function(k) {
+      rows <- years[[k]]
+      results <- vapply(runs, function(r) r$result[rows], numeric(length(rows)))
+      of <- function(what) vapply(runs, function(r) mean(r[[what]][rows]), numeric(1))
+      programmes_summary(seq_along(runs), results, of("ceded"), of("paid"), level, coc_rate, unreinsured[k])[-1]
+    })
+    list(figures = figures, upfront = vapply(runs, `[[`, numeric(1), "layer_premium"))
+  }
+}
+
+# What a worker is sent of the claims, and the memory it needs to try `size` programmes at a time, in bytes: R and
+# the package, some copies of the claims, and the results of every year.
+search_bytes <- function(claims, size) {
+  sent <- 8 * length(claims$sizes) + 28 * claims$n
+  list(sent = sent, memory = 1e8 + 6 * 8 * length(claims$sizes) + 3 * 8 * claims$n * size)
+}
+
+# The results of the chunks 1 to n of a search, in order: here, or on worker processes when `parallel` is TRUE, or
+# when it is "auto" and they are expected to be faster, by the time the last chunk takes here (the first has the
+# programmes without a layer, which are quicker). An "auto" run whose workers fail, or cannot be started, runs here.
+search_chunks <- function(n, try_chunk, parallel, workers, bytes) {
+  auto <- identical(parallel, "auto")
+  netsimr_last_run$parallel <- FALSE
+  netsimr_last_run$workers <- 0L
+  done <- vector("list", n)
+  remaining <- seq_len(n)
+  # (all the workers together within 2 GB)
+  most <- max(1L, min(netsimr_available_cores(), as.integer(2e9 / bytes$memory)))
+  planned <- if (is.numeric(workers)) workers else most
+  if (auto && n >= 2) {
+    started <- proc.time()[["elapsed"]]
+    done[[n]] <- try_chunk(n)
+    seconds <- proc.time()[["elapsed"]] - started
+    remaining <- seq_len(n - 1)
+    is_cluster <- inherits(workers, "cluster")
+    planned <- netsimr_parallel_plan(claims = 0, simulations = 0, n_chunks = n - 1, running = if (is_cluster) length(workers),
+                                     start = if (is.numeric(workers)) workers else seq_len(most), single = seconds * (n - 1),
+                                     send = bytes$sent / netsimr_parallel_costs$bytes)
+  }
+  on_workers <- function() {
+    cluster <- if (is.function(workers)) workers() else workers
+    if (!inherits(cluster, "cluster")) {
+      cluster <- netsimr_start_workers(planned)
+      on.exit(netsimr_stop_workers(cluster))
+    }
+    out <- run_chunks_on_workers(cluster, try_chunk, NULL, remaining)
+    netsimr_last_run$parallel <- TRUE
+    netsimr_last_run$workers <- length(cluster)
+    out
+  }
+  shared <- if (auto && n >= 2 && planned > 0) tryCatch(on_workers(), error = function(e) NULL) else if (isTRUE(parallel)) on_workers()
+  done[remaining] <- if (is.null(shared)) lapply(remaining, try_chunk) else shared
+  done
 }
 
 #' @export

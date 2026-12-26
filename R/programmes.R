@@ -211,9 +211,8 @@ gross_claims <- function(model, n, surplus = FALSE, by_time = FALSE) {
     above <- sizes > slices$first_threshold
     if (any(above)) sizes[above] <- slices$draw_above_first(sum(above))
   }
-  # the sum of each year's claims, as differences of the running total at the end of each year
   ends <- cumsum(counts)
-  by_year <- function(x) diff(c(0, c(0, cumsum(x))[ends + 1]))
+  by_year <- claims_by_year(ends)
   gross <- by_year(sizes)
   # where each claim falls among the risks of a surplus treaty, drawn after the claims (the
   # claims of a seed are the same with or without a surplus treaty)
@@ -233,10 +232,19 @@ gross_claims <- function(model, n, surplus = FALSE, by_time = FALSE) {
   list(n = n, counts = counts, sizes = sizes, place = place, by_year = by_year, gross = gross, when = when, before = before)
 }
 
+# A function that sums what it is given for each claim by year, as differences of the running total at the `ends` of
+# the years. (On its own, so that what goes to a worker with the function is `ends` alone.)
+claims_by_year <- function(ends) {
+  force(ends)
+  function(x) diff(c(0, c(0, cumsum(x))[ends + 1]))
+}
+
 # The figures of programmes from the net result of each year (a column each) and their mean ceded losses and
-# reinsurance premiums; the first is the one without reinsurance.
-programmes_summary <- function(names, results, ceded, paid, level, coc_rate) {
+# reinsurance premiums. Their capital relief is against the capital without reinsurance: that of the first, unless
+# it is given.
+programmes_summary <- function(names, results, ceded, paid, level, coc_rate, unreinsured = NULL) {
   capital <- apply(results, 2, programme_capital, level = level)
+  if (is.null(unreinsured)) unreinsured <- capital[1]
   data.frame(
     programme = names,
     expected_ceded = ceded,
@@ -247,8 +255,8 @@ programmes_summary <- function(names, results, ceded, paid, level, coc_rate) {
     p_loss = colMeans(results < 0),
     var_result = apply(results, 2, stats::quantile, probs = 1 - level, names = FALSE),
     capital = capital,
-    capital_relief = capital[1] - capital,
-    value = coc_rate * (capital[1] - capital) - (paid - ceded),
+    capital_relief = unreinsured - capital,
+    value = coc_rate * (unreinsured - capital) - (paid - ceded),
     stringsAsFactors = FALSE, row.names = NULL
   )
 }

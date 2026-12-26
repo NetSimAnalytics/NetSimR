@@ -310,7 +310,7 @@ pfo_sf_totals <- function(s) {
 # line; never in a web browser, where none can be started. A run that fails with them, as on a
 # computer that does not let R start any, is run again without, which also gives the error of a
 # line that cannot be simulated.
-pfo_simulate <- function(spec, parallel = if (netsimr_in_browser()) FALSE else "auto") {
+pfo_simulate <- function(spec, parallel = netsimr_tool_parallel()) {
   lines <- lapply(spec$lines, function(line) if (is.list(line)) c(line, list(parallel = parallel)) else line)
   run <- function(lines) simulate_portfolio(lines, correlation = spec$correlation, copula = spec$copula, df = spec$df, n = spec$n,
                                             level = spec$level, seed = spec$seed)
