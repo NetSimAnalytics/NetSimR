@@ -158,7 +158,7 @@ sim_server_distributions <- function(input, output, session, tool) {
     div(
       class = "sim-implied"
       ,"Implied mean ", tags$strong(format_moment(moments[["mean"]]))
-      ,paste0(" ", intToUtf8(183), " "), "SD ", tags$strong(format_moment(moments[["sd"]]))
+      , netsimr_dot, "SD ", tags$strong(format_moment(moments[["sd"]]))
     )
   }
   output$freq_implied_moments <- renderUI(render_implied_moments(freq_moments(), distribution_inputs(freq_dist_options, req(input$freqDistr))))
