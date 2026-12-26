@@ -97,6 +97,35 @@ count_clicks_js <- paste0(
   "var g=window.goatcounter;if(n&&g&&g.count)g.count({path:n,title:a.textContent.trim().slice(0,80),",
   "referrer:location.href,event:true});}")
 
+# Counts, in the same way, whether a tool was used: that its example was loaded, an analysis run and a report
+# downloaded, each once a visit, and that the link to the custom tools page was followed (the tools' links
+# send no referrer, so the page cannot tell). Only the event's name goes, with the tool's: never a file, an
+# input or a result. The tools that calculate by themselves have no button to run: there it is the
+# opening of a tab of results.
+tab <- function(...) paste0(".navbar a[data-value=\"", c(...), "\"]", collapse = ",")
+run_selectors <- c(
+  simulator = "#RunSimulations,#RunSimulationsPhone",
+  distribution = "button.btn-run",
+  glm = "#fit_model",
+  reserving = paste0(tab("development", "ultimates", "roll", "more", "large", "ifrs17", "munich", "uncertainty"), ",#run_bootstrap"),
+  reinsurance = paste0(tab("experience", "exposure", "pricing", "catastrophe", "renewal"), ",#run_programmes,#run_search"),
+  portfolio = "#run",
+  "rate-change" = tab("rate", "adequacy", "plan"),
+  "claims-inflation" = tab("change", "trends", "projection")
+)
+count_use_js <- function(tool) {
+  events <- c(example = "#try_example,#settingsIO_load_example", run = run_selectors[[tool]],
+              report = "a.netsimr-report-download:not(.disabled)", "to-custom-tools" = "a[href$=\"/articles/custom-tools.html\"]")
+  names <- ifelse(names(events) == "to-custom-tools", names(events), paste0(names(events), "-", tool))
+  paste0(
+    "var netsimrUsed={};function netsimrCountUse(e){var t=e.target,g=window.goatcounter;if(!t||!t.closest||!g||!g.count)return;",
+    # (of the other buttons of a mouse, only the middle one on a link opens it)
+    "if(e.type==='auxclick'&&(e.button!==1||!t.closest('a[target]')))return;",
+    "[", paste0("['", names, "','", events, "']", collapse = ","), "].forEach(function(x){",
+    "if(netsimrUsed[x[0]]||!t.closest(x[1]))return;netsimrUsed[x[0]]=true;",
+    "g.count({path:x[0],title:x[0],referrer:location.href,event:true});});}")
+}
+
 # A message over the page until the tool is ready. shinylive shows its own status while webR
 # starts, then nothing for several seconds while the app installs NetSimR and builds the
 # tool's page (bslib's Sass is compiled in the browser), and visitors left during that blank
@@ -127,9 +156,11 @@ loading_cover <- function(tool) {
     "w.Shiny.shinyapp.isConnected())return w;}catch(e){}",
     "for(var i=0;i<w.frames.length;i++){var a=app(w.frames[i]);if(a)return a;}return null;}",
     "function tick(){var c=document.getElementById('netsimr-loading');if(!c)return;",
-    # when the tool is ready: count clicks on its contact links (the About section), then go
+    # when the tool is ready: count clicks on its contact links (the About section) and its use, then go
     "var w=app(window);if(w){try{w.document.addEventListener('click',netsimrCountClick,true);",
-    "w.document.addEventListener('auxclick',netsimrCountClick,true);}catch(e){}c.remove();return;}",
+    "w.document.addEventListener('auxclick',netsimrCountClick,true);",
+    "w.document.addEventListener('click',netsimrCountUse,true);",
+    "w.document.addEventListener('auxclick',netsimrCountUse,true);}catch(e){}c.remove();return;}",
     "var s=document.querySelector('.loading-status .loading-stage')||",
     "document.querySelector('.loading-status');",
     "var text;if(s&&s.textContent.trim()){seen=true;text=s.textContent.trim();}",
@@ -140,7 +171,8 @@ loading_cover <- function(tool) {
     "setTimeout(tick,300);}",
     "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tick);else tick();",
     "})();")
-  list(head = c(sprintf("<style>%s</style>", css), sprintf("<script>%s</script>", count_clicks_js)),
+  list(head = c(sprintf("<style>%s</style>", css), sprintf("<script>%s</script>", count_clicks_js),
+                sprintf("<script>%s</script>", count_use_js(tool))),
        body = c(paste0("<div id=\"netsimr-loading\" role=\"status\" aria-live=\"polite\"><div class=\"box\">",
            "<div class=\"spin\" aria-hidden=\"true\"></div>",
            sprintf("<h1>Loading %s</h1>", html_escape(titles[[tool]])),
@@ -172,7 +204,7 @@ for (tool in names(tools)) {
                     template_params = list(title = titles[[tool]]))
 }
 # each tool's page counts its visits with GoatCounter, as the rest of the website does
-# (_pkgdown.yml): without cookies or personal data, and never the data uploaded to a tool,
+# (_pkgdown.yml), and what is used of it (count_use_js()): without cookies or personal data, and never the data uploaded to a tool,
 # which stays in the browser. The installed package counts nothing.
 # counted under /NetSimR/..., as the rest of the website is (_pkgdown.yml).
 # On a first visit shinylive reloads the page once its service worker is ready (its

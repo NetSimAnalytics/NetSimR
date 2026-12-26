@@ -394,3 +394,16 @@ test_that("last year's settings file is rolled forward onto this year's triangle
 
   expect_app_logs_clean(fresh)
 })
+
+test_that("the report's download shows a line with a link to the custom tools page, once", {
+  skip_if_no_app_browser()
+  app <- start_netsimr_app("reserving", "reserving-contact")
+  on.exit(app$stop(), add = TRUE)
+  lines <- function() app$get_js("Array.from(document.querySelectorAll('.netsimr-report-contact')).map(function (p) { return p.innerText + ' ' + p.querySelector('a').href; }).join('|')")
+  app_goto(app, "ultimates")
+  app_wait_for(function() isTRUE(app$get_js("!document.getElementById('download_report').classList.contains('disabled')")), "the report button")
+  expect_identical(lines(), "")
+  for (i in 1:2) app$run_js("document.getElementById('download_report').click();")
+  expect_identical(lines(), paste("Need this built around your own data and systems? See custom tools.",
+                                  "https://netsimr.netsimanalytics.com/articles/custom-tools.html"))
+})

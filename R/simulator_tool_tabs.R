@@ -700,7 +700,7 @@ sim_report_tab_server <- function(id, last_run, navbar_input, sign_off = NULL, o
 
     output$download_ui <- renderUI({
       req(last_run())
-      downloadButton(ns("download_report"), "Download report", icon = icon("download"), class = "btn-outline-primary")
+      netsimr_report_button(ns("download_report"), "Download report", icon = icon("download"), class = "btn-outline-primary")
     })
     #the empty container has no size, so Shiny would treat it as hidden and never render the button
     outputOptions(output, "download_ui", suspendWhenHidden = FALSE)

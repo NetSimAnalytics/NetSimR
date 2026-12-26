@@ -85,6 +85,9 @@ Changes in Version 0.4.1
     of excess of loss layers, with the averages, calendar periods and tail
     of the Development tab. New functions large_losses() and
     gross_to_net_reserve() do the same in R.
+  o Once a tool's report is downloaded, a line under its button links to the
+    website's page on custom tools. Nothing is sent: the link opens only when
+    clicked.
   o New function average_cost_reserve() reserves from the number of claims and
     their cost, by payments per claim or by average cost, with past and future
     inflation. NetReserve does it on its More methods tab, for data with

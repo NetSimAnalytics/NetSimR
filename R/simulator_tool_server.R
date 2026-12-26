@@ -636,7 +636,7 @@ sim_server_downloads <- function(input, output, session, tool) {
   #the browser shows "Preparing report..." on click; the report handler re-enables the button
   output$downloadReportButton <- renderUI({
     req(last_run())
-    downloadButton('downloadReportHandler', 'Report', icon = icon("file-lines"), class = "btn-outline-primary")
+    netsimr_report_button("downloadReportHandler", "Report", icon = icon("file-lines"), class = "btn-outline-primary")
   })
 
   output$runOutdatedNote <- renderUI(if (tool$run_outdated()) netsimr_changed_note("run", "Run Simulations"))

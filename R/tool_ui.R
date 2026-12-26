@@ -429,6 +429,7 @@ netsimr_tool_head <- function(storage_key, styles, ..., code = FALSE, amount_inp
     netsimr_fonts_head(code = code),
     netsimr_phone_head(),
     if (amount_inputs) tags$script(HTML(netsimr_amount_input_js)),
+    netsimr_report_contact_script(),
     if (netsimr_in_browser()) tags$script(HTML(netsimr_js("browser-downloads"))),
     ...
   )

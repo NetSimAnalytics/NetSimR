@@ -264,7 +264,7 @@ cit_server_settings <- function(input, output, session, tool) {
     if (is.null(quiet(tool$result()))) return(NULL)
     div(class = "netsimr-downloads", if (netsimr_can_write_excel()) netsimr_excel_button("download_excel", class = "btn-outline-dft"),
         downloadButton("download_periods", "Every period (CSV)", class = "btn-outline-dft"),
-        downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"))
+        netsimr_report_button("download_report"))
   })
   output$download_periods <- downloadHandler(filename = function() "claims_inflation.csv", content = function(file) netsimr_write_csv(tool$result()$periods, file))
   output$download_excel <- downloadHandler(

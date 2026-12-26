@@ -304,7 +304,7 @@ rsv_ultimates_panel <- function() {
           div(class = "netsimr-downloads",
               downloadButton("download_results", "Results (CSV)", class = "btn-outline-dft"),
               downloadButton("download_triangle", "Projected triangle (CSV)", class = "btn-outline-dft"),
-              downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
+              netsimr_report_button("download_report"),
               netsimr_excel_button("download_excel", class = "btn-outline-dft"))
         )
       ),

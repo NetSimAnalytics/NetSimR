@@ -1871,7 +1871,7 @@ dft_server_report <- function(input, output, session, tool) {
         "Run an analysis on its tab, and its fits can be saved here as a report."))
     }
     tagList(
-      div(class = "netsimr-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft")),
+      div(class = "netsimr-downloads", netsimr_report_button("download_report")),
       if (stale()) netsimr_help(paste("Analyses run before the", sub(" ha(s|ve)$", "", what_changed()), "changed are left out: run them again to include them."))
     )
   })

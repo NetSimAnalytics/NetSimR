@@ -201,7 +201,7 @@ pfo_capital_panel <- function() {
           div(class = "netsimr-downloads",
               downloadButton("download_summary", "Summary (CSV)", class = "btn-outline-dft"),
               downloadButton("download_losses", "Simulated losses (CSV)", class = "btn-outline-dft"),
-              downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
+              netsimr_report_button("download_report"),
               netsimr_excel_button("download_excel", class = "btn-outline-dft"))
         )
       ),

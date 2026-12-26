@@ -354,7 +354,7 @@ rch_server_rates <- function(input, output, session, tool) {
   output$downloads <- renderUI({
     if (is.null(tryCatch(result(), error = function(e) NULL)) && is.null(tryCatch(tool$renewals_data(), error = function(e) NULL))) return(NULL)
     div(class = "netsimr-downloads",
-        downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
+        netsimr_report_button("download_report"),
         netsimr_excel_button("download_excel", class = "btn-outline-dft"),
         downloadButton("download_policies", "Every policy (CSV)", class = "btn-outline-dft"))
   })
@@ -597,7 +597,7 @@ rch_server_plan <- function(input, output, session, tool) {
   output$plan_downloads <- renderUI({
     if (is.null(tryCatch(plan(), error = function(e) NULL))) return(NULL)
     div(class = "netsimr-downloads", downloadButton("download_plan", "Every year (CSV)", class = "btn-outline-dft"),
-        downloadButton("download_plan_report", "Report (HTML)", class = "btn-outline-dft"))
+        netsimr_report_button("download_plan_report"))
   })
   output$download_plan <- downloadHandler(
     filename = function() "plan_against_actual.csv",
