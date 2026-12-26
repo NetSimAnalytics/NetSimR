@@ -2,7 +2,7 @@
    one's own. It comes under the report's button, once, and nothing is sent anywhere. */
 (function () {
   'use strict';
-  var url = '@url@';
+  var customTools = '@url@';
 
   document.addEventListener('click', function (event) {
     var button = event.target.closest && event.target.closest('a.netsimr-report-download');
@@ -16,7 +16,7 @@
     row.insertAdjacentElement('afterend', line);
     line.appendChild(document.createTextNode('Need this built around your own data and systems? '));
     var link = document.createElement('a');
-    link.href = url;
+    link.href = customTools;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.textContent = 'See custom tools';
