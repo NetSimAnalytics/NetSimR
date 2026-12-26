@@ -91,9 +91,7 @@ claims_development <- function(triangle, years = 10, method = "chain ladder", pr
   C <- reserving_check_triangle(triangle)$triangle
   m <- nrow(C)
   latest <- rowSums(!is.na(C))
-  if (!is.numeric(years) || length(years) != 1 || !is.finite(years) || years < 1 || years != round(years)) {
-    stop("years must be a whole number of at least 1.", call. = FALSE)
-  }
+  check_whole(years, "years")
   if (!is.character(unit) || length(unit) != 1 || is.na(unit) || !nzchar(unit)) stop("unit must be a word, such as \"year\".", call. = FALSE)
   known <- reserving_check_methods(method, premium, loss_ratio, m)
   method <- known$method

@@ -139,11 +139,13 @@ glm_server_impact <- function(input, output, session, tool) {
     }, ignoreInit = TRUE)
   })
 
-  # predictions per unit of the model's weights (its exposure) are multiplied by them
+  # predictions per unit of the model's weights (its exposure) are multiplied by them. Weights that are 0 for
+  # some policies are not their exposure, such as the claim counts that weigh a model of the average claim
   likely_exposure <- function() {
     spec <- shown_spec()
     df <- inforce()$data
-    if (!is.null(spec) && identical(spec$offset, "None") && spec$weights %in% names(df) && is.numeric(df[[spec$weights]])) spec$weights else "None"
+    if (!is.null(spec) && identical(spec$offset, "None") && spec$weights %in% names(df) && is.numeric(df[[spec$weights]]) &&
+        !any(df[[spec$weights]] <= 0, na.rm = TRUE)) spec$weights else "None"
   }
 
   # selects the columns of the file in use: those wanted (a settings file's), else those the
@@ -292,6 +294,9 @@ glm_server_impact <- function(input, output, session, tool) {
       paste0("This model predicts ", if (spec$family == "poisson") "a number of claims" else "a probability",
              ", not a cost: the changes take the average cost of a claim as the same for every policy.",
              if (identical(input$impact_basis, "asis")) " Set the overall change instead of taking the predictions as they are.")
+    } else if (!identical(input$impact_source, "file") && !is.null(spec) && spec$family %in% c("Gamma", "inverse.gaussian")) {
+      paste0("If this model predicts the average cost of a claim, the changes take every policy to have the same number of claims: ",
+             "combine it with a model of the frequency on the Rates tab, or fit one of the claims cost, for the whole premium.")
     }
   }
 

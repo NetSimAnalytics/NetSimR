@@ -140,6 +140,14 @@ check_seed <- function(seed) {
   invisible(seed)
 }
 
+# A whole number of at least `least`.
+check_whole <- function(x, name, least = 1) {
+  if (!is.numeric(x) || length(x) != 1 || !is.finite(x) || x < least || x != round(x)) {
+    stop(name, " must be a whole number of at least ", least, ".", call. = FALSE)
+  }
+  invisible(x)
+}
+
 # The number of reinstatements of a layer: Inf for no limit.
 check_reinstatements <- function(x) {
   if (!is.numeric(x) || length(x) != 1 || is.na(x) || x < 0 || (is.finite(x) && x != round(x))) {

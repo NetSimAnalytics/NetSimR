@@ -129,3 +129,57 @@ test_that("a blank row of the file is not a type of claim", {
     expect_match(tiles, "Left out 1 1 without a date")
   })
 })
+
+test_that("a trend loaded in another tool leaves the work on its page alone", {
+  file <- function(values, tool, version) {
+    path <- tempfile(fileext = ".txt")
+    write_settings_file(values, path, tool, version)
+    list(name = "trend.txt", datapath = path)
+  }
+  # what a load tells the page to change
+  sent <- new.env()
+  listen <- function(inputId, message) assign(inputId, message$value, envir = sent)
+  changed <- function() {
+    out <- ls(sent)
+    rm(list = out, envir = sent)
+    out
+  }
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    tail <- data.frame(threshold = 1e6, alpha = 2)
+    prog_slices(tail)
+    session$flushReact()
+    session$sendInputMessage <- listen
+    session$setInputs(load_settings = file(list(inflation = 5.1), xlp_settings_tool, xlp_settings_version))
+    expect_identical(changed(), "inflation")
+    expect_identical(prog_slices(), tail)
+    session$setInputs(load_settings = file(list(profile_type = "property", curve = "bg", curve_b = 3, curve_g = 30), xlp_settings_tool, xlp_settings_version))
+    expect_setequal(changed(), c("profile_type", "curve", "curve_b", "curve_g"))
+    expect_identical(prog_slices(), tail)
+  })
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "raa", average = "volume", periods = "all", tail_method = "none")
+    set_entered(c("1-2" = 3), character(0))
+    before <- entered()
+    session$sendInputMessage <- listen
+    session$setInputs(load_settings = file(list(inflation_past = 5.1, inflation_future = 5.1), rsv_settings_tool, rsv_settings_version))
+    expect_identical(changed(), c("inflation_future", "inflation_past"))
+    expect_identical(entered(), before)
+  })
+  shiny::testServer(rate_change_tool_Server, {
+    session$sendInputMessage <- listen
+    session$setInputs(load_settings = file(list(plan_trend = 1.9), rch_settings_tool, rch_settings_version))
+    expect_identical(changed(), "plan_trend")
+  })
+})
+
+test_that("your own frequency trend counts without the exposure", {
+  claims <- data.frame(date = rep(2020:2023, each = 3), amount = rep(c(100, 110, 121, 133.1), each = 3))
+  x <- claims_inflation(claims)
+  measured <- project_claims(x)
+  expect_true(is.na(measured$frequency_trend))
+  expect_equal(cit_claims_trend(measured), 0.1)
+  own <- project_claims(x, frequency_trend = -0.03)
+  expect_equal(cit_claims_trend(own), 1.1 * 0.97 - 1)
+  expect_match(cit_projection_note(own), "frequency trend of -3.0% (your own)", fixed = TRUE)
+  expect_output(print(own), "frequency trend of -3.0%")
+})

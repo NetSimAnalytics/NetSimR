@@ -61,7 +61,8 @@ reinsurance premiums a year, less commission. \code{NULL} for no limit.}
 
 \item{sd_loading}{The share of the standard deviation of a layer's yearly recoveries in its price.}
 
-\item{minimum_rate}{The lowest price of a layer, as a share of its limit (the rate on line).}
+\item{minimum_rate}{The lowest price of a layer, as a share of its limit (the rate on line). It is not for a
+layer without a limit.}
 
 \item{n}{The number of simulated years.}
 

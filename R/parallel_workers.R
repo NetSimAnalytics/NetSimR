@@ -162,6 +162,8 @@ netsimr_stop_workers <- function(cluster) {
 #' @return List of the chunk results, in chunk order.
 #' @noRd
 run_chunks_on_workers <- function(cluster, run_chunk, chunk_seeds, chunks = seq_along(chunk_seeds)) {
+  #(a promise would go to the workers with the environment it comes from, such as a tool's progress)
+  force(run_chunk)
   n_chunks <- length(chunks)
   groups <- parallel::splitIndices(n_chunks, min(n_chunks, length(cluster)))
   tasks <- lapply(groups, function(k) list(chunks = chunks[k], seeds = chunk_seeds[k]))
@@ -227,6 +229,7 @@ netsimr_check_parallel <- function(parallel, workers) {
 #' @noRd
 netsimr_run_chunks <- function(n, run_chunk, parallel, workers = NULL, bytes = list(sent = 0, memory = 2e8), first = n,
                                progress = NULL) {
+  force(run_chunk)
   auto <- identical(parallel, "auto")
   netsimr_last_run$parallel <- FALSE
   netsimr_last_run$workers <- 0L
@@ -241,7 +244,7 @@ netsimr_run_chunks <- function(n, run_chunk, parallel, workers = NULL, bytes = l
   }
   remaining <- seq_len(n)
   most <- max(1L, min(netsimr_available_cores(), as.integer(2e9 / bytes$memory)))
-  planned <- if (is.numeric(workers)) workers else most
+  planned <- if (is.numeric(workers)) workers else min(most, n)
   if (auto && n > length(first)) {
     run_here(first[-length(first)])
     started <- proc.time()[["elapsed"]]

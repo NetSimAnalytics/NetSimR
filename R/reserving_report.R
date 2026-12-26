@@ -227,7 +227,7 @@ write_reserving_report <- function(file, r, generated = Sys.time(), sign_off = N
                                                          netsimr_dash)
       if (ok(r$average_cost)) rows[[length(rows) + 1]] <- c(r$average_cost$method, amount(r$average_cost$total[["ibnr"]]), netsimr_dash)
       m <- do.call(rbind, rows)
-      notes <- if (ok(r$inflation)) c(rsv_inflation_factor_note(cl), rsv_inflation_tail_note(r$inflation), r$inflation$notes)
+      notes <- c(if (ok(r$clark)) rsv_clark_notes(r$clark), if (ok(r$inflation)) c(rsv_inflation_factor_note(cl), rsv_inflation_tail_note(r$inflation), r$inflation$notes))
       parts$methods <- netsimr_report_table(frame(Method = m[, 1], IBNR = m[, 2], `Standard error` = m[, 3]),
                                             title = "Other methods",
                                             note = if (length(notes)) paste(notes, collapse = " "))

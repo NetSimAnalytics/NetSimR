@@ -172,3 +172,35 @@ test_that("a frequency weighted by its exposure warns once that it has no AIC, n
   expect_identical(fit$warnings, "the response has values that are not whole numbers, so the model has no AIC")
   expect_equal(unname(coef(fit$model)), unname(coef(glm(claim_count ~ region + offset(log(exposure)), poisson(), d))), tolerance = 1e-6)
 })
+
+test_that("the import refuses statements that change the database, with or without a semicolon", {
+  fine <- c("SELECT * FROM policies", "WITH c AS (SELECT * FROM p) SELECT * FROM c;", "SELECT 'a;b' AS x, [update], \"delete\", last_update FROM p -- drop it",
+            "SELECT * FROM p WHERE note = 'please delete; it''s old' /* insert */")
+  for (sql in fine) expect_true(glm_tool_check_select(sql))
+  wrong <- c("SELECT 1 DELETE FROM policies", "SELECT * INTO copy FROM policies", "WITH c AS (SELECT * FROM p) DELETE FROM c", "SELECT 1 EXEC sp_x",
+             "SELECT 1; SELECT 2", "UPDATE p SET a = 1", "SELECT '\\' , ' ; DELETE FROM x; -- '", "SELECT 1 -- '\nDELETE FROM p -- '", "SELECT /* ' */ 1 DROP TABLE p /* ' */")
+  for (sql in wrong) expect_error(glm_tool_check_select(sql), "reads the")
+})
+
+test_that("a formula with too many levels or arithmetic outside I() is refused before it is fitted", {
+  d <- data.frame(n = rep(0:1, 200), id = 1:400, year = rep(2020:2023, 100), a = sprintf("a%d", 1:400 %% 40), b = sprintf("b%d", 1:400 %% 30), x = 1:400 / 7)
+  problem <- function(terms) glm_too_many_levels(stats::as.formula(paste("n ~", terms)), d, "n")
+  expect_match(problem("factor(id)"), "looks like an identifier")
+  expect_match(problem("a:b"), "1,200 combinations")
+  expect_null(problem("factor(year) * a + x"))
+  expect_null(problem("id + a + b"))
+  arithmetic <- function(terms) glm_formula_arithmetic(stats::as.formula(paste("n ~", terms)))
+  expect_match(arithmetic("x + x^2"), "write I(x^2)", fixed = TRUE)
+  expect_match(arithmetic("x / 1000"), "write I(x/1000)", fixed = TRUE)
+  for (fine in c("(a + b)^2", "I(x^2) + log(x / 1000)", "a * b - 1", "1", "a / b")) expect_null(arithmetic(fine))
+})
+
+test_that("the term tests are drop1()'s", {
+  d <- motor_policies
+  model <- glm(claim_count ~ age * region + vehicle_value + offset(log(exposure)), poisson, d, na.action = stats::na.exclude)
+  found <- glm_term_tests(model)$table
+  known <- stats::drop1(model, test = "none")[-1, ]
+  expect_equal(found$term, rownames(known))
+  expect_equal(found$parameters, known$Df)
+  expect_equal(found$deviance, known$Deviance - model$deviance, tolerance = 1e-6)
+})

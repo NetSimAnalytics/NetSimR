@@ -117,6 +117,16 @@ reserving_label_period <- function(triangle) {
   if (months %in% c(1, 3, 6)) months / 12
 }
 
+# The paid and the incurred triangle of the same claims, checked, with the latest period of each origin.
+reserving_check_pair <- function(paid, incurred) {
+  P <- reserving_check_triangle(paid)
+  I <- reserving_check_triangle(incurred)
+  if (!identical(dim(P$triangle), dim(I$triangle)) || !identical(P$latest, I$latest)) {
+    stop("The paid and incurred triangles must have values in the same cells.", call. = FALSE)
+  }
+  list(paid = P$triangle, incurred = I$triangle, latest = P$latest)
+}
+
 # The calendar periods of a triangle, in development periods from the start of its first origin:
 # `cell`, that of each cell; `reached`, that of each origin's latest value; and `newest`, the latest.
 # Everything that follows a triangle's diagonals takes them from here.
@@ -646,10 +656,7 @@ bornhuetter_ferguson <- function(triangle, premium, loss_ratio, iterations = 1, 
   m <- nrow(cl$triangle)
   premium <- reserving_per_origin(premium, m, "premium", single = FALSE)
   loss_ratio <- reserving_per_origin(loss_ratio, m, "loss_ratio", positive = FALSE)
-  if (!is.numeric(iterations) || length(iterations) != 1 || !is.finite(iterations) || iterations < 1 ||
-      iterations != round(iterations)) {
-    stop("iterations must be a whole number of at least 1.", call. = FALSE)
-  }
+  check_whole(iterations, "iterations")
   latest <- cl$by_origin$latest
   developed <- 1 / cl$cdf[cl$latest_period]
   prior <- premium * loss_ratio
@@ -805,7 +812,7 @@ bootstrap_chain_ladder <- function(triangle, n = 1000, process = c("gamma", "odp
   }
   if (!is.null(seed)) {
     check_seed(seed)
-    netsimr_local_seed(seed, kind = NULL)
+    netsimr_local_seed(seed)
   }
   checked <- reserving_check_triangle(triangle)
   C <- checked$triangle

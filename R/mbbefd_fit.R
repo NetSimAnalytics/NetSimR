@@ -27,7 +27,7 @@ mbbefd_log_survival <- function(x, b, g) {
 #' x <- simulate_destruction_rates(1000, "Y3")
 #' mean(x == 1)  # about 1 / g = 0.033
 simulate_destruction_rates <- function(n, curve = "Y3") {
-  if (!is.numeric(n) || length(n) != 1 || !is.finite(n) || n < 0 || n != round(n)) stop("n must be a whole number of at least 0.", call. = FALSE)
+  check_whole(n, "n", 0)
   cv <- pricing_curve(curve)
   mbbefd_random(n, cv$b, cv$g)
 }
@@ -178,8 +178,10 @@ mbbefd_bootstrap <- function(boot, x, total, censored, truncation, start, parall
 #'   Swiss Re curve of the best \eqn{c} (\code{c}, \code{b}, \code{g}, \code{loglik},
 #'   \code{aic}); \code{curve}, the fitted exposure curve as a function of the
 #'   deductible's share; \code{empirical}, the empirical exposure curve;
-#'   \code{boot}, the bootstrap fits' b and g; and \code{band(d, level)}, the
-#'   bootstrap band of the curve at \code{d} (\code{level} 0.9 by default).
+#'   \code{boot}, the bootstrap fits' b and g; \code{band(d, level)}, the
+#'   bootstrap band of the curve at \code{d} (\code{level} 0.9 by default); and
+#'   \code{converged}, FALSE when the losses do not determine b and g, as few
+#'   losses without a total one may not: use \code{swiss_re} then.
 #' @references Bernegger, S. (1997). The Swiss Re exposure curves and the MBBEFD
 #'   distribution class. ASTIN Bulletin 27(1), 99-111.
 #'
@@ -256,7 +258,7 @@ fit_mbbefd <- function(x, truncation = 0, censored = FALSE, boot = 0, seed = NUL
   if (boot > 0) {
     if (!is.null(seed)) {
       check_seed(seed)
-      netsimr_local_seed(seed, kind = NULL)
+      netsimr_local_seed(seed)
     }
     boot_fits <- mbbefd_bootstrap(boot, x, total, censored, truncation, fit$par, parallel, workers)
     boot_fits <- boot_fits[stats::complete.cases(boot_fits), , drop = FALSE]
@@ -279,6 +281,14 @@ fit_mbbefd <- function(x, truncation = 0, censored = FALSE, boot = 0, seed = NUL
   ), class = "netsimr_mbbefd_fit")
 }
 
+# What to say of a fit whose search did not settle on a curve: with few losses, and none of them total, the likelihood
+# rises on towards b = 0 and an unlimited g. NULL for one that did.
+mbbefd_unsettled <- function(fit) {
+  if (fit$converged && fit$g < 1e12) return(NULL)
+  paste("These losses do not determine b and g: they are too few, or none of them is total, and the search did not settle.",
+        "Use the best Swiss Re curve, which has one parameter.")
+}
+
 #' @rdname fit_mbbefd
 #' @param ... Not used.
 #' @export
@@ -292,6 +302,7 @@ print.netsimr_mbbefd_fit <- function(x, ...) {
       "  AIC:", number(x$aic, 6), "\n")
   cat("Best Swiss Re curve: c = ", number(x$swiss_re$c, 3), " (b = ", number(x$swiss_re$b), ", g = ", number(x$swiss_re$g),
       "), AIC ", number(x$swiss_re$aic, 6), "\n", sep = "")
+  if (!is.null(mbbefd_unsettled(x))) cat(strwrap(mbbefd_unsettled(x), 80), sep = "\n")
   d <- c(0.05, 0.1, 0.2, 0.5)
   cat("\nExposure curve at ", paste(d, collapse = ", "), ": ", paste(formatC(x$curve(d), format = "f", digits = 3), collapse = ", "), "\n", sep = "")
   if (!is.null(x$boot) && nrow(x$boot)) {

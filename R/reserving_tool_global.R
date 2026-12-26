@@ -1028,3 +1028,14 @@ rsv_roll_ultimate_chart <- function(r, dark = FALSE) {
                          lines = list(list(name = "This valuation", values = b$ultimate, colour = rsv_chart_colours(dark)$accent)),
                          x_title = "Origin", y_title = "Ultimate claims", dark = dark)
 }
+
+# Which reserves are discounted, and the notes on them.
+rsv_discount_basis <- function(d) {
+  c(if (identical(d$basis, "selected")) "The reserves are the selected IBNR, paid as the chain ladder pays it." else
+      "The reserves are the chain ladder's IBNR: not every origin has a selected ultimate.", d$notes)
+}
+
+# What to say beside Clark's figures, on the page, in the report and in the workbook.
+rsv_clark_notes <- function(k) {
+  c(if (k$origins == "underwriting") "Clark's ultimates and IBNR include the claims still to happen on the policies written.", k$notes)
+}

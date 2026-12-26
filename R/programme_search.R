@@ -40,7 +40,8 @@
 #' @param max_capital,max_premium The most capital the programme may need, and the most it may cost in
 #'   reinsurance premiums a year, less commission. \code{NULL} for no limit.
 #' @param sd_loading The share of the standard deviation of a layer's yearly recoveries in its price.
-#' @param minimum_rate The lowest price of a layer, as a share of its limit (the rate on line).
+#' @param minimum_rate The lowest price of a layer, as a share of its limit (the rate on line). It is not for a
+#'   layer without a limit.
 #' @param parallel "auto" (the default) to share the programmes between worker processes when that is expected to be
 #'   at least a quarter faster, which takes a search of some seconds; TRUE to do so always, or FALSE to try them all in
 #'   this session. The results are the same either way.
@@ -222,12 +223,12 @@ print.netsimr_programme_search <- function(x, ...) {
   cat("Search of ", nrow(p) - 1, " reinsurance programme", if (nrow(p) != 2) "s", ", ", format(x$n, big.mark = ",", scientific = FALSE), " simulated years, capital at ",
       format(100 * x$level), "%\n\n", sep = "")
   if (is.na(x$best)) {
-    cat("No programme is within the capital or the budget. The lowest capital is ", print_amount(min(p$capital)), ", and the lowest reinsurance premium above 0 is ",
+    cat("No programme is within the capital or the budget. The lowest capital is ", print_amount(min(p$capital)), ", and the lowest reinsurance premium ",
         print_amount(min(p$reinsurance_premium[-1])), ".\n", sep = "")
     return(invisible(x))
   }
   b <- p[x$best, ]
-  cat(c(value = "Highest value", capital = "Lowest capital", margin = "Lowest margin")[[x$objective]], ": ", b$programme, "\n", sep = "")
+  cat(xlp_search_objectives[[x$objective]], ": ", b$programme, "\n", sep = "")
   others <- sum(p$close, na.rm = TRUE) - 1
   if (!is.na(b$close)) cat("As good, as far as these years can tell: ", if (others > 0) paste(others, if (others == 1) "other" else "others") else "no other", "\n", sep = "")
   if (length(search_edges(x))) cat("It has ", paste(search_edges(x), collapse = " and "), " tried: a better one may be beyond it.\n", sep = "")

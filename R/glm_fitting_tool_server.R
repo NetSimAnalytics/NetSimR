@@ -444,7 +444,7 @@ glm_server_model <- function(input, output, session, tool) {
         netsimr_stat_tile("Observations", format(facts$n, big.mark = ",", scientific = FALSE), icon_name = "hashtag",
                       note = paste(c(
                         if (has_holdout(fit_result())) paste(format(sum(fit_result()$test), big.mark = ",", scientific = FALSE), "rows held out for testing"),
-                        if (facts$dropped > 0) paste(format(facts$dropped, big.mark = ",", scientific = FALSE), "rows with missing values left out")
+                        if (facts$dropped > 0) paste(format(facts$dropped, big.mark = ",", scientific = FALSE), glm_rows_left_out)
                       ), collapse = "; ")),
         netsimr_stat_tile("Parameters", facts$parameters, icon_name = "list-ol"),
         netsimr_stat_tile("AIC", netsimr_fmt(facts$aic, 7), icon_name = "scale-balanced", accent = TRUE,
@@ -885,8 +885,10 @@ glm_server_validation <- function(input, output, session, tool) {
   # the deviance per row and the Gini coefficient of a set of rows
   validation_measures <- function(v, rows) {
     gini <- glm_gini_curve(v$actual[rows], v$predicted[rows], v$exposure[rows], v$weight[rows])
+    # (the rows the figures are of: a row left out of the fit has no weight here either)
+    used <- rows & is.finite(v$actual) & is.finite(v$predicted) & is.finite(v$weight) & v$weight > 0
     list(deviance = glm_unit_deviance(v$result$model$family, v$actual[rows], v$predicted[rows], v$weight[rows]),
-         gini = if (is.null(gini)) NA_real_ else gini$gini, rows = sum(rows))
+         gini = if (is.null(gini)) NA_real_ else gini$gini, rows = sum(used))
   }
 
   output$validation_stats <- renderUI({
@@ -1271,7 +1273,7 @@ glm_server_rates <- function(input, output, session, tool) {
       lift <- glm_lift_table(v$actual[rows], v$predicted[rows], v$predicted[rows] / v$exposure[rows], v$exposure[rows],
                              v$weight[rows], bands = validation_bands())
       write_glm_report(file, list(
-        source = result$import$source, rows = nrow(result$data), spec = result$spec, model = model,
+        source = result$import$source, rows = nrow(result$data), left_out = length(result$model$na.action), spec = result$spec, model = model,
         rates = tryCatch(rate_table(), error = function(e) e), training = training, test = test, lift = lift,
         lorenz = glm_gini_curve(v$actual[rows], v$predicted[rows], v$exposure[rows], v$weight[rows]),
         used = if (any(v$test)) "test rows" else "training rows", y_title = validation_y_title(v),

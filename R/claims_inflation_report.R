@@ -43,7 +43,7 @@ write_claims_inflation_report <- function(file, x, projection = NULL, source = "
                                           stringsAsFactors = FALSE), text_cols = 1:2, title = "Settings"),
           if (length(columns)) netsimr_report_table(data.frame(Reads = names(columns), Column = unname(columns)), text_cols = 1:2, title = "Columns of the file")),
       netsimr_report_table(data.frame(Period = p$period, Exposure = netsimr_amount(p$exposure), `Claims so far` = netsimr_count(p$claims),
-                                      `Claims factor` = formatC(p$ultimate_claims / p$claims, format = "f", digits = 3), `Cost factor` = formatC(p$amount_factor, format = "f", digits = 3),
+                                      `Claims factor` = ifelse(p$claims > 0, formatC(p$ultimate_claims / p$claims, format = "f", digits = 3), netsimr_dash), `Cost factor` = formatC(p$amount_factor, format = "f", digits = 3),
                                       check.names = FALSE), title = "Exposure and development"))),
     netsimr_report_omitted(parts),
     list(id = "how-to-read", title = "How to read this report", content = div(class = "callout", tags$ul(

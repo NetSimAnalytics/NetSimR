@@ -195,9 +195,13 @@ netsimr_read_result <- function(df, title = 0L, notes = NULL) {
 # A column of text as read.csv() types it, except that numbers which are names stay as text: policy
 # and claim numbers with leading zeros, or with more digits than a number holds (two of them of 17
 # digits could become one).
-netsimr_typed_column <- function(x, dec) {
-  out <- utils::type.convert(x, na.strings = "NA", as.is = TRUE, dec = dec)
-  if (!is.numeric(out)) return(out)
+netsimr_typed_column <- function(x, dec, missing = "NA") {
+  out <- utils::type.convert(x, na.strings = missing, as.is = TRUE, dec = dec)
+  if (!is.numeric(out)) {
+    # (an empty cell is missing among text as it is among numbers, and as in a workbook)
+    if (is.character(out)) out[!is.na(out) & out == ""] <- NA
+    return(out)
+  }
   zeros <- startsWith(x, "0") & !is.na(x)
   long <- !is.na(out) & abs(out) >= 1e15
   if ((any(zeros) && any(grepl("^0[0-9]+$", x[zeros]))) || (any(long) && any(grepl("^[0-9]{16,}$", x[long])))) x else out
@@ -265,7 +269,8 @@ netsimr_leading_blank_lines <- function(path, after = 0L) {
 # five as read.table() sizes them without a header: a later row with an extra
 # field then keeps it in its own column, where its surplus started a new row
 # in the first column, a claim that was never in the file.
-netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec = ".") {
+# `missing` is the text that stands for a missing value, character(0) for none.
+netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec = ".", missing = "NA") {
   # an Excel workbook (an .xlsx file is a zip file; an .xls file an OLE2 compound file)
   magic <- readBin(path, "raw", 4L)
   if (identical(magic, as.raw(c(0x50, 0x4b, 0x03, 0x04))) || identical(magic, as.raw(c(0xd0, 0xcf, 0x11, 0xe0)))) {
@@ -296,7 +301,7 @@ netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec 
       path, header = FALSE, sep = sep, quote = quote, dec = dec, skip = skip,
       col.names = paste0("V", seq_len(columns)), fill = TRUE,
       check.names = FALSE, stringsAsFactors = FALSE, strip.white = TRUE,
-      fileEncoding = encoding, colClasses = "character", ...
+      fileEncoding = encoding, colClasses = "character", na.strings = character(0), ...
     ), warning = function(w) if (grepl("incomplete final line", conditionMessage(w))) invokeRestart("muffleWarning"))
   }
   # whether lines hold anything (bytes, not characters: the file need not be UTF-8)
@@ -361,7 +366,7 @@ netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec 
     # a header shorter than the data rows leaves blank names, which get a V
     # name below; a header longer than them gives empty columns
     columns <- widest(skipped)
-    column_names <- unlist(read(skipped, columns, nrows = 1, na.strings = character(0)), use.names = FALSE)
+    column_names <- unlist(read(skipped, columns, nrows = 1), use.names = FALSE)
     df <- tryCatch(read(skipped + 1L, columns), error = function(e) {
       # a file with only the header has no data rows, which the tools report
       if (any(not_blank(readLines(path, warn = FALSE)[-seq_len(skipped + 1L)]))) stop(e)
@@ -371,9 +376,17 @@ netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec 
     df <- read(skipped, columns = widest(skipped))
     column_names <- names(df)
   }
-  df[] <- lapply(df, function(x) if (is.character(x)) netsimr_typed_column(x, dec) else x)
   names(df) <- netsimr_column_names(column_names)
-  netsimr_read_result(df, if (title > 0) skipped else 0L)
+  notes <- NULL
+  for (i in seq_along(df)) if (is.character(df[[i]])) {
+    typed <- netsimr_typed_column(df[[i]], dec, missing)
+    # (among text NA may be a name: North America, Namibia)
+    taken <- if (is.character(typed)) sum(df[[i]] %in% missing) else 0
+    if (taken > 0) notes <- c(notes, paste0("'NA' in the column '", names(df)[i], "' was read as a missing value, in ", format(taken, big.mark = ","),
+                                            if (taken == 1) " row" else " rows", ": write it differently in the file if it is a name."))
+    df[[i]] <- typed
+  }
+  netsimr_read_result(df, if (title > 0) skipped else 0L, notes)
 }
 
 # Lines of a delimited file as a matrix of the text of their cells, "" for an empty one.

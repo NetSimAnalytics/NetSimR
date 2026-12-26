@@ -737,6 +737,33 @@ Changes in Version 0.4.1
     which stay as they are on the page.
   o NetCapital simulates lines with a mean of up to 10 million claims a year,
     and says so above that.
+  o risk_adjustment() by the cost of capital charges the capital at the start
+    of each year for the year, as its formula and the Solvency II rules have
+    it, also for a triangle by quarter or half year. It charged the capital of
+    each development period, which made the risk adjustment of a quarterly
+    triangle too low, by about a fifth on the example. NetReserve shows it by
+    year.
+  o discount_reserves() discounts a payment that was due in a period already
+    gone, of an origin whose latest value is missing, from the next period.
+    The payments of such an origin were all taken a period too late.
+  o NetReserve's report has the notes on Clark's method that the page has, and
+    its workbook a sheet of notes.
+  o NetGLM's rate table of two curved numbers in an interaction is within
+    about 0.5% of the model, where it could be tens of percent away. NetGLM
+    refuses a code made levels by factor() with too many values, and an
+    interaction with too many combinations, before the fit and not after
+    minutes of it. A square or a division written outside I() is refused with
+    what to write. The report counts the rows left out.
+  o The tools read an empty cell of a text column in a CSV file as missing, as
+    in a workbook, and say when NA in such a column was read as missing.
+  o NetDisFit says that the frequency sent to the simulator must count only the
+    claims above the threshold when a Pareto starts at it. A Burr fit that runs
+    to a Pareto above a threshold is no longer said to have a light tail.
+  o bootstrap_chain_ladder() gives the same results for a seed whatever the
+    random number generator in use. The errors of simulate_claims() name its
+    arguments, and simulations add up their claims faster.
+  o The vignette on pure IBNR subtracted the claims of the first year twice in
+    its chain ladder, whose prediction was about half of what it is.
 
 Changes in Version 0.4.0
 

@@ -76,6 +76,8 @@ xlp_server_search <- function(input, output, session, tool) {
     withProgress(message = "Trying the programmes", value = 0.3, {
       found <- netsimr_checked(tool$attempt(do.call(optimise_reinsurance, c(spec, list(parallel = netsimr_tool_parallel())))))
       found$spec <- spec
+      # the gross portfolio in words, for the report
+      found$portfolio <- tool$portfolio_spec()$portfolio
       found
     })
   })
@@ -98,7 +100,7 @@ xlp_server_search <- function(input, output, session, tool) {
     tagList(
       stale,
       div(class = "dft-stats",
-          netsimr_stat_tile(c(value = "Highest value", capital = "Lowest capital", margin = "Lowest margin")[[found$objective]], b$programme, icon_name = "trophy", accent = TRUE,
+          netsimr_stat_tile(xlp_search_objectives[[found$objective]], b$programme, icon_name = "trophy", accent = TRUE,
                             note = if (is.na(b$close)) "Simulate more years to see which others are as good" else
                               if (others == 0) "No other is as good" else paste(others, if (others == 1) "other is" else "others are", "as good, within the simulation's error")),
           netsimr_stat_tile("Its margin", netsimr_amount(b$margin), icon_name = "coins", note = paste("Of a net premium of", netsimr_amount(b$reinsurance_premium))),
@@ -141,6 +143,9 @@ xlp_server_search <- function(input, output, session, tool) {
 }
 
 # What to say when no programme is within the capital or the budget
+# What the best programme of a search has.
+xlp_search_objectives <- c(value = "Highest value", capital = "Lowest capital", margin = "Lowest margin")
+
 xlp_search_none <- function(found) {
   paste0("No programme is within ", paste(c(if (!is.null(found$max_capital)) "the capital", if (!is.null(found$max_premium)) "the reinsurance premium"), collapse = " and "),
          " you entered. The lowest capital of those tried is ", netsimr_amount(min(found$programmes$capital)), ".")

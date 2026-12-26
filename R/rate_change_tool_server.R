@@ -726,12 +726,14 @@ rch_server_settings <- function(input, output, session, tool) {
   observeEvent(input$load_settings, {
     v <- load_settings_values(input$load_settings$datapath, rch_settings_tool, rch_settings_version, input$load_settings$name)
     if (is.null(v)) return()
-    sign_off$load(v)
+    part <- settings_are_part(v, "source")
+    if (!part) sign_off$load(v)
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("rate_change", rate_change_tool_UI)
     for (id in names(rch_settings_inputs)) {
       if (setting_usable(v[[id]], rch_settings_inputs[[id]], choices[[id]])) update_setting_input(session, id, rch_settings_inputs[[id]], v[[id]])
     }
+    if (part) return(settings_part_loaded(input$load_settings$name))
     named <- function(x, table) if (is.character(x) && !is.null(names(x))) x[names(x) %in% table$name & !is.na(x)]
     for (id in c("segment", "adequacy_segment")) if (is.character(v[[id]]) && length(v[[id]]) == 1) tool$loaded[[id]] <- v[[id]]
     # the columns: now when the data they are of is there, else once it is

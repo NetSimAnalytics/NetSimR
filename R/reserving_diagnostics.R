@@ -8,14 +8,6 @@ reserving_triangle_of <- function(x) {
   if (inherits(x, "netsimr_chain_ladder")) x$triangle else reserving_check_triangle(x)$triangle
 }
 
-# A confidence level, above 0 and below 1.
-reserving_check_level <- function(level, name) {
-  if (!is.numeric(level) || length(level) != 1 || !is.finite(level) || level <= 0 || level >= 1) {
-    stop(name, " must be a number above 0 and below 1, such as 0.95.", call. = FALSE)
-  }
-  level
-}
-
 #' Mack's tests of the chain ladder's assumptions
 #'
 #' @description Tests a triangle for calendar period effects and for correlation
@@ -70,8 +62,8 @@ reserving_check_level <- function(level, name) {
 #' mack_tests(raa_triangle)$calendar$table
 mack_tests <- function(triangle, calendar_level = 0.95, correlation_level = 0.5) {
   C <- reserving_triangle_of(triangle)
-  reserving_check_level(calendar_level, "calendar_level")
-  reserving_check_level(correlation_level, "correlation_level")
+  check_probability(calendar_level, "calendar_level")
+  check_probability(correlation_level, "correlation_level")
   ratios <- reserving_link_ratios(C)
   if (ncol(ratios) < 3) {
     stop("Mack's tests need at least three columns of link ratios (four development periods).", call. = FALSE)
@@ -369,14 +361,10 @@ print.netsimr_berquist_sherman <- function(x, ...) {
 #' case_outstanding(quarg_mack_paid, quarg_mack_incurred)
 case_outstanding <- function(paid, incurred, average = c("volume", "simple"), periods = NULL) {
   average <- match.arg(average)
-  P <- reserving_check_triangle(paid)
-  I <- reserving_check_triangle(incurred)
-  if (!identical(dim(P$triangle), dim(I$triangle)) || !identical(P$latest, I$latest)) {
-    stop("The paid and incurred triangles must have values in the same cells.", call. = FALSE)
-  }
-  latest <- P$latest
-  P <- P$triangle
-  I <- I$triangle
+  both <- reserving_check_pair(paid, incurred)
+  latest <- both$latest
+  P <- both$paid
+  I <- both$incurred
   m <- nrow(P)
   n <- ncol(P)
   check_periods(periods)

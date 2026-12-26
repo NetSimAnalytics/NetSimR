@@ -330,3 +330,19 @@ test_that("the fitted Weibull, Burr and generalised Pareto are sent as the simul
   plan <- sim_settings_plan(dft_simulator_settings(severity = list(model = "Burr", alpha = 2, gamma = 1.5, scale = 4000)))
   expect_true(all(c("burr_alpha", "burr_gamma", "burr_scale") %in% vapply(plan, `[[`, character(1), "id")))
 })
+
+test_that("a Burr fit that runs to a Pareto above a threshold says so", {
+  set.seed(1)
+  reasons <- vapply(1:12, function(k) {
+    x <- 5e4 * stats::runif(400)^(-1 / 1.2)
+    limit <- stats::quantile(x, 0.85, names = FALSE)
+    tryCatch({
+      dft_fit_burr(pmin(x, limit), 5e4 - 1, x >= limit)
+      ""
+    }, error = conditionMessage)
+  }, character(1))
+  # (a sample or two can look like a Weibull, whose tail is lighter)
+  failed <- reasons[nzchar(reasons)]
+  expect_gt(length(failed), 5)
+  expect_gt(mean(grepl("runs to a Pareto from the threshold", failed)), 0.6)
+})

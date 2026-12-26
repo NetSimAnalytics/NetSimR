@@ -306,15 +306,20 @@ glm_rate_table <- function(model, data, max_values = 100, points = character(0),
     curve <- vars[vapply(vars, function(v) is.numeric(values[[v]]) && !by_level[[v]] && is.null(bands[[v]]), logical(1))]
     if (!is.null(shown_at)) {
       values <- shown_at[[name_of(key)]]
-    } else if (length(curve) == 1) {
-      # (none past the ends of the number's own table, which an interaction is read beside)
-      x <- complete[[curve]]
-      within <- x >= min(shown[[curve]]$values) & x <= max(shown[[curve]]$values)
-      values[[curve]] <- glm_filled_values(values[[curve]], x[within], function(x) {
-        # (the number's values are the rows of each column)
-        grid <- expand.grid(c(stats::setNames(list(x), curve), values[setdiff(vars, curve)]), KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE)
-        matrix(anchored(vars, grid[vars]), nrow = length(x))
-      }, relative = !is.na(relativity_name), most = max_values)
+    } else {
+      # each number at the values of the others, and two curves twice, as each then has new values. The table has a
+      # row for every combination, so two curves get fewer values and three none
+      most <- c(max_values, min(max_values, 25))[length(curve)]
+      if (length(curve) %in% 1:2) for (number in rep(curve, length(curve))) {
+        # (none past the ends of the number's own table, which an interaction is read beside)
+        x <- complete[[number]]
+        within <- x >= min(shown[[number]]$values) & x <= max(shown[[number]]$values)
+        values[[number]] <- glm_filled_values(values[[number]], x[within], function(x) {
+          # (the number's values are the rows of each column)
+          grid <- expand.grid(c(stats::setNames(list(x), number), values[setdiff(vars, number)]), KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE)
+          matrix(anchored(vars, grid[vars]), nrow = length(x))
+        }, relative = !is.na(relativity_name), most = most)
+      }
     }
     grid <- expand.grid(values, KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE)
     effect <- anchored(vars, grid)

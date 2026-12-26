@@ -33,7 +33,8 @@ glm_shown_values <- function(x) {
 
 # The chart of a rating factor (a data frame of glm_rate_table()'s factors): a line for a
 # number, bars for a factor, and for an interaction a line per value of its second
-# variable, at most eight.
+# variable, at most eight of them, spread over the values of a number. The variables after the
+# second are at their first value that is not the base, where the table is all 1.
 glm_rate_chart <- function(f, rates, dark = FALSE, before = NULL) {
   vars <- glm_factor_variables(f)
   y <- if (is.na(rates$relativity)) f$effect else f$relativity
@@ -47,8 +48,16 @@ glm_rate_chart <- function(f, rates, dark = FALSE, before = NULL) {
                        lines = if (is.null(before)) list() else list(list(name = "As fitted", values = before$relativity, colour = netsimr_palette[2])),
                        x_title = vars, y_title = y_title, dark = dark)
   } else {
+    at <- character(0)
+    for (v in vars[-(1:2)]) {
+      value <- setdiff(unique(f[[v]]), f[[v]][f$base])[1]
+      f <- f[f[[v]] == value, , drop = FALSE]
+      at <- c(at, paste(v, "=", glm_shown_values(value)))
+    }
+    if (length(at)) y <- if (is.na(rates$relativity)) f$effect else f$relativity
     second <- unique(f[[vars[2]]])
-    second <- second[seq_len(min(length(second), 8))]
+    shown <- min(length(second), 8)
+    second <- second[if (is.numeric(second)) unique(round(seq(1, length(second), length.out = shown))) else seq_len(shown)]
     first <- unique(f[[vars[1]]])
     lines <- lapply(seq_along(second), function(k) {
       rows <- f[[vars[2]]] == second[k]
@@ -56,7 +65,7 @@ glm_rate_chart <- function(f, rates, dark = FALSE, before = NULL) {
            colour = netsimr_palette[(k - 1) %% length(netsimr_palette) + 1])
     })
     netsimr_category_chart(glm_shown_values(first), lines = lines,
-                       x_title = vars[1], y_title = y_title, dark = dark)
+                       x_title = paste(c(vars[1], at), collapse = ", "), y_title = y_title, dark = dark)
   }
 }
 
@@ -104,7 +113,8 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
 
   settings <- list(id = "model", title = "Data and model", content = netsimr_report_settings(list(
     Data = list(Source = r$source, Rows = format(r$rows, big.mark = ",", scientific = FALSE),
-                `Held out for testing` = if (!is.null(test)) paste0(format(test$rows, big.mark = ",", scientific = FALSE), " rows (seed ", spec$seed, ")") else "None"),
+                `Left out` = if (isTRUE(r$left_out > 0)) paste(format(r$left_out, big.mark = ",", scientific = FALSE), glm_rows_left_out),
+               `Held out for testing` = if (!is.null(test)) paste0(format(test$rows, big.mark = ",", scientific = FALSE), " rows (seed ", spec$seed, ")") else "None"),
     Model = list(Response = paste0(spec$response, if (!is.null(r$outcome)) paste0(" (predicted: ", r$outcome, ")")), Family = glm_family_label(spec), Link = spec$link,
                  Offset = if (spec$offset == "None") "None" else if (spec$offset_log) paste0("log(", spec$offset, ")") else spec$offset,
                  Weights = spec$weights, Terms = if (nzchar(spec$formula)) spec$formula else "1")

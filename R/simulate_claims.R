@@ -128,6 +128,9 @@ simulate_claims <- function(
     stop("progress must be a function or NULL.", call. = FALSE)
   }
 
+  check_whole(n_sims, "n_sims")
+  check_seed(seed)
+
   frequency_id <- claims_distribution_id(frequency, freq_dist_options, "frequency")
   severity_id <- claims_distribution_id(severity, sev_dist_options, "severity")
   freq_params <- claims_distribution_params(frequency_params, freq_dist_options[[frequency_id]], "frequency_params")

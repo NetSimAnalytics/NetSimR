@@ -75,6 +75,9 @@ test_that("by gives a triangle per value, on the origins of the whole listing", 
 })
 
 test_that("dates are read in their usual forms, and what is not dates is refused", {
+  in_locale <- Sys.getlocale("LC_TIME")
+  on.exit(Sys.setlocale("LC_TIME", in_locale))
+  Sys.setlocale("LC_TIME", "C")
   base <- data.frame(loss = as.Date(c("2024-01-15", "2024-07-01")), paid_on = as.Date(c("2024-03-01", "2025-02-01")), amount = c(10, 20))
   expected <- claims_triangle(base, "loss", "paid_on", "amount", valuation_date = "2025-12-31")
   for (f in c("%d/%m/%Y", "%Y-%m-%d", "%d %b %Y")) {

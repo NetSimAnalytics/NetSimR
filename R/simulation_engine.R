@@ -557,8 +557,7 @@ simulate_function <- function(
           ,limit = reinsurance_structure_eel_limit_amount
         )
         large_id <- rep.int(seq_len(this_n), counts$large)
-        sums <- rowsum(ceded, large_id)
-        totals[as.integer(rownames(sums))] <- sums[, 1]
+        totals[counts$large > 0] <- rowsum(ceded, large_id, reorder = FALSE)
         #the claims not drawn cede nothing, so the largest ceded claim is among those drawn
         if (isTRUE(largest_claims)) largest <- largest_by_simulation(ceded, large_id, this_n)
       }
@@ -612,13 +611,14 @@ simulate_function <- function(
     )
 
     #sum individual claims back to simulation-level totals, gross and after the EEL structure;
-    #simulations with no claims keep a total of zero
-    sums <- rowsum(cbind(gross = gross_claims, total = claims), sim_id)
-    ids <- as.integer(rownames(sums))
-    totals <- numeric(this_n)
-    gross_totals <- numeric(this_n)
-    totals[ids] <- sums[, "total"]
-    gross_totals[ids] <- sums[, "gross"]
+    #simulations with no claims keep a total of zero (the claims come in the order of their simulations)
+    sum_up <- function(x) {
+      sums <- numeric(this_n)
+      sums[counts > 0] <- rowsum(x, sim_id, reorder = FALSE)
+      sums
+    }
+    totals <- sum_up(claims)
+    gross_totals <- if (identical(reinsuranceStructureEEL, "No Reinsurance Structure")) totals else sum_up(gross_claims)
     #each simulation's largest single claim, on the basis of its total before the aggregate step
     largest <- if (isTRUE(largest_claims)) largest_by_simulation(claims, sim_id, this_n)
 

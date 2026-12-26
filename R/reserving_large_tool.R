@@ -123,7 +123,8 @@ rsv_average_cost_note <- function(a) {
       "Each development period's payments per ultimate claim, in today's money, are paid on the ultimate claims of the later origins."
     } else "The cumulative payments per claim, in today's money, are developed by the chain ladder and multiplied by the ultimate claims.",
     "The ultimate claims are the chain ladder's of their number, and the future payments are inflated at the future claims inflation.",
-    "The average, the calendar periods and the tail are those of the Development tab, a tail curve fitted in today's money.",
+    paste0("The averages are ", if (identical(a$average, "simple")) "simple" else "volume-weighted", ", over the calendar periods of the Development tab and with its ",
+           "tail, a tail curve fitted in today's money. Link ratios left out there, factors entered and its regression average are not used."),
     if (any(a$future != 0) && length(a$tail_payments) > 1) rsv_tail_payments_note(a$tail_payments))
 }
 
@@ -269,7 +270,7 @@ rsv_large_claims_cells <- function(r, most = 100) {
 }
 rsv_net_note <- function(r) {
   c(paste0("Claims capped at ", netsimr_amount(r$threshold), " are developed by the ", if (r$capped_method == "Chain ladder") "chain ladder" else paste(r$capped_method, "method"),
-           ". The claims are the listing's incurred amounts, when it has them, and the IBNR is then the reserve above the case estimates."),
+           ", with volume-weighted factors of every link ratio and no tail, whatever the choices on the Development tab. The claims are the listing's incurred amounts, when it has them, and the IBNR is then the reserve above the case estimates."),
     if (r$mean_excess > 0) paste0("A large claim still to emerge costs ", netsimr_amount(r$mean_excess), " above the threshold on average",
                                   if (nrow(r$layers)) paste0(", of which ", netsimr_amount(r$mean_ceded), " is ceded"), "."),
     if (nrow(r$layers)) paste0("Layers: ", rsv_layer_text(r$layers), ", for each claim; aggregate limits and events of several claims are not considered."),

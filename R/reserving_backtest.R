@@ -123,9 +123,7 @@ backtest_development <- function(triangle, diagonals = 3, average = c("volume", 
                                  top = 3) {
   rank_by <- match.arg(rank_by)
   C <- reserving_check_triangle(triangle)$triangle
-  if (!is.numeric(diagonals) || length(diagonals) != 1 || !is.finite(diagonals) || diagonals < 1 || diagonals != round(diagonals)) {
-    stop("diagonals must be a whole number of at least 1.", call. = FALSE)
-  }
+  check_whole(diagonals, "diagonals")
   if (!is.character(average) || length(average) == 0 || !all(average %in% c("volume", "simple", "regression"))) {
     stop("average must be one or more of \"volume\", \"simple\" and \"regression\".", call. = FALSE)
   }
@@ -134,7 +132,7 @@ backtest_development <- function(triangle, diagonals = 3, average = c("volume", 
     stop("periods must be whole numbers of at least 1, or NA for all.", call. = FALSE)
   }
   if (!is.logical(high_low) || length(high_low) == 0 || anyNA(high_low)) stop("high_low must be TRUE, FALSE or both.", call. = FALSE)
-  if (!is.numeric(top) || length(top) != 1 || !is.finite(top) || top < 1) stop("top must be a whole number of at least 1.", call. = FALSE)
+  check_whole(top, "top")
 
   cuts <- lapply(0:diagonals, function(h) reserving_cut_triangle(C, h))
   smallest <- cuts[[diagonals + 1]]

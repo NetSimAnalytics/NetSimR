@@ -181,3 +181,34 @@ test_that("the capital of the cost of capital does not go below 0 when the last 
   expect_equal(ra$run_off$capital, 100 * pmax(left, 0))
   expect_gte(ra$risk_adjustment, 0)
 })
+
+test_that("the cost of capital of a quarterly triangle is that of the same claims by year", {
+  quarterly <- as_triangle(simulated_quarterly_claims, "accident_year", "development_quarter", "paid", cumulative = FALSE)
+  yearly <- quarterly[, seq(4, 32, 4)]
+  ra <- function(tri, period, regime) {
+    risk_adjustment("cost of capital", discounted = discount_reserves(tri, 0.03, period = period), capital = 1e6, regime = regime)
+  }
+  for (regime in c("solvency_ii", "solvency_ii_2027")) {
+    a <- ra(quarterly, 0.25, regime)
+    b <- ra(yearly, 1, regime)
+    expect_equal(a$risk_adjustment, b$risk_adjustment)
+    expect_equal(a$run_off, b$run_off)
+    expect_true(a$years && b$years)
+  }
+  # (periods longer than a year are charged for their length)
+  expect_false(ra(yearly, 2, "solvency_ii")$years)
+})
+
+test_that("a payment that was due in a period that has gone is discounted from the next one", {
+  tri <- taylor_ashe_triangle
+  tri[4, 7] <- NA
+  cl <- chain_ladder(tri, tail = 1.05)
+  discounted <- discount_reserves(cl, 0.05, timing = 1, tail_periods = 2)$by_origin
+  expect_equal(discounted$reserve, cl$by_origin$ibnr)
+  # the fourth origin's seventh period has gone, so it is paid with the eighth, a year from now
+  f <- cl$full_triangle
+  tail <- f[, 11] - f[, 10]
+  expect_equal(discounted$discounted[4], sum(c(diff(f[4, 6:10]), tail[4] / 2, tail[4] / 2) * 1.05^-c(1, 1, 2, 3, 4, 5)))
+  expect_equal(discounted$discounted[5], sum(c(diff(f[5, 6:10]), tail[5] / 2, tail[5] / 2) * 1.05^-(1:6)))
+  expect_equal(discounted$discounted[1], sum(tail[1] / 2 * 1.05^-(1:2)))
+})

@@ -150,3 +150,13 @@ test_that("the workers of a run in chunks are as many as memory allows", {
   expect_gt(netsimr_parallel_plan(claims = 0, simulations = 0, n_chunks = 40, single = 10), 0L)
   expect_identical(netsimr_parallel_plan(claims = 0, simulations = 0, n_chunks = 40, single = 10, send = 10), 0L)
 })
+
+test_that("a minimum rate on line leaves an unlimited layer at its technical price", {
+  search <- function(rate) {
+    optimise_reinsurance("Poisson", 20, "LogNormal", c(11, 1.5), premium = 8e6, retentions = 1e6, limits = c(1e6, Inf), minimum_rate = rate, n = 2000, seed = 1)$programmes
+  }
+  free <- search(0)
+  held <- search(0.9)
+  expect_equal(held$layer_premium[is.infinite(held$limit)], free$layer_premium[is.infinite(free$limit)])
+  expect_equal(held$layer_premium[held$limit %in% 1e6], 9e5)
+})

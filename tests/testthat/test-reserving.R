@@ -297,6 +297,10 @@ test_that("a triangle's origins are in time order and its gaps are kept", {
 })
 
 test_that("text dates order the origins by date, whichever way they are written", {
+  # (the names of the months in English, as the package reads them)
+  in_locale <- Sys.getlocale("LC_TIME")
+  on.exit(Sys.setlocale("LC_TIME", in_locale))
+  Sys.setlocale("LC_TIME", "C")
   # quarter ends of the ABC-like triangle below, written as a spreadsheet exports them
   ends <- seq(as.Date("2021-07-01"), by = "quarter", length.out = 6) - 1
   cells <- expand.grid(i = 1:6, j = 1:6)

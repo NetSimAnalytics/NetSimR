@@ -97,11 +97,15 @@ inflation_step <- function(i0, i1, m0, m1, l0, l1) {
   list(inflation = (i1 - i0) * (m0 + m1) / 2, mix = (m1 - m0) * (i0 + i1) / 2, large = l1 - l0)
 }
 
+# The periods in a year.
+inflation_periods_a_year <- function(period) c(year = 1L, half = 2L, quarter = 4L)[[period]]
+
 # A trend: the line of log(y) by the time in years, weighted by the claims, with a level for each season of the
 # year when there are any. `slope` fixes it. NULL when there are too few periods.
 inflation_fit <- function(y, time, weight, season = NULL, slope = NULL) {
   use <- is.finite(y) & y > 0 & weight > 0
-  if (sum(use) < 2 || length(unique(time[use])) < 2) return(NULL)
+  # (a line whose slope is given needs one period for its level)
+  if (length(unique(time[use])) < if (is.null(slope)) 2 else 1) return(NULL)
   if (!is.null(season) && (length(unique(season[use])) < 2 || !all(season %in% season[use]) || sum(use) < length(unique(season)) + 3)) season <- NULL
   x <- cbind(level = rep(1, length(time)), if (is.null(slope)) cbind(time = time),
              if (!is.null(season)) stats::model.matrix(~ factor(season))[, -1, drop = FALSE])
@@ -196,8 +200,8 @@ inflation_row <- function(measure, fit, level) {
 claims_inflation <- function(claims, periods = NULL, period = c("year", "half", "quarter"), large_loss = NULL, threshold_trend = 0,
                              trend_periods = NULL, exclude = NULL, level = 0.9) {
   period <- match.arg(period)
-  m <- c(year = 12L, half = 6L, quarter = 3L)[[period]]
-  a_year <- 12 / m
+  a_year <- inflation_periods_a_year(period)
+  m <- 12L / a_year
   if (!is.null(large_loss)) inflation_number(large_loss, "large_loss", 0, above = TRUE)
   inflation_number(threshold_trend, "threshold_trend", -1, above = TRUE)
   inflation_number(level, "level", 0, above = TRUE)
@@ -302,7 +306,7 @@ claims_inflation <- function(claims, periods = NULL, period = c("year", "half", 
 # The line of the trend of a column of the periods, in its own units; NA where there is none.
 inflation_line <- function(x, column) {
   p <- x$periods
-  a_year <- c(year = 1, half = 2, quarter = 4)[[x$period]]
+  a_year <- inflation_periods_a_year(x$period)
   index <- x$last_index + seq_len(nrow(p)) - nrow(p)
   season <- if (a_year > 1) index %% a_year
   time <- (index - x$last_index) / a_year
@@ -349,7 +353,8 @@ print.netsimr_claims_inflation <- function(x, ...) {
 #' @param level The level of the intervals.
 #' @details The frequency starts from the level of its line at the latest period, not from the latest figure,
 #'   which may be a good or a bad one; and so does the index of inflation, at the latest period's mix of claims. The large losses per claim are the average of the periods used,
-#'   each brought to the latest prices with the inflation.
+#'   each brought to the latest prices with the inflation. The exposure is that of the same period of the latest
+#'   year, of the periods the trends use, so a period left out as unfinished does not count.
 #'
 #'   The intervals are of a period's figure: they allow for the uncertainty of the lines, for that of the
 #'   average large losses, for how far single periods fall from them, and for the mix. They do not allow for a
@@ -378,7 +383,7 @@ project_claims <- function(x, periods = 3, frequency_trend = NULL, inflation = N
   if (level >= 1) stop("level must be below 1.", call. = FALSE)
   if (!isTRUE(mix_trend) && !isFALSE(mix_trend)) stop("mix_trend must be TRUE or FALSE.", call. = FALSE)
   p <- x$periods
-  a_year <- c(year = 1, half = 2, quarter = 4)[[x$period]]
+  a_year <- inflation_periods_a_year(x$period)
   index <- x$last_index + seq_len(nrow(p)) - nrow(p)
   time <- (index - x$last_index) / a_year
   season <- if (a_year > 1) index %% a_year
@@ -421,8 +426,9 @@ project_claims <- function(x, periods = 3, frequency_trend = NULL, inflation = N
   frequency <- inflation_fit(p$frequency, time, weight, season, slope(frequency_trend))
   if (!is.null(frequency)) {
     f <- at(frequency)
-    # the exposure of the same period of the latest year there is one for
-    known <- which(is.finite(p$exposure))
+    # the exposure of the same period of the latest year there is one for, of the periods the trends use: one
+    # that has only begun has a part of its exposure
+    known <- which(is.finite(p$exposure) & p$used)
     exposure <- vapply(ahead, function(i) {
       same <- known[(i - index[known]) %% a_year == 0]
       from <- if (length(same)) max(same) else max(known)
@@ -442,7 +448,7 @@ project_claims <- function(x, periods = 3, frequency_trend = NULL, inflation = N
     out <- out[c("period", "exposure", "frequency", "frequency_lower", "frequency_upper", "claims", "average_cost", "average_cost_lower",
                  "average_cost_upper", "claims_cost", "claims_cost_lower", "claims_cost_upper", "cost_per_exposure")]
   }
-  structure(list(projection = out, frequency_trend = if (!is.null(frequency)) expm1(frequency$slope) else NA_real_, inflation = s,
+  structure(list(projection = out, frequency_trend = if (!is.null(frequency)) expm1(frequency$slope) else or_default(frequency_trend, NA_real_), inflation = s,
                  own = c(frequency = !is.null(frequency_trend), inflation = !is.null(inflation)), exposure_growth = exposure_growth,
                  mix_trend = if (mix_trend) expm1(mix$slope) else 0, level = level),
             class = "netsimr_claims_projection")

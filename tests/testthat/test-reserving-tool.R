@@ -159,3 +159,8 @@ test_that("a problem with the incurred column leaves it out, with the reason, an
   expect_equal(x$triangle, ok$triangle)
   expect_match(x$incurred_problem, "^The incurred column 'incurred' is left out")
 })
+
+test_that("Clark's notes say what underwriting origins include", {
+  expect_match(rsv_clark_notes(list(origins = "underwriting", notes = "A"))[1], "claims still to happen on the policies written")
+  expect_null(rsv_clark_notes(list(origins = "accident", notes = NULL)))
+})

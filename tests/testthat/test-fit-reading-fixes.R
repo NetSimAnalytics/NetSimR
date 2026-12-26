@@ -305,3 +305,15 @@ test_that("a quote mark opened in the last column and never closed does not lose
   expect_equal(df$x, c(10, 20, 30))
   expect_equal(df$item[2], "a \"b\"\nc\n, d \"e\"")
 })
+
+test_that("empty cells of text are missing, and NA read as missing is said", {
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  writeLines(c("region,claims", "NA,1", ",2", "\"\",3", "EU,", "NA,5"), path)
+  df <- netsimr_read_data(path)
+  expect_identical(df$region, c(NA, NA, NA, "EU", NA))
+  expect_identical(df$claims, c(1L, 2L, 3L, NA, 5L))
+  expect_match(attr(df, "netsimr_notes"), "'NA' in the column 'region' was read as a missing value, in 2 rows", fixed = TRUE)
+  # a rate table's level can be NA
+  expect_identical(netsimr_read_data(path, missing = character(0))$region, c("NA", NA, NA, "EU", "NA"))
+})

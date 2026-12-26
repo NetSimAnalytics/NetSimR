@@ -258,3 +258,12 @@ netsimr_settings_not_loaded <- function(reason, name = NULL) {
 # A tool's name as messages show it: the names in the files stay as they are, so that older
 # files are still read.
 netsimr_settings_tool_label <- function(tool) if (identical(tool, "claims simulator")) "Claims simulator" else tool
+
+# Whether loaded values are a part of a tool's settings, as another tool writes them (a fitted curve, a trend), and not a
+# file the tool saved, which always has the setting `always`. A part leaves the rest of the page, and its sign-off, alone.
+settings_are_part <- function(values, always) is.null(values[[always]])
+
+# What the page says once it has loaded a part.
+settings_part_loaded <- function(name) {
+  showNotification(paste0("Loaded the settings of ", name, ". The others are as they were."), type = "message", duration = 6)
+}

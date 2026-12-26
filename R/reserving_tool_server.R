@@ -586,6 +586,9 @@ rsv_server_development <- function(input, output, session, tool) {
   observeEvent(input$backtest_apply, {
     bt <- tryCatch(backtest(), error = function(e) NULL)
     if (is.null(bt)) return()
+    if (any(bt$table$selected & bt$table$rank %in% min(bt$table$rank, na.rm = TRUE))) {
+      return(showNotification("Your selection is already the top choice.", type = "message", duration = 5))
+    }
     best <- bt$table[!is.na(bt$table$rank) & !bt$table$selected, , drop = FALSE][1, ]
     if (is.na(best$rank)) return()
     tri <- cl()$triangle
@@ -1149,8 +1152,7 @@ rsv_server_more_methods <- function(input, output, session, tool) {
                        if ("loss_ratio" %in% names(p)) paste0(", loss ratio ", netsimr_percent(p[["loss_ratio"]])),
                        ", scale sigma^2 ", netsimr_fmt(p[["sigma2"]], 4), "."),
                 "The standard error has a process part (over-dispersed Poisson) and a parameter part (the curve and the ultimates).",
-                if (k$origins == "underwriting") "The ultimates and the IBNR include the claims still to happen on the policies written.",
-                k$notes))
+                rsv_clark_notes(k)))
   })
 
   output$clark_plot <- netsimr_chart(function(dark) {
@@ -1482,10 +1484,10 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
            rsv_ratio(ro$discount_factor[i], 4), netsimr_amount(ro$cost[i], scale = ro$cost))
     })
     tapered <- r$taper < 1
-    netsimr_table(c("Period", "Capital", "Taper", "Discount factor", "Cost of capital"), rows,
+    netsimr_table(c(if (r$years) "Year" else "Period", "Capital", "Taper", "Discount factor", "Cost of capital"), rows,
               list("Total", "", "", "", netsimr_amount(r$risk_adjustment)),
               note = paste0(r$regime_label, ": the capital of ", netsimr_amount(r$capital), " now runs off with the reserve still to ",
-                            "pay; each period's capital costs ", netsimr_percent(r$coc_rate, if (rsv_whole_percent(r$coc_rate)) 0 else 2), " a year",
+                            "pay; the capital at the start of each ", if (r$years) "year" else "period", " costs ", netsimr_percent(r$coc_rate, if (rsv_whole_percent(r$coc_rate)) 0 else 2), " a year",
                             if (tapered) paste0(", reduced by a taper of ", format(r$taper), " a year to no less than ",
                                                 netsimr_percent(r$taper_floor, 0)),
                             ", discounted.",
@@ -1790,6 +1792,11 @@ rsv_server_report <- function(input, output, session, tool) {
       r <- results()
       full <- fit$full_triangle
       boot <- quiet(current_boot())
+      # what the page says beside the figures of the sheets
+      warnings <- list(Clark = quiet(rsv_clark_notes(clark())), `Claims inflation` = quiet(inflation()$notes),
+                       `Average cost` = quiet(c(rsv_average_cost_note(tool$average_cost()), tool$average_cost()$notes)),
+                       `Gross to net` = quiet(rsv_net_note(tool$net())), `Discounted reserves` = quiet(rsv_discount_basis(discounted())))
+      warnings <- warnings[lengths(warnings) > 0]
       netsimr_write_excel(list(
         Ultimates = r,
         `Development factors` = data.frame(fit$selections, to_ultimate = unname(fit$cdf), check.names = FALSE),
@@ -1839,7 +1846,8 @@ rsv_server_report <- function(input, output, session, tool) {
                        risk_adjustment = r$risk_adjustment, confidence_level = r$confidence_level, check.names = FALSE)
           }
         }),
-        `Risk adjustment horizons` = quiet(tool$horizons()$horizons)
+        `Risk adjustment horizons` = quiet(tool$horizons()$horizons),
+        Notes = if (length(warnings)) data.frame(sheet = rep(names(warnings), lengths(warnings)), note = unlist(warnings, use.names = FALSE))
       ), file)
     }
   )
@@ -1947,7 +1955,8 @@ rsv_server_settings <- function(input, output, session, tool) {
   observeEvent(input$load_settings, {
     v <- load_settings_values(input$load_settings$datapath, rsv_settings_tool, rsv_settings_version, input$load_settings$name)
     if (is.null(v)) return()
-    sign_off$load(v)
+    part <- settings_are_part(v, "data_source")
+    if (!part) sign_off$load(v)
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("reserving", reserving_tool_UI)
     usable <- function(id) setting_usable(v[[id]], rsv_settings_inputs[[id]], choices[[id]])
@@ -1982,6 +1991,7 @@ rsv_server_settings <- function(input, output, session, tool) {
     for (id in names(rsv_settings_inputs)) {
       if (usable(id) && !id %in% c("periods", "tail_from")) update_setting_input(session, id, rsv_settings_inputs[[id]], v[[id]])
     }
+    if (part) return(settings_part_loaded(input$load_settings$name))
     # (also when it is the length showing already, which the page then does not report)
     if (usable("period_length")) loaded$period_chosen <- TRUE
     found <- rsv_recorded_valuations(v)

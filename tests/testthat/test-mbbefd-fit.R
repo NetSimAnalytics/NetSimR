@@ -242,3 +242,13 @@ test_that("the bootstrap is the same in the session and on worker processes", {
   expect_identical(run(parallel = FALSE)[[2]], after)
   expect_error(fit_mbbefd(x, parallel = "yes"), 'TRUE or FALSE, or "auto"')
 })
+
+test_that("a fit that the losses do not determine says so", {
+  set.seed(5)
+  fits <- lapply(1:5, function(k) fit_mbbefd(pmin(simulate_destruction_rates(30, "Lloyds"), 0.999)))
+  unsettled <- Filter(function(f) !is.null(mbbefd_unsettled(f)), fits)
+  expect_gt(length(unsettled), 0)
+  expect_output(print(unsettled[[1]]), "do not determine b and g")
+  set.seed(1)
+  expect_null(mbbefd_unsettled(fit_mbbefd(simulate_destruction_rates(2000, "Y3"))))
+})

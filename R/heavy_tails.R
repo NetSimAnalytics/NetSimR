@@ -28,12 +28,6 @@ burr_log_survival <- function(x, alpha, gamma, scale) {
   -alpha * log1pexp(gamma * (log(pmax(x, 0)) - log(scale)))
 }
 
-# log f(x), for x > 0
-burr_log_density <- function(x, alpha, gamma, scale) {
-  z <- gamma * (log(x) - log(scale))
-  log(alpha) + log(gamma) - log(x) + z - (alpha + 1) * log1pexp(z)
-}
-
 # The x that is exceeded with probability s: (s^(-1/alpha) - 1)^(1/gamma) scale.
 burr_tail_quantile <- function(s, alpha, gamma, scale) {
   scale * expm1(-log(s) / alpha)^(1 / gamma)
@@ -76,16 +70,6 @@ burr_tail_mean <- function(v, alpha, gamma, scale) {
 gpd_log_survival <- function(x, location, scale, shape) {
   z <- pmax(x - location, 0) / scale
   if (abs(shape) < 1e-9) -z else -log1p(pmax(shape * z, -1)) / shape
-}
-
-# log f(x), for x above the location (and below the end of the tail for a negative shape)
-gpd_log_density <- function(x, location, scale, shape) {
-  z <- (x - location) / scale
-  if (abs(shape) < 1e-9) return(-log(scale) - z)
-  inside <- shape * z > -1
-  out <- rep(-Inf, length(z))
-  out[inside] <- -log(scale) - (1 / shape + 1) * log1p(shape * z[inside])
-  out
 }
 
 # The x that is exceeded with probability s.
@@ -180,6 +164,9 @@ dft_fit_burr <- function(x, d = 0, censored = NULL) {
   if (is.null(fit)) stop("the optimisation did not converge")
   estimate <- c(alpha = exp(fit$par[1]), gamma = exp(fit$par[2]), scale = exp(fit$par[3]))
   if (estimate[["alpha"]] > dft_burr_max_shape) {
+    # (a Weibull with next to no claims above the threshold is, there, a Pareto from it)
+    above <- if (d > 0) exp(-estimate[["alpha"]] * log1pexp(estimate[["gamma"]] * (log_d - log(estimate[["scale"]])))) else 1
+    if (above < 1e-3) stop("the fit runs to a Pareto from the threshold, the edge of the Burr family", call. = FALSE)
     stop("the claims have a lighter tail than any Burr, whose fit runs to a Weibull", call. = FALSE)
   }
   if (estimate[["gamma"]] > dft_burr_max_shape) {
