@@ -120,7 +120,16 @@ allocation_shapley <- function(m, risk) {
   k <- ncol(m)
   sets <- seq_len(2^k) - 1
   value <- numeric(2^k)
-  for (s in sets[-1]) value[s + 1] <- risk(rowSums(m[, bitwAnd(s, 2^(seq_len(k) - 1)) > 0, drop = FALSE]))
+  # (each combination's sum is one line added to that of a smaller one)
+  measure <- function(i, set, total) {
+    if (i > k) return(invisible(NULL))
+    measure(i + 1, set, total)
+    set <- set + 2^(i - 1)
+    total <- total + m[, i]
+    value[set + 1] <<- risk(total)
+    measure(i + 1, set, total)
+  }
+  measure(1, 0, 0)
   size <- vapply(sets, function(s) sum(bitwAnd(s, 2^(seq_len(k) - 1)) > 0), numeric(1))
   vapply(seq_len(k), function(i) {
     bit <- 2^(i - 1)

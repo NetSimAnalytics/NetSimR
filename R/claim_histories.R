@@ -104,7 +104,8 @@ simulate_claim_histories <- function(first_year = 2016, years = 10, claims = 200
                        reported = c$report < last + 1, stringsAsFactors = FALSE)
   # in the order of their dates, as a claims system gives them
   arrange <- function(x) {
-    x <- x[order(x$transaction_date, x$claim), ]
+    # (the claims' names are all as long as one another, so the radix method, far faster on text, gives the same order)
+    x <- x[order(x$transaction_date, x$claim, method = "radix"), ]
     rownames(x) <- NULL
     x
   }
@@ -320,7 +321,12 @@ print.netsimr_claim_histories <- function(x, ...) {
 #'   for), \code{"cape cod"} (paid), \code{"payments per claim"} and \code{"average cost"}
 #'   (both with the inflation given to \code{\link{simulate_claim_histories}}).
 #' @param seed A whole number for a reproducible run, or \code{NULL}.
-#' @param progress An optional function called after each portfolio with the fraction done.
+#' @param progress An optional function called with the fraction of the portfolios done, as they are (on
+#'   worker processes, only before and after them).
+#' @param parallel "auto" (the default) to share the portfolios between worker processes when that is expected
+#'   to be at least a quarter faster, which takes a run of some seconds; TRUE to do so always, or FALSE to
+#'   run them all in this session. The results are the same either way.
+#' @param workers The workers of a parallel run, as for \code{\link{optimise_reinsurance}}.
 #' @return A list of class \code{netsimr_method_comparison}: \code{summary}, a data frame
 #'   with a row for each method: the mean reserve, its bias (the mean error over the mean
 #'   reserve needed), its error (the root mean squared error over the same), the share of
@@ -335,21 +341,23 @@ print.netsimr_claim_histories <- function(x, ...) {
 #' compare_reserving_methods(20, years = 8, claims = 200, seed = 1,
 #'                           settlement_speed = c(1, 1, 1, 1, 1, 1, 1, 2))$summary
 compare_reserving_methods <- function(n = 100, ..., methods = c("chain ladder paid", "chain ladder incurred", "bornhuetter-ferguson", "cape cod",
-                                                               "payments per claim", "average cost"), seed = NULL, progress = NULL) {
+                                                               "payments per claim", "average cost"), seed = NULL, progress = NULL,
+                                      parallel = "auto", workers = NULL) {
   methods <- match.arg(methods, several.ok = TRUE)
   if (!is.numeric(n) || length(n) != 1 || !is.finite(n) || n < 1 || n != round(n)) stop("n must be a whole number of at least 1.", call. = FALSE)
+  netsimr_check_parallel(parallel, workers)
   given <- list(...)
-  if ("seed" %in% names(given)) stop("seed is given once, for the whole run.", call. = FALSE)
   defaults <- lapply(formals(simulate_claim_histories), eval)
   if (length(given) && (is.null(names(given)) || !all(names(given) %in% setdiff(names(defaults), "seed")))) {
     stop("Give the arguments of simulate_claim_histories() by their names.", call. = FALSE)
   }
   defaults[names(given)] <- given
   s <- do.call(claim_history_settings, defaults[setdiff(names(defaults), "seed")])
-  if (!is.null(seed)) {
-    check_seed(seed)
-    netsimr_local_seed(seed)
-  }
+  # a stream of random numbers for each portfolio, so that it is the same wherever it is simulated
+  # (without a seed one is drawn, so that set.seed() before the call gives the same run)
+  if (is.null(seed)) seed <- sample.int(.Machine$integer.max, 1L) else check_seed(seed)
+  netsimr_local_seed(seed, kind = "L'Ecuyer-CMRG")
+  streams <- netsimr_random_streams(n)
   # the inflation between the average costs of one calendar year and the next, up to the last year
   # and after it: half of it is of the first year's rate, and half of the second's
   rate <- s$inflation[pmin(seq_len(3 * s$years), length(s$inflation))]
@@ -357,26 +365,12 @@ compare_reserving_methods <- function(n = 100, ..., methods = c("chain ladder pa
   steps <- level[-1] / level[-length(level)] - 1
   past <- steps[seq_len(s$years - 1)]
   future <- steps[-seq_len(s$years - 1)]
-  premium <- claim_history_premium(s)
-  reserve <- function(method, t) {
-    b <- t$by_origin
-    paid <- sum(b$paid)
-    switch(method,
-           `chain ladder paid` = chain_ladder(t$paid)$total[["ultimate"]] - paid,
-           `chain ladder incurred` = chain_ladder(t$incurred)$total[["ultimate"]] - paid,
-           `bornhuetter-ferguson` = sum(bornhuetter_ferguson(t$paid, b$premium, s$loss_ratio)$by_origin$ultimate) - paid,
-           `cape cod` = sum(cape_cod(t$paid, b$premium)$by_origin$ultimate) - paid,
-           average_cost_reserve(t$counts, t$paid, method, past = past, future = future)$total[["ibnr"]])
-  }
-  out <- matrix(NA_real_, n, length(methods) + 1, dimnames = list(NULL, c("needed", methods)))
-  for (i in seq_len(n)) {
-    t <- claim_history_triangles(claim_history_draw(s), s, premium)
-    out[i, 1] <- sum(t$by_origin$ultimate - t$by_origin$paid)
-    for (method in methods) out[i, method] <- suppressWarnings(tryCatch(reserve(method, t), error = function(e) NA_real_))
-    # (what the sums of a fully paid portfolio leave is rounding, not a reserve)
-    out[i, which(abs(out[i, ]) < 1e-9 * sum(t$by_origin$ultimate))] <- 0
-    if (!is.null(progress)) progress(i / n)
-  }
+  # (enough chunks to share out, and to time one of)
+  chunks <- split(streams, (seq_len(n) - 1) %/% ceiling(n / 24))
+  one_chunk <- reserving_methods_chunk(chunks, s, claim_history_premium(s), methods, past, future)
+  done <- netsimr_run_chunks(length(chunks), one_chunk, parallel, workers, first = 1:2, progress = progress,
+                             bytes = list(sent = 0, memory = 1.5e8 + sum(s$claims) * (300 + 150 * s$payments)))
+  out <- do.call(rbind, done)
   needed <- out[, 1]
   rows <- lapply(methods, function(method) {
     ok <- is.finite(out[, method])
@@ -388,6 +382,35 @@ compare_reserving_methods <- function(n = 100, ..., methods = c("chain ladder pa
   })
   structure(list(summary = do.call(rbind, rows), needed = mean(needed), reserves = as.data.frame(out, check.names = FALSE), n = n, settings = s),
             class = "netsimr_method_comparison")
+}
+
+# A function of the number of a chunk of portfolios, each given by its stream of random numbers, that simulates them
+# and gives a row for each: the reserve needed, and each method's. (Made on its own, as netsimr_run_chunks() asks.)
+reserving_methods_chunk <- function(chunks, s, premium, methods, past, future) {
+  # (a promise would take the environment it comes from with it)
+  for (x in list(chunks, s, premium, methods, past, future)) force(x)
+  reserve <- function(method, t) {
+    b <- t$by_origin
+    paid <- sum(b$paid)
+    switch(method,
+           `chain ladder paid` = chain_ladder(t$paid)$total[["ultimate"]] - paid,
+           `chain ladder incurred` = chain_ladder(t$incurred)$total[["ultimate"]] - paid,
+           `bornhuetter-ferguson` = sum(bornhuetter_ferguson(t$paid, b$premium, s$loss_ratio)$by_origin$ultimate) - paid,
+           `cape cod` = sum(cape_cod(t$paid, b$premium)$by_origin$ultimate) - paid,
+           average_cost_reserve(t$counts, t$paid, method, past = past, future = future)$total[["ibnr"]])
+  }
+  function(i) {
+    out <- matrix(NA_real_, length(chunks[[i]]), length(methods) + 1, dimnames = list(NULL, c("needed", methods)))
+    for (j in seq_along(chunks[[i]])) {
+      assign(".Random.seed", chunks[[i]][[j]], envir = globalenv())
+      t <- claim_history_triangles(claim_history_draw(s), s, premium)
+      out[j, 1] <- sum(t$by_origin$ultimate - t$by_origin$paid)
+      for (method in methods) out[j, method] <- suppressWarnings(tryCatch(reserve(method, t), error = function(e) NA_real_))
+      # (what the sums of a fully paid portfolio leave is rounding, not a reserve)
+      out[j, which(abs(out[j, ]) < 1e-9 * sum(t$by_origin$ultimate))] <- 0
+    }
+    out
+  }
 }
 
 #' @export

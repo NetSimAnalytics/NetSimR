@@ -195,3 +195,100 @@ run_chunks_on_workers <- function(cluster, run_chunk, chunk_seeds, chunks = seq_
   }
   unlist(lapply(groups_done, `[[`, "result"), recursive = FALSE, use.names = FALSE)
 }
+
+#' Check the arguments of a run in chunks that can go to parallel workers
+#'
+#' @param parallel TRUE, FALSE or "auto".
+#' @param workers See \code{netsimr_check_workers()}.
+#' @return NULL, invisibly; an error for anything else.
+#' @noRd
+netsimr_check_parallel <- function(parallel, workers) {
+  if (!identical(parallel, "auto")) claims_check_flag(parallel, "parallel")
+  netsimr_check_workers(workers)
+}
+
+#' Run the chunks of a calculation, in the session or on parallel workers
+#'
+#' For chunks whose results do not depend on where they run: one that draws random numbers sets
+#' its own seed (see \code{netsimr_random_streams()}). An "auto" run whose workers fail, or cannot be
+#' started, runs in the session.
+#' @param n The number of chunks.
+#' @param run_chunk Function of the chunk's number that returns its results. It goes to the workers with
+#'   its environment, so make it in a function of its own that holds what it needs and no more.
+#' @param parallel TRUE to run on workers, FALSE to run here, or "auto" for whichever is expected to be
+#'   faster, by the time a chunk takes here.
+#' @param workers See \code{netsimr_check_workers()}; those started here are at most as many as 2 GB of
+#'   memory allows.
+#' @param bytes A list: \code{sent}, the bytes sent to each worker, and \code{memory}, those it needs.
+#' @param first The chunks an "auto" run does here before it decides, the last of which is timed.
+#' @param progress NULL, or a function called with the share of the chunks done (on workers, only before
+#'   and after them).
+#' @return List of the chunk results, in chunk order.
+#' @noRd
+netsimr_run_chunks <- function(n, run_chunk, parallel, workers = NULL, bytes = list(sent = 0, memory = 2e8), first = n,
+                               progress = NULL) {
+  auto <- identical(parallel, "auto")
+  netsimr_last_run$parallel <- FALSE
+  netsimr_last_run$workers <- 0L
+  done <- vector("list", n)
+  finished <- 0
+  run_here <- function(chunks) {
+    for (i in chunks) {
+      done[[i]] <<- run_chunk(i)
+      finished <<- finished + 1
+      if (!is.null(progress)) progress(finished / n)
+    }
+  }
+  remaining <- seq_len(n)
+  most <- max(1L, min(netsimr_available_cores(), as.integer(2e9 / bytes$memory)))
+  planned <- if (is.numeric(workers)) workers else most
+  if (auto && n > length(first)) {
+    run_here(first[-length(first)])
+    started <- proc.time()[["elapsed"]]
+    run_here(first[length(first)])
+    seconds <- proc.time()[["elapsed"]] - started
+    remaining <- setdiff(remaining, first)
+    left <- length(remaining)
+    is_cluster <- inherits(workers, "cluster")
+    planned <- netsimr_parallel_plan(claims = 0, simulations = 0, n_chunks = left, running = if (is_cluster) length(workers),
+                                     start = if (is.numeric(workers)) workers else seq_len(most), single = seconds * left,
+                                     send = bytes$sent / netsimr_parallel_costs$bytes)
+  } else if (auto) {
+    planned <- 0L
+  }
+  on_workers <- function() {
+    cluster <- if (is.function(workers)) workers() else workers
+    if (!inherits(cluster, "cluster")) {
+      cluster <- netsimr_start_workers(planned)
+      on.exit(netsimr_stop_workers(cluster))
+    }
+    out <- run_chunks_on_workers(cluster, run_chunk, NULL, remaining)
+    netsimr_last_run$parallel <- TRUE
+    netsimr_last_run$workers <- length(cluster)
+    out
+  }
+  shared <- if (auto && planned > 0) tryCatch(on_workers(), error = function(e) NULL) else if (isTRUE(parallel)) on_workers()
+  if (is.null(shared)) {
+    run_here(remaining)
+  } else {
+    done[remaining] <- shared
+    if (!is.null(progress)) progress(1)
+  }
+  done
+}
+
+#' Independent streams of random numbers
+#'
+#' From the session's generator, which must be L'Ecuyer-CMRG (see \code{netsimr_local_seed()}).
+#' @param n The number of streams.
+#' @return List of \code{.Random.seed} values, the first the session's own.
+#' @noRd
+netsimr_random_streams <- function(n) {
+  streams <- vector("list", n)
+  stream <- get(".Random.seed", envir = globalenv())
+  for (i in seq_len(n)) {
+    streams[[i]] <- stream
+    stream <- parallel::nextRNGStream(stream)
+  }
+  streams
+}

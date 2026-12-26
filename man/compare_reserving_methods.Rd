@@ -10,7 +10,9 @@ compare_reserving_methods(
   methods = c("chain ladder paid", "chain ladder incurred", "bornhuetter-ferguson",
     "cape cod", "payments per claim", "average cost"),
   seed = NULL,
-  progress = NULL
+  progress = NULL,
+  parallel = "auto",
+  workers = NULL
 )
 }
 \arguments{
@@ -25,7 +27,14 @@ for), \code{"cape cod"} (paid), \code{"payments per claim"} and \code{"average c
 
 \item{seed}{A whole number for a reproducible run, or \code{NULL}.}
 
-\item{progress}{An optional function called after each portfolio with the fraction done.}
+\item{progress}{An optional function called with the fraction of the portfolios done, as they are (on
+worker processes, only before and after them).}
+
+\item{parallel}{"auto" (the default) to share the portfolios between worker processes when that is expected
+to be at least a quarter faster, which takes a run of some seconds; TRUE to do so always, or FALSE to
+run them all in this session. The results are the same either way.}
+
+\item{workers}{The workers of a parallel run, as for \code{\link{optimise_reinsurance}}.}
 }
 \value{
 A list of class \code{netsimr_method_comparison}: \code{summary}, a data frame
