@@ -120,3 +120,12 @@ test_that("a blank claim is not a claim, and claim numbers are written in full",
   expect_equal(unname(build(numbers, values = "snapshots")[1, ]), c(10, 25))
   expect_identical(large_losses(numbers, "loss", "date", "value", "claim", 8)$claims$claim, "100000")
 })
+
+test_that("dates written with a time of day are their dates", {
+  read <- function(...) format(claims_listing_dates(c(...), "date"))
+  expect_identical(read("2024-03-31 10:15", "2024-04-01T23:59:59Z", "2024-04-02 00:00:00.000", "2024-04-03"),
+                   c("2024-03-31", "2024-04-01", "2024-04-02", "2024-04-03"))
+  expect_identical(read("31/03/2024 9:05 AM", "01/04/2024 11:30 PM"), c("2024-03-31", "2024-04-01"))
+  expect_identical(read("2024-03-31T10:15:00+02:00", ""), c("2024-03-31", NA))
+  expect_error(read("10:15", "11:20"), "not dates")
+})

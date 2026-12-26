@@ -301,7 +301,11 @@ clark_growth_fit <- function(triangle, curve, premium, method, truncation, offse
   parameters_count <- if (method == "ldf") m + 2 else 3
   df <- length(value) - parameters_count
   if (df <= 0) stop("The triangle has too few cells for the ", parameters_count, " parameters of the method.", call. = FALSE)
-  sigma2 <- sum((value - mu)^2 / mu) / df
+  misfit <- (value - mu)^2 / mu
+  sigma2 <- sum(misfit) / df
+  # a cell where the curve expects next to nothing, and the claims still move, makes the scale as large as one likes
+  off_curve <- which.max(misfit)
+  off_curve <- misfit[off_curve] > sum(misfit) / 2 && abs(value[off_curve]) > 100 * mu[off_curve]
 
   # the parameters, the reserve and its gradient: the scales (the ultimates, or the loss
   # ratio), then omega and theta
@@ -383,17 +387,19 @@ clark_growth_fit <- function(triangle, curve, premium, method, truncation, offse
   parameter <- rowSums((d_reserve %*% covariance) * d_reserve)
   total_parameter <- sum(colSums(d_reserve) %*% covariance * colSums(d_reserve))
   ultimate <- paid + reserve
-  se <- sqrt(process + parameter)
+  # (a covariance that is not one, of a fit at its edge, gives no standard error)
+  root <- function(x) sqrt(ifelse(x < 0, NA_real_, x))
+  se <- root(process + parameter)
   developed <- growth(latest, omega, theta) / growth_to(omega, theta)
   by_origin <- data.frame(
     origin = rownames(C), latest = paid, developed = developed, ultimate = ultimate, ibnr = reserve,
-    se = se, cv = ifelse(reserve != 0, se / reserve, NA_real_), process_se = sqrt(process), parameter_se = sqrt(parameter),
+    se = se, cv = ifelse(reserve != 0, se / reserve, NA_real_), process_se = root(process), parameter_se = root(parameter),
     stringsAsFactors = FALSE, row.names = NULL
   )
-  total_se <- sqrt(sum(process) + total_parameter)
+  total_se <- root(sum(process) + total_parameter)
   total <- c(latest = sum(paid), developed = sum(paid) / sum(ultimate), ultimate = sum(ultimate), ibnr = sum(reserve),
              se = total_se, cv = if (sum(reserve) != 0) total_se / sum(reserve) else NA_real_,
-             process_se = sqrt(sum(process)), parameter_se = sqrt(total_parameter))
+             process_se = root(sum(process)), parameter_se = root(total_parameter))
   if (!is.null(premium)) {
     by_origin$premium <- premium
     by_origin$ultimate_loss_ratio <- ultimate / premium
@@ -414,8 +420,11 @@ clark_growth_fit <- function(triangle, curve, premium, method, truncation, offse
   if (omega < 0.1 || omega > 20 || theta < 0.01 * n || theta > 100 * n) {
     notes <- paste0("The fitted curve is at the edge of its range (omega ", netsimr_fmt(omega, 3), ", theta ", netsimr_fmt(theta, 3),
                     "), so its ultimates are not reliable: check that the triangle is cumulative and that the offset and the kind of origins suit it.")
-    warning(notes, call. = FALSE)
+  } else if (off_curve) {
+    notes <- paste0("The standard errors cannot be used: the claims still move, or fall, in development periods where the fitted curve ",
+                    "expects almost none, and Clark's scale divides by what it expects. Try the other curve, or the chain ladder's standard error.")
   }
+  if (length(notes)) warning(notes, call. = FALSE)
   structure(list(
     method = paste0("Clark ", if (method == "ldf") "LDF" else "Cape Cod", " method, ",
                     if (curve == "loglogistic") "log-logistic" else "Weibull", " curve",

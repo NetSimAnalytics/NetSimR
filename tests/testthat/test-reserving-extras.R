@@ -113,6 +113,23 @@ test_that("Clark's LDF method fits its growth curve by maximum likelihood", {
   expect_equal(fit$by_origin$cv, fit$by_origin$se / fit$by_origin$ibnr)
 })
 
+test_that("Clark's method says when its standard errors cannot be used", {
+  # the claims fall where the Weibull curve expects next to nothing: the standard error was millions of times the reserve
+  moving <- rbind(c(565963, 773487, 493135), c(219990, 293094, NA), c(331510, NA, NA))
+  dimnames(moving) <- list(origin = 2011:2013, development = 1:3)
+  # (only the package's own warning, not one of a square root)
+  warned <- character(0)
+  fit <- withCallingHandlers(clark_growth(moving, curve = "weibull"), warning = function(w) {
+    warned <<- c(warned, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  expect_match(warned, "^The standard errors cannot be used")
+  expect_identical(fit$notes, warned)
+  expect_true(is.na(fit$total[["cv"]]) || fit$total[["cv"]] > 10)
+  # none for a triangle that the curve fits
+  expect_length(clark_growth(raa_triangle, curve = "weibull")$notes, 0)
+})
+
 test_that("Clark's Cape Cod method has one loss ratio, and a truncation shortens the reserves", {
   premium <- c(50000, 52000, 54000, 56000, 58000, 60000, 62000, 64000, 66000, 68000)
   cc <- clark_growth(raa_triangle, premium = premium, method = "cape cod")
