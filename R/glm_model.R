@@ -71,7 +71,7 @@ glm_formula_arithmetic <- function(formula) {
   find <- function(e) {
     if (!is.call(e) || !is.name(e[[1]]) || !as.character(e[[1]]) %in% c("~", "+", "-", "*", ":", "/", "^", "(")) return(NULL)
     operator <- as.character(e[[1]])
-    if (length(e) == 3 && ((operator == "^" && is.name(e[[2]])) || (operator %in% c("*", "/", ":") && any(vapply(as.list(e)[-1], is.numeric, logical(1)))))) {
+    if (length(e) == 3 && ((operator == "^" && is.name(e[[2]]) && !identical(e[[2]], quote(.))) || (operator %in% c("*", "/", ":") && any(vapply(as.list(e)[-1], is.numeric, logical(1)))))) {
       text <- paste(deparse(e), collapse = "")
       return(paste0("in a formula ", text, " is not arithmetic: write I(", text, ") for the calculation"))
     }

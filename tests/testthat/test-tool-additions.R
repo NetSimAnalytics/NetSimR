@@ -223,7 +223,7 @@ test_that("the reinsurance pricing tool compares its programmes", {
     expect_equal(v$prog_surplus_liness, c(9, NA, NA, NA, 2))
     # a file saved with four programmes and no surplus treaty empties the fifth and the surplus columns
     old <- tempfile(fileext = ".txt")
-    write_settings_file(list(prog_names = c("A", "B", "", ""), prog_qss = c(40, 10, NA, NA),
+    write_settings_file(list(loss_source = "example", prog_names = c("A", "B", "", ""), prog_qss = c(40, 10, NA, NA),
                              prog_xl_limits = c(NA, 2e6, NA, NA)), old, xlp_settings_tool, xlp_settings_version)
     session$setInputs(load_settings = list(datapath = old, name = "old.txt"))
     grid <- loaded_programmes()

@@ -192,7 +192,7 @@ test_that("a formula with too many levels or arithmetic outside I() is refused b
   arithmetic <- function(terms) glm_formula_arithmetic(stats::as.formula(paste("n ~", terms)))
   expect_match(arithmetic("x + x^2"), "write I(x^2)", fixed = TRUE)
   expect_match(arithmetic("x / 1000"), "write I(x/1000)", fixed = TRUE)
-  for (fine in c("(a + b)^2", "I(x^2) + log(x / 1000)", "a * b - 1", "1", "a / b")) expect_null(arithmetic(fine))
+  for (fine in c("(a + b)^2", ".^2", "I(x^2) + log(x / 1000)", "a * b - 1", "1", "a / b")) expect_null(arithmetic(fine))
 })
 
 test_that("the term tests are drop1()'s", {
