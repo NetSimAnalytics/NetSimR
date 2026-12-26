@@ -542,18 +542,18 @@ compared <- compare_reserving_methods(20, years = 8, claims = 200, seed = 1,
 compared
 ```
 
-    ## 20 simulated portfolios; the mean reserve needed is 1,457,161 
+    ## 20 simulated portfolios; the mean reserve needed is 1,532,564 
     ## 
     ##                 Method   Reserve  Bias Error Too low
-    ##      chain ladder paid 2,482,981 70.4% 77.8%    0.0%
-    ##  chain ladder incurred 1,453,814 -0.2%  9.1%   45.0%
-    ##   bornhuetter-ferguson 1,797,921 23.4% 27.3%   10.0%
-    ##               cape cod 1,876,846 28.8% 32.9%    0.0%
-    ##     payments per claim 1,799,559 23.5% 27.6%    5.0%
-    ##           average cost 2,488,214 70.8% 78.2%    0.0%
+    ##      chain ladder paid 2,630,434 71.6% 79.0%    0.0%
+    ##  chain ladder incurred 1,541,131  0.6%  9.7%   50.0%
+    ##   bornhuetter-ferguson 1,804,688 17.8% 22.6%   10.0%
+    ##               cape cod 1,864,838 21.7% 27.5%   10.0%
+    ##     payments per claim 1,837,284 19.9% 26.6%   10.0%
+    ##           average cost 2,632,272 71.8% 79.0%    0.0%
 
 The chain ladder of the payments takes the faster payments for larger
-claims, and its reserve is on average 70% too high. That of the incurred
+claims, and its reserve is on average 72% too high. That of the incurred
 claims is not misled, as the case estimates did not change. The result
 depends on what is assumed of the claims, so describe your own portfolio
 before you read much into it.

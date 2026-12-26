@@ -15,7 +15,9 @@ compare_reserving_methods(
   methods = c("chain ladder paid", "chain ladder incurred", "bornhuetter-ferguson",
     "cape cod", "payments per claim", "average cost"),
   seed = NULL,
-  progress = NULL
+  progress = NULL,
+  parallel = "auto",
+  workers = NULL
 )
 ```
 
@@ -45,8 +47,20 @@ compare_reserving_methods(
 
 - progress:
 
-  An optional function called after each portfolio with the fraction
-  done.
+  An optional function called with the fraction of the portfolios done,
+  as they are (on worker processes, only before and after them).
+
+- parallel:
+
+  "auto" (the default) to share the portfolios between worker processes
+  when that is expected to be at least a quarter faster, which takes a
+  run of some seconds; TRUE to do so always, or FALSE to run them all in
+  this session. The results are the same either way.
+
+- workers:
+
+  The workers of a parallel run, as for
+  [`optimise_reinsurance`](https://netsimr.netsimanalytics.com/reference/optimise_reinsurance.md).
 
 ## Value
 
@@ -69,11 +83,11 @@ and the one needed; and `needed`, the mean reserve needed.
 # claims settled twice as fast from 2023: the chain ladder of payments is misled
 compare_reserving_methods(20, years = 8, claims = 200, seed = 1,
                           settlement_speed = c(1, 1, 1, 1, 1, 1, 1, 2))$summary
-#>                  method reserve        bias      error too_low failed
-#> 1     chain ladder paid 2482981  0.70398542 0.77774223    0.00      0
-#> 2 chain ladder incurred 1453814 -0.00229683 0.09115351    0.45      0
-#> 3  bornhuetter-ferguson 1797921  0.23385218 0.27307988    0.10      0
-#> 4              cape cod 1876846  0.28801565 0.32896681    0.00      0
-#> 5    payments per claim 1799559  0.23497588 0.27600565    0.05      0
-#> 6          average cost 2488214  0.70757632 0.78173055    0.00      0
+#>                  method reserve        bias     error too_low failed
+#> 1     chain ladder paid 2630434 0.716361622 0.7895302     0.0      0
+#> 2 chain ladder incurred 1541131 0.005590299 0.0965475     0.5      0
+#> 3  bornhuetter-ferguson 1804688 0.177561415 0.2257597     0.1      0
+#> 4              cape cod 1864838 0.216809178 0.2752500     0.1      0
+#> 5    payments per claim 1837284 0.198830157 0.2660325     0.1      0
+#> 6          average cost 2632272 0.717560649 0.7903039     0.0      0
 ```

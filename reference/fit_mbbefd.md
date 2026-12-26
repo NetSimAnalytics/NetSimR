@@ -10,7 +10,15 @@ rates layers with.
 ## Usage
 
 ``` r
-fit_mbbefd(x, truncation = 0, censored = FALSE, boot = 0, seed = NULL)
+fit_mbbefd(
+  x,
+  truncation = 0,
+  censored = FALSE,
+  boot = 0,
+  seed = NULL,
+  parallel = "auto",
+  workers = NULL
+)
 
 # S3 method for class 'netsimr_mbbefd_fit'
 print(x, ...)
@@ -41,6 +49,18 @@ print(x, ...)
 - seed:
 
   A seed for the bootstrap, or `NULL`.
+
+- parallel:
+
+  "auto" (the default) to share the bootstrap samples between worker
+  processes when that is expected to be at least a quarter faster, which
+  takes thousands of losses; TRUE to do so always, or FALSE to fit them
+  all in this session. The results are the same either way.
+
+- workers:
+
+  The workers of a parallel run, as for
+  [`optimise_reinsurance`](https://netsimr.netsimanalytics.com/reference/optimise_reinsurance.md).
 
 - ...:
 

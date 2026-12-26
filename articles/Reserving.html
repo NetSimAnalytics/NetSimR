@@ -542,17 +542,17 @@ reported in the latest year are settled twice as fast as before:</p>
 <code class="sourceCode R"><span><span class="va">compared</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/compare_reserving_methods.html">compare_reserving_methods</a></span><span class="op">(</span><span class="fl">20</span>, years <span class="op">=</span> <span class="fl">8</span>, claims <span class="op">=</span> <span class="fl">200</span>, seed <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>                                      settlement_speed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">compared</span></span></code></pre></div>
-<pre><code><span><span class="co">## 20 simulated portfolios; the mean reserve needed is 1,457,161 </span></span>
+<pre><code><span><span class="co">## 20 simulated portfolios; the mean reserve needed is 1,532,564 </span></span>
 <span><span class="co">## </span></span>
 <span><span class="co">##                 Method   Reserve  Bias Error Too low</span></span>
-<span><span class="co">##      chain ladder paid 2,482,981 70.4% 77.8%    0.0%</span></span>
-<span><span class="co">##  chain ladder incurred 1,453,814 -0.2%  9.1%   45.0%</span></span>
-<span><span class="co">##   bornhuetter-ferguson 1,797,921 23.4% 27.3%   10.0%</span></span>
-<span><span class="co">##               cape cod 1,876,846 28.8% 32.9%    0.0%</span></span>
-<span><span class="co">##     payments per claim 1,799,559 23.5% 27.6%    5.0%</span></span>
-<span><span class="co">##           average cost 2,488,214 70.8% 78.2%    0.0%</span></span></code></pre>
+<span><span class="co">##      chain ladder paid 2,630,434 71.6% 79.0%    0.0%</span></span>
+<span><span class="co">##  chain ladder incurred 1,541,131  0.6%  9.7%   50.0%</span></span>
+<span><span class="co">##   bornhuetter-ferguson 1,804,688 17.8% 22.6%   10.0%</span></span>
+<span><span class="co">##               cape cod 1,864,838 21.7% 27.5%   10.0%</span></span>
+<span><span class="co">##     payments per claim 1,837,284 19.9% 26.6%   10.0%</span></span>
+<span><span class="co">##           average cost 2,632,272 71.8% 79.0%    0.0%</span></span></code></pre>
 <p>The chain ladder of the payments takes the faster payments for larger
-claims, and its reserve is on average 70% too high. That of the incurred
+claims, and its reserve is on average 72% too high. That of the incurred
 claims is not misled, as the case estimates did not change. The result
 depends on what is assumed of the claims, so describe your own portfolio
 before you read much into it.</p>
