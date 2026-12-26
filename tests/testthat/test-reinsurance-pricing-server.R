@@ -863,3 +863,22 @@ test_that("NetTreaty searches, and adds the best to the comparison", {
     expect_match(output$search_stats$html, "No programme is within")
   })
 })
+
+test_that("the report of a search says what was searched and for what", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(prog_frequency = "Poisson", prog_f1 = 200, prog_severity = "LogNormal", prog_s1 = 11, prog_s2 = 1.5, prog_loading = 25,
+                      prog_coc = 10, prog_seed = 1, prog_n = 2000, prog_level = "0.99", srch_retentions = "500,000, 1,000,000",
+                      srch_limits = "2,000,000, 4,000,000", srch_shares = "0, 20", srch_commission = 25, srch_reinstatements = "1",
+                      srch_objective = "margin", srch_sd = 10, srch_minimum = 1, srch_capital = 17e6, srch_budget = NA)
+    session$setInputs(run_search = 1)
+    page <- gsub("(\\|\\s*)+", "| ", gsub("<[^>]+>", "|", paste(readLines(output$download_report, encoding = "UTF-8", warn = FALSE), collapse = " ")))
+    for (words in c("Search for a layer", "Looks for| Lowest margin", "Highest capital| 17,000,000", "Highest reinsurance premium| None",
+                    "Commission of the quota share| 25%")) {
+      expect_match(page, words, fixed = TRUE)
+    }
+    expect_match(page, "Lowest margin of [0-9]+ programmes")
+    expect_match(page, "Claim counts\\| [^|]*200")
+  })
+})
