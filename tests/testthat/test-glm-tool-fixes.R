@@ -571,3 +571,36 @@ test_that("the GLM fitting tool's example clears the refinements and the rows he
     expect_identical(spec_value("holdout_share"), "0")
   })
 })
+
+test_that("a query on SQL Server runs in a transaction that is undone", {
+  skip_if_not_installed("RODBC")
+  done <- character(0)
+  started <- 0L
+  answer <- data.frame(a = 1)
+  testthat::local_mocked_bindings(
+    odbcDriverConnect = function(...) structure(1L, class = "RODBC"),
+    odbcSetAutoCommit = function(channel, autoCommit = TRUE) {
+      done <<- c(done, paste("autocommit", autoCommit))
+      started
+    },
+    sqlQuery = function(...) {
+      done <<- c(done, "query")
+      answer
+    },
+    odbcEndTran = function(channel, commit = TRUE) {
+      done <<- c(done, paste("commit", commit))
+      0L
+    },
+    odbcClose = function(channel) done <<- c(done, "close"), .package = "RODBC")
+  expect_identical(glm_tool_query_odbc("Driver={SQL Server}", "SELECT a FROM t"), answer)
+  expect_identical(done, c("autocommit FALSE", "query", "commit FALSE", "close"))
+  # an error of the query undoes it too, and without a transaction nothing runs
+  done <- character(0)
+  answer <- "an error"
+  expect_error(glm_tool_query_odbc("Driver={SQL Server}", "SELECT a FROM t"), "an error")
+  expect_identical(done, c("autocommit FALSE", "query", "commit FALSE", "close"))
+  done <- character(0)
+  started <- -1L
+  expect_error(glm_tool_query_odbc("Driver={SQL Server}", "SELECT a FROM t"), "did not start a transaction")
+  expect_identical(done, c("autocommit FALSE", "close"))
+})

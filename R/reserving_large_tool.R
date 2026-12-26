@@ -182,11 +182,17 @@ rsv_server_large <- function(input, output, session, tool) {
     s <- split()
     v <- tool$origin_values()
     method <- or_default(input$large_method, "cl")
-    capped <- checked(chain_ladder(s$capped))
+    # developed as the Development tab says. A tail factor typed there is of the triangle's amounts, and not
+    # used when they are the paid ones and these claims the incurred
+    choices <- tool$development_settings()[c("average", "periods", "tail", "tail_from", "tail_periods")]
+    other_tail <- is.numeric(choices$tail) && choices$tail != 1 && !is.null(tool$data_input()$incurred)
+    if (other_tail) choices$tail <- 1
+    developed <- checked(do.call(chain_ladder, c(list(s$capped), choices)))
+    capped <- developed
     if (method != "cl") {
       validate(need(identical(nrow(s$capped), length(v$premium)), "The large losses have other origins than the triangle."),
                need(all(is.finite(v$premium)) && all(v$premium > 0), "The Cape Cod method needs every origin's premium: enter them on the Ultimates tab."))
-      capped <- checked(cape_cod(s$capped, v$premium))
+      capped <- checked(cape_cod(developed, v$premium))
     }
     validate(netsimr_need_amount(input, "large_severity_cap", "the largest claim"))
     cap <- input$large_severity_cap
@@ -198,6 +204,8 @@ rsv_server_large <- function(input, output, session, tool) {
                                            severity_cap = if (number(cap)) cap else Inf))
     result$capped_method <- names(rsv_methods)[rsv_methods == method]
     result$alpha_fitted <- !number(alpha)
+    result$developed <- list(average = developed$average, periods = choices$periods, tail = developed$tail, curve = developed$tail_curve$curve,
+                             other_tail = other_tail)
     result
   })
 
@@ -269,8 +277,14 @@ rsv_large_claims_cells <- function(r, most = 100) {
              check.names = FALSE, stringsAsFactors = FALSE)
 }
 rsv_net_note <- function(r) {
+  d <- r$developed
+  tail <- if (d$tail == 1) paste0("no tail", if (!is.null(d$curve)) ", as these claims have stopped developing by the last periods") else
+    paste0("a tail factor of ", rsv_ratio(d$tail, 4), if (!is.null(d$curve)) paste0(" (that tab's ", tolower(rsv_curve_label(d$curve)), " curve, fitted to these claims)"))
   c(paste0("Claims capped at ", netsimr_amount(r$threshold), " are developed by the ", if (r$capped_method == "Chain ladder") "chain ladder" else paste(r$capped_method, "method"),
-           ", with volume-weighted factors of every link ratio and no tail, whatever the choices on the Development tab. The claims are the listing's incurred amounts, when it has them, and the IBNR is then the reserve above the case estimates."),
+           ", as chosen on the Development tab: ", rsv_average_words[[d$average]], " of the link ratios", if (!is.null(d$periods)) paste0(" of the latest ", d$periods, " calendar periods"),
+           ", and ", tail, ". Link ratios left out there and factors entered are not used."),
+    if (d$other_tail) "The tail factor entered there is of the paid claims, and these are the incurred: choose a tail curve to give them a tail.",
+    "The number of large claims is developed with volume-weighted factors of every period and no tail. The claims are the listing's incurred amounts, when it has them, and the IBNR is then the reserve above the case estimates.",
     if (r$mean_excess > 0) paste0("A large claim still to emerge costs ", netsimr_amount(r$mean_excess), " above the threshold on average",
                                   if (nrow(r$layers)) paste0(", of which ", netsimr_amount(r$mean_ceded), " is ceded"), "."),
     if (nrow(r$layers)) paste0("Layers: ", rsv_layer_text(r$layers), ", for each claim; aggregate limits and events of several claims are not considered."),

@@ -124,3 +124,46 @@ test_that("a file of payments with two dates is read as a claims listing", {
     expect_null(sent$layout)
   })
 })
+
+test_that("the capped claims take the averages, periods and tail of the Development tab", {
+  skip_server_on_cran()
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "claims", large_threshold = 1e5, large_method = "cl", large_alpha = NA, large_severity_cap = 5e6,
+                      large_layers = "", average = "volume", periods = "all", tail_method = "none")
+    capped <- function() net()$by_origin$capped_ultimate
+    triangle <- large_split()$capped
+    expect_equal(capped(), chain_ladder(triangle)$by_origin$ultimate)
+    session$setInputs(average = "simple", periods = "5")
+    expect_equal(capped(), chain_ladder(triangle, "simple", 5)$by_origin$ultimate)
+    expect_match(page_words(output$large_table), "simple averages of the link ratios of the latest 5 calendar periods, and no tail", fixed = TRUE)
+    session$setInputs(tail_method = "exponential", tail_from = "2", tail_periods = 50)
+    expect_match(page_words(output$large_table), "no tail, as these claims have stopped developing", fixed = TRUE)
+  })
+
+  # claims that still develop at the end of the triangle, paid and incurred
+  h <- simulate_claim_histories(years = 6, claims = 300, severity_params = c(8, 1.2), report_delay = 0.5, settlement_delay = 2.5, seed = 5)
+  file <- tempfile(fileext = ".csv")
+  on.exit(unlink(file))
+  utils::write.csv(h$transactions, file, row.names = FALSE)
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "upload", file1 = list(datapath = file, name = "claims.csv"), data_includes_header = TRUE, sep = ",", dec = ".", quote = "\"",
+                      layout = "listing", listing_origin_col = "loss_date", listing_date_col = "transaction_date", value_col = "paid", incurred_col = "none",
+                      listing_claim_col = "claim", listing_values = "movements", listing_origin_period = "year", listing_development_period = "year",
+                      listing_valuation = as.character(h$valuation_date), listing_large_loss = NA, listing_large_losses = "cap", listing_filter_col = "none",
+                      large_threshold = 5e4, large_method = "cl", large_alpha = NA, large_severity_cap = 5e6, large_layers = "",
+                      average = "volume", periods = "all", tail_method = "inverse power", tail_from = "1", tail_periods = 20)
+    capped <- function() net()$by_origin$capped_ultimate
+    # a curve is fitted to the capped claims' own factors
+    curve <- chain_ladder(large_split()$capped, tail = "inverse power", tail_periods = 20)
+    expect_gt(curve$tail, 1.01)
+    expect_false(isTRUE(all.equal(curve$tail, cl()$tail)))
+    expect_equal(capped(), curve$by_origin$ultimate)
+    expect_match(page_words(output$large_table), "that tab's inverse power curve, fitted to these claims", fixed = TRUE)
+    # a factor typed is used as it is, but not that of the paid claims for the incurred
+    session$setInputs(tail_method = "factor", tail_factor = 1.1)
+    expect_equal(capped(), chain_ladder(large_split()$capped, tail = 1.1)$by_origin$ultimate)
+    session$setInputs(incurred_col = "incurred")
+    expect_equal(capped(), chain_ladder(large_split()$capped)$by_origin$ultimate)
+    expect_match(page_words(output$large_table), "is of the paid claims", fixed = TRUE)
+  })
+})

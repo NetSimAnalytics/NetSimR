@@ -75,7 +75,7 @@ glm_rate_chart <- function(f, rates, dark = FALSE, before = NULL) {
 # out, or on the training rows without them.
 #
 # `r` is a list of what the tool shows: source and rows (of the data), spec (the model's
-# choices), model, rates (glm_rate_table(), or an error), training and test (the deviance,
+# choices), model, rates (glm_rate_table(), or an error), table_error (glm_table_error(), if any), training and test (the deviance,
 # Gini and rows of each set; test NULL without rows held out), lift (glm_lift_table() of
 # the set charted), lorenz (glm_gini_curve()), used (the label of that set), y_title and
 # bar_name (the lift chart's titles), response, tests (glm_term_tests()) and combined, the product of the
@@ -170,6 +170,9 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
                           glm_times_exposure(spec), ".")
                  } else
                    ": the effects add up on the scale of the link.")
+        }, if (!is.null(r$table_error) && !r$table_error$exact) {
+          paste0(" At the rows fitted, the ", r$table_error$of, " read from the tables is at most ", glm_table_error_value(r$table_error), " from the ",
+                 if (is.null(r$tariff)) "model's" else "tariff's own", ", and ", sub("^U", "u", glm_table_error_value(r$table_error, "average")), " on average.")
         }, if (!is.null(r$tariff)) " These are the tariff's rates: the fitted model with the refinements below. The coefficients and the validation are the fitted model's.")),
       factor_cards
     ))

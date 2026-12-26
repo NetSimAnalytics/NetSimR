@@ -514,9 +514,8 @@ rsv_server_development <- function(input, output, session, tool) {
 
   output$development_notes <- renderUI({
     fit <- cl()
-    average <- c(volume = "volume-weighted averages", simple = "simple averages", regression = "regressions through the origin")[[fit$average]]
     periods <- periods_used()
-    text <- paste0("Selected factors: ", average, " of the link ratios",
+    text <- paste0("Selected factors: ", rsv_average_words[[fit$average]], " of the link ratios",
                    if (!is.null(periods)) paste0(" of the latest ", periods, " calendar periods (the others are muted)"),
                    ", leaving out those struck through. Link ratios from claims of zero or less are left out.")
     p(class = "dft-table-note", paste(c(text, fit$notes), collapse = " "))

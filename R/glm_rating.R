@@ -368,6 +368,31 @@ glm_level_text <- function(x) {
   vapply(x, function(v) if (is.na(v)) NA_character_ else format(v, scientific = FALSE, digits = 15, trim = TRUE), character(1))
 }
 
+# How far a rate table is from the model, or the tariff, that it is of, at the rows it was fitted to (`data`,
+# glm_rows_used()): the largest and the average difference of the prediction without its offset, as a share of
+# it (of the odds with the logit link), or as it is with a link that has no relativity (`relative` FALSE).
+# A table with every value of the data (`exact`) has none but rounding.
+glm_table_error <- function(rates, model, data) {
+  fitted <- if (inherits(model, "netsimr_tariff")) model$model else model
+  offset <- if (inherits(model, "netsimr_tariff")) model$original$offset else model$offset
+  effect <- fitted$linear.predictors - if (is.null(offset)) 0 else offset
+  table <- rates$constant + Reduce(`+`, lapply(names(rates$factors), function(name) glm_effect_at(rates, name, data)), 0)
+  relative <- !is.na(rates$relativity)
+  off <- abs(if (relative) expm1(table - effect) else fitted$family$linkinv(table) - fitted$family$linkinv(effect))
+  off <- off[is.finite(off)]
+  if (!length(off)) return(NULL)
+  list(largest = max(off), average = mean(off), rows = length(off), relative = relative, exact = isTRUE(rates$exact),
+       of = if (identical(rates$link, "logit")) "odds" else "prediction")
+}
+
+# One of its two figures as text
+glm_table_error_value <- function(off, which = "largest") {
+  x <- off[[which]]
+  if (off$exact) return("None")
+  if (!off$relative) return(netsimr_fmt(x, 3))
+  if (x < 1e-4) "Under 0.01%" else paste0(netsimr_fmt(100 * x, 2), "%")
+}
+
 # A rating table as one data frame for a CSV file: the base rate first, then a row per value
 # of each rating factor (its variables' values joined with "; " for an interaction).
 glm_rate_table_long <- function(rates) {
