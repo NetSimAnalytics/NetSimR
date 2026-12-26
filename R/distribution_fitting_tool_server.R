@@ -111,6 +111,7 @@ distribution_fitting_tool_Server <- function(input, output, session) {
   tool <- c(tool, dft_server_data(input, output, session, tool))
   tool <- c(tool, dft_server_frequency(input, output, session, tool))
   tool <- c(tool, dft_server_severity(input, output, session, tool))
+  tool <- c(tool, dft_server_severity_results(input, output, session, tool))
   tool <- c(tool, dft_server_sliced(input, output, session, tool))
   tool <- c(tool, dft_server_piecewise(input, output, session, tool))
   tool <- c(tool, dft_server_exposure(input, output, session, tool))
@@ -512,14 +513,9 @@ dft_server_frequency <- function(input, output, session, tool) {
 # The Severity analysis tab of the distribution fitting tool: its outputs and observers. `tool` holds what the
 # earlier tabs define; the tab returns what it defines, for the tabs after it.
 dft_server_severity <- function(input, output, session, tool) {
-  add_chart <- tool$add_chart
   claim_sizes <- tool$claim_sizes
-  current_run <- tool$current_run
   data <- tool$data
   failed_fit <- tool$failed_fit
-  model_cdfs <- tool$model_cdfs
-  need_run <- tool$need_run
-  rows_left_out_note <- tool$rows_left_out_note
 
   # the policy limit of each claim of the rows kept of a column of claim sizes: one for all, a
   # column (a row without a positive limit has none), or none (Inf). `where` tells the other
@@ -640,6 +636,29 @@ dft_server_severity <- function(input, output, session, tool) {
     )
     structure(c(models, heavy), failed = attr(heavy, "failed"))
   })
+
+  list(severity_limits = severity_limits, limited_claims = limited_claims, typed_threshold = typed_threshold,
+       sev_input = sev_input, severity_data = severity_data, sev_threshold = sev_threshold,
+       sev_censored = sev_censored, sev_has_censoring = sev_has_censoring, sev_km = sev_km,
+       sev_norm_fit = sev_norm_fit, sev_lnorm_fit = sev_lnorm_fit, sev_gamma_fit = sev_gamma_fit,
+       sev_weibull_fit = sev_weibull_fit, sev_pareto_xm = sev_pareto_xm, sev_pareto_alpha = sev_pareto_alpha,
+       sev_truncated_models = sev_truncated_models, sev_models = sev_models)
+}
+
+# What the Severity tab shows of the fits: the statistics, the parameters, the charts and the conditional tail expectations.
+dft_server_severity_results <- function(input, output, session, tool) {
+  add_chart <- tool$add_chart
+  current_run <- tool$current_run
+  model_cdfs <- tool$model_cdfs
+  need_run <- tool$need_run
+  rows_left_out_note <- tool$rows_left_out_note
+  sev_censored <- tool$sev_censored
+  sev_has_censoring <- tool$sev_has_censoring
+  sev_input <- tool$sev_input
+  sev_km <- tool$sev_km
+  sev_models <- tool$sev_models
+  sev_threshold <- tool$sev_threshold
+  severity_data <- tool$severity_data
 
   output$sev_stats <- renderUI({
     req(current_run("execute_sev_analysis"))
@@ -861,13 +880,7 @@ dft_server_severity <- function(input, output, session, tool) {
                    x_log = log_scale, ylim = c(0, 1.02), y_percent = TRUE)
   }, alt = "Empirical and fitted cumulative distributions of the claim sizes")
 
-  list(severity_limits = severity_limits, limited_claims = limited_claims, typed_threshold = typed_threshold,
-       sev_input = sev_input, severity_data = severity_data,
-       sev_threshold = sev_threshold, sev_censored = sev_censored, sev_has_censoring = sev_has_censoring,
-       sev_km = sev_km, sev_norm_fit = sev_norm_fit, sev_lnorm_fit = sev_lnorm_fit,
-       sev_gamma_fit = sev_gamma_fit, sev_weibull_fit = sev_weibull_fit, sev_pareto_xm = sev_pareto_xm,
-       sev_pareto_alpha = sev_pareto_alpha, sev_truncated_models = sev_truncated_models,
-       sev_models = sev_models, sev_table = sev_table, sev_cte = sev_cte, sev_hill_text = sev_hill_text)
+  list(sev_table = sev_table, sev_cte = sev_cte, sev_hill_text = sev_hill_text)
 }
 
 # The Sliced Sev analysis tab of the distribution fitting tool: its outputs and observers. `tool` holds what the

@@ -45,6 +45,7 @@ reserving_tool_Server <- function(input, output, session) {
                own_updates = own_updates, recorded = recorded, sign_off = sign_off)
   tool <- c(tool, rsv_server_data(input, output, session, tool))
   tool <- c(tool, rsv_server_development(input, output, session, tool))
+  tool <- c(tool, rsv_server_development_results(input, output, session, tool))
   tool <- c(tool, rsv_server_ultimates(input, output, session, tool))
   tool <- c(tool, rsv_server_roll_forward(input, output, session, tool))
   tool <- c(tool, rsv_server_more_methods(input, output, session, tool))
@@ -441,6 +442,23 @@ rsv_server_development <- function(input, output, session, tool) {
     periods
   })
 
+  list(excluded = excluded, last_triangle = last_triangle, generation = generation, periods_used = periods_used,
+       tail_setting = tail_setting, cl = cl, tail_periods = tail_periods, tail_payments = tail_payments,
+       entered = entered, set_entered = set_entered, factor_id = factor_id,
+       development_settings = development_settings, averages_ibnr = averages_ibnr)
+}
+
+# What the Development tab shows of the factors chosen: the tails compared, the link ratios, Mack's tests, the back-test and the projection.
+rsv_server_development_results <- function(input, output, session, tool) {
+  checked <- tool$checked
+  cl <- tool$cl
+  development_settings <- tool$development_settings
+  excluded <- tool$excluded
+  periods_used <- tool$periods_used
+  set_entered <- tool$set_entered
+  tail_periods <- tool$tail_periods
+  triangle <- tool$triangle
+
   # the tail factor of each curve, fitted to the factors of the Development tab, and of Clark's
   # growth curves (LDF method, with the truncation of the More methods tab), with the IBNR each
   # gives the chain ladder: so the choice of a tail can be weighed against the others
@@ -621,10 +639,7 @@ rsv_server_development <- function(input, output, session, tool) {
                                                      rsv_ratio(fit$tail, 4), "."))
   })
 
-  list(excluded = excluded, last_triangle = last_triangle, generation = generation,
-       periods_used = periods_used, tail_setting = tail_setting, cl = cl, tail_periods = tail_periods, tail_payments = tail_payments,
-       tail_options = tail_options, mack = mack, backtest = backtest, entered = entered, set_entered = set_entered,
-       factor_id = factor_id, development_settings = development_settings, averages_ibnr = averages_ibnr)
+  list(tail_options = tail_options, mack = mack, backtest = backtest)
 }
 
 # The Ultimates tab of the reserving tool: its outputs and observers. `tool` holds what the
