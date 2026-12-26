@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
-| **Automated tests** | 1,086 tests with 7,194 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,089 tests with 7,204 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -108,13 +108,13 @@ their code, and explains the five cases where the packages differ.
 
 | Area | Compared | Against | Figures | Largest difference | Allowed |
 |:---|:---|:---|---:|---:|---:|
-| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 1e-15 | 1e-08 |
+| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 2e-15 | 1e-08 |
 | Reserving | Mack standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | One-year standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | Mack’s two tests, 17 triangles | ChainLadder | 68 | 0 | 1e-08 |
 | Reserving | Simple averages of the link ratios | ChainLadder | 21 | 1e-14 | 1e-08 |
 | Reserving | Regression through the origin | ChainLadder | 21 | 3e-15 | 1e-08 |
-| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 1e-15 | 1e-08 |
+| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 4e-15 | 1e-08 |
 | Reserving | A fitted exponential tail | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Two link ratios left out | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Munich chain ladder ultimates | ChainLadder | 14 | 8e-16 | 1e-08 |
@@ -196,14 +196,14 @@ properties that must hold.
 
 | Area                                 | Tests | Checks written in them |
 |:-------------------------------------|------:|-----------------------:|
-| Reserving, IFRS 17 and Solvency II   |   174 |                  1,304 |
+| Reserving, IFRS 17 and Solvency II   |   176 |                  1,312 |
 | Claim sizes and distribution fitting |   190 |                  1,359 |
 | Simulation and capital               |   233 |                  1,368 |
 | Pricing and rate monitoring          |   173 |                  1,186 |
 | Reinsurance                          |    79 |                    639 |
 | The tools in a browser               |    63 |                    333 |
-| Reports, charts, settings and other  |   174 |                  1,005 |
-| **In all**                           | 1,086 |                  7,194 |
+| Reports, charts, settings and other  |   175 |                  1,007 |
+| **In all**                           | 1,089 |                  7,204 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -362,7 +362,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
      Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
      Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
      Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
-     Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
+     Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
 
     All 10 checks passed.
 
@@ -372,7 +372,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
 |:------|:-----------|:------------|:-------|:-------|:-------------|:--------|
 | 4.6.2 | 0.4.0.9000 | 0.2.21      | 3.3.7  | 0.8.14 | 1.2.6        | 1.5.3   |
 
-Made on 25 December 2026 from the package’s source. General information,
+Made on 26 December 2026 from the package’s source. General information,
 not legal or regulatory advice. The current pack is at
 [netsimr.netsimanalytics.com/articles/validation-pack.html](https://netsimr.netsimanalytics.com/articles/validation-pack.html).
 Found something wrong or missing? [Tell
