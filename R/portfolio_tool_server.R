@@ -501,7 +501,7 @@ pfo_server_capital <- function(input, output, session, tool) {
     d <- p$diversification
     label <- paste0(format(100 * p$level), "%")
     tagList(
-      if (stale()) netsimr_help("The settings have changed since this run: click Run to simulate them."),
+      if (stale()) netsimr_changed_note("run", "Run"),
       if (!is.null(pfo_tail_note(p))) netsimr_help(pfo_tail_note(p)),
       div(class = "dft-stats",
           netsimr_stat_tile(paste("VaR", label), netsimr_amount(total$var), icon_name = "triangle-exclamation", accent = TRUE,
@@ -525,7 +525,7 @@ pfo_server_capital <- function(input, output, session, tool) {
     }
     label <- paste0(format(100 * p$level), "%")
     netsimr_table(c("Line", "Mean", "Standard deviation", paste("VaR", label), paste("TVaR", label), "Allocated TVaR", "Share"),
-              lapply(seq_len(nrow(lines)), function(i) row(lines[i, ])), row(total, "Total"),
+              lapply(seq_len(nrow(lines)), function(i) row(lines[i, ])), row(total, "Total"), stack = TRUE,
               note = c(paste0("Each line's VaR and TVaR are its own; its allocated TVaR is its mean loss in the years when the total is at ",
                               "or beyond its VaR (co-TVaR), so they add up to the total's TVaR. It includes the line's expected loss: the ",
                               "Standard formula tab's simulated capital is the VaR less the mean. The diversification benefit is the sum ",
@@ -535,7 +535,7 @@ pfo_server_capital <- function(input, output, session, tool) {
   output$capital_plot <- netsimr_chart(function(dark) {
     p <- current()$portfolio
     pfo_capital_chart(p$summary, p$level, dark)
-  }, alt = "Each line's value at risk on its own and its allocated TVaR")
+  }, alt = "Each line's tail value at risk on its own and its allocated TVaR")
 
   output$total_plot <- netsimr_chart(function(dark) {
     p <- current()$portfolio
@@ -711,7 +711,7 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
   output$sf_plot <- netsimr_chart(function(dark) {
     s <- sf_result()
     b <- s$by_segment
-    labels <- c(paste0(b$segment, ". ", substr(b$name, 1, 18)), "Total")
+    labels <- c(paste0(b$segment, ". ", netsimr_short_label(b$name, 22)), "Total")
     netsimr_category_chart(labels, bars = list(name = "Capital", values = c(b$capital, s$total[["capital"]]),
                                            colour = pfo_chart_colours(dark)$accent_soft),
                        lines = list(list(name = "Sum of the segments", values = c(rep(NA, nrow(b)), s$total[["standalone"]]),

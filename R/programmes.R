@@ -171,7 +171,7 @@ gross_model <- function(frequency, frequency_params, severity, severity_params, 
   if (!is.numeric(premium) || length(premium) != 1 || !is.finite(premium) || premium < 0) {
     stop("premium must be the subject premium, at least 0.", call. = FALSE)
   }
-  if (!is.numeric(n) || length(n) != 1 || !is.finite(n) || n < 100 || n != round(n)) stop("n must be a whole number of at least 100.", call. = FALSE)
+  check_whole(n, "n", 100)
   check_probability(level, "level")
   if (!is.numeric(loading) || length(loading) != 1 || !is.finite(loading) || loading < 0 || loading >= 1) {
     stop("loading must be a share of the premium, from 0 to below 1.", call. = FALSE)
@@ -437,7 +437,7 @@ programme_result <- function(p, claims, premium, loading, sd_loading = 0, minimu
     # technical_premium()
     xl_premium <- if (!is.null(x$premium)) x$premium else {
       load <- if (sd_loading > 0) sd_loading * stats::sd(xl_recovery) else 0
-      max((mean(xl_recovery) + load) / (1 - loading) / (1 + mean(charge)), if (minimum_rate > 0) minimum_rate * x$limit)
+      max((mean(xl_recovery) + load) / (1 - loading) / (1 + mean(charge)), if (minimum_rate > 0 && is.finite(x$limit)) minimum_rate * x$limit)
     }
     reinstatement <- xl_premium * charge
   }

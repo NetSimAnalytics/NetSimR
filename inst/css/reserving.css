@@ -50,25 +50,6 @@
   --tool-eyebrow: #fdba74;
 }
 
-.rsv-downloads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.9rem;
-}
-
-/* the settings column of the Data tab: two cards, one above the other */
-.rsv-settings-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.rsv-settings-stack > .card {
-  margin-bottom: 0;
-}
-
 /* ---------- Triangles ---------- */
 .rsv-triangle .dft-table td,
 .rsv-ratios .dft-table td {

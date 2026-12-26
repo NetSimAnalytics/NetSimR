@@ -13,6 +13,7 @@
   --sim-accent-text: #6d28d9;
   --dft-code-bg: #f8fafc;
   --dft-row-hover: #faf8ff;
+  --dft-edge-shadow: rgba(15, 23, 42, 0.22);
   --dft-best-bg: #ecfdf5;
   --dft-best-text: #047857;
   /* the edge of a slider's track, which shows how far the slider runs */
@@ -30,6 +31,7 @@
   --sim-accent-text: #c4b5fd;
   --dft-code-bg: #0d1526;
   --dft-row-hover: rgba(139, 92, 246, 0.08);
+  --dft-edge-shadow: rgba(148, 163, 184, 0.35);
   --dft-best-bg: rgba(16, 185, 129, 0.16);
   --dft-best-text: #6ee7b7;
   --bs-link-color: #c4b5fd;
@@ -148,13 +150,6 @@
   letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--sim-muted);
-}
-
-.dft-downloads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.25rem;
 }
 
 .dft-sliders:empty {
@@ -390,6 +385,28 @@
   margin-bottom: 0;
 }
 
+/* in one column, the settings file and the sign-off come after the results: the stack's cards become
+   items of the page's grid, which orders them */
+@media (max-width: 991.98px) {
+  .sim-layout > :has(> .netsimr-settings-stack),
+  .sim-layout > * > .netsimr-settings-stack {
+    display: contents;
+  }
+
+  .sim-layout:has(> * > .netsimr-settings-stack) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sim-layout:has(> * > .netsimr-settings-stack) > *,
+  .sim-layout > * > .netsimr-settings-stack > .card {
+    grid-column: 1;
+  }
+
+  .sim-layout > * > .netsimr-settings-stack > .netsimr-card-last {
+    order: 1;
+  }
+}
+
 /* they scroll sideways on a narrow screen; positioned, so that the inputs' hidden labels
    (absolutely positioned) scroll with them instead of widening the page */
 .netsimr-grid-wrap {
@@ -425,4 +442,13 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 0.6rem;
+}
+
+/* room for a column's whole name */
+.netsimr-column-pair .shiny-input-container select {
+  font-size: 0.75rem;
+  padding-left: 0.4rem !important;
+  padding-right: 1.3rem !important;
+  background-position: right 0.4rem center;
+  text-overflow: ellipsis;
 }

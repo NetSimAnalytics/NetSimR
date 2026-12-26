@@ -310,23 +310,9 @@ rch_colours <- list(up = "#10b981", down = "#ef4444", total = "#c026d3", plan = 
 rch_steps_chart <- function(total, dark = FALSE) {
   s <- rate_change_steps(total)
   s <- s[-c(1, nrow(s)), ]
-  k <- nrow(s)
   value <- s$amount / total$expiring_premium
-  end <- cumsum(value)
-  start <- c(0, end[-k])
-  labels <- c(s$step, "Premium change")
-  bar <- function(at, y0, y1, values, colour, name) {
-    if (length(at)) netsimr_layer_rects(at - 0.38, at + 0.38, pmin(y0, y1), pmax(y0, y1), colour, name = name, values = values)
-  }
-  up <- which(value >= 0)
-  down <- which(value < 0)
-  layers <- list(bar(up, start[up], end[up], value[up], rch_colours$up, "Adds"),
-                 bar(down, start[down], end[down], value[down], rch_colours$down, "Takes away"),
-                 bar(k + 1, 0, end[k], end[k], rch_colours$total, "In all"), netsimr_layer_hline(0, "muted", lty = 1, lwd = 1))
-  legend <- list(list(label = "Adds", colour = rch_colours$up, type = "bar"), list(label = "Takes away", colour = rch_colours$down, type = "bar"),
-                 list(label = "In all", colour = rch_colours$total, type = "bar"))
-  netsimr_chart_model(c(0.4, k + 1.6), netsimr_zero_range(c(start, end)), "What changed", "Share of the expiring premium", layers, legend, dark,
-                      x_labels = labels, y_percent = TRUE)
+  netsimr_steps_chart(value, 0, stats::setNames(sum(value), length(value) + 1), c(s$step, "Premium change"), rch_colours, "In all",
+                      "What changed", "Share of the expiring premium", dark, y_percent = TRUE)
 }
 
 # The rate change of each value of a column, with the change of its premium.

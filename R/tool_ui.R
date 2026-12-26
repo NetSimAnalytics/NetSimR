@@ -294,12 +294,27 @@ netsimr_layout <- function(settings, ...) {
 #' @param title Card title.
 #' @param subtitle Short description shown under the title.
 #' @param ... Card body contents.
+#' @param class Further classes: \code{"netsimr-card-last"} puts the card after the results on a
+#'   narrow screen.
 #' @noRd
-netsimr_settings_card <- function(icon_name, title, subtitle, ...) {
+netsimr_settings_card <- function(icon_name, title, subtitle, ..., class = NULL) {
   bslib::card(
-    class = "dft-settings",
+    class = paste(c("dft-settings", class), collapse = " "),
     netsimr_card_header(icon_name, title, subtitle),
     bslib::card_body(...)
+  )
+}
+
+#' The card that saves and loads a tool's settings file
+#'
+#' @param ... What the file keeps, in words.
+#' @noRd
+netsimr_settings_file_card <- function(...) {
+  netsimr_settings_card(
+    "floppy-disk", "Settings file", "Keep this session's choices and restore them later.", class = "netsimr-card-last",
+    downloadButton("save_settings", "Save settings", class = "btn-outline-dft"),
+    fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
+    netsimr_help(...)
   )
 }
 
@@ -308,6 +323,15 @@ netsimr_settings_card <- function(icon_name, title, subtitle, ...) {
 #' @noRd
 netsimr_help <- function(...) {
   div(class = "dft-help", icon("circle-info"), div(...))
+}
+
+#' The help line over results that the settings on the page no longer give
+#'
+#' @param since What the results came from: "run", "search", ...
+#' @param button The button that brings them up to date, by its label.
+#' @noRd
+netsimr_changed_note <- function(since, button) {
+  netsimr_help(paste0("The settings have changed since this ", since, ": click ", button, " to use them."))
 }
 
 #' Column selector, empty until a file is uploaded

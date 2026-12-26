@@ -321,3 +321,23 @@ netsimr_histogram_chart <- function(breaks, counts, x_title, y_title, dark = FAL
                                                border = "bar_border")),
                       dark = dark)
 }
+
+# A chart of steps from one amount to another: `change`, the amount each step adds or takes away, drawn from where the
+# last one ended, between bars of whole amounts, `totals` (their values, by where they are along the axis). `labels` has a
+# name for each place, `colours` up, down and total, and `total_name` what the whole bars are.
+netsimr_steps_chart <- function(change, from, totals, labels, colours, total_name, x_title, y_title, dark = FALSE, ...) {
+  at <- setdiff(seq_along(labels), as.integer(names(totals)))
+  end <- from + cumsum(change)
+  start <- c(from, end[-length(end)])
+  bar <- function(at, y0, y1, values, colour, name) {
+    if (length(at)) netsimr_layer_rects(at - 0.38, at + 0.38, pmin(y0, y1), pmax(y0, y1), colour, name = name, values = values)
+  }
+  step <- function(which, colour, name) bar(at[which], start[which], end[which], change[which], colour, name)
+  bars <- list(up = step(change >= 0, colours$up, "Adds"), down = step(change < 0, colours$down, "Takes away"),
+               total = bar(as.integer(names(totals)), 0 * totals, totals, unname(totals), colours$total, total_name))
+  legend <- list(up = "Adds", down = "Takes away", total = total_name)
+  netsimr_chart_model(c(0.4, length(labels) + 0.6), netsimr_zero_range(c(start, end)), x_title, y_title,
+                      c(unname(bars), list(netsimr_layer_hline(0, "muted", lty = 1, lwd = 1))),
+                      lapply(names(legend), function(part) list(label = legend[[part]], colour = colours[[part]], type = "bar")),
+                      dark, x_labels = labels, ...)
+}

@@ -359,10 +359,7 @@ fit_nbinom_mle <- function(x, weights = NULL) {
        n = length(x), distname = "nbinom", weighted = !is.null(weights), capped = capped)
 }
 
-# Density and distribution function of a zero-inflated count; `base_d` and
-# `base_p` are the base distribution's.
-dft_zero_inflated_d <- function(x, zero, base_d) (x == 0) * zero + (1 - zero) * base_d(x)
-
+# Distribution function of a zero-inflated count; `base_p` is the base distribution's.
 dft_zero_inflated_p <- function(q, zero, base_p) ifelse(q < 0, 0, zero + (1 - zero) * base_p(q))
 
 # The fields the count fits share, for a zero-inflated fit with `estimate` (the

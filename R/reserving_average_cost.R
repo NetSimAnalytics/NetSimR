@@ -207,7 +207,7 @@ average_cost_reserve <- function(counts, amounts, method = c("payments per claim
   total <- colSums(by_origin[setdiff(names(by_origin), c("origin", "cost_per_claim"))])
   total <- c(total, cost_per_claim = if (total[["ultimate_claims"]] > 0) total[["ultimate"]] / total[["ultimate_claims"]] else NA_real_)
   structure(list(method = if (method == "average cost") "Average cost per claim" else "Payments per claim", by_origin = by_origin, total = total,
-                 per_claim = per_claim, averages = averages, counts = N, restated = restated, full_triangle = full, past = now$rates, future = ahead$rates,
+                 per_claim = per_claim, averages = averages, average = average, counts = N, restated = restated, full_triangle = full, past = now$rates, future = ahead$rates,
                  tail_payments = ahead$shares, notes = ahead$notes),
             class = "netsimr_reserve")
 }

@@ -166,3 +166,26 @@ test_that("known trends are found, and the intervals hold them about as often as
   expect_lt(abs(mean(found[, 1]) - expm1(0.06)), 4 * stats::sd(found[, 1]) / sqrt(60))
   expect_gt(mean(found[, 2]), 0.75)
 })
+
+test_that("the projection does not grow from the exposure of a period left out", {
+  claims <- data.frame(date = c(rep(2021:2023, each = 4), 2024), amount = 100)
+  periods <- data.frame(period = 2021:2024, exposure = c(1000, 1000, 1000, 250))
+  x <- claims_inflation(claims, periods, exclude = "2024")
+  p <- project_claims(x, periods = 2, exposure_growth = 0.1)$projection
+  # 2023's exposure, two and three years on
+  expect_equal(p$exposure, 1000 * 1.1^(2:3))
+  # one period with exposure is enough for a frequency trend that is given
+  periods$exposure[c(1, 2, 4)] <- NA
+  expect_null(project_claims(x = claims_inflation(claims, periods, exclude = "2024"))$projection$claims)
+  one <- project_claims(claims_inflation(claims, periods, exclude = "2024"), periods = 2, frequency_trend = -0.5)$projection
+  expect_equal(one$claims, 4 * 0.5^(2:3))
+  expect_true(all(is.na(one$claims_cost_lower)))
+})
+
+test_that("the report has a dash for the factor of a period without claims", {
+  claims <- data.frame(date = c(2020, 2020, 2022, 2022), amount = 100)
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(file))
+  write_claims_inflation_report(file, claims_inflation(claims))
+  expect_false(any(grepl(">NaN<", readLines(file, encoding = "UTF-8", warn = FALSE), fixed = TRUE)))
+})

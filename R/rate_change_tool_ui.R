@@ -167,12 +167,9 @@ rate_change_tool_UI <- function(request) {
             rch_column_input("col_date"),
             rch_column_input("col_policy")
           ),
-          netsimr_settings_card(
-            "floppy-disk", "Settings file", "Keep this session's choices and restore them later.",
-            downloadButton("save_settings", "Save settings", class = "btn-outline-dft"),
-            fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
-            netsimr_help("The file keeps the columns, how each class is valued and the plan typed in. An uploaded file is not",
-                     "kept: upload it again, and its columns are chosen as they were.")
+          netsimr_settings_file_card(
+            "The file keeps the columns, how each class is valued and the plan typed in. An uploaded file is not",
+            "kept: upload it again, and its columns are chosen as they were."
           ),
           netsimr_sign_off_card()
         ),

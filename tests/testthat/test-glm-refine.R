@@ -421,3 +421,11 @@ test_that("the pricing workbook tells apart levels that differ in their case or 
   }, numeric(1))
   expect_equal(price, unname(stats::predict(m, d[rows, ], type = "response")), tolerance = 1e-9)
 })
+
+test_that("a model whose offset is glm()'s argument is refused, as its refit would lose it", {
+  model <- glm(claim_count ~ age + region, poisson, motor_policies, offset = log(exposure))
+  expect_error(refine_relativities(model, motor_policies, list(age = list(max = 100))), "offset in the formula")
+  model <- glm(claim_count ~ age + region + offset(log(exposure)), poisson, motor_policies)
+  tariff <- refine_relativities(model, motor_policies, list(age = list(max = 100)))
+  expect_equal(predict(tariff, motor_policies), unname(predict(model, motor_policies, type = "response")), tolerance = 0.01, ignore_attr = TRUE)
+})

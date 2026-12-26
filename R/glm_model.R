@@ -65,6 +65,24 @@ glm_formula_problem <- function(expr, columns = NULL) {
   check(expr)
 }
 
+# Arithmetic on a column that a formula does not do unless it is in I(): "age^2" is age crossed with itself,
+# which is age alone, and "value / 1000" is an error of glm() that does not say so. NULL when there is none.
+glm_formula_arithmetic <- function(formula) {
+  find <- function(e) {
+    if (!is.call(e) || !is.name(e[[1]]) || !as.character(e[[1]]) %in% c("~", "+", "-", "*", ":", "/", "^", "(")) return(NULL)
+    operator <- as.character(e[[1]])
+    if (length(e) == 3 && ((operator == "^" && is.name(e[[2]]) && !identical(e[[2]], quote(.))) || (operator %in% c("*", "/", ":") && any(vapply(as.list(e)[-1], is.numeric, logical(1)))))) {
+      text <- paste(deparse(e), collapse = "")
+      return(paste0("in a formula ", text, " is not arithmetic: write I(", text, ") for the calculation"))
+    }
+    for (part in as.list(e)[-1]) {
+      problem <- find(part)
+      if (!is.null(problem)) return(problem)
+    }
+  }
+  find(formula)
+}
+
 # The family object of a model, such as poisson(link = "log"), built in the base
 # environment. The functions of a family keep the environment of the call that
 # built it (poisson() and the other families leave their link argument
@@ -104,6 +122,9 @@ glm_many_values <- function(x) {
   values > 100 || (values > 10 && values > length(present) / 2)
 }
 
+# Rows of the data that are not in the fit: where a term is missing, as a number is outside the breaks of cut().
+glm_rows_left_out <- "rows left out, with a value missing or outside the bands"
+
 # The most values a text column named in the formula may have: each value but one is a
 # coefficient, and the fit's work grows with the rows times the square of the coefficients.
 glm_max_levels <- 1000
@@ -115,9 +136,17 @@ glm_max_levels <- 1000
 # of the tool would wait for it. "." leaves such columns out itself (see glm_many_values()).
 glm_too_many_levels <- function(model_formula, model_data, skip = character(0)) {
   named <- setdiff(intersect(all.vars(model_formula), names(model_data)), skip)
+  # numbers made levels, by factor() and its kind, have as many
+  made <- function(call) {
+    if (!is.call(call)) return(character(0))
+    if (is.name(call[[1]]) && as.character(call[[1]]) %in% c("factor", "as.factor", "ordered", "as.ordered", "interaction")) return(all.vars(call))
+    unlist(lapply(as.list(call)[-1], made))
+  }
+  levels_of <- made(model_formula)
+  counts <- c()
   for (column in named) {
     x <- model_data[[column]]
-    if (!is.character(x) && !is.factor(x)) next
+    if (!is.character(x) && !is.factor(x) && !column %in% levels_of) next
     present <- x[!is.na(x)]
     values <- length(unique(present))
     count <- format(values, big.mark = ",", scientific = FALSE)
@@ -129,6 +158,16 @@ glm_too_many_levels <- function(model_formula, model_data, skip = character(0)) 
     if (values > glm_max_levels) {
       return(paste0("'", column, "' has ", count, " different values, each a coefficient of its own: more than the ",
                     format(glm_max_levels, big.mark = ","), " the tool fits for one column. Group its values into fewer levels, or leave it out."))
+    }
+    counts[column] <- values
+  }
+  # an interaction has a coefficient for each combination
+  terms <- if ("." %in% all.vars(model_formula)) character(0) else attr(stats::terms(model_formula), "term.labels")
+  for (term in terms) {
+    crossed <- counts[intersect(all.vars(str2lang(term)), names(counts))]
+    if (length(crossed) > 1 && prod(crossed) > glm_max_levels) {
+      return(paste0("'", term, "' has ", format(prod(crossed), big.mark = ",", scientific = FALSE), " combinations of values, each a coefficient of its own: ",
+                    "more than the ", format(glm_max_levels, big.mark = ","), " the tool fits for one term. Group the values into fewer levels, or leave the interaction out."))
     }
   }
   NULL
@@ -375,6 +414,8 @@ glm_fit_model <- function(spec, model_data) {
   # formula functions are allowed (see glm_formula_problem()), I() included
   problem <- glm_formula_problem(model_formula, columns)
   if (!is.null(problem)) stop(problem, call. = FALSE)
+  problem <- glm_formula_arithmetic(model_formula)
+  if (!is.null(problem)) stop(problem, call. = FALSE)
   problem <- glm_too_many_levels(model_formula, model_data, c(spec$response, spec$offset, spec$weights))
   if (!is.null(problem)) stop(problem, call. = FALSE)
   warnings <- character(0)
@@ -559,9 +600,14 @@ glm_term_tests <- function(model) {
   fixed <- model$family$family %in% c("poisson", "binomial")
   left <- model$df.residual
   dispersion <- if (left > 0) sum(stats::residuals(model, type = "pearson")^2, na.rm = TRUE) / left else NA_real_
-  dropped <- if (length(tested)) suppressWarnings(stats::drop1(model, scope = tested, test = "none"))[-1, , drop = FALSE]
-  parameters <- as.numeric(dropped$Df)
-  rise <- if (length(tested)) pmax(dropped$Deviance - model$deviance, 0) else numeric(0)
+  # (as drop1() does, but each fit starts from the whole model's, which it is near)
+  x <- if (length(tested)) stats::model.matrix(model)
+  dropped <- lapply(match(tested, labels), function(term) {
+    suppressWarnings(stats::glm.fit(x[, attr(x, "assign") != term, drop = FALSE], model$y, model$prior.weights, etastart = model$linear.predictors,
+                                    offset = model$offset, family = model$family, control = model$control))[c("rank", "deviance")]
+  })
+  parameters <- model$rank - vapply(dropped, `[[`, numeric(1), "rank")
+  rise <- pmax(vapply(dropped, `[[`, numeric(1), "deviance") - model$deviance, 0)
   # (a term aliased with the others has no parameters of its own)
   own <- parameters > 0
   against_f <- function(phi) ifelse(own & is.finite(phi) & phi > 0, stats::pf(rise / parameters / phi, parameters, left, lower.tail = FALSE), NA_real_)

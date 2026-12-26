@@ -47,8 +47,10 @@ An object of class \code{netsimr_mbbefd_fit}: a list with \code{b},
   Swiss Re curve of the best \eqn{c} (\code{c}, \code{b}, \code{g}, \code{loglik},
   \code{aic}); \code{curve}, the fitted exposure curve as a function of the
   deductible's share; \code{empirical}, the empirical exposure curve;
-  \code{boot}, the bootstrap fits' b and g; and \code{band(d, level)}, the
-  bootstrap band of the curve at \code{d} (\code{level} 0.9 by default).
+  \code{boot}, the bootstrap fits' b and g; \code{band(d, level)}, the
+  bootstrap band of the curve at \code{d} (\code{level} 0.9 by default); and
+  \code{converged}, FALSE when the losses do not determine b and g, as few
+  losses without a total one may not: use \code{swiss_re} then.
 }
 \description{
 Fits the MBBEFD distribution of Bernegger to destruction rates (each

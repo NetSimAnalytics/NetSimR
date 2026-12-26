@@ -908,3 +908,48 @@ test_that("a settings file with more or less than one value for a choice does no
     })
   }
 })
+
+test_that("the back-test's button leaves a selection that is already the best alone", {
+  skip_server_on_cran()
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "example", example = "taylor_ashe", average = "volume", periods = "all", tail_method = "none",
+                      sigma = "log-linear", backtest_diagonals = 3)
+    # link ratios left out until this selection is the best
+    for (cell in list(c(1, 1), c(2, 1), c(1, 2), c(3, 1), c(2, 2))) {
+      session$setInputs(ratio_toggle = list(row = cell[1], col = cell[2]))
+      t <- backtest()$table
+      if (t$rank[t$selected] %in% 1) break
+    }
+    expect_identical(t$rank[t$selected], 1L)
+    before <- excluded()
+    session$setInputs(backtest_apply = 1)
+    expect_gt(sum(before), 0)
+    expect_identical(excluded(), before)
+  })
+})
+
+test_that("the notes beside the figures of the page are in the report and the workbook", {
+  skip_server_on_cran()
+  skip_if_not_installed("readxl")
+  words <- function(x) gsub("\\s+", " ", gsub("<[^>]+>", " ", paste(x, collapse = " ")))
+  # claims that all but stop after three periods, but for one late payment: Clark's errors cannot be used
+  triangle <- round(outer(1e6 * (1 + 0.05 * (1:10)), cumsum(c(0.62, 0.33, 0.05, rep(0, 7)))))
+  triangle[1, 9:10] <- triangle[1, 8] + 30000
+  triangle[row(triangle) + col(triangle) > 11] <- NA
+  dimnames(triangle) <- list(2001:2010, 1:10)
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  utils::write.csv(data.frame(origin = rownames(triangle), triangle, check.names = FALSE), path, row.names = FALSE, na = "")
+  suppressWarnings(shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "upload", data_includes_header = TRUE, sep = ",", dec = ".", quote = "\"", layout = "wide", origin_col = "origin",
+                      cumulative = "cumulative", premium_col = "none", average = "volume", periods = "all", tail_method = "none", sigma = "log-linear",
+                      method_all = "cl", decay = 1, prior_loss_ratio = 65, file1 = list(datapath = path, name = "t.csv"), clark_curve = "weibull",
+                      clark_method = "ldf", clark_truncation = NA, clark_origins = "accident")
+    expect_match(paste(clark()$notes, collapse = " "), "cannot be used")
+    for (page in list(output$clark_table$html, readLines(output$download_report, encoding = "UTF-8", warn = FALSE))) {
+      expect_match(words(page), "cannot be used")
+    }
+    notes <- as.data.frame(readxl::read_excel(output$download_excel, "Notes"))
+    expect_true(any(notes$sheet == "Clark" & grepl("cannot be used", notes$note)))
+  }))
+})

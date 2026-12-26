@@ -72,8 +72,7 @@ cit_server_claims <- function(input, output, session, tool) {
   # the labels of the periods, from the first claim to the last
   labels <- reactive({
     netsimr_checked({
-      m <- c(year = 12L, half = 6L, quarter = 3L)[[period()]]
-      index <- range(inflation_claims(claims(), m)$index)
+      index <- range(inflation_claims(claims(), 12L / inflation_periods_a_year(period()))$index)
       if (diff(index) >= cit_max_periods) {
         stop("The claims span ", netsimr_count(diff(index) + 1), " periods, more than the ", cit_max_periods, " the tool takes: check their dates, or use longer periods.", call. = FALSE)
       }
@@ -128,7 +127,7 @@ cit_server_claims <- function(input, output, session, tool) {
   output$claims_stats <- renderUI({
     x <- claims()
     names <- labels()
-    used <- inflation_claims(x, 12L * (period() == "year") + 6L * (period() == "half") + 3L * (period() == "quarter"))
+    used <- inflation_claims(x, 12L / inflation_periods_a_year(period()))
     left <- used$left_out
     out <- left[left > 0]
     added <- attr(x, "added")
@@ -188,7 +187,7 @@ cit_server_trends <- function(input, output, session, tool) {
   }, alt = "The measure chosen by period, with its trend")
   output$trend_table <- renderUI(netsimr_cells_table(cit_trend_cells(result()), cit_trend_note(result())))
   output$type_plot <- netsimr_chart(function(dark) cit_type_chart(result(), dark), alt = "The inflation a year of each type of claim, with its interval")
-  output$type_table <- renderUI(netsimr_cells_table(cit_type_cells(result()), cit_type_note(result())))
+  output$type_table <- renderUI(netsimr_cells_table(cit_type_cells(result()), cit_type_note(result()), stack = TRUE))
   output$size_plot <- netsimr_chart(function(dark) cit_size_chart(result(), dark), alt = "The change a year of the small and the large claims, with its interval")
   output$size_table <- renderUI(netsimr_cells_table(cit_size_cells(result()), cit_size_note))
   output$window_table <- renderUI({
@@ -248,7 +247,9 @@ cit_server_projection <- function(input, output, session, tool) {
       div(class = "netsimr-downloads", button("treaty", "Inflation for NetTreaty"), button("reserve", "Inflation for NetReserve"), button("rates", "Trend for NetRateChange")),
       netsimr_help(paste0("Load each with Load settings, before or after that tool's own data. NetTreaty and NetReserve get the inflation of ", netsimr_signed_percent(p$inflation),
                           " a year, NetReserve as that of the past and of the future, for triangles by year. NetRateChange gets the claims trend, ",
-                          netsimr_signed_percent(cit_claims_trend(p)), ": the inflation and the frequency", if (p$mix_trend != 0) ", with the mix", ".")))
+                          netsimr_signed_percent(cit_claims_trend(p)), if (is.finite(p$frequency_trend)) ": the inflation and the frequency" else ": the inflation",
+                          if (p$mix_trend != 0) ", with the mix",
+                          if (!is.finite(p$frequency_trend)) ", as the frequency is not known without the exposure of the periods", ".")))
   })
   list(projection = projection)
 }

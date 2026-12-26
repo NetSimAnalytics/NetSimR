@@ -49,7 +49,8 @@ its floor, or \code{NULL} (the default) for the regime's. A taper of 1 is none.}
 A list with the \code{method}, the \code{risk_adjustment}, the
   \code{confidence_level} (NA without the bootstrap for the cost of capital method),
   and for the cost of capital method the regime, rate, taper and floor, and
-  \code{run_off}, the projected capital, its taper and its discounted cost by period.
+  \code{run_off}, the projected capital, its taper and its discounted cost by year (by
+  development period where those are longer than a year), and \code{years}, whether by year.
 }
 \description{
 The compensation for bearing the uncertainty of the claims, the risk
@@ -64,11 +65,12 @@ The percentile method takes the bootstrap's total reserves: the risk
 
   The cost of capital method projects the capital \code{capital} held now over the
   run-off of the reserves, in proportion to the reserve still to be paid at the start
-  of each period, and charges \code{coc_rate} of it for each period, discounted to
+  of each year, and charges \code{coc_rate} of it for each year, discounted to
   now, as the Solvency II risk margin is found. The capital does not go below 0, as it
   would where payments still to come are negative (recoveries):
   \deqn{RA = CoC \sum_{t \ge 0} \max(\lambda^t, f) \, SCR(t) \, (1 + r_{t+1})^{-(t+1)}}
-  where \eqn{SCR(t)} is the capital at the start of year \eqn{t + 1}, and the taper
+  where \eqn{SCR(t)} is the capital at the start of year \eqn{t + 1}, held for the whole
+  year also where the triangle's periods are shorter, and the taper
   \eqn{\lambda} with its floor \eqn{f} reduces the capital of later years. The
   \code{regime} sets the rate, taper and floor (\code{\link{cost_of_capital_regimes}}):
   Solvency II's 6\% without a taper until 29 January 2027, and 4.75\% with a taper of

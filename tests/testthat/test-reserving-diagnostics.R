@@ -40,7 +40,7 @@ test_that("Mack's tests find a calendar effect and correlated factors where ther
   # a triangle with fewer development periods than origins
   expect_silent(mack_tests(raa_triangle[, 1:6]))
   expect_error(mack_tests(raa_triangle[, 1:3]), "at least three columns of link ratios")
-  expect_error(mack_tests(raa_triangle, calendar_level = 1), "calendar_level must be a number above 0 and below 1")
+  expect_error(mack_tests(raa_triangle, calendar_level = 1), "calendar_level must be a probability between 0 and 1")
 })
 
 test_that("the Bondy tail fits f^(B^j) and gives the last factor when B is a half", {

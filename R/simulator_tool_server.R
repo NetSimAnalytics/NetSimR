@@ -421,7 +421,8 @@ sim_server_run <- function(input, output, session, tool) {
   run_counter <- 0L
 
   #in-app Report and Compare tabs (R/simulator_tool_tabs.R); both follow last_run
-  sim_report_tab_server("report", last_run, reactive(input$sim_navbar), tool$sign_off)
+  sim_report_tab_server("report", last_run, reactive(input$sim_navbar), tool$sign_off,
+                        outdated = reactive(run_outdated()))
   sim_compare_tab_server("compare", last_run)
   sim_histories_tab_server("histories")
 
@@ -536,6 +537,7 @@ sim_server_run <- function(input, output, session, tool) {
     #collect the settings for this run
     new_settings <- collect_run_settings()
     made_with <- tool$sign_off$now()
+    asked <- new_settings
 
     #stop before running and tell the user which fields are empty
     missing_settings <- find_missing_simulation_settings(new_settings)
@@ -607,12 +609,21 @@ sim_server_run <- function(input, output, session, tool) {
       ,data = results
       ,finished = Sys.time()
       ,made_with = made_with
+      ,asked = asked
     ))
     #a run started from the foot of the settings on a narrow screen then opens the Report tab
     session$sendCustomMessage("netsimr-run-succeeded", run_counter)
   })
 
-  list(last_run = last_run, run_counter = run_counter, collect_run_settings = collect_run_settings,
+  #whether the settings on the page are no longer those of the run shown; how it is run does not
+  #change its results, nor does the seed's field while the seed is random
+  run_outdated <- reactive({
+    in_use <- function(s) s[setdiff(names(s), c("multiprocessing", if (!isTRUE(s$seedSetBinary)) "seedValue"))]
+    run <- last_run()
+    !is.null(run) && !identical(in_use(run$asked), in_use(tryCatch(collect_run_settings(), error = function(e) NULL)))
+  })
+
+  list(last_run = last_run, run_outdated = run_outdated, run_counter = run_counter, collect_run_settings = collect_run_settings,
        missing_notice = missing_notice, show_missing_notice = show_missing_notice,
        hide_missing_notice = hide_missing_notice)
 }
@@ -627,6 +638,8 @@ sim_server_downloads <- function(input, output, session, tool) {
     req(last_run())
     downloadButton('downloadReportHandler', 'Report', icon = icon("file-lines"), class = "btn-outline-primary")
   })
+
+  output$runOutdatedNote <- renderUI(if (tool$run_outdated()) netsimr_changed_note("run", "Run Simulations"))
 
   #download data button
   output$DownloadDataHandler <- downloadHandler(
@@ -697,7 +710,7 @@ sim_server_output_options <- function(output) {
     ,sev_dist_parameter_placeholders$param_id
     ,"reinsuranceStructureDeductibleEEL", "reinsuranceStructureLimitEEL"
     ,"reinsuranceStructureDeductibleAL", "reinsuranceStructureLimitAL"
-    ,"downloadDataButton", "downloadReportButton"
+    ,"downloadDataButton", "downloadReportButton", "runOutdatedNote"
     ,"freq_implied_moments", "sev_implied_moments", "expected_gross_claims"
   )
   for (output_name in dynamic_outputs) {

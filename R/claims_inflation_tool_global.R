@@ -85,7 +85,7 @@ cit_max_periods <- 80L
 cit_example_periods <- function(labels, period) {
   x <- NetSimR::motor_exposure_history
   at <- match(substr(labels, 1, 4), as.character(x$period))
-  parts <- c(year = 1, half = 2, quarter = 4)[[period]]
+  parts <- inflation_periods_a_year(period)
   data.frame(period = labels, exposure = x$exposure[at] / parts, count_factor = x$count_factor[at], amount_factor = x$amount_factor[at])
 }
 
@@ -97,21 +97,9 @@ cit_colours <- list(up = "#d97706", down = "#0d9488", total = "#a16207", other =
 cit_steps_chart <- function(x, dark = FALSE) {
   s <- inflation_total(x)
   p <- x$periods$period[x$periods$claims > 0]
-  change <- c(s$inflation, s$mix, s$large)
-  end <- s$from + cumsum(change)
-  start <- c(s$from, end[-3])
-  labels <- c(p[1], "Inflation", "Mix of claims", "Large losses", p[length(p)])
-  bar <- function(at, y0, y1, values, colour, name) {
-    if (length(at)) netsimr_layer_rects(at - 0.38, at + 0.38, pmin(y0, y1), pmax(y0, y1), colour, name = name, values = values)
-  }
-  up <- which(change >= 0)
-  down <- which(change < 0)
-  legend <- function(label, colour) list(label = label, colour = colour, type = "bar")
-  netsimr_chart_model(c(0.4, 5.6), netsimr_zero_range(c(s$from, start, end)), "What changed", "Average cost of a claim", list(
-    bar(c(1, 5), c(0, 0), c(s$from, s$to), c(s$from, s$to), cit_colours$other, "Average cost"),
-    bar(up + 1, start[up], end[up], change[up], cit_colours$up, "Adds"),
-    bar(down + 1, start[down], end[down], change[down], cit_colours$down, "Takes away")
-  ), list(legend("Average cost", cit_colours$other), legend("Adds", cit_colours$up), legend("Takes away", cit_colours$down)), dark, x_labels = labels)
+  netsimr_steps_chart(c(s$inflation, s$mix, s$large), s$from, c("1" = s$from, "5" = s$to),
+                      c(p[1], "Inflation", "Mix of claims", "Large losses", p[length(p)]), c(cit_colours[c("up", "down")], list(total = cit_colours$other)),
+                      "Average cost", "What changed", "Average cost of a claim", dark)
 }
 
 # The index of inflation and the average cost, both 100 in the last period with claims.

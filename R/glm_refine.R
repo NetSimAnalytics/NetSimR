@@ -161,6 +161,10 @@ refine_relativities <- function(model, data, changes, refit = TRUE, max_values =
     stop("Only a model with the log or the logit link has relativities to refine, and this one has the ", model$family$link, " link.", call. = FALSE)
   }
   if (!is.data.frame(data)) stop("data must be the data frame the model was fitted to.", call. = FALSE)
+  # (an offset outside the formula is not in the model's terms, and predict() of another model would not know it)
+  if (!is.null(model$call$offset)) {
+    stop("The model has its offset as an argument of glm(). Fit it with the offset in the formula, as in ", "claims ~ age + offset(log(exposure)).", call. = FALSE)
+  }
   if (!is.list(changes) || length(changes) == 0 || is.null(names(changes)) || any(!nzchar(names(changes)))) {
     stop("changes must be a list named by rating factor, such as list(age = list(smooth = 4)).", call. = FALSE)
   }
@@ -200,6 +204,7 @@ refine_relativities <- function(model, data, changes, refit = TRUE, max_values =
   rest <- fitted_rows
   rest$netsimr_refined <- tariff_offset(tariff, fitted_rows)
   rest$netsimr_weights <- model$prior.weights
+  rest$netsimr_start <- model$linear.predictors
   offsets <- attr(stats::terms(model), "offset")
   offsets <- vapply(as.list(attr(stats::terms(model), "variables"))[-1][offsets], function(x) paste(deparse(x, width.cutoff = 500), collapse = " "), character(1))
   right <- paste(c("1", offsets, "offset(netsimr_refined)", if (refit) kept), collapse = " + ")
@@ -207,7 +212,8 @@ refine_relativities <- function(model, data, changes, refit = TRUE, max_values =
   # (the response as the model has it, a transformation or a matrix of successes included)
   rest$netsimr_response <- stats::model.response(model$model)
   # (glm() looks for the weights among the data's columns)
-  rest_model <- eval(bquote(stats::glm(.(formula), family = model$family, data = rest, weights = netsimr_weights, na.action = stats::na.exclude)))
+  rest_model <- eval(bquote(stats::glm(.(formula), family = model$family, data = rest, weights = netsimr_weights,
+                                      etastart = netsimr_start, na.action = stats::na.exclude)))
   if (!isTRUE(rest_model$converged)) stop("The rest of the model did not converge around the changes: change less, or fit only the base rate again (refit = FALSE).",
                                          call. = FALSE)
   tariff$model <- rest_model

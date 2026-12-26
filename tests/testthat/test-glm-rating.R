@@ -401,3 +401,34 @@ test_that("a file whose rows are all F, or all codes with leading zeros, is scor
   #a level the model does not know is still none of its own
   expect_identical(glm_file_levels(c(1, 7, NA), c("01", "02")), c("01", "7", NA))
 })
+
+test_that("the table of two curves crossed is near the model at every policy", {
+  library(splines)
+  model <- glm(claim_count ~ ns(age, 4) * ns(vehicle_value, 3) + offset(log(exposure)), poisson, motor_policies)
+  rates <- glm_rate_table(model, motor_policies)
+  # (each effect read off the tables along both numbers)
+  table <- rates$factors[[3]]
+  expect_lt(nrow(table), 3000)
+  at <- function(v) sort(unique(table[[v]]))
+  cells <- matrix(table$effect, length(at("age")), length(at("vehicle_value")))
+  one <- function(f, x) approx(f[[1]], f$effect, x, rule = 2)$y
+  both <- function(x, y) {
+    along <- vapply(seq_along(at("vehicle_value")), function(j) approx(at("age"), cells[, j], x, rule = 2)$y, numeric(length(x)))
+    vapply(seq_along(x), function(i) approx(at("vehicle_value"), along[i, ], y[i], rule = 2)$y, numeric(1))
+  }
+  d <- motor_policies
+  effect <- one(rates$factors[[1]], d$age) + one(rates$factors[[2]], d$vehicle_value) + both(d$age, d$vehicle_value)
+  off <- exp(rates$constant + effect) * d$exposure / predict(model, d, type = "response") - 1
+  expect_lt(max(abs(off)), 0.02)
+})
+
+test_that("the chart of a three-way interaction is where its table is not all 1", {
+  f <- expand.grid(age = c(20, 40), value = seq(1, 20), region = c("East", "North"), stringsAsFactors = FALSE)
+  f$base <- f$age == 40 & f$value == 1 & f$region == "East"
+  f$effect <- ifelse(f$region == "East", 0, f$value / 100)
+  f$relativity <- exp(f$effect)
+  words <- unlist(glm_rate_chart(f, list(relativity = "Relativity", link = "log")))
+  expect_true("age, region = North" %in% words)
+  # eight lines spread over the values, the last with them
+  expect_true("value = 20" %in% words)
+})

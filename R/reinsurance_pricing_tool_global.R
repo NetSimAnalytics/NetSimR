@@ -82,7 +82,17 @@ xlp_guess_pair <- function(numbers, first, second, not = NULL) {
   c(one, two)
 }
 
-# The losses and their years from an uploaded table, as numbers.
+# The columns of the losses' years and amounts, c(year, amount): a column of numbers named as a year, or
+# without one a column of dates (`dates`), by preference the date of loss.
+xlp_guess_losses <- function(numbers, dates) {
+  year <- "year|uwy|(^|[^a-z])[au]y([^a-z]|$)|accident|underwriting|period"
+  guess <- xlp_guess_pair(numbers, year, "amount|loss|incurred|claim|value|cost|gross")
+  if (length(dates) == 0 || grepl(year, guess[1], ignore.case = TRUE)) return(guess)
+  c(or_default(netsimr_guess_column(dates, "loss|accident|occur|incep|underwrit"), dates[1]),
+    if (!nzchar(guess[2]) && length(numbers) == 1) numbers else guess[2])
+}
+
+# The losses and their years from an uploaded table, as numbers. A date gives its calendar year.
 xlp_upload_losses <- function(df, year, amount, dec = ".") {
   has <- function(column) !is.null(column) && nzchar(column) && column %in% names(df)
   if (!has(year) || !has(amount)) {
@@ -90,13 +100,14 @@ xlp_upload_losses <- function(df, year, amount, dec = ".") {
          " of the losses: the names in the file do not say which ", if (has(year) || has(amount)) "it is" else "they are", ".", call. = FALSE)
   }
   if (identical(year, amount)) stop("Choose different columns for the year and the amount.", call. = FALSE)
-  years <- netsimr_as_numeric(df[[year]], dec)
+  years <- if (length(netsimr_date_columns(df[year]))) as.numeric(format(claims_listing_dates(df[[year]], year), "%Y")) else
+    netsimr_as_numeric(df[[year]], dec)
   amounts <- netsimr_as_numeric(df[[amount]], dec)
   keep <- !is.na(years) | !is.na(amounts)
   years <- years[keep]
   amounts <- amounts[keep]
   if (length(years) == 0) stop("The file has no losses.", call. = FALSE)
-  if (anyNA(years) || any(years != round(years))) stop("Every loss needs a year, a whole number.", call. = FALSE)
+  if (anyNA(years) || any(years != round(years))) stop("Every loss needs a year, a whole number, or a date.", call. = FALSE)
   if (anyNA(amounts)) stop("Every loss needs an amount.", call. = FALSE)
   if (any(amounts < 0)) stop("The loss amounts must not be negative.", call. = FALSE)
   data.frame(year = years, amount = amounts)

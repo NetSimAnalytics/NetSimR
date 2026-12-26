@@ -9,7 +9,8 @@ abstract: >-
   An R package of actuarial functions for non-life insurance and reinsurance pricing,
   reserving and capital modelling, with eight Shiny tools for simulating claims, fitting
   distributions and generalised linear models, reserving, pricing excess of loss
-  reinsurance, the capital of a portfolio and monitoring rates, which also run in the browser.
+  reinsurance, the capital of a portfolio, monitoring rates and claims inflation, which also
+  run in the browser.
 authors:
   - given-names: Yiannis
     family-names: Parizas

@@ -52,6 +52,7 @@ test_that("numbers are read with their signs, and text that is not a number stop
 })
 
 test_that("the example gives the figures of the functions", {
+  skip_server_on_cran()
   shiny::testServer(rate_change_tool_Server, {
     rch_example_inputs(session)
     direct <- rate_change(renewal_book, by = "class",
@@ -77,6 +78,7 @@ test_that("the example gives the figures of the functions", {
 })
 
 test_that("an uploaded file with other names, percentages and a decimal text is read", {
+  skip_server_on_cran()
   book <- renewal_book
   book$other_change <- ifelse(is.na(book$other_change), "", paste0(100 * book$other_change, "%"))
   names(book) <- sub("^expiring_", "Prior ", sub("^renewing_", "New ", names(book)))
@@ -104,6 +106,7 @@ test_that("an uploaded file with other names, percentages and a decimal text is 
 })
 
 test_that("a premium that is not a number stops, and does not pass for a lapse", {
+  skip_server_on_cran()
   book <- renewal_book[1:20, ]
   book$renewing_premium <- as.character(book$renewing_premium)
   book$renewing_premium[3] <- "TBC"
@@ -114,6 +117,7 @@ test_that("a premium that is not a number stops, and does not pass for a lapse",
 })
 
 test_that("the plan is read as typed in and from a file in percentages", {
+  skip_server_on_cran()
   shiny::testServer(rate_change_tool_Server, {
     session$setInputs(source = "upload", plan_source = "enter", plan_first = 2023, plan_years = 4, plan_trend = 4, plan_next = 0, sign_status = "draft")
     expect_error(plan(), "Enter the premium")
@@ -140,6 +144,7 @@ test_that("the plan is read as typed in and from a file in percentages", {
 })
 
 test_that("the settings file brings back the columns, the methods and the plan typed in", {
+  skip_server_on_cran()
   file <- rch_csv(renewal_book, na = "")
   saved <- NULL
   shiny::testServer(rate_change_tool_Server, {
@@ -169,6 +174,7 @@ test_that("the settings file brings back the columns, the methods and the plan t
 })
 
 test_that("the downloads hold every policy, the workbook its sheets, and the report its sections", {
+  skip_server_on_cran()
   shiny::testServer(rate_change_tool_Server, {
     rch_example_inputs(session, segment = "underwriter", adequacy_segment = "region")
     policies <- utils::read.csv(output$download_policies)
@@ -186,6 +192,7 @@ test_that("the downloads hold every policy, the workbook its sheets, and the rep
 })
 
 test_that("a column of the file with a name of the tool's results is kept in the download", {
+  skip_server_on_cran()
   book <- renewal_book[1:30, ]
   book$status <- "bound"
   shiny::testServer(rate_change_tool_Server, {
@@ -197,6 +204,7 @@ test_that("a column of the file with a name of the tool's results is kept in the
 })
 
 test_that("the report without a plan, or with the plan alone, has what there is", {
+  skip_server_on_cran()
   shiny::testServer(rate_change_tool_Server, {
     session$setInputs(source = "upload", plan_source = "enter", plan_first = 2020, plan_years = 5, plan_trend = 4, plan_next = 0, sign_status = "draft")
     expect_error(output$download_report, "Load the renewals or enter a plan")
@@ -241,6 +249,7 @@ test_that("the preview of the data shows large numbers in full", {
 })
 
 test_that("a column set to None stays None when the file is read again", {
+  skip_server_on_cran()
   book <- renewal_book
   book$other_change <- ifelse(is.na(book$other_change), NA, 0.5 * sign(book$other_change))
   shiny::testServer(rate_change_tool_Server, {
@@ -261,6 +270,7 @@ test_that("a column set to None stays None when the file is read again", {
 })
 
 test_that("a settings file's columns outlast another reading of the file", {
+  skip_server_on_cran()
   book <- renewal_book
   file <- tempfile(fileext = ".csv")
   utils::write.csv2(book, file, row.names = FALSE, na = "")
@@ -286,6 +296,7 @@ test_that("a settings file's columns outlast another reading of the file", {
 })
 
 test_that("the choice of how shares are written is kept for its column, else guessed", {
+  skip_server_on_cran()
   sent <- list()
   shiny::testServer(function(input, output, session) {
     units <- rch_unit_choice(input, session, "units", function() "x")
@@ -309,6 +320,7 @@ test_that("the choice of how shares are written is kept for its column, else gue
 })
 
 test_that("the plan file's columns are kept too, and mixed units are told", {
+  skip_server_on_cran()
   mixed <- plan_history
   for (name in c("plan_loss_ratio", "actual_loss_ratio")) mixed[[name]] <- 100 * mixed[[name]]
   shiny::testServer(rate_change_tool_Server, {
@@ -335,6 +347,7 @@ test_that("the plan file's columns are kept too, and mixed units are told", {
 })
 
 test_that("a typed plan's values stay with their year", {
+  skip_server_on_cran()
   kept <- tempfile(fileext = ".txt")
   shiny::testServer(rate_change_tool_Server, {
     rch_upload_inputs(session, NULL)
@@ -372,6 +385,7 @@ test_that("a typed plan's values stay with their year", {
 })
 
 test_that("the figures by class use the classes that the methods are for", {
+  skip_server_on_cran()
   book <- renewal_book
   book$class[1:300] <- paste0(book$class[1:300], " ")
   book$class[1:20] <- ""
@@ -383,6 +397,7 @@ test_that("the figures by class use the classes that the methods are for", {
 })
 
 test_that("a column called Renewal month is shown beside the month of the date", {
+  skip_server_on_cran()
   book <- renewal_book
   book$`Renewal month` <- rep(c("First half", "Second half"), 300)
   shiny::testServer(rate_change_tool_Server, {
@@ -395,6 +410,7 @@ test_that("a column called Renewal month is shown beside the month of the date",
 })
 
 test_that("the report of new business alone has its price adequacy", {
+  skip_server_on_cran()
   book <- renewal_book[!is.na(renewal_book$renewing_premium), ]
   book$expiring_premium <- NA
   shiny::testServer(rate_change_tool_Server, {
@@ -467,6 +483,7 @@ test_that("an unlimited cover is read as one", {
 })
 
 test_that("rows that are not a policy each are told", {
+  skip_server_on_cran()
   book <- data.frame(expiring_premium = c(100, 200, 300, NA), renewing_premium = c(110, 190, NA, 320))
   expect_null(rch_rows_note(book))
   expect_null(rch_rows_note(book, c("a", "b", "c", NA)))
@@ -485,6 +502,7 @@ test_that("rows that are not a policy each are told", {
 })
 
 test_that("the figures by a column name its blank values, and the report keeps the column's name", {
+  skip_server_on_cran()
   book <- renewal_book
   names(book)[names(book) == "underwriter"] <- "UW"
   book$UW[1:100] <- ""
@@ -497,6 +515,7 @@ test_that("the figures by a column name its blank values, and the report keeps t
 })
 
 test_that("a chart that cannot draw every value draws the largest and says so", {
+  skip_server_on_cran()
   book <- renewal_book
   book$broker <- sprintf("Broker %02d", rep(1:50, 12))
   book$expiring_premium[book$broker == "Broker 50"] <- 1e7
@@ -519,6 +538,7 @@ test_that("a small book can be shown by its class", {
 })
 
 test_that("other changes written as factors can be read as such, and changes near 1 are told", {
+  skip_server_on_cran()
   expect_match(rch_factor_note(c("1.05", "0.97", "", "1"), ".", "percent"), "from 0.97 to 1.05, and are read as percentages")
   expect_null(rch_factor_note(c("1.05", "0.97"), ".", "factor"))
   for (x in list(c(5, -3), c(1, 1.5, 2), c(0.05, -0.03), c(1, 0), NA)) expect_null(rch_factor_note(x, ".", "percent"))
@@ -547,6 +567,7 @@ test_that("the steps in amounts have their signs, also in millions", {
 })
 
 test_that("shares, terms and currencies are read, converted, saved and loaded back", {
+  skip_server_on_cran()
   set.seed(1)
   book <- renewal_book[1:120, setdiff(names(renewal_book), c("expiring_limit", "renewing_limit", "expiring_deductible", "renewing_deductible"))]
   book$expiring_share <- "50%"
@@ -594,6 +615,7 @@ test_that("shares, terms and currencies are read, converted, saved and loaded ba
 })
 
 test_that("the rate index is on the page, in the report and in the workbook", {
+  skip_server_on_cran()
   shiny::testServer(rate_change_tool_Server, {
     session$setInputs(source = "upload", plan_source = "example", plan_trend = 4, plan_next = 0, sign_status = "draft")
     expect_equal(index(), rate_index(plan_history, trend = 0.04))
@@ -610,6 +632,7 @@ test_that("the rate index is on the page, in the report and in the workbook", {
 })
 
 test_that("a file of plans without the rate changes is read, and its own errors are told", {
+  skip_server_on_cran()
   book <- plan_history[plan_history$class == "Cyber", c("year", "premium", "plan_loss_ratio", "actual_loss_ratio")]
   expect_null(rch_mixed_units(book, FALSE))
   shiny::testServer(rate_change_tool_Server, {
@@ -623,6 +646,7 @@ test_that("a file of plans without the rate changes is read, and its own errors 
 })
 
 test_that("a book without a column to show it by has its workbook", {
+  skip_server_on_cran()
   skip_if_not_installed("readxl")
   shiny::testServer(rate_change_tool_Server, {
     rch_upload_inputs(session, rch_csv(data.frame(expiring_premium = c(100, 200), renewing_premium = c(110, 190))))
@@ -632,6 +656,7 @@ test_that("a book without a column to show it by has its workbook", {
 })
 
 test_that("a currency has no rate of 1 of its own when another has a rate already", {
+  skip_server_on_cran()
   book <- function(currency) rch_csv(data.frame(expiring_premium = 100, renewing_premium = 110, currency = currency))
   shiny::testServer(rate_change_tool_Server, {
     rch_upload_inputs(session, book(c("GBP", "GBP", "USD")))
@@ -647,6 +672,7 @@ test_that("a currency has no rate of 1 of its own when another has a rate alread
 })
 
 test_that("the policies without a class have its name in the largest changes too", {
+  skip_server_on_cran()
   book <- renewal_book[1:60, ]
   high <- which(!is.na(book$expiring_premium) & !is.na(book$renewing_premium))[1]
   book$class[high] <- NA

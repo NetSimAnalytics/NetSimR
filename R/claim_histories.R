@@ -344,7 +344,7 @@ compare_reserving_methods <- function(n = 100, ..., methods = c("chain ladder pa
                                                                "payments per claim", "average cost"), seed = NULL, progress = NULL,
                                       parallel = "auto", workers = NULL) {
   methods <- match.arg(methods, several.ok = TRUE)
-  if (!is.numeric(n) || length(n) != 1 || !is.finite(n) || n < 1 || n != round(n)) stop("n must be a whole number of at least 1.", call. = FALSE)
+  check_whole(n, "n")
   netsimr_check_parallel(parallel, workers)
   given <- list(...)
   defaults <- lapply(formals(simulate_claim_histories), eval)

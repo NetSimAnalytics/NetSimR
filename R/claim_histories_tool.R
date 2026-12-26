@@ -207,7 +207,7 @@ sim_histories_tab_server <- function(id) {
       if (needed < 1e-9 * sum(b$ultimate)) needed <- 0
       ladder <- quiet(chain_ladder(h$paid)$total[["ultimate"]] - sum(b$paid))
       tagList(
-        if (stale()) netsimr_help("The settings have changed since this run: click Simulate the claims to use them."),
+        if (stale()) netsimr_changed_note("run", "Simulate the claims"),
         div(class = "dft-stats",
             netsimr_stat_tile("Claims", format(nrow(h$claims), big.mark = ","), icon_name = "users", note = paste(format(sum(b$reported), big.mark = ","), "reported by", format(h$valuation_date, "%d %B %Y"))),
             netsimr_stat_tile("Paid so far", netsimr_amount(sum(b$paid)), icon_name = "coins"),
@@ -248,7 +248,7 @@ sim_histories_tab_server <- function(id) {
       s <- x$summary
       tagList(
         if (!identical(quiet(list(arguments(), seed(), number(input$portfolios))), list(tested()$arguments, tested()$seed, x$n)))
-          netsimr_help("The settings have changed since this test: click Test the methods to use them."),
+          netsimr_changed_note("test", "Test the methods"),
         netsimr_table(c("Method", "Mean reserve", "Bias", "Error", "Too low"),
                       lapply(seq_len(nrow(s)), function(i) list(sim_history_methods[[s$method[i]]], netsimr_amount(s$reserve[i], scale = s$reserve), netsimr_signed_percent(s$bias[i]), netsimr_percent(s$error[i]), netsimr_percent(s$too_low[i], 0))),
                       note = c(paste0(x$n, " portfolios, whose reserve needed is ", netsimr_amount(x$needed), " on average. Bias: how far the method is from it on average. Error: how far in a typical portfolio (the root mean squared error). ",

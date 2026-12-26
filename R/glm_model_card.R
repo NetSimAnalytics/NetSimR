@@ -23,7 +23,8 @@ glm_card_reasons <- function(text) {
 # A rate table this tool saved (the CSV, or the first sheet of the workbook): its base rate and each
 # rating factor's levels and effects
 glm_read_rate_table <- function(path) {
-  df <- netsimr_read_data(path)
+  # (a level can be called NA)
+  df <- netsimr_read_data(path, missing = character(0))
   names(df) <- tolower(names(df))
   if (!all(c("rating_factor", "level", "effect", "base") %in% names(df)) || nrow(df) == 0) {
     stop("it is not a rate table saved by this tool: use the file of its Rate table (CSV) or (Excel) button", call. = FALSE)

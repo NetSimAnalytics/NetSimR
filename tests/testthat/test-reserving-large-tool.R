@@ -102,3 +102,25 @@ test_that("a decimal comma in a layer is refused, not read as thousands", {
   expect_error(rsv_read_layers("750,000 xs 250,00"), "is not as")
   expect_equal(rsv_read_layers("1,250,000 xs 2.5m")$limit, 1250000)
 })
+
+test_that("a file of payments with two dates is read as a claims listing", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".csv")
+  on.exit(unlink(file), add = TRUE)
+  utils::write.csv(data.frame("Claim No" = c(1, 1, 2, 3), "Loss Date" = c("03/01/2020", "03/01/2020", "15/06/2021", "20/02/2022"),
+                              "Payment Date" = c("13/05/2020", "14/08/2021", "15/09/2021", "25/11/2022"), "Paid Amount" = c(100, 50, 80, 20),
+                              check.names = FALSE), file, row.names = FALSE)
+  shiny::testServer(reserving_tool_Server, {
+    sent <- new.env()
+    session$sendInputMessage <- function(inputId, message) assign(inputId, message$value, envir = sent)
+    upload <- function(...) session$setInputs(data_source = "upload", file1 = list(datapath = file, name = "payments.csv"), data_includes_header = TRUE,
+                                              sep = ",", quote = "\"", ...)
+    upload(dec = ".", layout = "long")
+    expect_identical(sent$layout, "listing")
+    expect_identical(c(sent$listing_origin_col, sent$listing_date_col, sent$value_col), c("Loss Date", "Payment Date", "Paid Amount"))
+    # another layout chosen since is left alone when the file is read again
+    rm("layout", envir = sent)
+    upload(dec = ",")
+    expect_null(sent$layout)
+  })
+})

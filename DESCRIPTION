@@ -15,8 +15,9 @@ Description: Actuarial methods for pricing, reserving, reinsurance and
     Pricing: a Tweedie family for generalised linear models of the loss
     cost, rate reviews with on-level premiums, the indicated rate change
     and Buhlmann-Straub credibility, the monitoring of risk-adjusted rate
-    changes, price adequacy and plan loss ratios, and the simulation of claims from
-    frequency and severity distributions with Pareto tails.
+    changes, price adequacy and plan loss ratios, the inflation of claims apart
+    from their mix and large losses, and the simulation of claims from frequency
+    and severity distributions with Pareto tails.
     Reserving: the chain ladder with Mack's standard errors and tail
     factors, the Bornhuetter-Ferguson, Benktander and Cape Cod methods, a
     bootstrap of the reserves, the one-year view of Merz and Wuthrich, the

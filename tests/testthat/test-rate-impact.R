@@ -250,3 +250,29 @@ test_that("a model fitted since with other weights or offset has its exposure ch
     expect_identical(impact_column("impact_exposure"), "vehicle_value")
   })
 })
+
+test_that("the claim counts that weigh a severity model are not taken for the exposure", {
+  skip_server_on_cran()
+  policies <- utils::head(motor_policies, 1500)
+  policies$average <- ifelse(policies$claim_count > 0, policies$claim_cost / policies$claim_count, NA)
+  policies$premium <- 300 * policies$exposure
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  utils::write.csv(policies, path, row.names = FALSE)
+  shiny::testServer(GLMFittingToolServer, {
+    session$setInputs(data_source = "CSV File", csv_header = TRUE, csv_sep = ",", csv_quote = "\"", csv_dec = ".",
+                      csv_file = list(datapath = path, name = "policies.csv"), submit = 1)
+    session$setInputs(response_variable = "average", glm_distribution = "Gamma", offset = "None", offset_log = TRUE, weights = "claim_count",
+                      holdout_share = "0.3", holdout_seed = 1, formula = "region", validation_rows = "test", validation_bands = "5", refine_refit = TRUE)
+    session$setInputs(link_function = "log")
+    session$setInputs(fit_model = 1)
+    session$setInputs(impact_source = "model", impact_basis = "overall", impact_overall = 0, impact_threshold = 10)
+    session$setInputs(impact_file = list(datapath = path, name = "policies.csv"))
+    expect_identical(impact_column("impact_exposure"), "None")
+    # the validation counts the rows with a claim, and not those without
+    v <- validation_rows()
+    measured <- validation_measures(v, v$test)$rows
+    expect_equal(measured, sum(policies$claim_count[v$test] > 0))
+    expect_lt(measured, sum(v$test))
+  })
+})

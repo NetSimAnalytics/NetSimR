@@ -57,11 +57,10 @@ distribution_fitting_tool_Server <- function(input, output, session) {
   # message shown in place of an output until its analysis has run, and again once the data has changed
   # (or the policy limits it took)
   need_run <- function(button, what) {
-    validate(
-      need(has_data(), "Upload a data file on the Data tab first, or choose an example."),
-      need(isTruthy(input[[button]]), paste0("Choose the ", what, " column and click Run analysis.")),
-      need(current_run(button), paste(changed_since(button), "since the analysis was run: run it again."))
-    )
+    # (one at a time: validate() shows every message that fails)
+    validate(need(has_data(), "Upload a data file on the Data tab first, or choose an example."))
+    validate(need(isTruthy(input[[button]]), paste0("Choose the ", what, " column and click Run analysis.")))
+    validate(need(current_run(button), paste(changed_since(button), "since the analysis was run: run it again.")))
   }
 
   # the claim sizes of a column: positive numbers only, with the number of rows left out
@@ -1347,26 +1346,26 @@ dft_server_exposure <- function(input, output, session, tool) {
     fit <- exposure_fit()
     refs <- reference_fits()
     d <- c(0.1, 0.2, 0.5)
-    row <- function(name, b, g, c, ll, aic, curve) {
+    row <- function(name, b, g, c, aic, curve) {
       c(list(name, netsimr_fmt(b, 4), netsimr_fmt(g, 4), if (is.na(c)) netsimr_dash else netsimr_fmt(c, 3),
              dft_fmt_aic(aic)),
         as.list(rsv_ratio(curve(d), 3)))
     }
     rows <- c(
-      list(row("Fitted MBBEFD", fit$b, fit$g, NA, fit$loglik, fit$aic, fit$curve),
-           row("Best Swiss Re curve", fit$swiss_re$b, fit$swiss_re$g, fit$swiss_re$c, fit$swiss_re$loglik, fit$swiss_re$aic,
+      list(row("Fitted MBBEFD", fit$b, fit$g, NA, fit$aic, fit$curve),
+           row("Best Swiss Re curve", fit$swiss_re$b, fit$swiss_re$g, fit$swiss_re$c, fit$swiss_re$aic,
                function(v) mbbefd_curve(v, fit$swiss_re$b, fit$swiss_re$g))),
-      lapply(seq_len(nrow(refs)), function(k) row(refs$curve[k], refs$b[k], refs$g[k], refs$c[k], refs$loglik[k], refs$aic[k],
+      lapply(seq_len(nrow(refs)), function(k) row(refs$curve[k], refs$b[k], refs$g[k], refs$c[k], refs$aic[k],
                                                 function(v) mbbefd_curve(v, refs$b[k], refs$g[k]))),
       if (fit$truncated == 0 && fit$censored == 0) list(c(list("Empirical", netsimr_dash, netsimr_dash, netsimr_dash, netsimr_dash),
                                                        as.list(rsv_ratio(fit$empirical(d), 3))))
     )
     list(header = c("Curve", "b", "g", "c", "AIC", paste0("G(", d, ")")), rows = rows,
-                  note = paste("The lower the AIC, the better the curve fits the losses (the fitted MBBEFD has two parameters, a",
+                  note = paste(c(mbbefd_unsettled(fit), paste("The lower the AIC, the better the curve fits the losses (the fitted MBBEFD has two parameters, a",
                                "Swiss Re curve of the best c one, the named curves none). G(d): the share of a risk's expected",
                                "loss below a deductible of d times its sum insured.",
                                if (fit$truncated > 0 || fit$censored > 0) paste("The empirical curve is left out: with deductibles",
-                                                                                "or limits the losses alone would bias it.")))
+                                                                                "or limits the losses alone would bias it."))), collapse = " "))
   }
   output$exposure_table <- renderUI({
     need_run("execute_exposure_analysis", "loss")
@@ -1383,7 +1382,7 @@ dft_server_exposure <- function(input, output, session, tool) {
   )
   output$exposure_download <- renderUI({
     if (!current_run("execute_exposure_analysis") || inherits(try(exposure_fit(), silent = TRUE), "try-error")) return(NULL)
-    div(class = "dft-downloads", downloadButton("download_treaty_curve", "Curve for NetTreaty", class = "btn-outline-dft"))
+    div(class = "netsimr-downloads", downloadButton("download_treaty_curve", "Curve for NetTreaty", class = "btn-outline-dft"))
   })
 
   add_chart("exposure_curve_plot", "execute_exposure_analysis", "loss", function(in_dark) {
@@ -1598,6 +1597,8 @@ dft_server_export <- function(input, output, session, tool) {
     severity <- export_severity()
     share <- export_share()
     scaled <- !is.null(export_frequency()) && share < 1
+    # (a Pareto from the threshold has every claim above it)
+    all_above <- !is.null(severity) && isTRUE(severity$threshold > 0) && isTRUE(severity$share >= 1)
     unscaled_note <- !is.null(severity) && !is.null(severity$share) && severity$share < 1 && !scaled
     netsimr_html_table(c("Setting", "Value"), dft_simulator_settings_rows(values), align = c("left", "right"),
                    note = paste(c(
@@ -1605,7 +1606,9 @@ dft_server_export <- function(input, output, session, tool) {
                      if (scaled) paste0("The frequency is of all claims from zero: the fitted counts of the claims above ",
                                         "the threshold divided by ", netsimr_fmt(share, 4), ", the share of claims above it."),
                      if (unscaled_note) paste0("The severity is of claims from zero, of which ", netsimr_fmt(100 * severity$share, 3),
-                                               "% exceed the threshold: the simulator's frequency must count all of them.")
+                                               "% exceed the threshold: the simulator's frequency must count all of them."),
+                     if (all_above) paste0("Every claim of this severity is above the threshold of ", netsimr_amount(severity$threshold),
+                                           ": the frequency must count only the claims above it, not all claims.")
                    ), collapse = " "))
   })
 
@@ -1855,7 +1858,7 @@ dft_server_report <- function(input, output, session, tool) {
         "Run an analysis on its tab, and its fits can be saved here as a report."))
     }
     tagList(
-      div(class = "dft-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft")),
+      div(class = "netsimr-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft")),
       if (stale()) netsimr_help(paste("Analyses run before the", sub(" ha(s|ve)$", "", what_changed()), "changed are left out: run them again to include them."))
     )
   })

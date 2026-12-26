@@ -136,6 +136,7 @@ netsimr_phone_css <- "
   .dft-table-stack .dft-table td:first-child,
   .dft-table-stack .dft-table tbody tr:last-child td:first-child {
     display: block;
+    position: static;
     text-align: left;
     font-size: 1rem;
     padding-bottom: 0.3rem;

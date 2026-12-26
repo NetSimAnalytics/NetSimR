@@ -12,6 +12,13 @@ glm_holdout_seed <- function(seed) {
   as.integer(round(seed))
 }
 
+# The choices of a model that make a difference to its fit: without the seed when no rows are held out, the
+# power of a family other than Tweedie, or whether to take the logarithm of an offset there is none of.
+glm_spec_in_use <- function(spec) {
+  spec[setdiff(names(spec), c(if (identical(spec$holdout, "0")) "seed", if (!identical(spec$family, "tweedie")) "power",
+                              if (identical(spec$offset, "None")) "offset_log"))]
+}
+
 # Which of n rows are held out for testing: a random share of them (at least one row and
 # at least one left to fit to), the same for the same seed, without touching the caller's
 # random numbers. All FALSE when the share is 0 or not a share.

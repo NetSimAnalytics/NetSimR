@@ -55,3 +55,7 @@ test_that("the highest and lowest link ratios, a selection by hand, the periods 
   expect_error(backtest_development(raa_triangle, average = "median"), "average must be")
   expect_error(backtest_development(raa_triangle, selected = list(periods = 3)), "selected must be a list")
 })
+
+test_that("a number of choices that is not whole is refused", {
+  expect_error(backtest_development(taylor_ashe_triangle, top = 1.5), "top must be a whole number of at least 1.", fixed = TRUE)
+})

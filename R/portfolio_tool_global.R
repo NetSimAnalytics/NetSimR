@@ -131,7 +131,7 @@ pfo_capital_chart <- function(summary, level, dark = FALSE) {
   colours <- pfo_chart_colours(dark)
   lines <- summary[summary$line != "total", ]
   label <- paste0(format(100 * level), "%")
-  netsimr_category_chart(lines$line, bars = list(name = paste("Value at risk on its own,", label), values = lines$var,
+  netsimr_category_chart(lines$line, bars = list(name = paste("TVaR on its own,", label), values = lines$tvar,
                                              colour = colours$accent_soft),
                      lines = list(list(name = paste("Allocated TVaR (co-TVaR),", label), values = lines$capital,
                                        colour = netsimr_palette[1])),

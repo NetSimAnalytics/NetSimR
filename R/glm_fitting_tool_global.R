@@ -275,13 +275,23 @@ glm_tool_query_dbi <- function(driver, sql, ..., read_only = NULL) {
 }
 
 # The import reads data: a single SELECT (or WITH ... SELECT) statement, so that a query
-# box cannot change or delete what is in the database. Comments are left out first.
+# box cannot change or delete what is in the database. Quoted text and names, and comments, are
+# left out first. SQL Server runs a second statement without a ; between them, so the words that
+# start one are refused too, and SELECT ... INTO, which makes a table.
 glm_tool_check_select <- function(sql) {
-  text <- gsub("/\\*.*?\\*/", " ", paste(sql, collapse = "\n"), perl = TRUE)
-  text <- trimws(gsub("--[^\n]*", " ", text))
-  text <- sub(";\\s*$", "", text)
+  text <- paste(sql, collapse = "\n")
+  comments <- "--[^\n]*|/\\*.*?\\*/"
+  # (where a backslash is before a quote mark, databases differ on whether the text ends there)
+  quoted <- if (!grepl("\\\\['\"`]", text)) "'(?:[^']|'')*'|\"[^\"]*\"|`[^`]*`|\\[[\\w ]+\\]"
+  text <- gsub(paste0("(?s)", paste(c(quoted, comments), collapse = "|")), " ", text, perl = TRUE)
+  text <- sub(";\\s*$", "", trimws(text))
   if (!grepl("^(select|with)\\b", text, ignore.case = TRUE, perl = TRUE) || grepl(";", text, fixed = TRUE)) {
     stop("the import runs a single SELECT statement only, which reads the data without changing the database", call. = FALSE)
+  }
+  words <- "insert|update|delete|merge|into|exec|execute|create|alter|drop|truncate|grant|revoke|deny|backup|restore|shutdown|dbcc"
+  found <- regmatches(text, regexpr(paste0("\\b(", words, ")\\b"), text, ignore.case = TRUE, perl = TRUE))
+  if (length(found)) {
+    stop("the import only reads the database, and the query has the word ", toupper(found), ". Put a column of that name in double quotes", call. = FALSE)
   }
   invisible(TRUE)
 }

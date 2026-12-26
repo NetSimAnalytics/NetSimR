@@ -152,7 +152,7 @@ xlp_server_experience <- function(input, output, session, tool) {
     df <- loss_upload()
     columns <- names(df)
     numbers <- netsimr_numeric_columns(df, or_default(input$loss_dec, "."))
-    guess <- xlp_guess_pair(numbers, "year|uwy|(^|[^a-z])[au]y([^a-z]|$)|accident|underwriting|period", "amount|loss|incurred|claim|value|cost|gross")
+    guess <- xlp_guess_losses(numbers, netsimr_date_columns(df))
     year <- keep_column("loss_year_col", columns, guess[1])
     amount <- keep_column("loss_amount_col", columns, guess[2])
     updateSelectizeInput(session, "loss_year_col", choices = columns, selected = year, options = list(placeholder = "Choose the column"))
@@ -799,12 +799,27 @@ xlp_server_pricing <- function(input, output, session, tool) {
                      type = "message", duration = 5)
   })
 
+  # a blend of the user's own losses with the example's risk profile, or the other way round, in words: the
+  # rate is then partly that of a made-up portfolio
+  half_example <- function(p) {
+    uploaded <- c(losses = identical(input$loss_source, "upload"), profile = identical(input$profile_source, "upload"))
+    weight <- attr(p, "weight")
+    if (all(uploaded) || !any(uploaded) || !is.finite(weight) || weight == uploaded[["losses"]]) return(NULL)
+    if (uploaded[["losses"]]) {
+      return(paste0("The blend gives ", netsimr_percent(1 - weight, 0), " to the exposure rating of the example's risk profile, a made-up portfolio: ",
+                    "upload yours on the Exposure tab, or give the experience a weight of 100%."))
+    }
+    paste0("The blend gives ", netsimr_percent(weight, 0), " to the experience of the example's losses, which are made up: upload yours on the ",
+           "Experience tab, or give the experience a weight of 0%.")
+  }
+
   output$pricing_stats <- renderUI({
     p <- pricing()
     blended <- p[p$method == "Blended", ]
     lay <- layer()
     ok <- is.finite(blended$rate)
-    div(
+    made_up <- half_example(p)
+    tagList(if (!is.null(made_up)) netsimr_help(made_up), div(
       class = "dft-stats",
       netsimr_stat_tile("Expected layer loss", if (ok) netsimr_amount(blended$expected_loss) else netsimr_dash, icon_name = "coins",
                     note = paste0(round(100 * attr(p, "weight")), "% ", attr(p, "experience"), ", ",
@@ -819,7 +834,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
                     icon_name = "rotate"),
       netsimr_stat_tile("Rate", if (ok) netsimr_percent(blended$upfront_premium / rating()$premium, 2) else netsimr_dash,
                     icon_name = "scale-balanced", note = "Upfront premium over subject premium")
-    )
+    ))
   })
 
   pricing_rows <- function(p, full = TRUE) {
@@ -830,10 +845,12 @@ xlp_server_pricing <- function(input, output, session, tool) {
     })
   }
 
-  pricing_notes <- function(p) {
+  # (`made_up`: with the note of half_example(), which the Pricing tab has above its figures)
+  pricing_notes <- function(p, made_up = TRUE) {
     lay <- layer()
     with_note <- nzchar(p$note)
     c(if (any(with_note)) paste0(p$method[with_note], ": ", p$note[with_note]),
+      if (made_up) half_example(p),
       paste0("Blended: ", round(100 * attr(p, "weight")), "% ", attr(p, "experience"), " and ",
              round(100 * (1 - attr(p, "weight"))), "% exposure."),
       if (xlp_annual_terms(lay)) {
@@ -843,11 +860,11 @@ xlp_server_pricing <- function(input, output, session, tool) {
                                              if (is.finite(lay$aggregate_limit)) paste("at most", netsimr_amount(lay$aggregate_limit), "a year")), collapse = ", "),
                ") apply to every method: to each past year of the burning cost",
                if (length(take)) paste0(", and to the year's losses that the ", paste(c(Pareto = "Pareto", Exposure = "exposure")[names(take)], collapse = " and the "),
-                                        if (length(take) > 1) " ratings expect, one" else " rating expects, one by one at a constant rate, where they take off ", paste(netsimr_percent(take, 1), collapse = " and ")), ".")
+                                        if (length(take) > 1) " ratings expect" else " rating expects", ", one by one at a constant rate, where they take off ", paste(netsimr_percent(take, 1), collapse = " and ")), ".")
       })
   }
 
-  pricing_table <- function() {
+  pricing_table <- function(made_up = TRUE) {
     p <- pricing()
     r <- rating()
     lay <- layer()
@@ -857,14 +874,14 @@ xlp_server_pricing <- function(input, output, session, tool) {
              "that of the past years for the burning cost, of the distribution of the year's losses for the Pareto and the exposure rates, and their mix for the blend.")
     }
     list(header = c("Method", "Rate", "Expected loss", "Upfront premium", "Reinstatement premium", "Rate on line"),
-         rows = pricing_rows(p), note = c(
+         rows = pricing_rows(p), stack = TRUE, note = c(
            paste0("Rates are shares of the subject premium of ", netsimr_amount(r$premium), ". The upfront and expected",
                   " reinstatement premiums add up to the expected loss over one minus the loading of ",
                   netsimr_percent_typed(r$loading), "."),
-           reinstatement_note, pricing_notes(p)))
+           reinstatement_note, pricing_notes(p, made_up)))
   }
 
-  output$pricing_table <- renderUI(do.call(netsimr_table, pricing_table()))
+  output$pricing_table <- renderUI(do.call(netsimr_table, pricing_table(made_up = FALSE)))
 
   output$glance_table <- renderUI({
     p <- pricing()
@@ -1504,6 +1521,17 @@ xlp_server_report <- function(input, output, session, tool) {
              `Simulated years` = count(cmp$n), Seed = seed_text(cmp$spec$arguments$seed), Level = paste0(format(100 * cmp$level), "%"),
              `Reinsurer's loading` = netsimr_percent_typed(cmp$loading), `Cost of capital` = netsimr_percent_typed(cmp$coc_rate))
       },
+      `Search for a layer` = if (!is.null(found)) {
+        s <- found$spec
+        list(`Claim counts` = found$portfolio$frequency, `Claim sizes` = found$portfolio$severity,
+             `Pareto tail` = if (!is.null(found$portfolio$tail)) sub("^Pareto tail: ", "", found$portfolio$tail),
+             `Simulated years` = count(found$n), Seed = seed_text(s$seed), Level = paste0(format(100 * found$level), "%"),
+             `Looks for` = xlp_search_objectives[[found$objective]],
+             `Highest capital` = if (!is.null(found$max_capital)) netsimr_amount(found$max_capital) else "None",
+             `Highest reinsurance premium` = if (!is.null(found$max_premium)) netsimr_amount(found$max_premium) else "None",
+             `Reinsurer's loading` = netsimr_percent_typed(found$loading), `Cost of capital` = netsimr_percent_typed(found$coc_rate),
+             `Commission of the quota share` = if (any(s$quota_shares > 0)) netsimr_percent_typed(found$commission))
+      },
       Catastrophe = if (tool$cat_table$used()) {
         c(list(Table = tool$cat_table$source(), `Simulated years` = if (!is.null(quiet(tool$cat_ylt()))) count(tool$cat_ylt()$years),
                Seed = if (!tool$cat_given_years()) seed_text(netsimr_input_seed(input$cat_seed))), quiet(tool$cat_terms()))
@@ -1568,7 +1596,8 @@ xlp_server_report <- function(input, output, session, tool) {
       so_far <- r$programmes
       b <- if (!is.na(found$best)) found$programmes[found$best, ]
       so_far$tiles <- c(so_far$tiles, list(`Best of the search` = list(value = if (is.null(b)) "None" else b$programme,
-                                                                      note = if (is.null(b)) xlp_search_none(found) else paste(nrow(found$programmes) - 1, "programmes tried")),
+                                                                      note = if (is.null(b)) xlp_search_none(found) else
+                                                                        paste0(xlp_search_objectives[[found$objective]], " of ", nrow(found$programmes) - 1, " programmes")),
                                            `Its value` = if (!is.null(b)) list(value = netsimr_amount(b$value), note = paste("Capital", netsimr_amount(b$capital)))))
       so_far$tiles <- Filter(Negate(is.null), so_far$tiles)
       so_far$tables <- c(so_far$tables, if (!is.null(xlp_search_grid(found))) list(list(table = xlp_search_grid(found), title = "Search: retentions and limits")),
@@ -1682,20 +1711,23 @@ xlp_server_settings <- function(input, output, session, tool) {
   observeEvent(input$load_settings, {
     v <- load_settings_values(input$load_settings$datapath, xlp_settings_tool, xlp_settings_version, input$load_settings$name)
     if (is.null(v)) return()
-    sign_off$load(v)
-    # (a file saved before the tool had these tabs uses neither)
-    v$cat_source <- or_default(v$cat_source, "none")
-    renewal <- lapply(stats::setNames(rnw_fields, rnw_fields), function(field) {
-      x <- v[[rnw_keys[[field]]]]
-      if (is.null(v$rnw_names) || length(x) != nrow(rnw_defaults)) return(rnw_defaults[[field]])
-      if (field == "name") ifelse(is.na(x), "", as.character(x)) else suppressWarnings(as.numeric(x))
-    })
-    tool$loaded_renewal(renewal)
-    for (field in rnw_fields) for (i in seq_len(nrow(rnw_defaults))) {
-      if (field == "name") updateTextInput(session, tool$rnw_id(field, i), value = renewal[[field]][i]) else
-        updateNumericInput(session, tool$rnw_id(field, i), value = renewal[[field]][i])
+    part <- settings_are_part(v, "loss_source")
+    if (!part) {
+      sign_off$load(v)
+      # (a file saved before the tool had these tabs uses neither)
+      v$cat_source <- or_default(v$cat_source, "none")
+      renewal <- lapply(stats::setNames(rnw_fields, rnw_fields), function(field) {
+        x <- v[[rnw_keys[[field]]]]
+        if (is.null(v$rnw_names) || length(x) != nrow(rnw_defaults)) return(rnw_defaults[[field]])
+        if (field == "name") ifelse(is.na(x), "", as.character(x)) else suppressWarnings(as.numeric(x))
+      })
+      tool$loaded_renewal(renewal)
+      for (field in rnw_fields) for (i in seq_len(nrow(rnw_defaults))) {
+        if (field == "name") updateTextInput(session, tool$rnw_id(field, i), value = renewal[[field]][i]) else
+          updateNumericInput(session, tool$rnw_id(field, i), value = renewal[[field]][i])
+      }
+      if (is.null(v$rnw_text)) v$rnw_text <- ""
     }
-    if (is.null(v$rnw_text)) v$rnw_text <- ""
     # the choices of the radio buttons and selects, as the page offers them
     choices <- tool_input_choices("reinsurance", reinsurance_pricing_tool_UI)
     usable <- function(id) setting_usable(v[[id]], xlp_settings_inputs[[id]], choices[[id]])
@@ -1707,13 +1739,14 @@ xlp_server_settings <- function(input, output, session, tool) {
     }
     thresholds <- suppressWarnings(as.numeric(v$prog_tail_thresholds))
     alphas <- suppressWarnings(as.numeric(v$prog_tail_alphas))
-    prog_slices(if (length(thresholds) > 0 && length(alphas) == length(thresholds) && !anyNA(c(thresholds, alphas)) &&
+    if (!part || usable("prog_severity")) prog_slices(if (length(thresholds) > 0 && length(alphas) == length(thresholds) && !anyNA(c(thresholds, alphas)) &&
                     all(thresholds > 0) && all(alphas > 0) && all(diff(thresholds) > 0)) {
       data.frame(threshold = thresholds, alpha = alphas)
     })
     for (id in names(xlp_settings_inputs)) {
       if (usable(id)) update_setting_input(session, id, xlp_settings_inputs[[id]], v[[id]])
     }
+    if (part) return(settings_part_loaded(input$load_settings$name))
     loaded$columns <- v[intersect(names(v), names(xlp_settings_inputs)[xlp_settings_inputs == "column"])]
     loaded$placed <- list()
     loaded_files(loaded_files() + 1)

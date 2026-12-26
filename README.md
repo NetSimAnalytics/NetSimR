@@ -71,6 +71,9 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   renewals, with changes of share, exposure, limit and deductible taken out, the
   rate index over the years, the price adequacy against the technical premium, and
   the plan against actual.
+- **Claims inflation**: the change of the average cost of a claim split into
+  inflation, the mix of the claims and the large losses, with the trends of
+  frequency and severity and the claims cost of the periods to come.
 - **Reinsurance programmes** compared by their cost and the capital they save, with
   sliding and profit commissions, loss corridors and reinstatements by time.
 - **Increased limits factors** and limited expected values of a claim size

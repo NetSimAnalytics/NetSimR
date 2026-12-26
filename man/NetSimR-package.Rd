@@ -15,7 +15,7 @@ The NetSimR package provides these categories of functions:
 \item Claims reserving: chain ladder with Mack's standard errors, Bornhuetter-Ferguson, Benktander, Cape Cod, a bootstrap, Clark's growth curves, average costs and a chain ladder for claims inflation; checks of the methods on simulated claims; large losses and the net reserve; the roll-forward from the last valuation; IFRS 17 discounting and risk adjustment, and the Solvency II standard formula's premium and reserve risk
 \item Pricing models: a Tweedie family for generalised linear models, and rate reviews: on-level premiums, the indicated rate change, Buhlmann-Straub credibility, refined relativities and the effect of new rates on a book
 \item Excess of loss pricing: burning cost, Pareto rating, exposure rating with MBBEFD curves, catastrophe model output, programmes compared and the technical premium
-\item Shiny apps for simulating claims, fitting distributions, fitting GLMs, reserving, reinsurance pricing, portfolio capital and rate monitoring
+\item Shiny apps for simulating claims, fitting distributions, fitting GLMs, reserving, reinsurance pricing, portfolio capital, rate monitoring and claims inflation
 }
 }
 \section{NetSimR special functions}{
@@ -85,6 +85,7 @@ The NetSimR package provides these categories of functions:
 \code{\link{compare_copulas}}
 \code{\link{aggregate_distribution}}
 \code{\link{aggregate_tvar}}
+\code{\link{allocate_capital}}
 \code{\link{apply_deductible_limit}}
 }
 
@@ -132,6 +133,9 @@ The NetSimR package provides these categories of functions:
 \code{\link{buhlmann_straub}}
 \code{\link{rate_change}}
 \code{\link{plan_against_actual}}
+\code{\link{rate_index}}
+\code{\link{claims_inflation}}
+\code{\link{project_claims}}
 }
 
 \section{NetSimR reinsurance pricing functions}{
@@ -140,6 +144,9 @@ The NetSimR package provides these categories of functions:
 \code{\link{pareto_rating}}
 \code{\link{property_exposure_rating}}
 \code{\link{casualty_exposure_rating}}
+\code{\link{increased_limits_factors}}
+\code{\link{limited_expected_value}}
+\code{\link{annual_layer_loss}}
 \code{\link{mbbefd_curve}}
 \code{\link{swiss_re_curve}}
 \code{\link{fit_mbbefd}}
@@ -148,6 +155,7 @@ The NetSimR package provides these categories of functions:
 \code{\link{cat_exceedance}}
 \code{\link{cat_layer}}
 \code{\link{compare_reinsurance}}
+\code{\link{optimise_reinsurance}}
 \code{\link{compare_quotes}}
 \code{\link{reinstatement_premium}}
 \code{\link{technical_premium}}

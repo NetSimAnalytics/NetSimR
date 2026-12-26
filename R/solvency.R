@@ -81,18 +81,17 @@ discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5,
   m <- nrow(full)
   latest <- cl$latest_period
   # each origin's future payments by future calendar period: its development periods after
-  # the latest, then the tail in the shares of the periods after
+  # the latest, then the tail in the shares of the periods after. A payment of a period that has gone (of an
+  # origin whose latest values are missing) is made in the next one, with those due then
   horizon <- n + tail_periods
+  calendar <- reserving_calendar(latest, n)
+  due <- pmax(outer(calendar$cell[, 1] - 1, seq_len(horizon), `+`) - calendar$newest, 1)
+  pay <- function(i, k, amounts) as.vector(tapply(amounts, factor(due[i, k], seq_len(horizon)), sum, default = 0))
   payments <- matrix(0, m, horizon)
   for (i in seq_len(m)) {
-    if (latest[i] < n) {
-      for (k in (latest[i] + 1):n) payments[i, k - latest[i]] <- full[i, k] - full[i, k - 1]
-    }
-    tail <- full[i, n + 1] - full[i, n]
-    if (tail != 0) {
-      offset <- n - latest[i]
-      payments[i, offset + seq_len(tail_periods)] <- payments[i, offset + seq_len(tail_periods)] + tail * shares
-    }
+    later <- if (latest[i] < n) (latest[i] + 1):n
+    payments[i, ] <- pay(i, c(later, n + seq_len(tail_periods)),
+                         c(full[i, later] - full[i, later - 1], (full[i, n + 1] - full[i, n]) * shares))
   }
   if (!is.null(reserves)) {
     if (!is.numeric(reserves) || length(reserves) != m || any(!is.finite(reserves))) {
@@ -103,9 +102,7 @@ discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5,
       if (own == 0) {
         # no claims yet, so no payments projected: those of an origin of this age with claims of 1
         claims <- cl$cdf[latest[i]] / cl$cdf[latest[i]:n]
-        payments[i, seq_len(n - latest[i])] <- diff(claims)
-        after <- n - latest[i] + seq_len(tail_periods)
-        payments[i, after] <- (cl$cdf[latest[i]] - claims[length(claims)]) * shares
+        payments[i, ] <- pay(i, (latest[i] + 1):horizon, c(diff(claims), (cl$cdf[latest[i]] - claims[length(claims)]) * shares))
         own <- sum(payments[i, ])
       }
       if (own != 0) {
@@ -167,11 +164,12 @@ print.netsimr_discounted <- function(x, ...) {
 #'
 #'   The cost of capital method projects the capital \code{capital} held now over the
 #'   run-off of the reserves, in proportion to the reserve still to be paid at the start
-#'   of each period, and charges \code{coc_rate} of it for each period, discounted to
+#'   of each year, and charges \code{coc_rate} of it for each year, discounted to
 #'   now, as the Solvency II risk margin is found. The capital does not go below 0, as it
 #'   would where payments still to come are negative (recoveries):
 #'   \deqn{RA = CoC \sum_{t \ge 0} \max(\lambda^t, f) \, SCR(t) \, (1 + r_{t+1})^{-(t+1)}}
-#'   where \eqn{SCR(t)} is the capital at the start of year \eqn{t + 1}, and the taper
+#'   where \eqn{SCR(t)} is the capital at the start of year \eqn{t + 1}, held for the whole
+#'   year also where the triangle's periods are shorter, and the taper
 #'   \eqn{\lambda} with its floor \eqn{f} reduces the capital of later years. The
 #'   \code{regime} sets the rate, taper and floor (\code{\link{cost_of_capital_regimes}}):
 #'   Solvency II's 6\% without a taper until 29 January 2027, and 4.75\% with a taper of
@@ -207,7 +205,8 @@ print.netsimr_discounted <- function(x, ...) {
 #' @return A list with the \code{method}, the \code{risk_adjustment}, the
 #'   \code{confidence_level} (NA without the bootstrap for the cost of capital method),
 #'   and for the cost of capital method the regime, rate, taper and floor, and
-#'   \code{run_off}, the projected capital, its taper and its discounted cost by period.
+#'   \code{run_off}, the projected capital, its taper and its discounted cost by year (by
+#'   development period where those are longer than a year), and \code{years}, whether by year.
 #' @seealso \code{\link{discount_reserves}}, \code{\link{bootstrap_chain_ladder}}.
 #' @export
 #' @examples
@@ -275,18 +274,21 @@ risk_adjustment <- function(method = c("percentile", "cost of capital"), boot = 
   total <- sum(cf$payments)
   # the reserve still to be paid at the start of each period, as a share of the reserve now (below 0
   # when the later payments are recoveries: no capital is held for those)
-  outstanding <- if (total != 0) pmax((total - c(0, cumsum(cf$payments)[-nrow(cf)])) / total, 0) else rep(0, nrow(cf))
-  years <- seq_len(nrow(cf)) * discounted$period
+  # by year where the periods are shorter, as the rules have it: the capital at the start of a year is held through it
+  step <- max(discounted$period, 1)
+  years <- seq_len(ceiling(nrow(cf) * discounted$period / step - 1e-9)) * step
+  paid <- vapply(years - step, function(t) sum(cf$payments[(cf$period - 1) * discounted$period < t - 1e-9]), numeric(1))
+  outstanding <- if (total != 0) pmax((total - paid) / total, 0) else rep(0, length(years))
   factor <- (1 + solvency_spot_rate(discounted$yield_curve, years))^(-years)
   projected <- capital * outstanding
   # the taper of the capital of year t + 1, from t = 0 for the first year
-  tapered <- pmax(taper^(years - discounted$period), taper_floor)
-  cost <- coc_rate * projected * tapered * discounted$period * factor
+  tapered <- pmax(taper^(years - step), taper_floor)
+  cost <- coc_rate * projected * tapered * step * factor
   ra <- sum(cost)
   confidence <- if (!is.null(boot)) mean(boot$total_reserves * scale <= mean(boot$total_reserves) * scale + ra) else NA_real_
   list(method = "Cost of capital", risk_adjustment = ra, confidence_level = confidence, coc_rate = coc_rate,
        regime = regime, taper = taper, taper_floor = taper_floor,
-       capital = capital, run_off = data.frame(period = seq_len(nrow(cf)), capital = projected, taper = tapered,
+       capital = capital, years = step == 1, run_off = data.frame(period = seq_along(years), capital = projected, taper = tapered,
                                                discount_factor = factor, cost = cost))
 }
 

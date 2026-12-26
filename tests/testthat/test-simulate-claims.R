@@ -135,3 +135,14 @@ test_that("parallel can be \"auto\", and simulate_function() reads flags and nam
   expect_equal(mean(b$total_claims), mean(a$total_claims))
   expect_error(simulate_function(100, 3, c(8, 1, 2), seedValue = 1, freqDistr = "Poisson", sevDistr = "LogNormal"), "sev_params must be")
 })
+
+test_that("the errors have the names of the arguments, and a seed's results do not depend on the generators in use", {
+  run <- function(...) simulate_claims(frequency = "Poisson", frequency_params = 1, severity = "LogNormal", severity_params = c(7, 1), ...)
+  expect_error(run(n_sims = NA), "n_sims must be a whole number")
+  expect_error(run(n_sims = 100, seed = 1.5), "seed must be a whole number")
+  known <- bootstrap_chain_ladder(raa_triangle, n = 50, seed = 7)$total
+  kind <- RNGkind()
+  on.exit(suppressWarnings(RNGkind(kind[1], kind[2], kind[3])))
+  RNGkind("Wichmann-Hill")
+  expect_identical(bootstrap_chain_ladder(raa_triangle, n = 50, seed = 7)$total, known)
+})

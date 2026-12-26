@@ -23,8 +23,8 @@ print_amount <- function(x, missing = "NA") {
 # random numbers (their seed and generators) when that function exits, so that a function
 # given a seed gives the same results each time without changing the random numbers of its
 # caller. `kind` is the generator: the normal and sample kinds are pinned too, so that a seed
-# gives the same results whatever the caller's RNGkind(); with kind NULL, set.seed(seed) uses
-# the generators in use. With seed NULL the random numbers are only restored.
+# gives the same results whatever the caller's RNGkind(). With seed NULL the random numbers are
+# only restored.
 netsimr_local_seed <- function(seed, kind = "Mersenne-Twister", envir = parent.frame()) {
   global <- globalenv()
   saved <- if (exists(".Random.seed", envir = global, inherits = FALSE)) get(".Random.seed", envir = global)
@@ -39,11 +39,6 @@ netsimr_local_seed <- function(seed, kind = "Mersenne-Twister", envir = parent.f
     }
   }
   do.call(base::on.exit, list(as.call(list(restore)), add = TRUE), envir = envir)
-  if (is.null(seed)) return(invisible(NULL))
-  if (is.null(kind)) {
-    set.seed(seed)
-  } else {
-    set.seed(seed, kind = kind, normal.kind = "Inversion", sample.kind = "Rejection")
-  }
+  if (!is.null(seed)) set.seed(seed, kind = kind, normal.kind = "Inversion", sample.kind = "Rejection")
   invisible(NULL)
 }

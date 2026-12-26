@@ -110,14 +110,10 @@ merz_wuthrich <- function(triangle, sigma = c("log-linear", "Mack")) {
 #' munich_chain_ladder(quarg_mack_paid, quarg_mack_incurred)
 munich_chain_ladder <- function(paid, incurred, sigma = c("log-linear", "Mack")) {
   sigma <- match.arg(sigma)
-  P <- reserving_check_triangle(paid)
-  I <- reserving_check_triangle(incurred)
-  if (!identical(dim(P$triangle), dim(I$triangle)) || !identical(P$latest, I$latest)) {
-    stop("The paid and incurred triangles must have values in the same cells.", call. = FALSE)
-  }
-  latest <- P$latest
-  P <- P$triangle
-  I <- I$triangle
+  both <- reserving_check_pair(paid, incurred)
+  latest <- both$latest
+  P <- both$paid
+  I <- both$incurred
   if (any(P <= 0, na.rm = TRUE) || any(I <= 0, na.rm = TRUE)) {
     stop("The Munich chain ladder needs positive paid and incurred claims.", call. = FALSE)
   }
