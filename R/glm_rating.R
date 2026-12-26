@@ -385,12 +385,12 @@ glm_table_error <- function(rates, model, data) {
        of = if (identical(rates$link, "logit")) "odds" else "prediction")
 }
 
-# One of its two figures as text
+# One of its two figures as text, for within a sentence
 glm_table_error_value <- function(off, which = "largest") {
   x <- off[[which]]
   if (off$exact) return("None")
   if (!off$relative) return(netsimr_fmt(x, 3))
-  if (x < 1e-4) "Under 0.01%" else paste0(netsimr_fmt(100 * x, 2), "%")
+  if (x < 1e-4) "under 0.01%" else paste0(netsimr_fmt(100 * x, 2), "%")
 }
 
 # A rating table as one data frame for a CSV file: the base rate first, then a row per value

@@ -170,7 +170,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
                    ": the effects add up on the scale of the link.")
         }, if (!is.null(r$table_error) && !r$table_error$exact) {
           paste0(" At the rows fitted, the ", r$table_error$of, " read from the tables is at most ", glm_table_error_value(r$table_error), " from the ",
-                 if (is.null(r$tariff)) "model's" else "tariff's own", ", and ", sub("^U", "u", glm_table_error_value(r$table_error, "average")), " on average.")
+                 if (is.null(r$tariff)) "model's" else "tariff's own", ", and ", glm_table_error_value(r$table_error, "average"), " on average.")
         }, if (!is.null(r$tariff)) " These are the tariff's rates: the fitted model with the refinements below. The coefficients and the validation are the fitted model's.")),
       factor_cards
     ))

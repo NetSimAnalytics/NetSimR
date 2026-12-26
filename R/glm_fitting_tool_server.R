@@ -1136,7 +1136,7 @@ glm_server_rates <- function(input, output, session, tool) {
                              logit = "Every policy's odds are the base odds times the odds ratios",
                              "The effects add up on the scale of the link")),
       if (!is.null(off)) {
-        netsimr_stat_tile("Largest table error", glm_table_error_value(off), icon_name = "bullseye",
+        netsimr_stat_tile("Largest table error", sub("^u", "U", glm_table_error_value(off)), icon_name = "bullseye",
                           note = if (off$exact) paste("The table gives the", off$of, "of every row fitted") else
                             paste0("Table against ", if (is.null(tariff())) "model" else "tariff", ", of the ", off$of, " of ",
                                    format(off$rows, big.mark = ",", scientific = FALSE), " rows; ", glm_table_error_value(off, "average"), " on average"))

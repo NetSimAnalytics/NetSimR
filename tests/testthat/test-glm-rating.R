@@ -443,6 +443,7 @@ test_that("the rate table's distance from the model is that of its predictions a
   expect_false(off$exact)
   expect_equal(c(off$largest, off$average), c(max(gap), mean(gap)))
   expect_match(glm_table_error_value(off), "%$")
+  expect_identical(glm_table_error_value(utils::modifyList(off, list(average = 2e-5)), "average"), "under 0.01%")
   # none where every value is in the table, odds with the logit link, and the prediction itself without a relativity
   exact <- glm(claim_count ~ region + offset(log(exposure)), poisson, d)
   none <- glm_table_error(glm_rate_table(exact, d), exact, d)
