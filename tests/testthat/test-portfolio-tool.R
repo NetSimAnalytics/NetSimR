@@ -451,3 +451,38 @@ test_that("a claim count with a mean above 10 million is refused before the run"
     expect_error(model_lines(), "15,000,000 claims")
   })
 })
+
+test_that("a run uses worker processes only when they are faster, with the same results", {
+  line <- list(frequency = "Poisson", frequency_params = 5, severity = "LogNormal", severity_params = c(9, 1))
+  spec <- list(lines = list(motor = line, property = line, cat = seq_len(2000)), correlation = 0.3, copula = "gaussian",
+               df = 4, n = 2000, level = 0.99, seed = 1)
+  asked <- list()
+  original <- simulate_claims
+  local_mocked_bindings(simulate_claims = function(..., parallel = FALSE) {
+    asked[[length(asked) + 1]] <<- parallel
+    original(..., parallel = parallel)
+  })
+  expected <- simulate_portfolio(spec$lines, correlation = 0.3, n = 2000, level = 0.99, seed = 1)
+  asked <- list()
+  expect_identical(pfo_simulate(spec)$losses, expected$losses)
+  expect_identical(asked, list("auto", "auto"))
+
+  # no worker can be started in a web browser
+  asked <- list()
+  local({
+    local_mocked_bindings(netsimr_in_browser = function() TRUE)
+    expect_identical(pfo_simulate(spec)$losses, expected$losses)
+  })
+  expect_identical(asked, list(FALSE, FALSE))
+
+  # and a computer that does not let R start any runs it in the session
+  local_mocked_bindings(simulate_claims = function(..., parallel = FALSE) {
+    if (identical(parallel, "auto")) stop("no connection to the workers")
+    original(..., parallel = parallel)
+  })
+  expect_identical(pfo_simulate(spec)$losses, expected$losses)
+
+  # a line that cannot be simulated still gives its own error
+  spec$lines$motor$severity_params <- c(9, -1)
+  expect_error(pfo_simulate(spec), "Line 'motor' could not be simulated: .*sd of log")
+})

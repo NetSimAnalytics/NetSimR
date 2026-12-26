@@ -304,3 +304,16 @@ pfo_sf_totals <- function(s) {
              value = c(t[["capital"]], t[["sd"]], t[["volume"]], s$premium_risk, s$reserve_risk, t[["standalone"]],
                        t[["diversification"]]), check.names = FALSE, stringsAsFactors = FALSE)
 }
+
+# The portfolio of a run's `spec`. Each line goes to worker processes when that is expected to be
+# faster ("auto" of simulate_claims(), with the same results), which takes a run of some seconds a
+# line; never in a web browser, where none can be started. A run that fails with them, as on a
+# computer that does not let R start any, is run again without, which also gives the error of a
+# line that cannot be simulated.
+pfo_simulate <- function(spec, parallel = if (netsimr_in_browser()) FALSE else "auto") {
+  lines <- lapply(spec$lines, function(line) if (is.list(line)) c(line, list(parallel = parallel)) else line)
+  run <- function(lines) simulate_portfolio(lines, correlation = spec$correlation, copula = spec$copula, df = spec$df, n = spec$n,
+                                            level = spec$level, seed = spec$seed)
+  if (identical(parallel, FALSE)) return(run(lines))
+  tryCatch(run(lines), error = function(e) pfo_simulate(spec, parallel = FALSE))
+}
