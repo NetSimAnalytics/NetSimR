@@ -46,24 +46,6 @@
   --tool-eyebrow: #86efac;
 }
 
-.pfo-downloads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.9rem;
-}
-
-.pfo-settings-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.pfo-settings-stack > .card {
-  margin-bottom: 0;
-}
-
 /* ---------- The grids of lines and correlations ---------- */
 /* they scroll sideways on a narrow screen; positioned, so that the inputs' hidden labels
    (absolutely positioned) scroll with them instead of widening the page */

@@ -606,7 +606,8 @@ rch_server_plan <- function(input, output, session, tool) {
 
   plan_name <- function() switch(plan_source(), example = "The example, made-up years", upload = paste("The years of", input$plan_file$name), "The years entered")
   # whether there is a plan to report: none was given when nothing is typed in or uploaded
-  has_plan <- function() plan_source() == "example" || (plan_source() == "upload" && !is.null(input$plan_file)) ||
+  # (nor are the example's years that of the user's own renewals)
+  has_plan <- function() (plan_source() == "example" && (is.null(input$file) || tool$using_example())) || (plan_source() == "upload" && !is.null(input$plan_file)) ||
     any(vapply(seq_len(rch_max_years), function(i) any(vapply(rch_plan_fields, function(f) is.finite(plan_value(f, i)), logical(1))), logical(1)))
   list(plan_source = plan_source, load_plan = load_plan, plan_note = plan_note, plan_units = plan_units, year_id = year_id, plan_value = plan_value,
        plan_years = plan_years, plan_data = plan_data, plan_selects = plan_selects, choose_plan_columns = choose_plan_columns,

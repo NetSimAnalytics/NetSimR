@@ -309,3 +309,24 @@ test_that("the included runs download as a workbook of their settings, metrics a
   on.exit(unlink(file), add = TRUE)
   expect_no_error(netsimr_write_excel(sheets, file))
 })
+
+test_that("the page says when its settings are no longer those of the run", {
+  skip_server_on_cran()
+  shiny::testServer(shiny_simulator_server, {
+    set_run_inputs(session)
+    expect_false(run_outdated())
+    session$setInputs(RunSimulations = 1)
+    expect_false(run_outdated())
+    session$setInputs(lamda = 4)
+    expect_true(run_outdated())
+    expect_match(output$runOutdatedNote$html, "changed since this run: click Run Simulations")
+    session$setInputs(lamda = 3)
+    expect_false(run_outdated())
+    # how a run is done does not change what it gives, nor does the seed while it is random
+    session$setInputs(processing = "auto")
+    expect_false(run_outdated())
+    session$setInputs(seedSetBinary = FALSE, RunSimulations = 2)
+    session$setInputs(seedValue = 9)
+    expect_false(run_outdated())
+  })
+})

@@ -152,7 +152,7 @@ xlp_server_experience <- function(input, output, session, tool) {
     df <- loss_upload()
     columns <- names(df)
     numbers <- netsimr_numeric_columns(df, or_default(input$loss_dec, "."))
-    guess <- xlp_guess_pair(numbers, "year|uwy|(^|[^a-z])[au]y([^a-z]|$)|accident|underwriting|period", "amount|loss|incurred|claim|value|cost|gross")
+    guess <- xlp_guess_losses(numbers, netsimr_date_columns(df))
     year <- keep_column("loss_year_col", columns, guess[1])
     amount <- keep_column("loss_amount_col", columns, guess[2])
     updateSelectizeInput(session, "loss_year_col", choices = columns, selected = year, options = list(placeholder = "Choose the column"))
@@ -799,12 +799,27 @@ xlp_server_pricing <- function(input, output, session, tool) {
                      type = "message", duration = 5)
   })
 
+  # a blend of the user's own losses with the example's risk profile, or the other way round, in words: the
+  # rate is then partly that of a made-up portfolio
+  half_example <- function(p) {
+    uploaded <- c(losses = identical(input$loss_source, "upload"), profile = identical(input$profile_source, "upload"))
+    weight <- attr(p, "weight")
+    if (all(uploaded) || !any(uploaded) || !is.finite(weight) || weight == uploaded[["losses"]]) return(NULL)
+    if (uploaded[["losses"]]) {
+      return(paste0("The blend gives ", netsimr_percent(1 - weight, 0), " to the exposure rating of the example's risk profile, a made-up portfolio: ",
+                    "upload yours on the Exposure tab, or give the experience a weight of 100%."))
+    }
+    paste0("The blend gives ", netsimr_percent(weight, 0), " to the experience of the example's losses, which are made up: upload yours on the ",
+           "Experience tab, or give the experience a weight of 0%.")
+  }
+
   output$pricing_stats <- renderUI({
     p <- pricing()
     blended <- p[p$method == "Blended", ]
     lay <- layer()
     ok <- is.finite(blended$rate)
-    div(
+    made_up <- half_example(p)
+    tagList(if (!is.null(made_up)) netsimr_help(made_up), div(
       class = "dft-stats",
       netsimr_stat_tile("Expected layer loss", if (ok) netsimr_amount(blended$expected_loss) else netsimr_dash, icon_name = "coins",
                     note = paste0(round(100 * attr(p, "weight")), "% ", attr(p, "experience"), ", ",
@@ -819,7 +834,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
                     icon_name = "rotate"),
       netsimr_stat_tile("Rate", if (ok) netsimr_percent(blended$upfront_premium / rating()$premium, 2) else netsimr_dash,
                     icon_name = "scale-balanced", note = "Upfront premium over subject premium")
-    )
+    ))
   })
 
   pricing_rows <- function(p, full = TRUE) {
@@ -830,10 +845,12 @@ xlp_server_pricing <- function(input, output, session, tool) {
     })
   }
 
-  pricing_notes <- function(p) {
+  # (`made_up`: with the note of half_example(), which the Pricing tab has above its figures)
+  pricing_notes <- function(p, made_up = TRUE) {
     lay <- layer()
     with_note <- nzchar(p$note)
     c(if (any(with_note)) paste0(p$method[with_note], ": ", p$note[with_note]),
+      if (made_up) half_example(p),
       paste0("Blended: ", round(100 * attr(p, "weight")), "% ", attr(p, "experience"), " and ",
              round(100 * (1 - attr(p, "weight"))), "% exposure."),
       if (xlp_annual_terms(lay)) {
@@ -843,11 +860,11 @@ xlp_server_pricing <- function(input, output, session, tool) {
                                              if (is.finite(lay$aggregate_limit)) paste("at most", netsimr_amount(lay$aggregate_limit), "a year")), collapse = ", "),
                ") apply to every method: to each past year of the burning cost",
                if (length(take)) paste0(", and to the year's losses that the ", paste(c(Pareto = "Pareto", Exposure = "exposure")[names(take)], collapse = " and the "),
-                                        if (length(take) > 1) " ratings expect, one" else " rating expects, one by one at a constant rate, where they take off ", paste(netsimr_percent(take, 1), collapse = " and ")), ".")
+                                        if (length(take) > 1) " ratings expect" else " rating expects", ", one by one at a constant rate, where they take off ", paste(netsimr_percent(take, 1), collapse = " and ")), ".")
       })
   }
 
-  pricing_table <- function() {
+  pricing_table <- function(made_up = TRUE) {
     p <- pricing()
     r <- rating()
     lay <- layer()
@@ -857,14 +874,14 @@ xlp_server_pricing <- function(input, output, session, tool) {
              "that of the past years for the burning cost, of the distribution of the year's losses for the Pareto and the exposure rates, and their mix for the blend.")
     }
     list(header = c("Method", "Rate", "Expected loss", "Upfront premium", "Reinstatement premium", "Rate on line"),
-         rows = pricing_rows(p), note = c(
+         rows = pricing_rows(p), stack = TRUE, note = c(
            paste0("Rates are shares of the subject premium of ", netsimr_amount(r$premium), ". The upfront and expected",
                   " reinstatement premiums add up to the expected loss over one minus the loading of ",
                   netsimr_percent_typed(r$loading), "."),
-           reinstatement_note, pricing_notes(p)))
+           reinstatement_note, pricing_notes(p, made_up)))
   }
 
-  output$pricing_table <- renderUI(do.call(netsimr_table, pricing_table()))
+  output$pricing_table <- renderUI(do.call(netsimr_table, pricing_table(made_up = FALSE)))
 
   output$glance_table <- renderUI({
     p <- pricing()

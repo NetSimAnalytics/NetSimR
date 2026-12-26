@@ -470,6 +470,17 @@ netsimr_guess_column <- function(columns, pattern, exclude = NULL) {
   if (length(hits) > 0) hits[1]
 }
 
+# The columns of a file that hold dates (Date or date-time values, or text that reads as
+# dates of one form), judged on their first 500 values.
+netsimr_date_columns <- function(df) {
+  names(df)[vapply(df, function(x) {
+    if (inherits(x, c("Date", "POSIXt"))) return(TRUE)
+    if (is.numeric(x) || is.logical(x)) return(FALSE)
+    sample <- utils::head(x[!is.na(x) & nzchar(trimws(as.character(x)))], 500)
+    length(sample) > 0 && isTRUE(tryCatch(!anyNA(claims_listing_dates(sample, "x")), error = function(e) FALSE))
+  }, logical(1))]
+}
+
 # A data frame with its text columns that are mostly numbers (netsimr_numeric_columns(), such as
 # "1,200" with a thousands separator) converted to numbers.
 netsimr_convert_number_columns <- function(df, dec = ".") {

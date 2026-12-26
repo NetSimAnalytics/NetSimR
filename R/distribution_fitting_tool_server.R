@@ -57,11 +57,10 @@ distribution_fitting_tool_Server <- function(input, output, session) {
   # message shown in place of an output until its analysis has run, and again once the data has changed
   # (or the policy limits it took)
   need_run <- function(button, what) {
-    validate(
-      need(has_data(), "Upload a data file on the Data tab first, or choose an example."),
-      need(isTruthy(input[[button]]), paste0("Choose the ", what, " column and click Run analysis.")),
-      need(current_run(button), paste(changed_since(button), "since the analysis was run: run it again."))
-    )
+    # (one at a time: validate() shows every message that fails)
+    validate(need(has_data(), "Upload a data file on the Data tab first, or choose an example."))
+    validate(need(isTruthy(input[[button]]), paste0("Choose the ", what, " column and click Run analysis.")))
+    validate(need(current_run(button), paste(changed_since(button), "since the analysis was run: run it again.")))
   }
 
   # the claim sizes of a column: positive numbers only, with the number of rows left out
@@ -1383,7 +1382,7 @@ dft_server_exposure <- function(input, output, session, tool) {
   )
   output$exposure_download <- renderUI({
     if (!current_run("execute_exposure_analysis") || inherits(try(exposure_fit(), silent = TRUE), "try-error")) return(NULL)
-    div(class = "dft-downloads", downloadButton("download_treaty_curve", "Curve for NetTreaty", class = "btn-outline-dft"))
+    div(class = "netsimr-downloads", downloadButton("download_treaty_curve", "Curve for NetTreaty", class = "btn-outline-dft"))
   })
 
   add_chart("exposure_curve_plot", "execute_exposure_analysis", "loss", function(in_dark) {
@@ -1859,7 +1858,7 @@ dft_server_report <- function(input, output, session, tool) {
         "Run an analysis on its tab, and its fits can be saved here as a report."))
     }
     tagList(
-      div(class = "dft-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft")),
+      div(class = "netsimr-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft")),
       if (stale()) netsimr_help(paste("Analyses run before the", sub(" ha(s|ve)$", "", what_changed()), "changed are left out: run them again to include them."))
     )
   })

@@ -25,7 +25,7 @@ xlp_search_card <- function() {
       uiOutput("search_stats"),
       netsimr_plot_output("search_plot"),
       uiOutput("search_tables"),
-      div(class = "xlp-downloads",
+      div(class = "netsimr-downloads",
           downloadButton("download_search", "Every programme tried (CSV)", class = "btn-outline-dft"),
           actionButton("search_compare", "Add the best to the comparison", icon = icon("plus"), class = "btn-outline-dft"))
     )
@@ -90,7 +90,7 @@ xlp_server_search <- function(input, output, session, tool) {
   output$search_stats <- renderUI({
     found <- current_search()
     p <- found$programmes
-    stale <- if (search_stale()) netsimr_help("The settings have changed since this search: click Search to try them.")
+    stale <- if (search_stale()) netsimr_changed_note("search", "Search")
     if (is.na(found$best)) {
       return(tagList(stale, netsimr_help(xlp_search_none(found))))
     }

@@ -326,7 +326,7 @@ rsv_large_panel <- function() {
       uiOutput("large_stats"),
       bslib::card(
         netsimr_card_header("table-cells", "Gross and net", "Each origin's claims before and after the layers."),
-        bslib::card_body(uiOutput("large_table"), div(class = "rsv-downloads", downloadButton("download_large", "Gross to net (CSV)", class = "btn-outline-dft")))
+        bslib::card_body(uiOutput("large_table"), div(class = "netsimr-downloads", downloadButton("download_large", "Gross to net (CSV)", class = "btn-outline-dft")))
       ),
       netsimr_result_tabs(
         id = "large_tabs",

@@ -204,3 +204,32 @@ test_that("the term tests are drop1()'s", {
   expect_equal(found$parameters, known$Df)
   expect_equal(found$deviance, known$Deviance - model$deviance, tolerance = 1e-6)
 })
+
+test_that("the page says when the choices have changed since the fit, and shows the data of an example", {
+  skip_server_on_cran()
+  set.seed(1)
+  d <- data.frame(n = rpois(300, 1), x = rnorm(300), g = sample(c("a", "b"), 300, TRUE))
+  file <- tempfile(fileext = ".csv")
+  on.exit(unlink(file), add = TRUE)
+  utils::write.csv(d, file, row.names = FALSE)
+  shiny::testServer(GLMFittingToolServer, {
+    expect_error(output$selected_input_data_table, "Import data to see a preview")
+    session$setInputs(data_source = "CSV File", csv_file = list(datapath = file, name = "d.csv"), csv_header = TRUE, csv_sep = ",",
+                      csv_quote = "\"", csv_dec = ".", submit = 1)
+    session$setInputs(response_variable = "n", glm_distribution = "poisson", link_function = "log", offset = "None", weights = "None",
+                      formula = "x", holdout_share = "0", holdout_seed = 1, tweedie_power = 1.5, fit_model = 1)
+    expect_no_match(output$model_stats$html, "changed since")
+    # a choice that this model does not use
+    session$setInputs(tweedie_power = 1.7, holdout_seed = 2, offset_log = TRUE)
+    expect_no_match(output$model_stats$html, "changed since")
+    session$setInputs(formula = "x + g")
+    expect_match(output$model_stats$html, "changed since this fit: click Fit model")
+    expect_match(output$model_downloads$html, "changed since this fit")
+    session$setInputs(fit_model = 2)
+    expect_no_match(output$model_stats$html, "changed since")
+  })
+  shiny::testServer(GLMFittingToolServer, {
+    session$setInputs(try_example = 1)
+    expect_match(output$selected_input_data_table$html, "<table")
+  })
+})

@@ -138,12 +138,9 @@ claims_inflation_tool_UI <- function(request) {
             netsimr_help("What a claim costs above the amount is the large losses, kept apart from the inflation. It is at the prices of the latest",
                          "period and changes with the years: enter about the inflation you find.")
           ),
-          netsimr_settings_card(
-            "floppy-disk", "Settings file", "Keep this session's choices and restore them later.",
-            downloadButton("save_settings", "Save settings", class = "btn-outline-dft"),
-            fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
-            netsimr_help("The file keeps the columns, the exposure and the factors typed in, and the choices. An uploaded file is not",
-                     "kept: upload it again, and its columns are chosen as they were.")
+          netsimr_settings_file_card(
+            "The file keeps the columns, the exposure and the factors typed in, and the choices. An uploaded file is not",
+            "kept: upload it again, and its columns are chosen as they were."
           ),
           netsimr_sign_off_card()
         ),

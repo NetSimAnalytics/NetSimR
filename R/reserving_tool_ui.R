@@ -124,7 +124,7 @@ reserving_tool_UI <- function(request) {
       netsimr_page_intro("Data", "Load an example triangle, or upload a file of claims by origin and development period."),
 
       netsimr_layout(
-        div(class = "rsv-settings-stack", netsimr_settings_card(
+        div(class = "netsimr-settings-stack", netsimr_settings_card(
           "file-arrow-up", "Triangle", "Where the claims come from.",
           div(class = "sim-section-label", "Source"),
           div(class = "pill-radio",
@@ -219,13 +219,10 @@ reserving_tool_UI <- function(request) {
             )
           )
         ),
-        netsimr_settings_card(
-          "floppy-disk", "Settings file", "Keep this session's choices and restore them later.",
-          downloadButton("save_settings", "Save settings", class = "btn-outline-dft"),
-          fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
-          netsimr_help("The file keeps the data options, the development factors, the link ratios left out, the factors you",
-                   "entered with their reasons, each origin's premium, loss ratio and method, and the bootstrap settings, and this valuation's claims to date, factors and ultimates, for the next one's roll-forward. An uploaded data file is not kept:",
-                   "upload it again, and its columns are chosen as they were.")
+        netsimr_settings_file_card(
+          "The file keeps the data options, the development factors, the link ratios left out, the factors you",
+          "entered with their reasons, each origin's premium, loss ratio and method, and the bootstrap settings, and this valuation's claims to date, factors and ultimates, for the next one's roll-forward. An uploaded data file is not kept:",
+          "upload it again, and its columns are chosen as they were."
         ),
         netsimr_sign_off_card()),
         uiOutput("data_overview"),
@@ -359,7 +356,7 @@ reserving_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "Ultimates", "The ultimate of each method, and the one selected."),
           bslib::card_body(
             uiOutput("ultimate_table"),
-            div(class = "rsv-downloads",
+            div(class = "netsimr-downloads",
                 downloadButton("download_results", "Results (CSV)", class = "btn-outline-dft"),
                 downloadButton("download_triangle", "Projected triangle (CSV)", class = "btn-outline-dft"),
                 downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
@@ -416,7 +413,7 @@ reserving_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "By origin", "Each origin's expected and actual development, and what moved its ultimate."),
           bslib::card_body(
             uiOutput("roll_origin_table"),
-            div(class = "rsv-downloads", downloadButton("download_roll", "Roll-forward (CSV)", class = "btn-outline-dft"))
+            div(class = "netsimr-downloads", downloadButton("download_roll", "Roll-forward (CSV)", class = "btn-outline-dft"))
           )
         )
       )
@@ -478,7 +475,7 @@ reserving_tool_UI <- function(request) {
                      "The reserves discounted with a yield curve, the risk adjustment, and the standard formula's reserve risk."),
 
       netsimr_layout(
-        div(class = "rsv-settings-stack",
+        div(class = "netsimr-settings-stack",
           netsimr_settings_card(
             "percent", "Discounting", "The selected reserves, paid as the chain ladder pays them, discounted.",
             textInput("yield_curve", "Spot rates for 1, 2, 3, ... years (%)", value = "3.0, 3.1, 3.2, 3.3, 3.4"),
@@ -627,7 +624,7 @@ reserving_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "Bootstrap", "The mean, standard deviation and percentiles of the simulated IBNR."),
           bslib::card_body(
             uiOutput("bootstrap_table"),
-            div(class = "rsv-downloads", uiOutput("bootstrap_download", inline = TRUE))
+            div(class = "netsimr-downloads", uiOutput("bootstrap_download", inline = TRUE))
           )
         ),
         netsimr_result_tabs(

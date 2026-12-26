@@ -39,18 +39,6 @@
   margin-top: 0.25rem;
 }
 
-/* two settings cards, one above the other, in the settings column */
-.dft-settings-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.dft-settings-stack > .card {
-  margin-bottom: 0;
-}
-
 .dft-results {
   display: flex;
   flex-direction: column;
@@ -151,8 +139,16 @@
 }
 
 /* tables */
-.dft-table-wrap {
+/* one wider than its card scrolls sideways, as the grids of inputs do: a shadow at the right edge says
+   that there is more, and goes at the end (its cover, the first background, scrolls with the table) */
+.dft-table-wrap,
+.netsimr-grid-wrap,
+.pfo-grid-wrap,
+.xlp-year-wrap {
   overflow-x: auto;
+  background:
+    linear-gradient(to left, var(--sim-card-bg) 40%, transparent) right / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--dft-edge-shadow), transparent) right / 1rem 100% no-repeat scroll;
 }
 
 .dft-table {
@@ -197,6 +193,23 @@
   color: var(--sim-heading);
   white-space: normal;
   min-width: 7.5rem;
+}
+
+/* the names stay in sight while a wide table scrolls: they need a background of their own, the row's */
+.dft-table th:first-child,
+.dft-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--sim-card-bg);
+}
+
+.dft-table tbody tr:hover td:first-child {
+  background: linear-gradient(var(--dft-row-hover), var(--dft-row-hover)), var(--sim-card-bg);
+}
+
+.dft-table tr.dft-total td:first-child {
+  background: linear-gradient(var(--sim-accent-soft), var(--sim-accent-soft)), var(--sim-card-bg);
 }
 
 .dft-table tbody tr:hover td {

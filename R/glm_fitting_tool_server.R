@@ -179,9 +179,8 @@ glm_server_data <- function(input, output, session, tool) {
 
   # Display the first rows of the query result or uploaded data in a table
   output$selected_input_data_table <- renderUI({
-    validate(need(input$submit, "Import data to see a preview here."))
     df <- selected_data()
-    validate(need(!is.null(df), "No data has been imported."))
+    validate(need(!is.null(df), "Import data to see a preview here."))
     netsimr_data_preview(df, preview_rows)
   })
 
@@ -332,6 +331,7 @@ glm_server_model <- function(input, output, session, tool) {
     )
     # the import the model was fitted to, so that the Model tab can say when the data has changed since
     result$import <- import[c("id", "source")]
+    result$asked <- spec
     result$made_with <- tool$sign_off$now()
     if (length(result$left_out) > 0) {
       showNotification(paste0("Left out of '.': ", paste0(names(result$left_out), " (", result$left_out, ")", collapse = ", "),
@@ -407,6 +407,13 @@ glm_server_model <- function(input, output, session, tool) {
                     format(nrow(selected_data()), big.mark = ",", scientific = FALSE), " rows). ", then))
   }
 
+  # the note over a model's figures: that its data was imported before, or that the choices have changed
+  # since it was fitted; NULL when it is of what the page shows
+  model_note <- function(then) {
+    if (model_outdated()) return(outdated_note(then))
+    if (!identical(glm_spec_in_use(fit_result()$asked), glm_spec_in_use(current_spec()))) netsimr_changed_note("fit", "Fit model")
+  }
+
   #print the model summary
   output$model_summary <- renderPrint({
     validate(need(input$fit_model, "Choose the model and click Fit model."))
@@ -437,7 +444,7 @@ glm_server_model <- function(input, output, session, tool) {
     fixed <- model$family$family %in% c("poisson", "binomial")
     pearson <- if (fixed && model$df.residual > 0) sum(stats::residuals(model, type = "pearson")^2, na.rm = TRUE) / model$df.residual else NA_real_
     tagList(
-      if (model_outdated()) outdated_note("Click Fit model to fit it to the new data."),
+      model_note("Click Fit model to fit it to the new data."),
       if (!is.null(outcome_words())) netsimr_help(paste0("The model predicts ", outcome_words(), ".")),
       div(
         class = "dft-stats",
@@ -518,7 +525,7 @@ glm_server_model <- function(input, output, session, tool) {
   list(current_spec = current_spec, term_tests = term_tests, fit_result = fit_result, has_holdout = has_holdout,
        model_predictions = model_predictions, model_actuals = model_actuals, model_exposure = model_exposure,
        model_weights = model_weights, outcome_words = outcome_words, shown_predictions = shown_predictions, fitted_model = fitted_model,
-       model_outdated = model_outdated, outdated_note = outdated_note, model_facts = model_facts)
+       model_outdated = model_outdated, outdated_note = outdated_note, model_note = model_note, model_facts = model_facts)
 }
 
 # The stored models tab of the GLM fitting tool: its outputs and observers. `tool` holds what the
@@ -632,6 +639,7 @@ glm_server_downloads <- function(input, output, session, tool) {
   fit_result <- tool$fit_result
   fitted_model <- tool$fitted_model
   has_holdout <- tool$has_holdout
+  model_note <- tool$model_note
   model_outdated <- tool$model_outdated
   outdated_note <- tool$outdated_note
   shown_predictions <- tool$shown_predictions
@@ -644,6 +652,7 @@ glm_server_downloads <- function(input, output, session, tool) {
     if (model_outdated()) return(outdated_note("Fit it again to enable the downloads."))
     div(
       class = "glm-downloads",
+      model_note(""),
       downloadButton("download_model", "Model (RDS)", class = "btn-outline-dft"),
       downloadButton("download_summary", "Model summary (text)", class = "btn-outline-dft"),
       downloadButton("download_data_with_predictions", "Data with predictions (CSV)", class = "btn-outline-dft"),
@@ -723,6 +732,7 @@ glm_server_charts <- function(input, output, session, tool) {
   has_holdout <- tool$has_holdout
   model_actuals <- tool$model_actuals
   model_exposure <- tool$model_exposure
+  model_note <- tool$model_note
   model_outdated <- tool$model_outdated
   model_weights <- tool$model_weights
   outdated_note <- tool$outdated_note
@@ -802,7 +812,7 @@ glm_server_charts <- function(input, output, session, tool) {
     plot_data <- tryCatch(fitness_data(), error = function(e) NULL)
     dropped <- attr(req(plot_data), "dropped")
     tagList(
-      if (model_outdated()) outdated_note("The chart is of that data; click Fit model to fit it to the new data."),
+      model_note("The chart is of that data; click Fit model to fit it to the new data."),
       if (isTRUE(dropped > 0)) {
         netsimr_help(format(dropped, big.mark = ",", scientific = FALSE), if (dropped == 1) " row is" else " rows are",
                  " left out: the response, the prediction or the variable is missing.")
@@ -852,6 +862,7 @@ glm_server_validation <- function(input, output, session, tool) {
   imported <- tool$imported
   model_actuals <- tool$model_actuals
   model_exposure <- tool$model_exposure
+  model_note <- tool$model_note
   model_outdated <- tool$model_outdated
   model_predictions <- tool$model_predictions
   model_weights <- tool$model_weights
@@ -898,7 +909,7 @@ glm_server_validation <- function(input, output, session, tool) {
     both <- function(f) if (is.null(test)) f(training) else paste(f(training), "/", f(test))
     fmt <- function(x, digits) if (is.finite(x)) netsimr_fmt(x, digits) else netsimr_dash
     tagList(
-      if (model_outdated()) outdated_note("Click Fit model to fit it to the new data."),
+      model_note("Click Fit model to fit it to the new data."),
       if (is.null(test)) netsimr_help("No rows were held out: the figures are of the rows the model was fitted to. ",
                                   "Hold out rows on the Model tab to see how it does on rows it has not seen."),
       div(

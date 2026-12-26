@@ -307,17 +307,6 @@ rsv_listing_input <- function(df, value, incurred, listing, dec = ".") {
        development_period = c(year = 1, half = 1 / 2, quarter = 1 / 4, month = 1 / 12)[[attr(tri, "development_period")]])
 }
 
-# The columns of a file that hold dates (Date or date-time values, or text that reads as
-# dates of one form), judged on their first 500 values.
-rsv_date_columns <- function(df) {
-  names(df)[vapply(df, function(x) {
-    if (inherits(x, c("Date", "POSIXt"))) return(TRUE)
-    if (is.numeric(x) || is.logical(x)) return(FALSE)
-    sample <- utils::head(x[!is.na(x) & nzchar(trimws(as.character(x)))], 500)
-    length(sample) > 0 && isTRUE(tryCatch(!anyNA(claims_listing_dates(sample, "x")), error = function(e) FALSE))
-  }, logical(1))]
-}
-
 # A guess at an uploaded file's origin and development period columns from their names
 # (`numbers` are its numeric columns). The development column is guessed first, so that
 # "development_year" or "dev_period" is not taken for the origin, and "ay" or "uwy" count only

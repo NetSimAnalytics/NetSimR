@@ -57,7 +57,8 @@ netsimr_sign_off_inputs <- function() {
 }
 
 netsimr_sign_off_card <- function() {
-  netsimr_settings_card("clipboard-check", "Sign-off", "Who prepared and reviewed this work.", netsimr_sign_off_inputs())
+  netsimr_settings_card("clipboard-check", "Sign-off", "Who prepared and reviewed this work.", netsimr_sign_off_inputs(),
+                        class = "netsimr-card-last")
 }
 
 # The server of the sign-off. A tool makes it before its tabs, and its settings part then calls

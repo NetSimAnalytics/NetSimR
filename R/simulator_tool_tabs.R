@@ -592,6 +592,7 @@ sim_report_tab_ui <- function(id) {
       ),
       uiOutput(ns("download_ui"))
     ),
+    uiOutput(ns("outdated_note")),
     uiOutput(ns("report_view"))
   )
 }
@@ -605,8 +606,9 @@ sim_report_tab_ui <- function(id) {
 #' @param last_run Reactive holding NULL, or list(id, settings, data, finished) of the latest run.
 #' @param navbar_input Reactive returning the selected navbar tab value.
 #' @param sign_off The sign-off of the session (\code{netsimr_sign_off_server}), or NULL.
+#' @param outdated Function: whether the settings have changed since the run.
 #' @noRd
-sim_report_tab_server <- function(id, last_run, navbar_input, sign_off = NULL) {
+sim_report_tab_server <- function(id, last_run, navbar_input, sign_off = NULL, outdated = function() FALSE) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
@@ -693,6 +695,8 @@ sim_report_tab_server <- function(id, last_run, navbar_input, sign_off = NULL) {
         )
       )
     })
+
+    output$outdated_note <- renderUI(if (outdated()) netsimr_changed_note("run", "Run Simulations"))
 
     output$download_ui <- renderUI({
       req(last_run())

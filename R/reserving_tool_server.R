@@ -79,6 +79,9 @@ rsv_server_data <- function(input, output, session, tool) {
                         "Upload a data file, or choose an example.", min_columns = 2)
   })
 
+  # the columns of the file whose layout was last guessed
+  laid_out <- reactiveVal(NULL)
+
   # offer the file's columns, guessing each from the names (a column the user chose is kept
   # while the file has it)
   observeEvent(upload_data(), {
@@ -137,7 +140,16 @@ rsv_server_data <- function(input, output, session, tool) {
     counts_guess <- or_default(netsimr_guess_column(numbers, count_pattern, c(origin, development, value, premium, incurred)), "none")
     updateSelectizeInput(session, "counts_col", choices = c("None" = "none", columns), selected = keep("counts_col", counts_guess))
     # a claims listing: its date columns, the claim column and a column to keep rows by
-    dates <- rsv_date_columns(df)
+    dates <- netsimr_date_columns(df)
+    # a file with two of them and no development period can only be a listing (the user can still choose another
+    # layout, which the same file read again leaves alone)
+    if (length(wanted) == 0 && !identical(columns, laid_out()) && length(dates) >= 2 && is.na(guess[["development"]]) &&
+        identical(input$layout, "long")) {
+      updateRadioButtons(session, "layout", selected = "listing")
+      showNotification("The file has two columns of dates and no development period: it is read as a claims listing, a row per payment.",
+                       type = "message", duration = 10)
+    }
+    laid_out(columns)
     date_guess <- function(pattern, avoid = NULL) or_default(netsimr_guess_column(dates, pattern, avoid), setdiff(dates, avoid)[1])
     listing_origin <- keep("listing_origin_col", or_default(or_default(netsimr_guess_column(dates, "loss|accident|occur|incep|underwrit"), date_guess("report|notif")),
                                                             columns[1]))
@@ -1289,7 +1301,8 @@ rsv_server_uncertainty <- function(input, output, session, tool) {
                     tryCatch(netsimr_amount(one_year()$total[["one_year_se"]]), error = function(e) netsimr_dash),
                     icon_name = "calendar-check", note = "Merz-W\u00fcthrich, plain chain ladder"),
       netsimr_stat_tile("Bootstrap mean", percentile("ibnr"), icon_name = "bullseye",
-                    note = if (!is.null(b)) paste("Standard deviation", netsimr_amount(b$total[["se"]])) else "Not run yet"),
+                    note = if (!is.null(b)) paste("Standard deviation", netsimr_amount(b$total[["se"]])) else
+                      if (isTruthy(input$run_bootstrap)) "Of other choices: run it again" else "Not run yet"),
       netsimr_stat_tile("75th percentile", percentile("p75"), icon_name = "chart-simple"),
       netsimr_stat_tile("99.5th percentile", percentile("p99.5"), icon_name = "triangle-exclamation", accent = TRUE,
                     note = "1 in 200")
@@ -1534,7 +1547,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
       netsimr_cells_table(text, paste(c(rsv_claims_development_note, cd$notes), collapse = " "), total = TRUE,
                           header = c("Estimate of the ultimate", colnames(text)[-1])),
       if (nrow(reconciliation) > 1) netsimr_cells_table(reconciliation, total = TRUE, header = c("Reconciliation", "Amount")),
-      div(class = "rsv-downloads", downloadButton("download_claims_dev", "Claims development (CSV)", class = "btn-outline-dft"))
+      div(class = "netsimr-downloads", downloadButton("download_claims_dev", "Claims development (CSV)", class = "btn-outline-dft"))
     )
   })
   output$download_claims_dev <- downloadHandler(
@@ -1647,7 +1660,7 @@ rsv_server_paid_incurred <- function(input, output, session, tool) {
   # the CSV's button only when there is a Paid & incurred result to download
   output$munich_download <- renderUI({
     if (inherits(try(munich(), silent = TRUE), "try-error")) return(NULL)
-    div(class = "rsv-downloads", downloadButton("download_munich", "Paid & incurred (CSV)", class = "btn-outline-dft"))
+    div(class = "netsimr-downloads", downloadButton("download_munich", "Paid & incurred (CSV)", class = "btn-outline-dft"))
   })
   output$download_munich <- downloadHandler(
     filename = function() "paid_incurred.csv",

@@ -153,10 +153,11 @@ netsimr_cell_rows <- function(cells) lapply(seq_len(nrow(cells)), function(i) un
 
 # A results table from a data frame of text, whose names are the headings; with `total`, its last
 # row is the total.
-netsimr_cells_table <- function(cells, note = NULL, total = FALSE, header = names(cells)) {
+netsimr_cells_table <- function(cells, note = NULL, total = FALSE, header = names(cells), stack = FALSE) {
   rows <- netsimr_cell_rows(cells)
   n <- length(rows)
-  if (total && n > 0) netsimr_table(header, rows[-n], rows[[n]], note) else netsimr_table(header, rows, note = note)
+  if (total && n > 0) netsimr_table(header, rows[-n], rows[[n]], note, stack) else
+    netsimr_table(header, rows, note = note, stack = stack)
 }
 
 # Headline figures, lists of a label, a value, a note and an icon, as the page's tiles: the first

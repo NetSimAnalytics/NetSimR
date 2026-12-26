@@ -47,25 +47,6 @@
   --tool-eyebrow: #fda4af;
 }
 
-.xlp-downloads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.9rem;
-}
-
-/* a settings column of two or three cards, one above the other */
-.xlp-settings-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.xlp-settings-stack > .card {
-  margin-bottom: 0;
-}
-
 /* ---------- Inputs by year ---------- */
 /* the grid scrolls sideways on a narrow screen; positioned, so that the inputs' hidden
    labels (absolutely positioned) scroll with it instead of widening the page */

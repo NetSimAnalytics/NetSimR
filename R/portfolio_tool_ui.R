@@ -106,7 +106,7 @@ portfolio_tool_UI <- function(request) {
       netsimr_page_intro("Lines", "The lines of business and the annual losses of each."),
 
       netsimr_layout(
-        div(class = "pfo-settings-stack",
+        div(class = "netsimr-settings-stack",
           netsimr_settings_card(
             "layer-group", "Lines", "Where each line's losses come from.",
             div(class = "sim-section-label", "Source"),
@@ -146,12 +146,9 @@ portfolio_tool_UI <- function(request) {
                            "net of that layer, before its premium.")
             )
           ),
-          netsimr_settings_card(
-            "floppy-disk", "Settings file", "Keep this session's choices and restore them later.",
-            downloadButton("save_settings", "Save settings", class = "btn-outline-dft"),
-            fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
-            netsimr_help("The file keeps the lines, the dependence and the simulation settings. An uploaded file is not",
-                     "kept: upload it again, and its columns are chosen as they were.")
+          netsimr_settings_file_card(
+            "The file keeps the lines, the dependence and the simulation settings. An uploaded file is not",
+            "kept: upload it again, and its columns are chosen as they were."
           ),
           netsimr_sign_off_card()
         ),
@@ -251,7 +248,7 @@ portfolio_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "By line", "Each line's and the total's mean, VaR, TVaR and capital."),
           bslib::card_body(
             uiOutput("capital_table"),
-            div(class = "pfo-downloads",
+            div(class = "netsimr-downloads",
                 downloadButton("download_summary", "Summary (CSV)", class = "btn-outline-dft"),
                 downloadButton("download_losses", "Simulated losses (CSV)", class = "btn-outline-dft"),
                 downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
@@ -315,7 +312,7 @@ portfolio_tool_UI <- function(request) {
         bslib::card(
           netsimr_card_header("table-cells", "Capital by segment", "Each segment on its own, and the total after diversification."),
           bslib::card_body(uiOutput("sf_table"),
-                           div(class = "pfo-downloads", downloadButton("download_sf", "Standard formula (CSV)", class = "btn-outline-dft")))
+                           div(class = "netsimr-downloads", downloadButton("download_sf", "Standard formula (CSV)", class = "btn-outline-dft")))
         ),
         netsimr_result_tabs(
           id = "sf_tabs",

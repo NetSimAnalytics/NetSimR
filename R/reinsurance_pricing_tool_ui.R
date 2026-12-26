@@ -128,7 +128,7 @@ reinsurance_pricing_tool_UI <- function(request) {
       netsimr_page_intro("Layer", "The layer priced and the rating year, used by every method."),
 
       netsimr_layout(
-        div(class = "xlp-settings-stack",
+        div(class = "netsimr-settings-stack",
           netsimr_settings_card(
             "layer-group", "Layer", "Each and every loss, with its annual terms.",
             netsimr_amount_input("deductible", "Deductible", value = 1e6, min = 0),
@@ -147,12 +147,9 @@ reinsurance_pricing_tool_UI <- function(request) {
             netsimr_help("The rates of every method are shares of the subject premium; the expected losses are the rates",
                      "times the rating year's subject premium.")
           ),
-          netsimr_settings_card(
-            "floppy-disk", "Settings file", "Keep this session's choices and restore them later.",
-            downloadButton("save_settings", "Save settings", class = "btn-outline-dft"),
-            fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
-            netsimr_help("The file keeps the layer, the options of each tab and each year's premium and factors. Uploaded",
-                     "files are not kept: upload them again, and their columns are chosen as they were.")
+          netsimr_settings_file_card(
+            "The file keeps the layer, the options of each tab and each year's premium and factors. Uploaded",
+            "files are not kept: upload them again, and their columns are chosen as they were."
           ),
           netsimr_sign_off_card()
         ),
@@ -177,7 +174,7 @@ reinsurance_pricing_tool_UI <- function(request) {
       netsimr_page_intro("Experience rating", "The past large losses, brought to the rating year and put through the layer."),
 
       netsimr_layout(
-        div(class = "xlp-settings-stack",
+        div(class = "netsimr-settings-stack",
           netsimr_settings_card(
             "file-arrow-up", "Large losses", "Where the losses come from.",
             div(class = "sim-section-label", "Source"),
@@ -187,10 +184,10 @@ reinsurance_pricing_tool_UI <- function(request) {
               fileInput("loss_file", "File", accept = accept, placeholder = "No file selected"),
               netsimr_private_note(),
               netsimr_file_options("loss_header", "loss_sep", "loss_dec"),
-              netsimr_column_select("loss_year_col", "Year column"),
+              netsimr_column_select("loss_year_col", "Year or date column"),
               netsimr_column_select("loss_amount_col", "Amount column"),
               netsimr_help("A row per loss, with its year (of occurrence or underwriting) and its amount in the money of",
-                       "that year.")
+                       "that year. A date, such as the date of loss, counts as its calendar year.")
             ),
             tags$hr(class = "sim-divider"),
             numericInput("first_year", "First year", value = NA, step = 1),
@@ -220,7 +217,7 @@ reinsurance_pricing_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "Burning cost", "Each year's losses in the layer, developed, over its on-level premium."),
           bslib::card_body(
             uiOutput("burning_cost_table"),
-            div(class = "xlp-downloads",
+            div(class = "netsimr-downloads",
                 downloadButton("download_burning_cost", "Burning cost by year (CSV)", class = "btn-outline-dft"),
                 downloadButton("download_losses", "Indexed losses (CSV)", class = "btn-outline-dft"))
           )
@@ -243,7 +240,7 @@ reinsurance_pricing_tool_UI <- function(request) {
       netsimr_page_intro("Exposure rating", "The layer's share of each band's expected loss, from a risk profile."),
 
       netsimr_layout(
-        div(class = "xlp-settings-stack",
+        div(class = "netsimr-settings-stack",
           netsimr_settings_card(
             "file-arrow-up", "Risk profile", "Where the profile comes from.",
             div(class = "sim-section-label", "Source"),
@@ -321,7 +318,7 @@ reinsurance_pricing_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "By band", "Each band's expected loss and the layer's share of it."),
           bslib::card_body(
             uiOutput("exposure_table"),
-            div(class = "xlp-downloads", downloadButton("download_exposure", "Exposure rating (CSV)", class = "btn-outline-dft"))
+            div(class = "netsimr-downloads", downloadButton("download_exposure", "Exposure rating (CSV)", class = "btn-outline-dft"))
           )
         ),
         netsimr_result_tabs(
@@ -357,7 +354,7 @@ reinsurance_pricing_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "Methods", "Each method's rate, expected loss and technical premium."),
           bslib::card_body(
             uiOutput("pricing_table"),
-            div(class = "xlp-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
+            div(class = "netsimr-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
                 downloadButton("download_pricing", "Pricing (CSV)", class = "btn-outline-dft"),
                 netsimr_excel_button("download_excel", class = "btn-outline-dft"))
           )
@@ -422,7 +419,7 @@ reinsurance_pricing_tool_UI <- function(request) {
           netsimr_card_header("table-cells", "Comparison", "Each programme's cost, net result and capital."),
           bslib::card_body(
             uiOutput("programme_table"),
-            div(class = "xlp-downloads", downloadButton("download_programmes", "Comparison (CSV)", class = "btn-outline-dft"))
+            div(class = "netsimr-downloads", downloadButton("download_programmes", "Comparison (CSV)", class = "btn-outline-dft"))
           )
         ),
         netsimr_result_tabs(
@@ -447,7 +444,7 @@ reinsurance_pricing_tool_UI <- function(request) {
       netsimr_page_intro("Catastrophe", "An occurrence layer priced on a catastrophe model's event or year loss table."),
 
       netsimr_layout(
-        div(class = "xlp-settings-stack",
+        div(class = "netsimr-settings-stack",
           netsimr_settings_card(
             "table", "Loss table", "What the catastrophe model gives.",
             cat_table_inputs(),
@@ -478,7 +475,7 @@ reinsurance_pricing_tool_UI <- function(request) {
           netsimr_card_header("tags", "The layer", "Its expected recovery, load and technical premium."),
           bslib::card_body(
             uiOutput("cat_layer_table"),
-            div(class = "xlp-downloads", downloadButton("download_cat_years", "Annual losses (CSV)", class = "btn-outline-dft"),
+            div(class = "netsimr-downloads", downloadButton("download_cat_years", "Annual losses (CSV)", class = "btn-outline-dft"),
                 downloadButton("download_cat_curve", "Exceedance curves (CSV)", class = "btn-outline-dft"))
           )
         ),

@@ -764,6 +764,18 @@ Changes in Version 0.4.1
     arguments, and simulations add up their claims faster.
   o The vignette on pure IBNR subtracted the claims of the first year twice in
     its chain ladder, whose prediction was about half of what it is.
+  o NetTreaty takes a column of dates, such as the date of loss, for the years
+    of an uploaded file of losses, and says when its blend is partly of the
+    example: uploaded losses with the example's risk profile, or the reverse.
+  o NetReserve reads a file with two columns of dates and no development
+    period as a claims listing.
+  o NetGLM and the Claims Simulator say when the settings have changed since
+    the results shown. NetGLM shows the example's data on its Data tab.
+  o NetCapital's chart of the capital by line compares each line's allocated
+    TVaR with its own TVaR, not with its value at risk.
+  o In the tools, a table or grid wider than its card has a shadow at its edge
+    and keeps its first column in sight as it scrolls. On a phone the settings
+    file and the sign-off come after the results.
 
 Changes in Version 0.4.0
 

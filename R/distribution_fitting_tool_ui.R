@@ -158,7 +158,7 @@ distribution_fitting_tool_UI <- function(request) {
       netsimr_page_intro("Data", "Upload a CSV, text or Excel file, or choose an example. Every analysis tab reads its columns from it."),
 
       netsimr_layout(
-        div(class = "dft-settings-stack", netsimr_settings_card(
+        div(class = "netsimr-settings-stack", netsimr_settings_card(
           "file-arrow-up", "Data file", "CSV or text (comma, semicolon or tab separated), or Excel.",
           div(class = "sim-section-label", "Source"),
           div(class = "pill-radio",
@@ -176,13 +176,10 @@ distribution_fitting_tool_UI <- function(request) {
             netsimr_file_options("data_includes_header", "sep", "dec", "quote")
           )
         ),
-        netsimr_settings_card(
-          "floppy-disk", "Settings file", "Keep this session's choices and restore them later.",
-          div(class = "dft-downloads", downloadButton("save_settings", "Save settings", class = "btn-outline-dft")),
-          fileInput("load_settings", "Load settings", accept = ".txt", placeholder = "No file selected"),
-          netsimr_help("The file keeps the data options, each tab's columns and options, the slicing points and thresholds,",
-                   "and the models chosen on the Export tab. An uploaded data file is not kept: upload it again, and its",
-                   "columns are chosen as they were. Run each analysis again to fit with the loaded settings.")
+        netsimr_settings_file_card(
+          "The file keeps the data options, each tab's columns and options, the slicing points and thresholds,",
+          "and the models chosen on the Export tab. An uploaded data file is not kept: upload it again, and its",
+          "columns are chosen as they were. Run each analysis again to fit with the loaded settings."
         ),
         netsimr_sign_off_card()),
         uiOutput("data_overview"),
@@ -445,7 +442,7 @@ distribution_fitting_tool_UI <- function(request) {
         bslib::card(
           netsimr_card_header("table-cells", "Factors", "Each limit against the basic one."),
           bslib::card_body(uiOutput("ilf_table"),
-                           div(class = "dft-downloads mt-2", downloadButton("download_ilf", "Factors (CSV)", class = "btn-outline-dft")))
+                           div(class = "netsimr-downloads mt-2", downloadButton("download_ilf", "Factors (CSV)", class = "btn-outline-dft")))
         ),
         bslib::card(
           netsimr_card_header("chart-line", "Factors by limit", "Of the fitted severity and of the claims."),
@@ -466,7 +463,7 @@ distribution_fitting_tool_UI <- function(request) {
                            "or the fits as a report.")),
 
       netsimr_layout(
-        div(class = "dft-settings-stack", netsimr_settings_card(
+        div(class = "netsimr-settings-stack", netsimr_settings_card(
           "sliders", "Settings", "Choose the fitted models to send.",
           selectInput("export_frequency", "Frequency",
                       choices = c("Leave the simulator's" = "none", names(dft_export_frequency_models)),

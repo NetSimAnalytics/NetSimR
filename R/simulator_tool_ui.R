@@ -288,6 +288,7 @@ shiny_simulator_ui <- function(request) {
               div(class = "sim-downloads-hint", icon("circle-info"),
                   "Run a simulation to enable the downloads.")
             ),
+            uiOutput("runOutdatedNote"),
 
             #save and load settings, and built-in examples (R/simulator_tool_settings.R)
             tags$hr(class = "sim-divider"),

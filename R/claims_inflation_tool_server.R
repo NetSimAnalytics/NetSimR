@@ -187,7 +187,7 @@ cit_server_trends <- function(input, output, session, tool) {
   }, alt = "The measure chosen by period, with its trend")
   output$trend_table <- renderUI(netsimr_cells_table(cit_trend_cells(result()), cit_trend_note(result())))
   output$type_plot <- netsimr_chart(function(dark) cit_type_chart(result(), dark), alt = "The inflation a year of each type of claim, with its interval")
-  output$type_table <- renderUI(netsimr_cells_table(cit_type_cells(result()), cit_type_note(result())))
+  output$type_table <- renderUI(netsimr_cells_table(cit_type_cells(result()), cit_type_note(result()), stack = TRUE))
   output$size_plot <- netsimr_chart(function(dark) cit_size_chart(result(), dark), alt = "The change a year of the small and the large claims, with its interval")
   output$size_table <- renderUI(netsimr_cells_table(cit_size_cells(result()), cit_size_note))
   output$window_table <- renderUI({
