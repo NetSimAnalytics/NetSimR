@@ -253,7 +253,8 @@ ClaimsAY1RY1<-sum(Data[Data$AccidentDate<as.Date("2012/1/1") & Data$Notification
 
 ClaimsAY1RY2<-sum(Data[Data$AccidentDate<as.Date("2012/1/1") & Data$NotificationDate<as.Date("2013/1/1"), ]$ClaimReportedBeforeValuation)
 
-ClaimsAY2RY1<-sum(Data$ClaimReportedBeforeValuation)-ClaimsAY1RY1-ClaimsAY1RY2
+#(the claims of the first accident year reported by the end of the second include those reported in the first)
+ClaimsAY2RY1<-sum(Data$ClaimReportedBeforeValuation)-ClaimsAY1RY2
 
 PredictedPureIBNRClaimsChainLadder<-(ClaimsAY1RY2/ClaimsAY1RY1-1)*ClaimsAY2RY1
 
@@ -261,7 +262,7 @@ cbind(Actual=sum(Data$PureIBNRClaims),PredictedGLM=round(sum(Data$PredictedPureI
 ```
 
     ##             Actual PredictedGLM PredictedCL
-    ## (Intercept)    344          318         321
+    ## (Intercept)    344          318         604
 
 ``` r
 

@@ -152,8 +152,10 @@ FALSE to fit them all in this session. The results are the same either way.</p><
   Swiss Re curve of the best \(c\) (<code>c</code>, <code>b</code>, <code>g</code>, <code>loglik</code>,
   <code>aic</code>); <code>curve</code>, the fitted exposure curve as a function of the
   deductible's share; <code>empirical</code>, the empirical exposure curve;
-  <code>boot</code>, the bootstrap fits' b and g; and <code>band(d, level)</code>, the
-  bootstrap band of the curve at <code>d</code> (<code>level</code> 0.9 by default).</p>
+  <code>boot</code>, the bootstrap fits' b and g; <code>band(d, level)</code>, the
+  bootstrap band of the curve at <code>d</code> (<code>level</code> 0.9 by default); and
+  <code>converged</code>, FALSE when the losses do not determine b and g, as few
+  losses without a total one may not: use <code>swiss_re</code> then.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

@@ -79,7 +79,9 @@ risk_adjustment(
 A list with the `method`, the `risk_adjustment`, the `confidence_level`
 (NA without the bootstrap for the cost of capital method), and for the
 cost of capital method the regime, rate, taper and floor, and `run_off`,
-the projected capital, its taper and its discounted cost by period.
+the projected capital, its taper and its discounted cost by year (by
+development period where those are longer than a year), and `years`,
+whether by year.
 
 ## Details
 
@@ -89,12 +91,13 @@ level is `level`.
 
 The cost of capital method projects the capital `capital` held now over
 the run-off of the reserves, in proportion to the reserve still to be
-paid at the start of each period, and charges `coc_rate` of it for each
-period, discounted to now, as the Solvency II risk margin is found. The
+paid at the start of each year, and charges `coc_rate` of it for each
+year, discounted to now, as the Solvency II risk margin is found. The
 capital does not go below 0, as it would where payments still to come
 are negative (recoveries): \$\$RA = CoC \sum\_{t \ge 0} \max(\lambda^t,
 f) \\ SCR(t) \\ (1 + r\_{t+1})^{-(t+1)}\$\$ where \\SCR(t)\\ is the
-capital at the start of year \\t + 1\\, and the taper \\\lambda\\ with
+capital at the start of year \\t + 1\\, held for the whole year also
+where the triangle's periods are shorter, and the taper \\\lambda\\ with
 its floor \\f\\ reduces the capital of later years. The `regime` sets
 the rate, taper and floor
 ([`cost_of_capital_regimes`](https://netsimr.netsimanalytics.com/reference/cost_of_capital_regimes.md)):

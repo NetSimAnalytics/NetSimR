@@ -63,7 +63,9 @@ The frequency starts from the level of its line at the latest period,
 not from the latest figure, which may be a good or a bad one; and so
 does the index of inflation, at the latest period's mix of claims. The
 large losses per claim are the average of the periods used, each brought
-to the latest prices with the inflation.
+to the latest prices with the inflation. The exposure is that of the
+same period of the latest year, of the periods the trends use, so a
+period left out as unfinished does not count.
 
 The intervals are of a period's figure: they allow for the uncertainty
 of the lines, for that of the average large losses, for how far single

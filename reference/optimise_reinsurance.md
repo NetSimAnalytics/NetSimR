@@ -96,7 +96,7 @@ optimise_reinsurance(
 - minimum_rate:
 
   The lowest price of a layer, as a share of its limit (the rate on
-  line).
+  line). It is not for a layer without a limit.
 
 - n:
 
@@ -219,5 +219,5 @@ optimise_reinsurance("Poisson", 200, "LogNormal", c(11, 1.5), premium = 60e6,
                      objective = "margin", max_capital = 12e6, n = 5000, seed = 1)
 #> Search of 19 reinsurance programmes, 5,000 simulated years, capital at 99.5%
 #> 
-#> No programme is within the capital or the budget. The lowest capital is 17,989,142, and the lowest reinsurance premium above 0 is 2,870,530.
+#> No programme is within the capital or the budget. The lowest capital is 17,989,142, and the lowest reinsurance premium 2,870,530.
 ```

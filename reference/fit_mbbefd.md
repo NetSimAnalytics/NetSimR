@@ -73,8 +73,10 @@ standard errors `se`, `total_loss_probability`, `loglik`, `aic`, `n` and
 `total_losses`; `swiss_re`, the Swiss Re curve of the best \\c\\ (`c`,
 `b`, `g`, `loglik`, `aic`); `curve`, the fitted exposure curve as a
 function of the deductible's share; `empirical`, the empirical exposure
-curve; `boot`, the bootstrap fits' b and g; and `band(d, level)`, the
-bootstrap band of the curve at `d` (`level` 0.9 by default).
+curve; `boot`, the bootstrap fits' b and g; `band(d, level)`, the
+bootstrap band of the curve at `d` (`level` 0.9 by default); and
+`converged`, FALSE when the losses do not determine b and g, as few
+losses without a total one may not: use `swiss_re` then.
 
 ## Details
 

@@ -154,7 +154,8 @@ its floor, or <code>NULL</code> (the default) for the regime's. A taper of 1 is 
     <p>A list with the <code>method</code>, the <code>risk_adjustment</code>, the
   <code>confidence_level</code> (NA without the bootstrap for the cost of capital method),
   and for the cost of capital method the regime, rate, taper and floor, and
-  <code>run_off</code>, the projected capital, its taper and its discounted cost by period.</p>
+  <code>run_off</code>, the projected capital, its taper and its discounted cost by year (by
+  development period where those are longer than a year), and <code>years</code>, whether by year.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -163,11 +164,12 @@ its floor, or <code>NULL</code> (the default) for the regime's. A taper of 1 is 
   level is <code>level</code>.</p>
 <p>The cost of capital method projects the capital <code>capital</code> held now over the
   run-off of the reserves, in proportion to the reserve still to be paid at the start
-  of each period, and charges <code>coc_rate</code> of it for each period, discounted to
+  of each year, and charges <code>coc_rate</code> of it for each year, discounted to
   now, as the Solvency II risk margin is found. The capital does not go below 0, as it
   would where payments still to come are negative (recoveries):
   $$RA = CoC \sum_{t \ge 0} \max(\lambda^t, f) \, SCR(t) \, (1 + r_{t+1})^{-(t+1)}$$
-  where \(SCR(t)\) is the capital at the start of year \(t + 1\), and the taper
+  where \(SCR(t)\) is the capital at the start of year \(t + 1\), held for the whole
+  year also where the triangle's periods are shorter, and the taper
   \(\lambda\) with its floor \(f\) reduces the capital of later years. The
   <code>regime</code> sets the rate, taper and floor (<code><a href="cost_of_capital_regimes.html">cost_of_capital_regimes</a></code>):
   Solvency II's 6% without a taper until 29 January 2027, and 4.75% with a taper of

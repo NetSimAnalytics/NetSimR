@@ -1089,7 +1089,7 @@ body {
       return w;
     }
     var L = Math.round(34 + widest(yt.labels) * charW);
-    var R = y2t ? Math.round(34 + widest(y2t.labels) * charW) : 16;
+    var R = y2t ? Math.round(40 + widest(y2t.labels) * charW) : 16;
     var T = 10, B = 46;
     var pw = Math.max(20, W - L - R);
     var slanted = false, every = 1;
@@ -1160,13 +1160,19 @@ body {
     }
     svgEl('line', { x1: L, x2: L + pw, y1: T + ph, y2: T + ph }, svg, 'stroke:var(--r-muted);stroke-width:1;opacity:0.5');
     var title = 'fill:var(--r-label);font-size:12.5px;font-weight:600';
-    if (spec.xlabel) svgEl('text', { x: L + pw / 2, y: H - 6, 'text-anchor': 'middle' }, svg, title).textContent = spec.xlabel;
+    if (spec.xlabel) {
+      /* a long title on a narrow chart is smaller, and kept inside it */
+      var size = Math.max(9, Math.min(12.5, (W - 8) / (0.56 * spec.xlabel.length)));
+      var halfTitle = Math.min(W / 2, 0.28 * size * spec.xlabel.length);
+      svgEl('text', { x: Math.max(halfTitle, Math.min(W - halfTitle, L + pw / 2)), y: H - 6, 'text-anchor': 'middle' }, svg,
+            'fill:var(--r-label);font-size:' + size.toFixed(1) + 'px;font-weight:600').textContent = spec.xlabel;
+    }
     if (spec.ylabel) {
       svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', transform: 'translate(14,' + (T + ph / 2) + ') rotate(-90)' }, svg, title)
         .textContent = spec.ylabel;
     }
     if (y2t && spec.y2label) {
-      svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', transform: 'translate(' + (W - 8) + ',' + (T + ph / 2) + ') rotate(90)' },
+      svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', transform: 'translate(' + (W - 15) + ',' + (T + ph / 2) + ') rotate(90)' },
             svg, 'fill:var(--r-muted);font-size:12.5px;font-weight:600').textContent = spec.y2label;
     }
 
@@ -1613,7 +1619,7 @@ body {
           </div>
         </div>
         <h1>Simulation Report</h1>
-        <p class="report-date">Generated 26 December 2026, 13:04</p>
+        <p class="report-date">Generated 26 December 2026, 15:25</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -2067,7 +2073,7 @@ body {
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 26 December 2026, 13:04
+         · 26 December 2026, 15:25
       </footer>
     </main>
   </div>

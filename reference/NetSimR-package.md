@@ -31,8 +31,8 @@ The NetSimR package provides these categories of functions:
     and the technical premium
 
 8.  Shiny apps for simulating claims, fitting distributions, fitting
-    GLMs, reserving, reinsurance pricing, portfolio capital and rate
-    monitoring
+    GLMs, reserving, reinsurance pricing, portfolio capital, rate
+    monitoring and claims inflation
 
 ## NetSimR special functions
 
@@ -94,6 +94,7 @@ The NetSimR package provides these categories of functions:
 [`compare_copulas`](https://netsimr.netsimanalytics.com/reference/compare_copulas.md)
 [`aggregate_distribution`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md)
 [`aggregate_tvar`](https://netsimr.netsimanalytics.com/reference/aggregate_tvar.md)
+[`allocate_capital`](https://netsimr.netsimanalytics.com/reference/allocate_capital.md)
 [`apply_deductible_limit`](https://netsimr.netsimanalytics.com/reference/apply_deductible_limit.md)
 
 ## NetSimR reserving functions
@@ -139,6 +140,9 @@ The NetSimR package provides these categories of functions:
 [`buhlmann_straub`](https://netsimr.netsimanalytics.com/reference/buhlmann_straub.md)
 [`rate_change`](https://netsimr.netsimanalytics.com/reference/rate_change.md)
 [`plan_against_actual`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md)
+[`rate_index`](https://netsimr.netsimanalytics.com/reference/rate_index.md)
+[`claims_inflation`](https://netsimr.netsimanalytics.com/reference/claims_inflation.md)
+[`project_claims`](https://netsimr.netsimanalytics.com/reference/project_claims.md)
 
 ## NetSimR reinsurance pricing functions
 
@@ -146,6 +150,9 @@ The NetSimR package provides these categories of functions:
 [`pareto_rating`](https://netsimr.netsimanalytics.com/reference/pareto_rating.md)
 [`property_exposure_rating`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md)
 [`casualty_exposure_rating`](https://netsimr.netsimanalytics.com/reference/property_exposure_rating.md)
+[`increased_limits_factors`](https://netsimr.netsimanalytics.com/reference/limited_expected_value.md)
+[`limited_expected_value`](https://netsimr.netsimanalytics.com/reference/limited_expected_value.md)
+[`annual_layer_loss`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md)
 [`mbbefd_curve`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md)
 [`swiss_re_curve`](https://netsimr.netsimanalytics.com/reference/mbbefd_curve.md)
 [`fit_mbbefd`](https://netsimr.netsimanalytics.com/reference/fit_mbbefd.md)
@@ -154,6 +161,7 @@ The NetSimR package provides these categories of functions:
 [`cat_exceedance`](https://netsimr.netsimanalytics.com/reference/cat_exceedance.md)
 [`cat_layer`](https://netsimr.netsimanalytics.com/reference/cat_layer.md)
 [`compare_reinsurance`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md)
+[`optimise_reinsurance`](https://netsimr.netsimanalytics.com/reference/optimise_reinsurance.md)
 [`compare_quotes`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md)
 [`reinstatement_premium`](https://netsimr.netsimanalytics.com/reference/reinstatement_premium.md)
 [`technical_premium`](https://netsimr.netsimanalytics.com/reference/technical_premium.md)

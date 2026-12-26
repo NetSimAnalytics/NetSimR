@@ -130,9 +130,9 @@ lift
     ## 5    5 538.2759  621.6877
 
 The actual cost rises with the prediction, except for the third band,
-which had more than the fourth. Each band has only 38 to 95 claims and a
-few large ones move its average, so read the trend over the bands and
-not one band on its own.
+which had more than the fourth and the fifth. Each band has only 38 to
+95 claims and a few large ones move its average, so read the trend over
+the bands and not one band on its own.
 
 The GLM fitting tool does this on its Validation tab, with the Gini
 coefficient, the Lorenz curve and a double lift chart against another

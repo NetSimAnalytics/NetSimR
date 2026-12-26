@@ -1091,7 +1091,7 @@ body {
       return w;
     }
     var L = Math.round(34 + widest(yt.labels) * charW);
-    var R = y2t ? Math.round(34 + widest(y2t.labels) * charW) : 16;
+    var R = y2t ? Math.round(40 + widest(y2t.labels) * charW) : 16;
     var T = 10, B = 46;
     var pw = Math.max(20, W - L - R);
     var slanted = false, every = 1;
@@ -1162,13 +1162,19 @@ body {
     }
     svgEl('line', { x1: L, x2: L + pw, y1: T + ph, y2: T + ph }, svg, 'stroke:var(--r-muted);stroke-width:1;opacity:0.5');
     var title = 'fill:var(--r-label);font-size:12.5px;font-weight:600';
-    if (spec.xlabel) svgEl('text', { x: L + pw / 2, y: H - 6, 'text-anchor': 'middle' }, svg, title).textContent = spec.xlabel;
+    if (spec.xlabel) {
+      /* a long title on a narrow chart is smaller, and kept inside it */
+      var size = Math.max(9, Math.min(12.5, (W - 8) / (0.56 * spec.xlabel.length)));
+      var halfTitle = Math.min(W / 2, 0.28 * size * spec.xlabel.length);
+      svgEl('text', { x: Math.max(halfTitle, Math.min(W - halfTitle, L + pw / 2)), y: H - 6, 'text-anchor': 'middle' }, svg,
+            'fill:var(--r-label);font-size:' + size.toFixed(1) + 'px;font-weight:600').textContent = spec.xlabel;
+    }
     if (spec.ylabel) {
       svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', transform: 'translate(14,' + (T + ph / 2) + ') rotate(-90)' }, svg, title)
         .textContent = spec.ylabel;
     }
     if (y2t && spec.y2label) {
-      svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', transform: 'translate(' + (W - 8) + ',' + (T + ph / 2) + ') rotate(90)' },
+      svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', transform: 'translate(' + (W - 15) + ',' + (T + ph / 2) + ') rotate(90)' },
             svg, 'fill:var(--r-muted);font-size:12.5px;font-weight:600').textContent = spec.y2label;
     }
 
@@ -1615,7 +1621,7 @@ body {
           </div>
         </div>
         <h1>Claims Inflation Report</h1>
-        <p class="report-date">Generated 26 December 2026, 13:04</p>
+        <p class="report-date">Generated 26 December 2026, 15:25</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1670,7 +1676,7 @@ body {
         <div class="chart-card">
           <h3>From the first period to the last</h3>
           <div class="ichart" role="group" aria-label="The steps from the average cost of the first period to that of the last">
-            <script type="application/json">{"height":378,"xmin":0.4,"xmax":5.6,"ymin":0,"ymax":3407.69234351,"xlog":false,"xcats":["2017","Inflation","Mix of claims","Large losses","2025"],"xgrid":false,"yticks":{"at":[0,500,1000,1500,2000,2500,3000],"labels":["0","500","1,000","1,500","2,000","2,500","3,000"]},"xlabel":"What changed","ylabel":"Average cost of a claim","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"Average cost","color":"#2563eb","type":"bar","shape":"dot"},{"name":"Adds","color":"#d97706","type":"bar","shape":"dot"},{"name":"Takes away","color":"#0d9488","type":"bar","shape":"dot"}],"layers":[{"type":"rects","name":"Average cost","color":"#2563eb","tip":true,"x0":[0.62,4.62],"x1":[1.38,5.38],"y0":[0,0],"y1":[1715.07843137,3141.70200886],"border_auto":true,"values":[1715.07843137,3141.70200886]},{"type":"rects","name":"Adds","color":"#d97706","tip":true,"x0":[1.62,2.62],"x1":[2.38,3.38],"y0":[1715.07843137,2813.45749504],"y1":[2813.45749504,3155.27068844],"border_auto":true,"values":[1098.37906367,341.813193394]},{"type":"rects","name":"Takes away","color":"#0d9488","tip":true,"x0":[3.62],"x1":[4.38],"y0":[3141.70200886],"y1":[3155.27068844],"border_auto":true,"values":[-13.5686795728]}]}</script>
+            <script type="application/json">{"height":378,"xmin":0.4,"xmax":5.6,"ymin":0,"ymax":3407.69234351,"xlog":false,"xcats":["2017","Inflation","Mix of claims","Large losses","2025"],"xgrid":false,"yticks":{"at":[0,500,1000,1500,2000,2500,3000],"labels":["0","500","1,000","1,500","2,000","2,500","3,000"]},"xlabel":"What changed","ylabel":"Average cost of a claim","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"Adds","color":"#d97706","type":"bar","shape":"dot"},{"name":"Takes away","color":"#0d9488","type":"bar","shape":"dot"},{"name":"Average cost","color":"#2563eb","type":"bar","shape":"dot"}],"layers":[{"type":"rects","name":"Adds","color":"#d97706","tip":true,"x0":[1.62,2.62],"x1":[2.38,3.38],"y0":[1715.07843137,2813.45749504],"y1":[2813.45749504,3155.27068844],"border_auto":true,"values":[1098.37906367,341.813193394]},{"type":"rects","name":"Takes away","color":"#0d9488","tip":true,"x0":[3.62],"x1":[4.38],"y0":[3141.70200886],"y1":[3155.27068844],"border_auto":true,"values":[-13.5686795728]},{"type":"rects","name":"Average cost","color":"#2563eb","tip":true,"x0":[0.62,4.62],"x1":[1.38,5.38],"y0":[0,0],"y1":[1715.07843137,3141.70200886],"border_auto":true,"values":[1715.07843137,3141.70200886]},{"type":"hline","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"at":[0],"width":1}]}</script>
           </div>
         </div>
         <div class="table-card">
@@ -2424,7 +2430,7 @@ sign_results: c("Inflation a year %" = 0.061955853514267412, "Frequency trend %"
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 26 December 2026, 13:04
+         · 26 December 2026, 15:25
       </footer>
     </main>
   </div>

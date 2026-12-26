@@ -1091,7 +1091,7 @@ body {
       return w;
     }
     var L = Math.round(34 + widest(yt.labels) * charW);
-    var R = y2t ? Math.round(34 + widest(y2t.labels) * charW) : 16;
+    var R = y2t ? Math.round(40 + widest(y2t.labels) * charW) : 16;
     var T = 10, B = 46;
     var pw = Math.max(20, W - L - R);
     var slanted = false, every = 1;
@@ -1162,13 +1162,19 @@ body {
     }
     svgEl('line', { x1: L, x2: L + pw, y1: T + ph, y2: T + ph }, svg, 'stroke:var(--r-muted);stroke-width:1;opacity:0.5');
     var title = 'fill:var(--r-label);font-size:12.5px;font-weight:600';
-    if (spec.xlabel) svgEl('text', { x: L + pw / 2, y: H - 6, 'text-anchor': 'middle' }, svg, title).textContent = spec.xlabel;
+    if (spec.xlabel) {
+      /* a long title on a narrow chart is smaller, and kept inside it */
+      var size = Math.max(9, Math.min(12.5, (W - 8) / (0.56 * spec.xlabel.length)));
+      var halfTitle = Math.min(W / 2, 0.28 * size * spec.xlabel.length);
+      svgEl('text', { x: Math.max(halfTitle, Math.min(W - halfTitle, L + pw / 2)), y: H - 6, 'text-anchor': 'middle' }, svg,
+            'fill:var(--r-label);font-size:' + size.toFixed(1) + 'px;font-weight:600').textContent = spec.xlabel;
+    }
     if (spec.ylabel) {
       svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', transform: 'translate(14,' + (T + ph / 2) + ') rotate(-90)' }, svg, title)
         .textContent = spec.ylabel;
     }
     if (y2t && spec.y2label) {
-      svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', transform: 'translate(' + (W - 8) + ',' + (T + ph / 2) + ') rotate(90)' },
+      svgEl('text', { x: 0, y: 0, 'text-anchor': 'middle', transform: 'translate(' + (W - 15) + ',' + (T + ph / 2) + ') rotate(90)' },
             svg, 'fill:var(--r-muted);font-size:12.5px;font-weight:600').textContent = spec.y2label;
     }
 
@@ -1618,7 +1624,7 @@ body {
           </div>
         </div>
         <h1>Portfolio Capital Report</h1>
-        <p class="report-date">Generated 26 December 2026, 13:04</p>
+        <p class="report-date">Generated 26 December 2026, 15:25</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1794,7 +1800,7 @@ body {
         <div class="chart-card">
           <h3>TVaR allocated by line</h3>
           <div class="ichart" role="group" aria-label="Each line&#39;s own VaR and its allocated TVaR">
-            <script type="application/json">{"height":378,"xmin":0.4,"xmax":3.6,"ymin":0,"ymax":1712153.68066,"xlog":false,"xcats":["Motor","Property","Liability"],"xgrid":false,"yticks":{"at":[0,500000,1000000,1500000],"labels":["0","500,000","1,000,000","1,500,000"]},"xlabel":"Line","ylabel":"Amount","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"Value at risk on its own, 99.5%","color":{"l":"#15803d59","d":"#4ade808c"},"type":"bar","shape":"dot"},{"name":"Allocated TVaR (co-TVaR), 99.5%","color":"#3b82f6","type":"point","shape":"dot"}],"layers":[{"type":"rects","name":"Value at risk on its own, 99.5%","color":{"l":"#15803d59","d":"#4ade808c"},"tip":true,"x0":[0.58,1.58,2.58],"x1":[1.42,2.42,3.42],"y0":[0,0,0],"y1":[431722.037696,1122307.1361,1393754.71656],"border_auto":true,"values":[431722.037696,1122307.1361,1393754.71656]},{"type":"line","name":"Allocated TVaR (co-TVaR), 99.5%","color":"#3b82f6","tip":true,"x":[1,2,3],"y":[310044.11549,1417910.89433,1585327.4821],"width":2.2,"step":false,"markers":true,"msize":0.95}]}</script>
+            <script type="application/json">{"height":378,"xmin":0.4,"xmax":3.6,"ymin":0,"ymax":2178834.21932,"xlog":false,"xcats":["Motor","Property","Liability"],"xgrid":false,"yticks":{"at":[0,500000,1000000,1500000,2000000],"labels":["0","500,000","1,000,000","1,500,000","2,000,000"]},"xlabel":"Line","ylabel":"Amount","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"TVaR on its own, 99.5%","color":{"l":"#15803d59","d":"#4ade808c"},"type":"bar","shape":"dot"},{"name":"Allocated TVaR (co-TVaR), 99.5%","color":"#3b82f6","type":"point","shape":"dot"}],"layers":[{"type":"rects","name":"TVaR on its own, 99.5%","color":{"l":"#15803d59","d":"#4ade808c"},"tip":true,"x0":[0.58,1.58,2.58],"x1":[1.42,2.42,3.42],"y0":[0,0,0],"y1":[474597.291497,1986133.97264,2017439.09196],"border_auto":true,"values":[474597.291497,1986133.97264,2017439.09196]},{"type":"line","name":"Allocated TVaR (co-TVaR), 99.5%","color":"#3b82f6","tip":true,"x":[1,2,3],"y":[310044.11549,1417910.89433,1585327.4821],"width":2.2,"step":false,"markers":true,"msize":0.95}]}</script>
           </div>
         </div>
         <div class="table-card">
@@ -2164,7 +2170,7 @@ sign_results: c("Mean total loss" = 671257.19519511925, "VaR 99.5%" = 2264892.33
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 26 December 2026, 13:04
+         · 26 December 2026, 15:25
       </footer>
     </main>
   </div>

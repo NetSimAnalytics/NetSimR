@@ -246,9 +246,9 @@ are public on [GitHub](https://github.com/NetSimAnalytics/NetSimR).
   the browser keeps them.
 - **Closing the tab ends the session**: save the settings of a tool to
   come back to it.
-- **Some things need R on your computer**: the simulator’s parallel
-  workers, and the GLM tool’s database connections, are not available in
-  the browser. Large simulations also run faster in R.
+- **Some things need R on your computer**: the parallel workers of the
+  long calculations, and the GLM tool’s database connections, are not
+  available in the browser. Large simulations also run faster in R.
 - A recent version of Chrome, Edge, Firefox or Safari is needed.
 
 ## In R
