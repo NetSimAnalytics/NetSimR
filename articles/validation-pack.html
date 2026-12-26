@@ -140,7 +140,7 @@ tables</strong></td>
 </tr>
 <tr class="even">
 <td align="left"><strong>Automated tests</strong></td>
-<td align="left">1,126 tests with 7,350 checks written in them, run on
+<td align="left">1,130 tests with 7,385 checks written in them, run on
 Windows, macOS and Linux when the code changes</td>
 </tr>
 <tr class="odd">
@@ -1074,13 +1074,13 @@ kept; the splits with the largest fall in deviance</td>
 <tbody>
 <tr class="odd">
 <td align="left">Reserving, IFRS 17 and Solvency II</td>
-<td align="right">185</td>
-<td align="right">1,343</td>
+<td align="right">186</td>
+<td align="right">1,354</td>
 </tr>
 <tr class="even">
 <td align="left">Claim sizes and distribution fitting</td>
-<td align="right">195</td>
-<td align="right">1,377</td>
+<td align="right">196</td>
+<td align="right">1,385</td>
 </tr>
 <tr class="odd">
 <td align="left">Simulation and capital</td>
@@ -1089,8 +1089,8 @@ kept; the splits with the largest fall in deviance</td>
 </tr>
 <tr class="even">
 <td align="left">Pricing and rate monitoring</td>
-<td align="right">181</td>
-<td align="right">1,214</td>
+<td align="right">183</td>
+<td align="right">1,230</td>
 </tr>
 <tr class="odd">
 <td align="left">Reinsurance</td>
@@ -1109,8 +1109,8 @@ kept; the splits with the largest fall in deviance</td>
 </tr>
 <tr class="even">
 <td align="left"><strong>In all</strong></td>
-<td align="right">1,126</td>
-<td align="right">7,350</td>
+<td align="right">1,130</td>
+<td align="right">7,385</td>
 </tr>
 </tbody>
 </table>
@@ -1506,6 +1506,12 @@ a level of their own, and in a workbook they were missing. They are now
 missing in both</td>
 </tr>
 <tr class="even">
+<td align="left">NetGLM</td>
+<td align="left">A file had a column of percentages written with their
+sign, such as 5%: each percentage was a level of its own. They are now
+numbers, 0.05 for 5%</td>
+</tr>
+<tr class="odd">
 <td align="left">NetGLM’s pricing workbook, rate table as JSON and rate
 impact</td>
 <td align="left">On the website or in a development version before 25
@@ -1514,7 +1520,7 @@ logarithm, and was multiplied instead of its exponential. The rate
 impact: the model was fitted again with an exposure in another place
 (weights or offset) after the policies were loaded</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetGLM’s pricing workbook and refined relativities</td>
 <td align="left">On the website or in a development version before 26
 December 2026: two levels differed only by capitals, or had * or ? in
@@ -1522,97 +1528,97 @@ them: one had the relativity of the other. Also a code made levels by
 <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor()</a></code>: a code the model had not seen was given a
 relativity between its neighbours’</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code><a href="../reference/refine_relativities.html">refine_relativities()</a></code></td>
 <td align="left">On the website or in a development version before 27
 December 2026: the model had its offset as an argument of
 <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code> and not in its formula: the tariff was fitted without
 it. Such a model is now refused</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetDisFit, Sliced and Piecewise tabs</td>
 <td align="left">The claims had policy limits: those at a limit counted
 as losses of that size, so the Pareto tails were too light. On the
 Sliced tab the LogNormals and the layer between the slicing points were
 wrong too. The Severity tab allows for limits, and was right</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetDisFit</td>
 <td align="left">A file without a column of policy limits was used after
 the example with limits: its first column of numbers was taken for them.
 Also the BIC of a table of counts with weights, which took the rows as
 the number of observations</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetDisFit</td>
 <td align="left">A zero-inflated model was fitted to counts of which one
 was far above the mean: its AIC was 2e300. Also the mean claim above an
 amount very far above the scale of a Burr distribution, which was 0</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetDisFit</td>
 <td align="left">The AIC of the Pareto above a threshold was 2 too high:
 it counted two parameters</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetDisFit, To the simulator</td>
 <td align="left">A Pareto or Generalised Pareto fitted above a threshold
 was sent with counts of all claims: every simulated claim is above the
 threshold, so there were too many. The page now says that the frequency
 must count only the claims above it</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetDisFit, Exposure curve tab</td>
 <td align="left">On the website or in a development version before 26
 December 2026: the column of limits had 0 for no limit. Every such loss
 was taken as one at its limit</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetTreaty</td>
 <td align="left">Settings saved on the example were loaded and other
 losses then uploaded, or the other way round: they were priced on the
 premiums and factors by year of the first</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetTreaty</td>
 <td align="left">A settings file was loaded with its losses or profile
 already on the page: the columns and first year on the page stayed. Also
 when an amount in the programmes could not be read, such as 4m: it was
 taken as empty</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetTreaty’s Renewal tab</td>
 <td align="left">On the website or in a development version before 26
 December 2026: the history of a layer could show more than its
 cover</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetTreaty</td>
 <td align="left">The past years had different weights, such as their
 premiums: the reinstatement premium gave them equal weights, unlike the
 burning cost</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetTreaty</td>
 <td align="left">The layer had limited reinstatements or an annual
 aggregate deductible: the Pareto and exposure rates did not allow for
 them, as the page said. Those rates and the blended price were too high:
 on the example by 8% for the upfront premium</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetTreaty</td>
 <td align="left">A layer or stop loss of a programme had other figures
 but no limit: it was left out of the comparison. Also when an uploaded
 loss ratio was in percent: 55 was read as 5,500%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetTreaty, <code><a href="../reference/compare_reinsurance.html">compare_reinsurance()</a></code>
 </td>
 <td align="left">On the website or in a development version before 27
 December 2026: a minimum rate on line was given with a layer without a
 limit, which stopped the comparison</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetCapital</td>
 <td align="left">A settings file was loaded after lines had been taken
 off the page: a line whose boxes had been there kept its old values. On
@@ -1621,13 +1627,13 @@ when the number of lines changed beside a catastrophe line, whose
 correlations moved to another line, or when a pasted correlation matrix
 was in another order than the lines</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetCapital</td>
 <td align="left">A column of uploaded losses was left out, added or
 moved after correlations were entered: they stayed with the place and
 not the line</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">
 <code><a href="../reference/simulate_portfolio.html">simulate_portfolio()</a></code>, NetCapital</td>
 <td align="left">On the website or in a development version before 26
@@ -1635,27 +1641,27 @@ December 2026: lines had claims in few years. Years without claims
 counted as bad years of both lines, so the shared bad years were far too
 many</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetTreaty’s and NetCapital’s catastrophe tables</td>
 <td align="left">On the website or in a development version before 25
 December 2026: the table’s column of years was not named as one, and the
 days or another column were taken for it</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetTreaty’s and NetCapital’s catastrophe tables</td>
 <td align="left">On the website or in a development version before 26
 December 2026: a table had more years than simulations were asked for.
 The largest years could be left out, so the mean and the TVaR were too
 low</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetRateChange</td>
 <td align="left">On the website or in a development version before 25
 December 2026: the new business in the table of price adequacy included
 policies without a technical premium. Also a column set to None was
 chosen again when the file was read again</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetRateChange</td>
 <td align="left">On the website or in a development version before 26
 December 2026: columns such as Client Country or Model Year were taken
@@ -1663,7 +1669,7 @@ for a change of cover or the technical premium, renewals on the first of
 a month with the month first were all read as January, and a row of
 totals was counted as a policy</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetInflation, <code><a href="../reference/project_claims.html">project_claims()</a></code>
 </td>
 <td align="left">On the website or in a development version before 27
@@ -1672,14 +1678,14 @@ own exposure: the claims cost to come was projected from that part of a
 year’s exposure. Also a frequency trend typed in for claims without
 exposure did not count in the trend sent to the other tools</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetReserve, NetTreaty and NetRateChange</td>
 <td align="left">On the website or in a development version before 27
 December 2026: settings from NetInflation, or NetDisFit’s exposure
 curve, were loaded with work already on the page: the choices they do
 not have, such as link ratios left out, went back to the defaults</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">
 <code><a href="../reference/simulate_claim_histories.html">simulate_claim_histories()</a></code>,
 <code><a href="../reference/compare_reserving_methods.html">compare_reserving_methods()</a></code>, the Claims Simulator’s
@@ -1689,36 +1695,36 @@ December 2026: there was claims inflation, or claim sizes were Normal:
 the premiums were too low for the loss ratio stated. When the inflation
 differed by year, the average cost methods took it half a year out</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">The Claims Simulator’s report</td>
 <td align="left">There were fewer than 768 simulations: the 95% range of
 the 99.5% value at risk ended at the largest total, which is too
 low</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Every tool that reads files</td>
 <td align="left">A column of an Excel file was blank for its first 1,000
 rows: its later amounts were read as 1. Also a number such as 0,653 was
 read as 653 with a decimal point chosen</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Every tool that reads files</td>
 <td align="left">A text file had a quote mark that is never closed: rows
 were left out</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Every tool that reads files</td>
 <td align="left">Claim or policy numbers had 16 digits or more:
 different ones could become the same. Also when a text file had two
 unclosed quote marks, such as 5” and 6”: the rows between them were read
 as one value</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Every tool</td>
 <td align="left">An amount such as 0,653 was typed or pasted: it was
 read as 653</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Every tool</td>
 <td align="left">An optional amount was typed in a form that can’t be
 read, such as “50k”: it was taken as none, or as 0 for a volume on

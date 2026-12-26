@@ -245,9 +245,10 @@ as you keep the results. The GLM tool’s formulas accept only a list of
 permitted functions.</li>
 <li>
 <strong>Databases</strong>: the query box accepts a single SELECT
-statement. Passwords are never saved; the server and user names are
-saved only if a box is ticked. Use an account with read-only
-access.</li>
+statement. PostgreSQL and SQLite are opened read-only, and on SQL Server
+the query runs in a transaction that is always undone. Passwords are
+never saved; the server and user names are saved only if a box is
+ticked. Use an account with read-only access.</li>
 <li>
 <strong>Personal data</strong>: the methods need no names, addresses
 or policy numbers. Leave them out of the files. The names of who

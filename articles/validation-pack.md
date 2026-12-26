@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
-| **Automated tests** | 1,126 tests with 7,350 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,130 tests with 7,385 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -196,14 +196,14 @@ properties that must hold.
 
 | Area                                 | Tests | Checks written in them |
 |:-------------------------------------|------:|-----------------------:|
-| Reserving, IFRS 17 and Solvency II   |   185 |                  1,343 |
-| Claim sizes and distribution fitting |   195 |                  1,377 |
+| Reserving, IFRS 17 and Solvency II   |   186 |                  1,354 |
+| Claim sizes and distribution fitting |   196 |                  1,385 |
 | Simulation and capital               |   237 |                  1,386 |
-| Pricing and rate monitoring          |   181 |                  1,214 |
+| Pricing and rate monitoring          |   183 |                  1,230 |
 | Reinsurance                          |    82 |                    655 |
 | The tools in a browser               |    63 |                    332 |
 | Reports, charts, settings and other  |   183 |                  1,043 |
-| **In all**                           | 1,126 |                  7,350 |
+| **In all**                           | 1,130 |                  7,385 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -288,6 +288,7 @@ it is released):
 | NetGLM | Terms were suggested for a model with an [`offset()`](https://rdrr.io/r/stats/offset.html) written in its formula: the suggested formula did not have it. Also when a Tweedie power was not between 1 and 2: 1.5 was used |
 | NetGLM | Two numbers with curves were in an interaction, such as `ns(age, 4) * ns(value, 3)`: the rate table could be tens of percent from the model. The predictions and scored files were right |
 | NetGLM | A CSV file had empty cells in a text column: they were a level of their own, and in a workbook they were missing. They are now missing in both |
+| NetGLM | A file had a column of percentages written with their sign, such as 5%: each percentage was a level of its own. They are now numbers, 0.05 for 5% |
 | NetGLM’s pricing workbook, rate table as JSON and rate impact | On the website or in a development version before 25 December 2026. The workbook and the JSON: the offset was already a logarithm, and was multiplied instead of its exponential. The rate impact: the model was fitted again with an exposure in another place (weights or offset) after the policies were loaded |
 | NetGLM’s pricing workbook and refined relativities | On the website or in a development version before 26 December 2026: two levels differed only by capitals, or had \* or ? in them: one had the relativity of the other. Also a code made levels by [`factor()`](https://rdrr.io/r/base/factor.html): a code the model had not seen was given a relativity between its neighbours’ |
 | [`refine_relativities()`](https://netsimr.netsimanalytics.com/reference/refine_relativities.md) | On the website or in a development version before 27 December 2026: the model had its offset as an argument of [`glm()`](https://rdrr.io/r/stats/glm.html) and not in its formula: the tariff was fitted without it. Such a model is now refused |
