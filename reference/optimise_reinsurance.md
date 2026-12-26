@@ -33,7 +33,9 @@ optimise_reinsurance(
   coc_rate = 0.1,
   seed = NULL,
   pareto_thresholds = NULL,
-  pareto_alphas = NULL
+  pareto_alphas = NULL,
+  parallel = "auto",
+  workers = NULL
 )
 ```
 
@@ -124,6 +126,22 @@ optimise_reinsurance(
   [`simulate_claims`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md):
   increasing claim sizes above which the tail of the severity is a
   Pareto, and the alpha of each. `NULL` (the default) for none.
+
+- parallel:
+
+  "auto" (the default) to share the programmes between worker processes
+  when that is expected to be at least a quarter faster, which takes a
+  search of some seconds; TRUE to do so always, or FALSE to try them all
+  in this session. The results are the same either way.
+
+- workers:
+
+  The workers of a parallel run: `NULL` (the default) for up to one per
+  available core, a number of workers (both started for the call and
+  shut down after it), or a cluster from
+  [`parallel::makeCluster()`](https://rdrr.io/r/parallel/makeCluster.html),
+  which is used and left running. See
+  [`simulate_claims`](https://netsimr.netsimanalytics.com/reference/simulate_claims.md).
 
 ## Value
 
