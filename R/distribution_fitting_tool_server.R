@@ -1304,7 +1304,8 @@ dft_server_exposure <- function(input, output, session, tool) {
     rates <- exposure_input()
     boot <- input$ec_boot
     boot <- if (is.numeric(boot) && length(boot) == 1 && is.finite(boot)) min(max(round(boot), 0), 1000) else 200
-    netsimr_checked(suppressWarnings(fit_mbbefd(rates$x, truncation = rates$truncation, censored = rates$censored, boot = boot, seed = 1)),
+    netsimr_checked(suppressWarnings(fit_mbbefd(rates$x, truncation = rates$truncation, censored = rates$censored, boot = boot, seed = 1,
+                                                parallel = netsimr_tool_parallel())),
                     "The curve cannot be fitted: ")
   })
   # the log likelihood of each reference curve at the data

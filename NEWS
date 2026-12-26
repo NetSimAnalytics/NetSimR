@@ -40,6 +40,8 @@ Changes in Version 0.4.1
     Shapley. NetCapital shows them on its Capital tab.
   o NetCapital simulates a line on worker processes when that is faster, as the
     simulator's Auto does: a run of some seconds a line, with the same results.
+    So does NetSimulator when it tests the reserving methods, and NetDisFit for
+    the bootstrap of an exposure curve.
   o NetGLM tests the significance of each term of a model, and multiplies the
     rate table of a frequency model and that of a severity model into one, to
     download as CSV, JSON or a pricing workbook.

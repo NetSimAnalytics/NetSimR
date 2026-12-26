@@ -238,7 +238,7 @@ sim_histories_tab_server <- function(id) {
       validate(need(is.finite(n) && n >= 10 && n <= 500 && n == round(n), "The portfolios must be a whole number from 10 to 500."),
                need(!isTRUE(n * a$claims * a$years > 5e6), "That is too many claims to simulate: use fewer portfolios or claims."))
       withProgress(message = "Simulating and reserving the portfolios", value = 0, {
-        x <- netsimr_checked(do.call(compare_reserving_methods, c(list(n = n), a, list(seed = seed(), progress = function(done) setProgress(done)))))
+        x <- netsimr_checked(do.call(compare_reserving_methods, c(list(n = n), a, list(seed = seed(), parallel = netsimr_tool_parallel(), progress = function(done) setProgress(done)))))
       })
       list(result = x, arguments = a, seed = seed())
     })

@@ -2,6 +2,8 @@ ec_text <- function(x) gsub("\\s+", " ", gsub("<[^>]+>", " ", as.character(x$htm
 
 test_that("the MBBEFD pieces agree with the curve and its distribution", {
   p <- swiss_re_parameters("Y3")
+  # the density of each partial loss is what it adds to the likelihood
+  mbbefd_log_density <- function(x, b, g) vapply(x, function(v) mbbefd_loglik(b, g, v, FALSE, FALSE, 0), numeric(1))
   # the density integrates to the probability of a partial loss, 1 - 1/g
   partial <- stats::integrate(function(x) exp(mbbefd_log_density(x, p$b, p$g)), 0, 1)$value
   expect_equal(partial, 1 - 1 / p$g, tolerance = 1e-6)
@@ -198,4 +200,45 @@ test_that("a limit of 0 is no limit, and a column of deductibles without numbers
     session$setInputs(ec_deductible_var = "empty", execute_exposure_analysis = 2)
     expect_equal(exposure_input()$truncation, rep(0, 5))
   })
+})
+
+test_that("losses that count several times have the likelihood of their copies", {
+  d <- xl_property_losses
+  x <- pmin(d$loss / d$sum_insured, 1)
+  total <- x >= 1
+  censored <- d$loss >= d$limit & !total
+  truncation <- d$deductible / d$sum_insured
+  set.seed(1)
+  times <- tabulate(sample.int(length(x), length(x), replace = TRUE), length(x))
+  i <- rep(seq_along(x), times)
+  for (b in c(3, 1, 0.01)) {
+    expect_equal(mbbefd_loglik_of(b, 30, mbbefd_losses(x, total, censored, truncation, times)),
+                 mbbefd_loglik(b, 30, x[i], total[i], censored[i], truncation[i]), tolerance = 1e-10)
+  }
+  # each part as it is written in the paper
+  expect_equal(mbbefd_loglik(3, 30, 0.2, FALSE, FALSE, 0), log(2 * 29 * log(3) * 3^0.8 / (29 * 3^0.8 + 1 - 90)^2))
+  expect_equal(mbbefd_loglik(3, 30, 1, TRUE, FALSE, 0.1), -log(30) - mbbefd_log_survival(0.1, 3, 30))
+})
+
+test_that("the bootstrap is the same in the session and on worker processes", {
+  skip_on_cran()
+  cluster <- parallel::makePSOCKcluster(2)
+  on.exit(parallel::stopCluster(cluster))
+  set.seed(1)
+  x <- simulate_destruction_rates(200, "Y3")
+  here <- fit_mbbefd(x, boot = 30, seed = 1, parallel = FALSE)$boot
+  expect_false(netsimr_last_run$parallel)
+  expect_identical(fit_mbbefd(x, boot = 30, seed = 1, parallel = TRUE, workers = cluster)$boot, here)
+  expect_true(netsimr_last_run$parallel)
+  # without a seed it draws from the session's random numbers, and leaves them as far on
+  run <- function(...) {
+    set.seed(5)
+    list(fit_mbbefd(x, boot = 30, ...)$boot, stats::runif(1))
+  }
+  expect_identical(run(parallel = TRUE, workers = cluster), run(parallel = FALSE))
+  set.seed(5)
+  for (k in 1:30) sample.int(200, 200, replace = TRUE)
+  after <- stats::runif(1)
+  expect_identical(run(parallel = FALSE)[[2]], after)
+  expect_error(fit_mbbefd(x, parallel = "yes"), 'TRUE or FALSE, or "auto"')
 })

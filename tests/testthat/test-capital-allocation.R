@@ -70,3 +70,16 @@ test_that("the tool shows the methods beside each other, and leaves Shapley out 
   expect_match(html, "The capital shared by other methods")
   expect_match(html, "around the VaR")
 })
+
+test_that("the Shapley values are those of every order the lines can join in", {
+  set.seed(1)
+  m <- matrix(stats::rlnorm(4 * 200, 5), ncol = 4)
+  risk <- function(x) max(x) + stats::sd(x)
+  orders <- unique(t(replicate(400, sample(4))))
+  expect_identical(nrow(orders), 24L)
+  added <- apply(orders, 1, function(o) {
+    value <- c(0, vapply(1:4, function(j) risk(rowSums(m[, o[1:j], drop = FALSE])), numeric(1)))
+    diff(value)[order(o)]
+  })
+  expect_equal(allocation_shapley(m, risk), rowMeans(added))
+})

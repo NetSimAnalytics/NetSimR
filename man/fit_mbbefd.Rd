@@ -5,7 +5,15 @@
 \alias{print.netsimr_mbbefd_fit}
 \title{Fit an MBBEFD exposure curve to losses}
 \usage{
-fit_mbbefd(x, truncation = 0, censored = FALSE, boot = 0, seed = NULL)
+fit_mbbefd(
+  x,
+  truncation = 0,
+  censored = FALSE,
+  boot = 0,
+  seed = NULL,
+  parallel = "auto",
+  workers = NULL
+)
 
 \method{print}{netsimr_mbbefd_fit}(x, ...)
 }
@@ -23,6 +31,12 @@ below the sum insured): one for all losses or one each.}
 default, for none).}
 
 \item{seed}{A seed for the bootstrap, or \code{NULL}.}
+
+\item{parallel}{"auto" (the default) to share the bootstrap samples between worker processes when that is
+expected to be at least a quarter faster, which takes thousands of losses; TRUE to do so always, or
+FALSE to fit them all in this session. The results are the same either way.}
+
+\item{workers}{The workers of a parallel run, as for \code{\link{optimise_reinsurance}}.}
 
 \item{...}{Not used.}
 }

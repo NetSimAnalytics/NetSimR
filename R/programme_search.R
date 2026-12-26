@@ -90,8 +90,7 @@ optimise_reinsurance <- function(frequency, frequency_params, severity, severity
   for (x in c("reinstatement_rate", "sd_loading", "minimum_rate")) one(get(x), x, "one number of at least 0", function(x) x >= 0)
   for (x in c("max_capital", "max_premium")) if (!is.null(get(x))) one(get(x), x, "one amount, or NULL", function(x) TRUE)
 
-  if (!identical(parallel, "auto")) claims_check_flag(parallel, "parallel")
-  netsimr_check_workers(workers)
+  netsimr_check_parallel(parallel, workers)
 
   grid <- expand.grid(reinstatements = reinstatements, limit = limits, retention = retentions, quota_share = quota_shares)[4:1]
   # (an unlimited layer has nothing to reinstate)
@@ -183,7 +182,8 @@ search_run <- function(claims, programmes, premium, loading, sd_loading, minimum
   chunks <- split(programmes, (seq_along(programmes) - 1) %/% size)
   try_chunk <- search_chunk(chunks, claims, years, level, coc_rate,
                             list(premium = premium, loading = loading, sd_loading = sd_loading, minimum_rate = minimum_rate))
-  done <- search_chunks(length(chunks), try_chunk, parallel, workers, search_bytes(claims, size))
+  # (the last chunk is timed, as the first has the programmes without a layer, which are quicker)
+  done <- netsimr_run_chunks(length(chunks), try_chunk, parallel, workers, search_bytes(claims, size), first = length(chunks))
   joined <- lapply(seq_along(years), function(k) do.call(rbind, lapply(done, function(d) d$figures[[k]])))
   list(summary = data.frame(layer_premium = unlist(lapply(done, `[[`, "upfront"), use.names = FALSE), joined[[1]], row.names = NULL), parts = joined[-1])
 }
@@ -214,44 +214,6 @@ search_chunk <- function(chunks, claims, years, level, coc_rate, terms) {
 search_bytes <- function(claims, size) {
   sent <- 8 * length(claims$sizes) + 28 * claims$n
   list(sent = sent, memory = 1e8 + 6 * 8 * length(claims$sizes) + 3 * 8 * claims$n * size)
-}
-
-# The results of the chunks 1 to n of a search, in order: here, or on worker processes when `parallel` is TRUE, or
-# when it is "auto" and they are expected to be faster, by the time the last chunk takes here (the first has the
-# programmes without a layer, which are quicker). An "auto" run whose workers fail, or cannot be started, runs here.
-search_chunks <- function(n, try_chunk, parallel, workers, bytes) {
-  auto <- identical(parallel, "auto")
-  netsimr_last_run$parallel <- FALSE
-  netsimr_last_run$workers <- 0L
-  done <- vector("list", n)
-  remaining <- seq_len(n)
-  # (all the workers together within 2 GB)
-  most <- max(1L, min(netsimr_available_cores(), as.integer(2e9 / bytes$memory)))
-  planned <- if (is.numeric(workers)) workers else most
-  if (auto && n >= 2) {
-    started <- proc.time()[["elapsed"]]
-    done[[n]] <- try_chunk(n)
-    seconds <- proc.time()[["elapsed"]] - started
-    remaining <- seq_len(n - 1)
-    is_cluster <- inherits(workers, "cluster")
-    planned <- netsimr_parallel_plan(claims = 0, simulations = 0, n_chunks = n - 1, running = if (is_cluster) length(workers),
-                                     start = if (is.numeric(workers)) workers else seq_len(most), single = seconds * (n - 1),
-                                     send = bytes$sent / netsimr_parallel_costs$bytes)
-  }
-  on_workers <- function() {
-    cluster <- if (is.function(workers)) workers() else workers
-    if (!inherits(cluster, "cluster")) {
-      cluster <- netsimr_start_workers(planned)
-      on.exit(netsimr_stop_workers(cluster))
-    }
-    out <- run_chunks_on_workers(cluster, try_chunk, NULL, remaining)
-    netsimr_last_run$parallel <- TRUE
-    netsimr_last_run$workers <- length(cluster)
-    out
-  }
-  shared <- if (auto && n >= 2 && planned > 0) tryCatch(on_workers(), error = function(e) NULL) else if (isTRUE(parallel)) on_workers()
-  done[remaining] <- if (is.null(shared)) lapply(remaining, try_chunk) else shared
-  done
 }
 
 #' @export

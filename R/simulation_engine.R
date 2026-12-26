@@ -526,12 +526,7 @@ simulate_function <- function(
   #the normal and sample kinds are pinned too (the streams carry them), so that a seed gives
   #the same results whatever the caller's RNGkind()
   netsimr_local_seed(base_seed, kind = "L'Ecuyer-CMRG")
-  chunk_seeds <- vector("list", n_chunks)
-  stream <- get(".Random.seed", envir = global_env)
-  for (i in seq_len(n_chunks)) {
-    chunk_seeds[[i]] <- stream
-    stream <- parallel::nextRNGStream(stream)
-  }
+  chunk_seeds <- netsimr_random_streams(n_chunks)
 
   #more claims than any memory holds (80 GB for their sizes alone) are refused with the reason: R's own
   #error for them is "invalid 'times' value"

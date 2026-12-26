@@ -132,7 +132,7 @@ test_that("a search stays in the session when it is small, and when the workers 
   expect_error(search_of(workers = "four"), "workers must be")
 })
 
-test_that("the workers of a search are as many as memory allows", {
+test_that("the workers of a run in chunks are as many as memory allows", {
   local_mocked_bindings(netsimr_available_cores = function() 12L)
   most <- function(bytes) {
     start <- NULL
@@ -140,7 +140,7 @@ test_that("the workers of a search are as many as memory allows", {
       start <<- start
       0L
     })
-    search_chunks(3, function(i) i, "auto", NULL, bytes)
+    netsimr_run_chunks(3, function(i) i, "auto", NULL, bytes)
     start
   }
   expect_identical(most(list(sent = 1, memory = 1e8)), 1:12)

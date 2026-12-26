@@ -2,16 +2,9 @@
 # sums insured, with total losses, reporting thresholds (truncation) and policy limits
 # (censoring).
 
-# The pieces of the MBBEFD distribution of destruction rates with parameters b and g: the
-# log density below 1, the log survival function and the log probability of a total loss.
+# The log survival function of the MBBEFD distribution of destruction rates with parameters b and g.
 # With b = 1, F(x) = 1 - 1 / (1 + (g - 1) x); otherwise
 # F(x) = 1 - (1 - b) / ((g - 1) b^(1 - x) + 1 - g b), and P(X = 1) = 1 / g.
-mbbefd_log_density <- function(x, b, g) {
-  if (abs(b - 1) < 1e-7) return(log(g - 1) - 2 * log1p((g - 1) * x))
-  d <- (g - 1) * b^(1 - x) + 1 - g * b
-  log(abs(1 - b)) + log(g - 1) + log(abs(log(b))) + (1 - x) * log(b) - 2 * log(abs(d))
-}
-
 mbbefd_log_survival <- function(x, b, g) {
   if (abs(b - 1) < 1e-7) return(-log1p((g - 1) * x))
   d <- (g - 1) * b^(1 - x) + 1 - g * b
@@ -52,20 +45,42 @@ mbbefd_random <- function(n, b, g) {
 
 # The log likelihood of destruction rates x: below 1 by the density, 1 (a total loss) by its
 # probability, censored rates by the survival function, each truncated at its threshold.
-mbbefd_loglik <- function(b, g, x, total, censored, truncation) {
+mbbefd_loglik <- function(b, g, x, total, censored, truncation) mbbefd_loglik_of(b, g, mbbefd_losses(x, total, censored, truncation))
+
+# The destruction rates as mbbefd_loglik_of() takes them, each counted `times` times (as a bootstrap sample does):
+# for the partial, the censored and the truncated ones, the share left above each, its count and the sums of both.
+mbbefd_losses <- function(x, total, censored, truncation, times = rep(1, length(x))) {
+  part <- function(rate, keep) {
+    keep <- keep & times > 0
+    rest <- 1 - rate[keep]
+    list(rest = rest, times = times[keep], n = sum(times[keep]), sum_rest = sum(times[keep] * rest))
+  }
+  list(partial = part(x, !total & !censored), total = sum(times[total & !censored]), censored = part(x, censored),
+       truncated = part(truncation, truncation > 0))
+}
+
+# The log likelihood of b and g on the rates of mbbefd_losses(). With d = (g - 1) b^(1 - x) + 1 - g b, the density
+# is (1 - b) (g - 1) (-log b) b^(1 - x) / d^2 and the survival function (1 - b) / d: what does not depend on x is
+# taken out of the sums, which leaves one exponential and one logarithm a loss.
+mbbefd_loglik_of <- function(b, g, losses) {
   if (!is.finite(b) || !is.finite(g) || b <= 0 || g <= 1) return(-Inf)
-  partial <- !total & !censored
-  ll <- sum(mbbefd_log_density(x[partial], b, g)) + sum(total & !censored) * -log(g)
-  if (any(censored)) ll <- ll + sum(mbbefd_log_survival(x[censored], b, g))
-  truncated <- truncation > 0
-  if (any(truncated)) ll <- ll - sum(mbbefd_log_survival(truncation[truncated], b, g))
+  partial <- losses$partial
+  if (abs(b - 1) < 1e-7) {
+    survival <- function(p) if (p$n > 0) -sum(p$times * log1p((g - 1) * (1 - p$rest))) else 0
+    ll <- partial$n * log(g - 1) + 2 * survival(partial)
+  } else {
+    log_b <- log(b)
+    survival <- function(p) if (p$n > 0) p$n * log(abs(1 - b)) - sum(p$times * log(abs((g - 1) * exp(log_b * p$rest) + 1 - g * b))) else 0
+    ll <- 2 * survival(partial) + partial$n * (log(g - 1) + log(abs(log_b)) - log(abs(1 - b))) + log_b * partial$sum_rest
+  }
+  ll <- ll - losses$total * log(g) + survival(losses$censored) - survival(losses$truncated)
   if (is.finite(ll)) ll else -Inf
 }
 
-# The maximum likelihood b and g, from the best of the Swiss Re curves as a start (or the
-# start given), on log b and log(g - 1).
-mbbefd_mle <- function(x, total, censored, truncation, start = NULL, hessian = FALSE) {
-  objective <- function(theta) -mbbefd_loglik(exp(theta[1]), 1 + exp(theta[2]), x, total, censored, truncation)
+# The maximum likelihood b and g of the rates of mbbefd_losses(), from the best of the Swiss Re
+# curves as a start (or the start given), on log b and log(g - 1).
+mbbefd_mle <- function(losses, start = NULL, hessian = FALSE) {
+  objective <- function(theta) -mbbefd_loglik_of(exp(theta[1]), 1 + exp(theta[2]), losses)
   if (is.null(start)) {
     grid <- swiss_re_parameters(seq(0.25, 8, by = 0.25))
     values <- vapply(seq_len(nrow(grid)), function(k) objective(c(log(grid$b[k]), log(grid$g[k] - 1))), numeric(1))
@@ -77,6 +92,43 @@ mbbefd_mle <- function(x, total, censored, truncation, start = NULL, hessian = F
   fit$b <- exp(fit$par[1])
   fit$g <- 1 + exp(fit$par[2])
   fit
+}
+
+# A function of the number of a chunk of bootstrap samples that fits each: a column of b and g, NA for one that
+# cannot be fitted. A chunk draws its samples from its own state of the random number generator, so it is the same
+# wherever it runs. (Made on its own, as netsimr_run_chunks() asks.)
+mbbefd_boot_chunk <- function(sizes, states, x, total, censored, truncation, start) {
+  # (a promise would take the environment it comes from with it)
+  for (value in list(sizes, states, x, total, censored, truncation, start)) force(value)
+  n <- length(x)
+  function(i) {
+    assign(".Random.seed", states[[i]], envir = globalenv())
+    vapply(seq_len(sizes[i]), function(k) {
+      losses <- mbbefd_losses(x, total, censored, truncation, times = tabulate(sample.int(n, n, replace = TRUE), n))
+      f <- if (losses$partial$n >= 2) tryCatch(mbbefd_mle(losses, start = start), error = function(e) NULL)
+      if (is.null(f)) c(b = NA_real_, g = NA_real_) else c(b = f$b, g = f$g)
+    }, numeric(2))
+  }
+}
+
+# The bootstrap fits of b and g, a row each: the samples are those one loop over them draws, for any split in chunks.
+mbbefd_bootstrap <- function(boot, x, total, censored, truncation, start, parallel, workers) {
+  global <- globalenv()
+  if (!exists(".Random.seed", envir = global, inherits = FALSE)) set.seed(NULL)
+  n <- length(x)
+  # (enough chunks to share out, and to time one of)
+  sizes <- lengths(split(seq_len(boot), (seq_len(boot) - 1) %/% ceiling(boot / 24)), use.names = FALSE)
+  # the state each chunk starts from: drawing the samples takes about a hundredth of the time of the fits
+  states <- lapply(sizes, function(size) {
+    state <- get(".Random.seed", envir = global)
+    for (k in seq_len(size)) sample.int(n, n, replace = TRUE)
+    state
+  })
+  after <- get(".Random.seed", envir = global)
+  on.exit(assign(".Random.seed", after, envir = global))
+  run_chunk <- mbbefd_boot_chunk(sizes, states, x, total, censored, truncation, start)
+  bytes <- list(sent = 24 * n + 3000 * length(sizes), memory = 1.5e8 + 400 * n)
+  t(do.call(cbind, netsimr_run_chunks(length(sizes), run_chunk, parallel, workers, bytes)))
 }
 
 #' Fit an MBBEFD exposure curve to losses
@@ -116,6 +168,10 @@ mbbefd_mle <- function(x, total, censored, truncation, start = NULL, hessian = F
 #' @param boot The number of bootstrap samples for the band of the curve (0, the
 #'   default, for none).
 #' @param seed A seed for the bootstrap, or \code{NULL}.
+#' @param parallel "auto" (the default) to share the bootstrap samples between worker processes when that is
+#'   expected to be at least a quarter faster, which takes thousands of losses; TRUE to do so always, or
+#'   FALSE to fit them all in this session. The results are the same either way.
+#' @param workers The workers of a parallel run, as for \code{\link{optimise_reinsurance}}.
 #' @return An object of class \code{netsimr_mbbefd_fit}: a list with \code{b},
 #'   \code{g}, their standard errors \code{se}, \code{total_loss_probability},
 #'   \code{loglik}, \code{aic}, \code{n} and \code{total_losses}; \code{swiss_re}, the
@@ -144,7 +200,7 @@ mbbefd_mle <- function(x, total, censored, truncation, start = NULL, hessian = F
 #' # rate a layer with the fitted curve
 #' property_exposure_rating(xl_property_profile, deductible = 2e6, limit = 8e6,
 #'                          curve = c(b = fit$b, g = fit$g), loss_ratio = 0.55)$rate
-fit_mbbefd <- function(x, truncation = 0, censored = FALSE, boot = 0, seed = NULL) {
+fit_mbbefd <- function(x, truncation = 0, censored = FALSE, boot = 0, seed = NULL, parallel = "auto", workers = NULL) {
   if (!is.numeric(x) || length(x) == 0 || anyNA(x) || any(!is.finite(x))) {
     stop("x must be destruction rates: numbers, without missing values.", call. = FALSE)
   }
@@ -159,6 +215,7 @@ fit_mbbefd <- function(x, truncation = 0, censored = FALSE, boot = 0, seed = NUL
   if (!is.numeric(boot) || length(boot) != 1 || !is.finite(boot) || boot < 0 || boot != round(boot)) {
     stop("boot must be a whole number of at least 0.", call. = FALSE)
   }
+  netsimr_check_parallel(parallel, workers)
   if (any(x > 1)) {
     warning(sum(x > 1), " destruction rate", if (sum(x > 1) > 1) "s are" else " is", " above 1: taken as total losses.", call. = FALSE)
     x <- pmin(x, 1)
@@ -171,7 +228,8 @@ fit_mbbefd <- function(x, truncation = 0, censored = FALSE, boot = 0, seed = NUL
   censored <- censored & !total
   if (sum(!total & !censored) < 2) stop("At least two partial losses (below the sum insured) are needed to fit the curve.", call. = FALSE)
 
-  fit <- tryCatch(mbbefd_mle(x, total, censored, truncation, hessian = TRUE), error = function(e) NULL)
+  losses <- mbbefd_losses(x, total, censored, truncation)
+  fit <- tryCatch(mbbefd_mle(losses, hessian = TRUE), error = function(e) NULL)
   # (losses that are all a tiny share push b to 0 and g beyond the largest number, where the search
   # stops short of the best curve or with an error)
   if (is.null(fit) || !(fit$g < 1e300)) {
@@ -190,7 +248,7 @@ fit_mbbefd <- function(x, truncation = 0, censored = FALSE, boot = 0, seed = NUL
   # the Swiss Re curve of the best c
   swiss <- stats::optimize(function(c) {
     p <- swiss_re_parameters(c)
-    -mbbefd_loglik(p$b, p$g, x, total, censored, truncation)
+    -mbbefd_loglik_of(p$b, p$g, losses)
   }, c(0, 12))
   sp <- swiss_re_parameters(swiss$minimum)
   # the bootstrap
@@ -200,12 +258,7 @@ fit_mbbefd <- function(x, truncation = 0, censored = FALSE, boot = 0, seed = NUL
       check_seed(seed)
       netsimr_local_seed(seed, kind = NULL)
     }
-    boot_fits <- t(vapply(seq_len(boot), function(k) {
-      i <- sample.int(n, n, replace = TRUE)
-      if (sum(!total[i] & !censored[i]) < 2) return(c(b = NA_real_, g = NA_real_))
-      f <- tryCatch(mbbefd_mle(x[i], total[i], censored[i], truncation[i], start = fit$par), error = function(e) NULL)
-      if (is.null(f)) c(b = NA_real_, g = NA_real_) else c(b = f$b, g = f$g)
-    }, numeric(2)))
+    boot_fits <- mbbefd_bootstrap(boot, x, total, censored, truncation, fit$par, parallel, workers)
     boot_fits <- boot_fits[stats::complete.cases(boot_fits), , drop = FALSE]
   }
   band <- function(d, level = 0.9) {

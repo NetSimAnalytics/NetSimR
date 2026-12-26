@@ -107,3 +107,40 @@ test_that("portfolios that need no reserve have no bias or error", {
   expect_true(all(is.na(s$summary$bias)) && all(is.na(s$summary$error)))
   expect_equal(s$summary$too_low, rep(0, nrow(s$summary)))
 })
+
+test_that("the listing is in the order of its dates, then of its claims", {
+  t <- simulate_claim_histories(years = 4, claims = 300, seed = 1)$transactions
+  expect_identical(order(t$transaction_date, as.integer(sub("C", "", t$claim))), seq_len(nrow(t)))
+})
+
+test_that("the methods are compared the same way in the session and on worker processes", {
+  skip_on_cran()
+  cluster <- parallel::makePSOCKcluster(2)
+  on.exit(parallel::stopCluster(cluster))
+  done <- NULL
+  test <- function(n = 30, ...) {
+    done <<- NULL
+    compare_reserving_methods(n, years = 5, claims = 40, inflation = c(0, 0.1), seed = 1, progress = function(x) done <<- c(done, x), ...)
+  }
+  set.seed(5)
+  state <- .Random.seed
+  here <- test(parallel = FALSE)
+  # the caller's random numbers are untouched, and the progress goes up to the end
+  expect_identical(.Random.seed, state)
+  expect_true(length(done) > 10 && all(diff(done) > 0) && max(done) == 1)
+  expect_identical(test(parallel = TRUE, workers = cluster), here)
+  expect_true(netsimr_last_run$parallel)
+  expect_identical(done, 1)
+  # a portfolio does not depend on how many there are, or on the others
+  expect_identical(test(7)$reserves, utils::head(here$reserves, 7))
+  expect_gt(length(unique(here$reserves$needed)), 25)
+  # without a seed it follows the caller's
+  run <- function() {
+    set.seed(5)
+    compare_reserving_methods(2, years = 4, claims = 30)$reserves
+  }
+  first <- run()
+  expect_identical(run(), first)
+  expect_false(identical(compare_reserving_methods(2, years = 4, claims = 30)$reserves, first))
+  expect_error(test(parallel = NA), 'TRUE or FALSE, or "auto"')
+})
