@@ -75,6 +75,8 @@ netsimr_last_run <- new.env(parent = emptyenv())
 netsimr_parallel_costs <- list(
   claim = 1.5e-7, simulation = 1e-6, simulation_one_step = 2e-7,
   scaling = 0.75, dispatch = 0.03, per_chunk = 1e-4, start = 0.6, start_per_worker = 0.09,
+  #the bytes a second that go to a worker (650 million measured)
+  bytes = 5e8,
   #the share of the single-process time a parallel run must beat, as it has no live progress
   gain = 0.75
 )
@@ -90,15 +92,16 @@ netsimr_parallel_costs <- list(
 #' @param n_chunks The number of chunks; the workers take contiguous groups of them.
 #' @param one_step TRUE when each simulation's total is drawn in one step.
 #' @param running The number of workers already running, or NULL.
-#' @param start The number of workers that would be started, or NULL to choose the fastest
-#'   number up to the available cores.
+#' @param start The number of workers that would be started, or several numbers to choose the
+#'   fastest from; NULL for those up to the available cores.
 #' @param single The time the chunks would take in this session, in seconds, when it has been
 #'   measured (an "auto" run times one chunk); NULL to estimate it from the claims and
 #'   simulations.
+#' @param send The time to send its data to each worker, one after the other, in seconds.
 #' @return The number of workers to use, 0 to run in the session.
 #' @noRd
 netsimr_parallel_plan <- function(claims, simulations, n_chunks, one_step = FALSE, running = NULL, start = NULL,
-                                  single = NULL) {
+                                  single = NULL, send = 0) {
   costs <- netsimr_parallel_costs
   if (n_chunks < 2) return(0L)
   if (is.null(single)) {
@@ -112,11 +115,15 @@ netsimr_parallel_plan <- function(claims, simulations, n_chunks, one_step = FALS
   #the chunks are split into one contiguous group per worker, so the slowest worker runs
   #ceiling(n_chunks / workers) of them
   in_parallel <- n_chunks / ceiling(n_chunks / pmin(candidates, n_chunks))
-  time <- single / in_parallel^costs$scaling + costs$dispatch + costs$per_chunk * n_chunks
+  time <- single / in_parallel^costs$scaling + costs$dispatch + costs$per_chunk * n_chunks + send * candidates
   if (is.null(running)) time <- time + costs$start + costs$start_per_worker * candidates
   best <- which.min(time)
   if (time[best] <= costs$gain * single) as.integer(candidates[best]) else 0L
 }
+
+#' How the tools ask for a run in parallel: "auto", but in a web browser, where no worker process can be started, FALSE
+#' @noRd
+netsimr_tool_parallel <- function() if (netsimr_in_browser()) FALSE else "auto"
 
 #' Shut down the workers of a parallel run
 #'
@@ -149,12 +156,13 @@ netsimr_stop_workers <- function(cluster) {
 #' error, such as a worker that died, has the class \code{netsimr_worker_error}.
 #' @param cluster A socket cluster of the parallel package.
 #' @param run_chunk Function of the chunk index that returns the chunk's results.
-#' @param chunk_seeds List of L'Ecuyer-CMRG seeds (\code{.Random.seed} values), one per chunk.
+#' @param chunk_seeds List of L'Ecuyer-CMRG seeds (\code{.Random.seed} values), one per chunk, or NULL for chunks
+#'   that draw no random numbers.
 #' @param chunks The numbers of the chunks, one per seed, that run_chunk() is given.
 #' @return List of the chunk results, in chunk order.
 #' @noRd
 run_chunks_on_workers <- function(cluster, run_chunk, chunk_seeds, chunks = seq_along(chunk_seeds)) {
-  n_chunks <- length(chunk_seeds)
+  n_chunks <- length(chunks)
   groups <- parallel::splitIndices(n_chunks, min(n_chunks, length(cluster)))
   tasks <- lapply(groups, function(k) list(chunks = chunks[k], seeds = chunk_seeds[k]))
   run_group <- function(task) {
@@ -162,7 +170,7 @@ run_chunks_on_workers <- function(cluster, run_chunk, chunk_seeds, chunks = seq_
     result <- tryCatch(
       withCallingHandlers(
         lapply(seq_along(task$chunks), function(k) {
-          assign(".Random.seed", task$seeds[[k]], envir = globalenv())
+          if (!is.null(task$seeds)) assign(".Random.seed", task$seeds[[k]], envir = globalenv())
           run_chunk(task$chunks[[k]])
         }),
         warning = function(w) {

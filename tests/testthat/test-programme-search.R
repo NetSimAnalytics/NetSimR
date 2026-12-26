@@ -85,3 +85,68 @@ test_that("what cannot be tried is refused in words", {
   expect_error(search_of(sd_loading = -1), "sd_loading must be one number of at least 0")
   expect_error(search_of(retentions = 1:50 * 1e5, limits = 1:50 * 1e5), "2,500 programmes to try.*at most 2,000")
 })
+
+test_that("a search on worker processes gives the results of one in the session", {
+  skip_on_cran()
+  cluster <- parallel::makePSOCKcluster(2)
+  on.exit(parallel::stopCluster(cluster))
+  many <- function(...) search_of(retentions = seq(0.5e6, 3e6, length.out = 8), quota_shares = c(0, 0.2), reinstatements = c(0, 1), ...)
+  here <- many(parallel = FALSE)
+  expect_false(netsimr_last_run$parallel)
+  expect_identical(many(parallel = TRUE, workers = cluster), here)
+  # and one that goes to them after the last chunk was timed
+  planned <- NULL
+  local_mocked_bindings(netsimr_parallel_plan = function(..., n_chunks, single, send) {
+    planned <<- list(n_chunks = n_chunks, single = single, send = send)
+    2L
+  })
+  sent <- NULL
+  run_on_workers <- run_chunks_on_workers
+  local_mocked_bindings(run_chunks_on_workers = function(cluster, run_chunk, chunk_seeds, chunks) {
+    sent <<- chunks
+    run_on_workers(cluster, run_chunk, chunk_seeds, chunks)
+  })
+  expect_identical(many(workers = cluster), here)
+  expect_identical(sent, seq_len(planned$n_chunks))
+  expect_true(planned$single >= 0 && planned$send > 0)
+})
+
+test_that("a search stays in the session when it is small, and when the workers fail", {
+  here <- search_of(parallel = FALSE)
+  started <- 0
+  local_mocked_bindings(netsimr_start_workers = function(...) {
+    started <<- started + 1
+    stop("no worker can be started")
+  })
+  local({
+    local_mocked_bindings(netsimr_parallel_plan = function(...) 0L)
+    expect_identical(search_of(), here)
+  })
+  expect_identical(started, 0)
+  local_mocked_bindings(netsimr_parallel_plan = function(...) 2L)
+  expect_identical(search_of(), here)
+  expect_identical(started, 1)
+  # asked for outright, it says so
+  expect_error(search_of(parallel = TRUE), "no worker can be started")
+  expect_error(search_of(parallel = "yes"), 'TRUE or FALSE, or "auto"')
+  expect_error(search_of(workers = "four"), "workers must be")
+})
+
+test_that("the workers of a search are as many as memory allows", {
+  local_mocked_bindings(netsimr_available_cores = function() 12L)
+  most <- function(bytes) {
+    start <- NULL
+    local_mocked_bindings(netsimr_parallel_plan = function(..., start) {
+      start <<- start
+      0L
+    })
+    search_chunks(3, function(i) i, "auto", NULL, bytes)
+    start
+  }
+  expect_identical(most(list(sent = 1, memory = 1e8)), 1:12)
+  expect_identical(most(list(sent = 1, memory = 5e8)), 1:4)
+  expect_identical(most(list(sent = 1, memory = 5e9)), 1L)
+  # the time to send the claims counts for each worker
+  expect_gt(netsimr_parallel_plan(claims = 0, simulations = 0, n_chunks = 40, single = 10), 0L)
+  expect_identical(netsimr_parallel_plan(claims = 0, simulations = 0, n_chunks = 40, single = 10, send = 10), 0L)
+})

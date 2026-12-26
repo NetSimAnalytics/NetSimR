@@ -5,7 +5,8 @@ Changes in Version 0.4.1
     simulated claims, and finds the one worth the most, or with the lowest
     capital or margin, within a capital or a budget. It says which others are
     as good within the simulation's error. NetTreaty has it on its Programmes
-    tab, under Search for a layer.
+    tab, under Search for a layer. A long search shares the programmes between
+    worker processes when that is faster.
   o New tool NetInflation, run_shiny_claims_inflation_tool(), and the functions
     behind it: claims_inflation() splits the change of the average cost of a
     claim into inflation, the mix of the types of claim and the large losses,

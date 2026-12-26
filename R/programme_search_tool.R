@@ -74,7 +74,7 @@ xlp_server_search <- function(input, output, session, tool) {
   search_run <- eventReactive(input$run_search, {
     spec <- search_spec()
     withProgress(message = "Trying the programmes", value = 0.3, {
-      found <- netsimr_checked(tool$attempt(do.call(optimise_reinsurance, spec)))
+      found <- netsimr_checked(tool$attempt(do.call(optimise_reinsurance, c(spec, list(parallel = netsimr_tool_parallel())))))
       found$spec <- spec
       found
     })
