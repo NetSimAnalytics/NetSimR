@@ -6,7 +6,7 @@
 [![Codecov test coverage](https://codecov.io/gh/NetSimAnalytics/NetSimR/graph/badge.svg)](https://app.codecov.io/gh/NetSimAnalytics/NetSimR)
 
 NetSimR is an R package of actuarial functions for non-life insurance and
-reinsurance pricing, reserving and capital modelling, with eight Shiny tools
+reinsurance pricing, reserving and capital modelling, with nine Shiny tools
 for simulating claims, fitting distributions and GLMs, reserving, pricing
 excess of loss reinsurance, the capital of a portfolio and monitoring rates. Its
 website, with every help page and the vignettes, is <https://netsimr.netsimanalytics.com/>,
@@ -74,6 +74,9 @@ remotes::install_github("NetSimAnalytics/NetSimR")
 - **Claims inflation**: the change of the average cost of a claim split into
   inflation, the mix of the claims and the large losses, with the trends of
   frequency and severity and the claims cost of the periods to come.
+- **Claims data**: a listing checked for claims that are there twice, dates that
+  cannot be right, amounts that do not add up and classes written in several ways,
+  and fixed with a record of every change.
 - **Reinsurance programmes** compared by their cost and the capital they save, with
   sliding and profit commissions, loss corridors and reinstatements by time.
 - **Increased limits factors** and limited expected values of a claim size
@@ -86,7 +89,7 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   reinsurers' quotes compared.
 - **Catastrophe model output**: event and year loss tables, their exceedance curves
   (OEP and AEP), and an occurrence layer priced on them.
-- **Eight Shiny tools**: NetSimulator, a claims simulator with reports and run
+- **Nine Shiny tools**: NetSimulator, a claims simulator with reports and run
   comparison; NetDisFit, a distribution fitting tool for claim counts and
   sizes, including claims reported only above a threshold or capped at policy
   limits, with Q-Q and P-P plots, Anderson-Darling tests and the conditional
@@ -97,8 +100,9 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   data and the impact of new rates on the policies in force; NetReserve, a
   reserving tool with a report; NetTreaty, a reinsurance pricing tool; NetCapital,
   a portfolio capital tool with copulas and capital allocation; NetRateChange, a
-  rate monitoring tool; and NetInflation, a claims inflation tool that tells the
-  inflation from the mix of claims and the large losses. Each records who prepared and reviewed the work, and its
+  rate monitoring tool; NetInflation, a claims inflation tool that tells the
+  inflation from the mix of claims and the large losses; and NetDataCheck, which
+  checks and cleans a listing of claims before any of them. Each records who prepared and reviewed the work, and its
   report holds the settings and the data's fingerprint, to give it again.
 
 ## Examples
@@ -163,6 +167,7 @@ run_shiny_reinsurance_pricing_tool()   # NetTreaty: reinsurance pricing
 run_shiny_portfolio_tool()             # NetCapital: portfolio capital
 run_shiny_rate_change_tool()           # NetRateChange: rate monitoring
 run_shiny_claims_inflation_tool()      # NetInflation: claims inflation and trends
+run_shiny_data_check_tool()            # NetDataCheck: errors in claims data
 ```
 
 Problems and ideas are welcome as [GitHub issues](https://github.com/NetSimAnalytics/NetSimR/issues/new/choose);

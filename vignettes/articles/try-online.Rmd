@@ -1,14 +1,14 @@
 ---
 title: "Try the Shiny tools in your browser"
 description: >
-  The package's eight Shiny tools, running in your browser with webR: no R to install, and
+  The package's nine Shiny tools, running in your browser with webR: no R to install, and
   your data never leaves your computer.
 ---
 
 [![CRAN downloads](https://cranlogs.r-pkg.org/badges/NetSimR)](https://cran.r-project.org/package=NetSimR)
 [![Total downloads](https://cranlogs.r-pkg.org/badges/grand-total/NetSimR)](https://cran.r-project.org/package=NetSimR)
 
-The eight Shiny tools of NetSimR run right here, in your browser, with
+The nine Shiny tools of NetSimR run right here, in your browser, with
 [webR](https://docs.r-wasm.org/webr/latest/), R compiled to WebAssembly, and
 [shinylive](https://posit-dev.github.io/r-shinylive/). Nothing to install.
 
@@ -28,7 +28,7 @@ The eight Shiny tools of NetSimR run right here, in your browser, with
 </div>
 ```
 
-## The eight Shiny tools
+## The nine Shiny tools
 
 ```{=html}
 <style>
@@ -81,6 +81,11 @@ The eight Shiny tools of NetSimR run right here, in your browser, with
     <p>Split the change of the average cost of your claims into inflation, the mix of claims and large losses; measure the trends of frequency and severity by type and size, with their intervals; and project the claims cost, with a report. The trends go to NetReserve, NetTreaty and NetRateChange.</p>
     <a class="btn btn-primary" href="../apps/claims-inflation/" target="_blank" rel="noopener">Open NetInflation</a>
   </div>
+  <div class="netsimr-tool">
+    <h3>NetDataCheck <span class="netsimr-tool-kind">Claims data checks</span></h3>
+    <p>Check a listing of claims before you use it: claims there twice, dates that cannot be right, amounts that do not add up, a class written in several ways. Choose the fix for each, compare the totals with the ledger's, and save a clean file with a record of every change, and a report.</p>
+    <a class="btn btn-primary" href="../apps/data-check/" target="_blank" rel="noopener">Open NetDataCheck</a>
+  </div>
 </div>
 ```
 
@@ -121,6 +126,8 @@ example data, with the report it writes.
     <figcaption>NetRateChange: the planned loss ratios against the actual ones.</figcaption></figure>
   <figure><a href="../screenshots/claims-inflation.png"><img src="../screenshots/claims-inflation.png" alt="The change of the average cost of a claim split into inflation, the mix of claims and large losses" loading="lazy"></a>
     <figcaption>NetInflation: what changed the average cost of a claim.</figcaption></figure>
+  <figure><a href="../screenshots/data-check.png"><img src="../screenshots/data-check.png" alt="The problems found in a listing of claims, each with its fix and a reason" loading="lazy"></a>
+    <figcaption>NetDataCheck: the problems of a claims listing, with their fixes.</figcaption></figure>
   <figure><a href="../reports/netdisfit-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netdisfit.png" alt="The report of the distribution fitting tool" loading="lazy"></a>
     <figcaption>NetDisFit: the report of the fits, <a href="../reports/netdisfit-report.html" target="_blank" rel="noopener">to open</a>.</figcaption></figure>
   <figure><a href="../reports/nettreaty-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-nettreaty.png" alt="The report of the reinsurance pricing tool" loading="lazy"></a>
@@ -195,4 +202,5 @@ run_shiny_reinsurance_pricing_tool()
 run_shiny_portfolio_tool()
 run_shiny_rate_change_tool()
 run_shiny_claims_inflation_tool()
+run_shiny_data_check_tool()
 ```

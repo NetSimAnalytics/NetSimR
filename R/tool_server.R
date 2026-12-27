@@ -225,3 +225,14 @@ netsimr_column_selects <- function(input, session, table) {
   }
   list(chosen = chosen, choose = choose, want = want, now = now)
 }
+
+# The columns of a settings file, a character vector by name, given to the selects of a `table` of them (netsimr_column_selects()): now
+# when the data `df` they are of is there, with `choose` the tool's own choosing, else once it is.
+netsimr_load_columns <- function(columns, table, selects, choose, df = NULL) {
+  if (!is.character(columns) || is.null(names(columns))) return(invisible(NULL))
+  columns <- columns[names(columns) %in% table$name & !is.na(columns)]
+  others <- setdiff(table$name, names(columns))
+  selects$want(c(columns, stats::setNames(rep("", length(others)), others)))
+  if (!is.null(df)) choose(df)
+  invisible(NULL)
+}

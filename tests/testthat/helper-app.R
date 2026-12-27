@@ -56,7 +56,8 @@ app_test_dir <- function(tool) {
     reinsurance = "run_shiny_reinsurance_pricing_tool",
     portfolio = "run_shiny_portfolio_tool",
     rate_change = "run_shiny_rate_change_tool",
-    claims_inflation = "run_shiny_claims_inflation_tool"
+    claims_inflation = "run_shiny_claims_inflation_tool",
+    data_check = "run_shiny_data_check_tool"
   )[[tool]]
   root <- app_test_source_root()
   load <- if (is.null(root)) {
@@ -71,7 +72,8 @@ app_test_dir <- function(tool) {
   dir
 }
 
-#starts one of the tools ("simulator", "distribution", "glm", "reserving", "reinsurance", "portfolio" or "rate_change") in headless Chrome; the caller
+#starts one of the tools ("simulator", "distribution", "glm", "reserving", "reinsurance", "portfolio", "rate_change",
+#"claims_inflation" or "data_check") in headless Chrome; the caller
 #stops it with on.exit(app$stop(), add = TRUE)
 start_netsimr_app <- function(tool, name, width = 1300, height = 900) {
   #the navigation to the app uses the Chrome session's default timeout, chromote's 10 seconds

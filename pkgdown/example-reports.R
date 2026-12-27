@@ -115,6 +115,20 @@ testServer(internal("claims_inflation_tool_Server"), {
   keep(output$download_report, "netinflation-report.html")
 })
 
+# ---- NetDataCheck: the example's claims, cleaned ----------------------------------------------
+testServer(internal("data_check_tool_Server"), {
+  session$setInputs(source = "example", layout = "claim", as_at = "", day_order = "auto", tolerance = 1, unusual = "4.5", rare = 5,
+                    control_claims = 1200, control_tolerance = 1, suggested = 1)
+  # (the inputs of the fixes, as the page names them after the suggested ones are drawn)
+  session$setInputs(fix_2_repeated = "last", reason_2_repeated = "The second row is the later valuation",
+                    fix_2_unread_paid = "work_out", fix_2_missing_paid = "work_out", fix_2_closed_reserve = "zero",
+                    fix_2_not_adding = "incurred", fix_2_report_first = "swap", reason_2_report_first = "The two columns were swapped",
+                    fix_2_strange_close_date = "clear", fix_2_future_close_date = "clear", fix_2_typo_type = "use",
+                    fix_2_negative_paid = "positive", reason_2_negative_paid = "Payments with the wrong sign",
+                    fix_2_large = "accept", reason_2_large = "Confirmed by the claims team")
+  keep(output$download_report, "netdatacheck-report.html")
+})
+
 # on the website, each report's page counts its visits with GoatCounter, as the rest of the
 # website does (_pkgdown.yml): without cookies or personal data. A report saved from a tool
 # counts nothing.

@@ -98,6 +98,7 @@ reference:
   - run_shiny_portfolio_tool
   - run_shiny_rate_change_tool
   - run_shiny_claims_inflation_tool
+  - run_shiny_data_check_tool
 - title: Claims simulation and reinsurance
   desc: Frequency-severity simulation with Pareto tails, caps and layers, portfolios of lines joined by a copula, reinsurance programmes compared, and the exact distribution of the annual loss to a layer.
   contents:
@@ -181,6 +182,11 @@ reference:
   - rate_change
   - rate_index
   - plan_against_actual
+- title: Claims data
+  desc: The errors of a claims listing found, and fixed with a record of every change.
+  contents:
+  - check_claims
+  - clean_claims
 - title: Claims inflation
   desc: What changed the average cost of a claim, the trends of the frequency and the severity, and the claims cost to come.
   contents:
@@ -237,6 +243,7 @@ reference:
   - renewal_book
   - plan_history
   - motor_claims_history
+  - messy_claims
   - motor_exposure_history
 
 articles:

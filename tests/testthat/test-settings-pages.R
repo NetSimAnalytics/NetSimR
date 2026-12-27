@@ -52,6 +52,7 @@ test_that("each tool's settings are inputs of its page, of the kind the file res
   expect_settings_on_page(portfolio_tool_UI(NULL), pfo_settings_inputs, "portfolio tool")
   expect_settings_on_page(rate_change_tool_UI(NULL), rch_settings_inputs, "rate change tool")
   expect_settings_on_page(claims_inflation_tool_UI(NULL), cit_settings_inputs, "claims inflation tool")
+  expect_settings_on_page(data_check_tool_UI(NULL), dck_settings_inputs, "data check tool")
   expect_settings_on_page(GLMFittingToolUI(NULL), stats::setNames(glm_settings_inputs$kind, glm_settings_inputs$id),
                           "GLM fitting tool")
 })

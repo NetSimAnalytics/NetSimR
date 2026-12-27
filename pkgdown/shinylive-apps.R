@@ -18,7 +18,8 @@ tools <- c(
   reinsurance = "run_shiny_reinsurance_pricing_tool",
   portfolio = "run_shiny_portfolio_tool",
   "rate-change" = "run_shiny_rate_change_tool",
-  "claims-inflation" = "run_shiny_claims_inflation_tool"
+  "claims-inflation" = "run_shiny_claims_inflation_tool",
+  "data-check" = "run_shiny_data_check_tool"
 )
 titles <- c(
   simulator = "NetSimulator \u2013 Claims & Reinsurance Simulator",
@@ -28,7 +29,8 @@ titles <- c(
   reinsurance = "NetTreaty \u2013 Reinsurance Pricing Tool",
   portfolio = "NetCapital \u2013 Portfolio Capital Tool",
   "rate-change" = "NetRateChange \u2013 Rate Monitoring Tool",
-  "claims-inflation" = "NetInflation \u2013 Claims Inflation Tool"
+  "claims-inflation" = "NetInflation \u2013 Claims Inflation Tool",
+  "data-check" = "NetDataCheck \u2013 Data Check Tool"
 )
 
 # what a link to a tool shows when it is shared (LinkedIn, Teams, Slack, search results):
@@ -49,11 +51,13 @@ descriptions <- c(
   "rate-change" = paste("Split the premium change of your renewals into exposure, terms and rate (RARC), with price",
                         "adequacy and plan vs actual. Free, in your browser: your data stays on your computer."),
   "claims-inflation" = paste("Tell claims inflation from the mix of claims and large losses, with the trends of frequency",
-                             "and severity. Free, in your browser: your data stays on your computer.")
+                             "and severity. Free, in your browser: your data stays on your computer."),
+  "data-check" = paste("Find and fix the errors of a claims listing: repeats, dates, amounts and spellings, with a record",
+                       "of every change. Free, in your browser: your data stays on your computer.")
 )
 screenshots <- c(simulator = "simulator", distribution = "distribution", glm = "glm-rates",
                  reserving = "reserving", reinsurance = "reinsurance", portfolio = "portfolio",
-                 "rate-change" = "rate-change", "claims-inflation" = "claims-inflation")
+                 "rate-change" = "rate-change", "claims-inflation" = "claims-inflation", "data-check" = "data-check")
 site <- sub("wasm/?$", "", repo)
 html_escape <- function(x) {
   x <- gsub("&", "&amp;", x, fixed = TRUE)
@@ -111,7 +115,8 @@ run_selectors <- c(
   reinsurance = paste0(tab("experience", "exposure", "pricing", "catastrophe", "renewal"), ",#run_programmes,#run_search"),
   portfolio = "#run",
   "rate-change" = tab("rate", "adequacy", "plan"),
-  "claims-inflation" = tab("change", "trends", "projection")
+  "claims-inflation" = tab("change", "trends", "projection"),
+  "data-check" = tab("problems", "fixes", "clean")
 )
 count_use_js <- function(tool) {
   events <- c(example = "#try_example,#settingsIO_load_example", run = run_selectors[[tool]],

@@ -33,3 +33,24 @@
 #' @examples
 #' motor_exposure_history
 "motor_exposure_history"
+
+#' A listing of motor claims with errors in it
+#'
+#' @description 1,200 simulated motor claims of 2021 to 2025 as a claims system may export them, all text, with errors put in
+#'   on purpose: the example of \code{\link{check_claims}} and of the data check tool. A few claims are there twice, some
+#'   dates cannot be right, amounts do not add up, and the causes are written in several ways. Nothing in it comes from a real
+#'   book. The script that made it is in the package's source, under data-raw.
+#' @format A data frame with 1,225 rows, the last one of totals, and 13 columns of text:
+#'   \describe{
+#'     \item{ClaimNo, PolicyNo}{the numbers of the claim and of its policy;}
+#'     \item{LossDate, Reported, Closed}{when it happened, was reported and was closed;}
+#'     \item{PolicyStart, PolicyEnd}{the policy's period;}
+#'     \item{Cause, Region}{the type of claim, and where it happened;}
+#'     \item{Status}{Open or Closed;}
+#'     \item{Paid, Outstanding, Incurred}{what is paid, what is reserved and the two together.}
+#'   }
+#' @seealso \code{\link{run_shiny_data_check_tool}}
+#' @examples
+#' head(messy_claims)
+#' table(messy_claims$Cause)
+"messy_claims"

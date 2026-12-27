@@ -334,14 +334,8 @@ cit_server_settings <- function(input, output, session, tool) {
       if (setting_usable(v[[id]], cit_settings_inputs[[id]], choices[[id]])) update_setting_input(session, id, cit_settings_inputs[[id]], v[[id]])
     }
     # the columns: now when the data they are of is there, else once it is
-    columns <- v$columns
-    if (is.character(columns) && !is.null(names(columns))) {
-      columns <- columns[names(columns) %in% cit_columns$name & !is.na(columns)]
-      others <- setdiff(cit_columns$name, names(columns))
-      tool$selects$want(c(columns, stats::setNames(rep("", length(others)), others)))
-      df <- if (identical(v$source, or_default(input$source, "upload"))) quiet(tool$claims_data())
-      if (!is.null(df)) tool$choose_columns(df)
-    }
+    netsimr_load_columns(v$columns, cit_columns, tool$selects, tool$choose_columns,
+                         if (identical(v$source, or_default(input$source, "upload"))) quiet(tool$claims_data()))
     # the figures of the periods
     labels <- v$period_label
     if (is.character(labels) && length(labels) >= 1 && length(labels) <= cit_max_periods) {

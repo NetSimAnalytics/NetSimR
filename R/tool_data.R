@@ -183,13 +183,18 @@ netsimr_read_result <- function(df, title = 0L, notes = NULL) {
                              " above it looked like a title."))
   }
   last <- if (n > 1) vapply(df, function(x) if (is.character(x)) x[n] else NA_character_, character(1), USE.NAMES = FALSE)
-  total <- last[!is.na(last) & grepl("^\\s*((grand|sub|overall)[ -]?)?(totals?|gesamt|gesamtsumme|summe)\\s*:?\\s*$", last, ignore.case = TRUE, useBytes = TRUE)]
+  total <- last[netsimr_is_total(last)]
   if (length(total)) {
     notes <- c(notes, paste0("The last row looks like a total ('", trimws(total[1]), "'). It is read as data, as the other rows are: ",
                              "delete it from the file if it is one."))
   }
   if (length(notes)) attr(df, "netsimr_notes") <- notes
   df
+}
+
+# Whether text is what a row of totals has in the place of a name.
+netsimr_is_total <- function(x) {
+  !is.na(x) & grepl("^\\s*((grand|sub|overall)[ -]?)?(totals?|gesamt|gesamtsumme|summe)\\s*:?\\s*$", x, ignore.case = TRUE, useBytes = TRUE)
 }
 
 # A column of text as read.csv() types it, except that numbers which are names stay as text: policy
@@ -404,8 +409,9 @@ netsimr_split_lines <- function(lines, sep, quote, encoding) {
 # numbered, in a container that scrolls both ways, so that long and wide files
 # stay usable. Numbers are aligned right and missing values shown as a dash.
 # The table is the markup of netsimr_html_table(), written as one string: built as
-# tags, a file of 1,000 columns took 20 seconds.
-netsimr_data_preview <- function(df, max_rows = 100, max_cols = 50) {
+# tags, a file of 1,000 columns took 20 seconds. `numbers` are the rows' numbers in the file, when
+# the data frame has some of its rows.
+netsimr_data_preview <- function(df, max_rows = 100, max_cols = 50, numbers = seq_len(nrow(df))) {
   rows <- min(nrow(df), max_rows)
   cols <- min(ncol(df), max_cols)
   shown <- df[seq_len(rows), seq_len(cols), drop = FALSE]
@@ -424,7 +430,7 @@ netsimr_data_preview <- function(df, max_rows = 100, max_cols = 50) {
     text[is.na(column)] <- missing
     paste0(td[j + 1], text, "</td>")
   })
-  numbers <- paste0(td[1], formatC(seq_len(rows), format = "d", big.mark = ","), "</td>")
+  numbers <- paste0(td[1], formatC(numbers[seq_len(rows)], format = "d", big.mark = ","), "</td>")
   body <- if (rows > 0) paste0(do.call(paste0, c(list("<tr>", numbers), cells, list("</tr>"))), collapse = "") else ""
   header <- paste0(opening("th"), netsimr_escape(c("#", names(shown))), "</th>", collapse = "")
   count <- function(x) format(x, big.mark = ",", scientific = FALSE)
