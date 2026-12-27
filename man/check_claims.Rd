@@ -84,10 +84,10 @@ The checks are, for the columns given:
   where there are none the day is taken to come first, and \code{either_order} of the result counts those dates.
 }
 \examples{
-columns <- c(claim = "ClaimNo", policy = "PolicyNo", loss_date = "LossDate", report_date = "Reported",
-             close_date = "Closed", policy_start = "PolicyStart", policy_end = "PolicyEnd",
-             status = "Status", type = "Cause", paid = "Paid", outstanding = "Outstanding",
-             incurred = "Incurred")
+columns <- c(claim = "ClaimNo", policy = "PolicyNo", loss_date = "LossDate",
+             report_date = "Reported", close_date = "Closed", policy_start = "PolicyStart",
+             policy_end = "PolicyEnd", status = "Status", type = "Cause", paid = "Paid",
+             outstanding = "Outstanding", incurred = "Incurred")
 check <- check_claims(messy_claims, columns, as_at = "2025-12-31")
 check
 # the rows of a problem

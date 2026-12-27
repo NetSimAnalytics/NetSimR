@@ -603,10 +603,10 @@ claims_check_profile <- function(data, columns, s) {
 #' @seealso \code{\link{clean_claims}}; \code{\link{claims_triangle}} makes a triangle of a listing; \code{\link{run_shiny_data_check_tool}} does this on a page.
 #' @export
 #' @examples
-#' columns <- c(claim = "ClaimNo", policy = "PolicyNo", loss_date = "LossDate", report_date = "Reported",
-#'              close_date = "Closed", policy_start = "PolicyStart", policy_end = "PolicyEnd",
-#'              status = "Status", type = "Cause", paid = "Paid", outstanding = "Outstanding",
-#'              incurred = "Incurred")
+#' columns <- c(claim = "ClaimNo", policy = "PolicyNo", loss_date = "LossDate",
+#'              report_date = "Reported", close_date = "Closed", policy_start = "PolicyStart",
+#'              policy_end = "PolicyEnd", status = "Status", type = "Cause", paid = "Paid",
+#'              outstanding = "Outstanding", incurred = "Incurred")
 #' check <- check_claims(messy_claims, columns, as_at = "2025-12-31")
 #' check
 #' # the rows of a problem
