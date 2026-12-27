@@ -255,7 +255,7 @@ netsimr_sign_off_server <- function(input, output, session) {
       prepared_by = isolate(text_input("sign_prepared_by")), reviewed_by = isolate(text_input("sign_reviewed_by")),
       comments = isolate(text_input("sign_comments")),
       data_files = data$files, data_fingerprints = data$fingerprints,
-      settings_fingerprint = fingerprint(with$settings),
+      random = settings_without_seed(with$settings), settings_fingerprint = fingerprint(with$settings),
       file_name = about$file_name, text = paste(readLines(file, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
     )
   }
@@ -323,13 +323,21 @@ netsimr_sign_off_section <- function(s) {
   ))
 }
 
+# Whether a tool's settings leave the seed of its simulations open: the switch for one is off, or its box is empty.
+settings_without_seed <- function(settings) {
+  if (!is.null(settings$seedSetBinary)) return(!isTRUE(settings$seedSetBinary))
+  length(settings$seed) == 1 && is.na(settings$seed)
+}
+
 # The settings file as an appendix: its text, and a link that saves it.
 netsimr_settings_file_section <- function(s) {
   if (is.null(s)) return(NULL)
   link <- paste0("data:text/plain;charset=utf-8,", utils::URLencode(s$text, reserved = TRUE))
+  again <- if (isTRUE(s$random)) " they give this work again, but not the same simulated figures: without a seed, each run has other random numbers. Set a seed for a report that can be repeated." else
+    " they give this work again."
   list(id = "settings-file", title = "Settings file", content = tagList(
     tags$p(class = "section-intro", paste0("The settings this report was made with. Loaded in the tool",
-                                           if (length(s$data_files)) ", with the same data file uploaded,", " they give this work again.")),
+                                           if (length(s$data_files)) ", with the same data file uploaded,", again)),
     tags$p(tags$a(class = "settings-link", href = link, download = s$file_name, paste("Save as", s$file_name))),
     tags$pre(class = "settings-text", s$text)
   ))

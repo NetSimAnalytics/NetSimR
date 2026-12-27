@@ -207,6 +207,14 @@ glm_server_columns <- function(input, output, session, tool) {
     ids <- c("response_variable", "offset", "weights", "visualize_variable")
     wanted <- stats::setNames(lapply(ids, function(id) or_default(pending[[id]], input[[id]])), ids)
     choices <- glm_column_choices(selected_data(), or_default(input$glm_distribution, "gaussian"), wanted)
+    # (a model without its exposure is another model, so it is said; and so with a response that a settings file asks for)
+    lost <- Filter(function(id) !is.null(wanted[[id]]) && nzchar(wanted[[id]]) && !wanted[[id]] %in% c("None", columns),
+                   c("offset", "weights", if (!is.null(pending$response_variable)) "response_variable"))
+    if (length(lost)) {
+      showNotification(paste0("The data has no column ", paste0("'", unlist(wanted[lost]), "' for the ", c(offset = "offset", weights = "weights", response_variable = "response")[lost],
+                                                                 " (now ", unlist(choices[lost]), ")", collapse = ", nor "), ". Choose it on the Model tab before you fit."),
+                       type = "warning", duration = 15)
+    }
     for (id in c("response_variable", "offset", "weights")) hold_spec_input(id, choices[[id]])
     updateSelectInput(session, "response_variable", choices = columns, selected = choices$response_variable)
     updateSelectInput(session, "offset", choices = c("None", columns), selected = choices$offset)
@@ -1117,12 +1125,12 @@ glm_server_rates <- function(input, output, session, tool) {
     result <- fit_result()
     score <- scored()
     exposure <- model_exposure(result)$name
-    div(
+    tagList(div(
       class = "dft-stats",
       if (identical(rates$link, "logit")) {
         netsimr_stat_tile("Base odds", netsimr_fmt(rates$base_odds, 5), icon_name = "tag", accent = TRUE,
                           note = paste0("A probability of ", netsimr_fmt(rates$base_rate, 4), ", at the base value of every factor",
-                                        if (!is.null(tool$outcome_words())) paste0(", of ", sub("^the probability ", "", tool$outcome_words()))))
+                                        if (!is.null(tool$outcome_words())) paste0(", ", sub("^the probability ", "", tool$outcome_words()))))
       } else {
         netsimr_stat_tile(if (is.na(rates$relativity)) "Base prediction" else "Base rate", netsimr_fmt(rates$base_rate, 5),
                           icon_name = "tag", accent = TRUE,
@@ -1144,7 +1152,7 @@ glm_server_rates <- function(input, output, session, tool) {
       netsimr_stat_tile("Scored", if (is.null(score)) netsimr_dash else format(score$predicted, big.mark = ",", scientific = FALSE), icon_name = "file-import",
                     note = if (is.null(score)) "Upload a file of policies to score it" else
                       paste("of", format(score$total, big.mark = ",", scientific = FALSE), "rows of", score$name))
-    )
+    ), if (!is.null(glm_rates_of_nothing(rates))) netsimr_help(glm_rates_of_nothing(rates)))
   })
 
   output$rate_table_ui <- renderUI({
@@ -1290,7 +1298,7 @@ glm_server_rates <- function(input, output, session, tool) {
       result <- fit_result()
       v <- validation_rows()
       training <- validation_measures(v, !v$test)
-      test <- if (any(v$test)) validation_measures(v, v$test)
+      test <- if (any(v$test)) c(validation_measures(v, v$test), list(held = sum(v$test)))
       # (the report says so when the refinements cannot be applied, as the Rates tab does)
       applied <- tryCatch(list(tariff = tariff(), measures = tool$tariff_measures()), error = function(e) list(tariff = e))
       rows <- if (any(v$test)) v$test else !v$test
@@ -1662,6 +1670,8 @@ glm_server_settings <- function(input, output, session, tool) {
                         # (not the rows held out, or the refinements, of the work before)
                         holdout_share = "0", refinements = "", refine_refit = TRUE))
     import_failed(FALSE)
+    # (a rate table kept of other data does not go with the example's)
+    tool$kept_rates(NULL)
     imported(list(data = NetSimR::motor_policies, source = "Example: motor policies", id = next_import()))
     bslib::nav_select("main_navbar", "model", session = session)
     showNotification("The example motor policies are imported, with a Poisson model of their claim counts: click Fit model.",

@@ -146,10 +146,11 @@ rch_server_renewals <- function(input, output, session, tool) {
   })
   has_terms <- reactive(any(c("expiring_limit", "expiring_deductible") %in% names(renewals())))
 
-  # each class's method: its inputs, else a loaded settings file's, else the example's
-  loaded_terms <- reactiveVal(list())
+  # each class's method: its inputs, else a loaded settings file's, else the example's. (A settings file's methods are of its own
+  # renewals: those of the example are not for a file with a class of the same name, nor the other way round.)
+  loaded_terms <- reactiveVal(list(example = FALSE, classes = list()))
   term_default <- function(field, class) {
-    x <- loaded_terms()[[class]][[field]]
+    x <- if (loaded_terms()$example == using_example()) loaded_terms()$classes[[class]][[field]]
     if (is.null(x) && using_example()) x <- rch_example_terms[[class]][[field]]
     or_default(x, rch_term_fields[[field]])
   }
@@ -179,6 +180,7 @@ rch_server_renewals <- function(input, output, session, tool) {
         div(class = "netsimr-input-name", class),
         netsimr_hidden_label(selectInput(id("method"), paste("How the cover of", class, "is valued"), rch_methods, v$method, selectize = FALSE, width = "100%")),
         div(shown("curve", netsimr_hidden_label(selectInput(id("curve"), paste("Exposure curve of", class), rch_curves, v$curve, selectize = FALSE, width = "100%"))),
+            shown("mbbefd", div(class = "rch-term-params", box("b", "b", min = 0, step = 0.1), box("g", "g", min = 1, step = 1))),
             shown("doubling", netsimr_hidden_label(box("doubling", paste("% more for each doubling of the limit in", class), min = 1, max = 99, step = 1))),
             shown("lognormal", div(class = "rch-term-params", box("meanlog", "meanlog", step = 0.1), box("sdlog", "sdlog", min = 0, step = 0.1))),
             shown("pareto", div(class = "rch-term-params", box("alpha", "alpha", min = 0, step = 0.1), box("minimum", "Smallest claim", min = 0, step = 1000))))
@@ -187,7 +189,7 @@ rch_server_renewals <- function(input, output, session, tool) {
     tagList(
       div(class = "netsimr-grid-wrap", div(class = "netsimr-input-grid rch-term-grid", div(class = "dft-grid-head", "Class"), div(class = "dft-grid-head", "Method"),
                                        div(class = "dft-grid-head", "Curve or parameters"), cells)),
-      div(class = "mt-3", netsimr_help("An exposure curve needs the sum insured as the exposure. The % per doubling is Riebesell's rule: with 20%, twice",
+      div(class = "mt-3", netsimr_help("An exposure curve needs the sum insured as the exposure; NetDisFit fits the b and g of one to your own losses. The % per doubling is Riebesell's rule: with 20%, twice",
                                        "the limit costs 20% more. A policy whose limit or deductible changed in a class that is not valued has no",
                                        "rate change."))
     )
@@ -254,7 +256,7 @@ rch_server_renewals <- function(input, output, session, tool) {
     left <- sum(r$policies$status == "left out")
     tagList(
       if (inherits(months(), "error")) netsimr_help(paste("The figures cannot be shown by month:", conditionMessage(months()))),
-      lapply(c(rows_note(), factor_note()), netsimr_help),
+      lapply(c(rows_note(), factor_note(), rch_currency_note(renewals_data(), columns())), netsimr_help),
       div(class = "dft-stats",
           netsimr_stat_tile("Policies", netsimr_count(nrow(r$policies)), icon_name = "file-contract",
                             note = if (left > 0) paste(netsimr_count(left), "left out, without a usable premium") else "All with a premium"),
@@ -596,8 +598,11 @@ rch_server_plan <- function(input, output, session, tool) {
 
   output$plan_downloads <- renderUI({
     if (is.null(tryCatch(plan(), error = function(e) NULL))) return(NULL)
-    div(class = "netsimr-downloads", downloadButton("download_plan", "Every year (CSV)", class = "btn-outline-dft"),
-        netsimr_report_button("download_plan_report"))
+    tagList(
+      div(class = "netsimr-downloads", downloadButton("download_plan", "Every year (CSV)", class = "btn-outline-dft"),
+          netsimr_report_button("download_plan_report")),
+      if (!has_plan()) netsimr_help("The report leaves out the example's years, as the renewals are your own: enter or upload your plan to have it in.")
+    )
   })
   output$download_plan <- downloadHandler(
     filename = function() "plan_against_actual.csv",
@@ -608,7 +613,7 @@ rch_server_plan <- function(input, output, session, tool) {
   # whether there is a plan to report: none was given when nothing is typed in or uploaded
   # (nor are the example's years that of the user's own renewals)
   has_plan <- function() (plan_source() == "example" && (is.null(input$file) || tool$using_example())) || (plan_source() == "upload" && !is.null(input$plan_file)) ||
-    any(vapply(seq_len(rch_max_years), function(i) any(vapply(rch_plan_fields, function(f) is.finite(plan_value(f, i)), logical(1))), logical(1)))
+    plan_source() == "enter" && any(vapply(seq_len(rch_max_years), function(i) any(vapply(rch_plan_fields, function(f) is.finite(plan_value(f, i)), logical(1))), logical(1)))
   list(plan_source = plan_source, load_plan = load_plan, plan_note = plan_note, plan_units = plan_units, year_id = year_id, plan_value = plan_value,
        plan_years = plan_years, plan_data = plan_data, plan_selects = plan_selects, choose_plan_columns = choose_plan_columns,
        plan_results = plan_results, plan = plan, index = index, shown_years = shown_years, plan_name = plan_name, has_plan = has_plan)
@@ -707,7 +712,7 @@ rch_server_settings <- function(input, output, session, tool) {
     },
     results = function() {
       t <- quiet(tool$assessed()$total)
-      plan <- quiet(tool$plan()$by_class)
+      plan <- if (tool$has_plan()) quiet(tool$plan()$by_class)
       plan <- plan[nrow(plan), ]
       list(`Risk-adjusted rate change %` = t$rate_change, `Premium change %` = t$premium_change, `Retention %` = t$retention,
            `Price adequacy %` = quiet(tool$priced()$total$adequacy), `Actual loss ratio %` = plan$actual_loss_ratio,
@@ -716,7 +721,7 @@ rch_server_settings <- function(input, output, session, tool) {
     page = rate_change_tool_UI, items = c(term_ = "term_class", exchange_ = "exchange_currency"),
     labels = list(columns = "Column of", plan_columns = "Plan column of", term_class = "Classes", exchange_currency = "Currencies",
                   exchange_rate = "Exchange rate", term_method = "How the limit is valued",
-                  term_curve = "Exposure curve", term_doubling = "Percentage for each doubling", term_meanlog = "LogNormal meanlog",
+                  term_curve = "Exposure curve", term_b = "MBBEFD b", term_g = "MBBEFD g", term_doubling = "Percentage for each doubling", term_meanlog = "LogNormal meanlog",
                   term_sdlog = "LogNormal sdlog", term_alpha = "Pareto alpha", term_minimum = "Pareto minimum",
                   plan_typed_premium = "Plan, premium of year", plan_typed_plan_lr = "Plan, planned loss ratio of year",
                   plan_typed_actual_lr = "Plan, actual loss ratio of year", plan_typed_plan_rate = "Plan, planned rate change of year",
@@ -781,8 +786,8 @@ rch_server_settings <- function(input, output, session, tool) {
         })
         Filter(Negate(is.null), fields)
       })
-      tool$loaded_terms(entries)
       example <- identical(v$source, "example")
+      tool$loaded_terms(list(example = example, classes = entries))
       for (class in names(entries)) for (field in names(entries[[class]])) {
         id <- paste0(rch_term_id(field, class), if (example) "_ex")
         tool$drawn$replace(id)

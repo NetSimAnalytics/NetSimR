@@ -244,3 +244,120 @@ test_that("what is not right in the arguments is said", {
   expect_error(clean_claims(check, controls = c(incurred = 5)), "no column for the control total of the incurred")
   expect_error(clean_claims(check, controls = c(rows = 5)), "named by any of")
 })
+
+test_that("with valuations the totals are of the latest of each claim", {
+  d <- data.frame(id = c("a", "a", "b", "b", "b"), at = c("2024-12-31", "2023-12-31", "2022-12-31", "2024-12-31", "2023-12-31"), loss = "2022-03-01", incurred = c(300, 100, 10, 30, 20))
+  columns <- c(claim = "id", loss_date = "loss", incurred = "incurred")
+  payments <- check_claims(d, columns, several_rows = TRUE, as_at = "2025-01-01")
+  expect_equal(payments$totals$incurred, 460)
+  valuations <- check_claims(d, c(columns, valued = "at"), several_rows = TRUE, as_at = "2025-01-01")
+  expect_equal(valuations$totals$incurred, 330)
+  expect_equal(valuations$totals$rows, 5)
+  clean <- clean_claims(valuations)
+  expect_equal(clean$years$cost_clean, 330)
+  expect_equal(clean$years$claims_clean, 2)
+})
+
+test_that("values that differ by a sign are not one value, and codes are not typing errors", {
+  use <- function(x, what = "spelling") {
+    out <- claims_check_group(x, what)
+    ifelse(is.na(out), x, out)
+  }
+  signs <- rep(c("Aged <25", "Aged >25", "A+", "A-", "A", "Own damage >5k", "Own damage <5k"), 3)
+  expect_identical(use(signs), signs)
+  expect_identical(use(c("Own-damage", "Own-damage", "own damage", "OWN DAMAGE.")), rep("Own-damage", 4))
+  typo <- function(common, rare) use(c(rep(common, 100), rare), "typo")[101]
+  for (pair in list(c("Class A", "Class B"), c("Zone N", "Zone S"), c("Band I", "Band II"))) expect_identical(typo(pair[1], pair[2]), pair[2])
+  expect_identical(typo("Theft of vehicle", "Theft of vehilce"), "Theft of vehicle")
+  expect_identical(typo("Own damage", "Owndamage"), "Own damage")
+})
+
+test_that("what a fix brings about is fixed too", {
+  d <- data.frame(id = c("a", "b", "c"), p = c(100, 50, 10), o = c(20, 0, 5), i = c(80, 50, 15))
+  check <- check_claims(d, c(claim = "id", paid = "p", outstanding = "o", incurred = "i"))
+  clean <- clean_claims(check, c(not_adding = "outstanding", `negative:outstanding` = "zero"))
+  expect_equal(clean$data$o, c(0, 0, 5))
+  expect_equal(nrow(clean$remaining[clean$remaining$severity == "error", ]), 0)
+  expect_equal(clean$log$rows[clean$log$id == "negative:outstanding"], 1)
+  expect_equal(sum(clean$log$incurred), diff(clean$totals$incurred))
+  #an open claim closed, whose outstanding is then an error
+  d <- data.frame(id = letters[1:4], st = c("Open", "Closed", "Closed", "Open"), cl = c("2024-05-01", "2024-05-01", "2024-05-01", ""), o = c(100, 0, 0, 40))
+  check <- check_claims(d, c(claim = "id", status = "st", close_date = "cl", outstanding = "o"), as_at = "2025-12-31")
+  clean <- clean_claims(check, c(open_closed = "close", closed_reserve = "zero"))
+  expect_equal(clean$data$o, c(0, 0, 0, 40))
+  #the large ones are judged once
+  d <- data.frame(id = 1:200, i = c(100 * 1.02^(1:195), 1e6, 1e7, 1e8, 1e9, 1e10))
+  check <- check_claims(d, c(claim = "id", incurred = "i"))
+  expect_identical(clean_claims(check, c(large = "remove"))$removed$row, check$rows$large)
+})
+
+test_that("a sum of the rows of a claim is a number, also where one could not be read", {
+  d <- data.frame(id = c("a", "a", "b"), i = c("x", "300.5", "10"))
+  clean <- clean_claims(check_claims(d, c(claim = "id", incurred = "i")), c(repeated = "add_up"))
+  expect_equal(clean$data$i, c(300.5, 10))
+  expect_false("unread:incurred" %in% clean$remaining$id)
+  expect_identical(clean$changes$to, "300.5")
+})
+
+test_that("a column whose dates do not tell their order is read as the others", {
+  d <- data.frame(id = 1:4, loss = c("03/25/2024", "04/02/2024", "05/30/2024", "06/06/2024"), start = c("01/01/2024", "04/01/2024", "05/01/2024", "02/01/2024"))
+  columns <- c(claim = "id", loss_date = "loss", policy_start = "start")
+  check <- check_claims(d, columns, as_at = "2025-01-01")
+  expect_length(check$either_order, 0)
+  expect_equal(clean_claims(check)$data$start[2], as.Date("2024-04-01"))
+  #nothing tells: the day first, as it says
+  alone <- check_claims(d, columns[-2], as_at = "2025-01-01")
+  expect_equal(alone$either_order, c(policy_start = 3))
+  expect_equal(clean_claims(alone)$data$start[2], as.Date("2024-01-04"))
+})
+
+test_that("thousands read as decimals are pointed out", {
+  european <- c("1.245", "12.300", "850", "105.250", "2.001", "3.999", "7.125")
+  check <- check_claims(data.frame(id = 1:7, i = european), c(claim = "id", incurred = "i"))
+  expect_identical(check$rows$`thousands:incurred`, c(1L, 2L, 4:7))
+  expect_match(check$notes$`thousands:incurred`[1], "Read as 1.245", fixed = TRUE)
+  expect_equal(clean_claims(check, c(`thousands:incurred` = "thousand"))$data$i, c(1245, 12300, 850, 105250, 2001, 3999, 7125))
+  #neither amounts with cents nor those above 1,000
+  for (i in list(c(1.25, 12.3, 105.25, 2.01, 3.99, 7.12), c(1.245, 12.301, 105.255, 2.001, 3.999, 1200))) {
+    expect_false("thousands:incurred" %in% check_claims(data.frame(id = 1:6, i = i), c(claim = "id", incurred = "i"))$issues$id)
+  }
+})
+
+test_that("the first word of a status says whether the claim is closed", {
+  closed <- function(x) claims_check_closed(list(v = list(status = x), row = seq_along(x)))
+  expect_true(all(closed(c("Closed without payment", "Closed - Nil", "CWP", "Declined", "Withdrawn", "Settled - paid", "Closed (Paid)"))))
+  expect_false(any(closed(c("Open - litigated", "Re-Open", "Reopened", "Closed, re-opened"))))
+  expect_true(all(is.na(closed(c("Reserved", "Unclosed", "Openreach", NA)))))
+})
+
+test_that("rows of totals are found by their name, also in the date's column, or by their sum", {
+  of <- function(...) {
+    d <- data.frame(id = c("a", "b", "c", ""), loss = c(rep("2024-01-01", 3), ""), type = c(rep("Fire", 3), ""), i = c("1", "2", "3", "6"), stringsAsFactors = FALSE)
+    for (name in names(list(...))) d[4, name] <- list(...)[[name]]
+    check_claims(d, c(claim = "id", loss_date = "loss", type = "type", incurred = "i"), as_at = "2025-01-01")$rows$total_row
+  }
+  expect_identical(of(id = "Total claims", i = "7"), 4L)
+  expect_identical(of(id = "Total (3)", i = "7"), 4L)
+  expect_identical(of(loss = "Total", i = "7"), 4L)
+  expect_identical(of(i = "6"), 4L)
+  #an amount of its own is a claim without a number
+  expect_null(of(i = "9"))
+  expect_null(of(type = "Total loss", i = "5"))
+})
+
+test_that("alike rows without a claim number are no copies, and a closed claim needs no outstanding", {
+  d <- data.frame(id = c("a", "a", "", ""), st = c("Closed", "Closed", "Open", "Open"), p = c(10, 10, 5, 5), o = c("", "", "", ""))
+  check <- check_claims(d, c(claim = "id", status = "st", paid = "p", outstanding = "o"))
+  expect_identical(check$rows$copy, 2L)
+  expect_identical(check$rows$`missing:outstanding`, 3:4)
+  #the cost of a row is what is known of it
+  expect_equal(check$issues$amount[check$issues$id == "missing:claim"], 10)
+})
+
+test_that("text for nothing stays in the clean file, and the values called Other are not rare", {
+  d <- data.frame(id = 1:40, type = c(rep("Bodily", 33), "None", "None", "N/A", "Fire", "Hail", "Hail", "Flood"), i = 100)
+  check <- check_claims(d, c(claim = "id", type = "type", incurred = "i"))
+  clean <- clean_claims(check, c(`rare:type` = "other"))
+  expect_identical(clean$data$type[34:40], c("None", "None", "N/A", rep("Other", 4)))
+  expect_false("rare:type" %in% clean$remaining$id)
+})

@@ -662,8 +662,8 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
                                        "the tool cannot read those of segment ", paste(v$segment[unread], collapse = ", "), ".")),
              need(all(is.finite(v$diversification)), paste0("Enter the geographical diversification of segment ",
                                                              paste(v$segment[!is.finite(v$diversification)], collapse = ", "), ", from 0.0556 to 1.")),
-             need(all(v$premium >= 0 & v$reserve >= 0), "The volumes must be at least 0."),
-             need(all(v$diversification >= 1 / 18 - 1e-9 & v$diversification <= 1),
+             need(any(unread) || all(v$premium >= 0 & v$reserve >= 0), "The volumes must be at least 0."),
+             need(!all(is.finite(v$diversification)) || all(v$diversification >= 1 / 18 - 1e-9 & v$diversification <= 1),
                   "The geographical diversification must be from 1/18 (0.0556) to 1."))
     used <- v[v$premium + v$reserve > 0, ]
     validate(need(nrow(used) > 0, "Enter the premium or reserve volume of at least one segment."))
@@ -740,7 +740,10 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
         Summary = summary,
         Lines = pfo_line_rows(r$spec, setdiff(p$summary$line, "total")),
         Diversification = data.frame(measure = names(p$diversification), value = unname(p$diversification)),
-        `Allocation methods` = tool$allocation()$amounts,
+        `Allocation methods` = local({
+          a <- tool$allocation()
+          cbind(a$amounts, measure = if (a$measure == "tvar") "TVaR" else "VaR", level = a$level)
+        }),
         `Return periods` = pfo_return_periods(p),
         Correlation = data.frame(line = rownames(R), R, check.names = FALSE),
         Dependence = p$dependence,
@@ -756,12 +759,12 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
     filename = function() "portfolio_report.html",
     content = function(file) {
       r <- current()
-      # (the report is of the run, with the standard formula as it is now)
+      # (the report is of the run, with the standard formula and the measure of the allocation as they are now)
       with <- r$made_with
       current_values <- tool$sign_off$now()$settings
-      standard <- grepl("^sf_", names(current_values))
-      with$settings <- c(with$settings[!grepl("^sf_", names(with$settings))], current_values[standard])
-      write_portfolio_report(file, r$portfolio, r$spec, sf = quiet(sf_result()), sign_off = tool$sign_off$report(with),
+      now <- "^sf_|^allocation_measure$"
+      with$settings <- c(with$settings[!grepl(now, names(with$settings))], current_values[grepl(now, names(current_values))])
+      write_portfolio_report(file, r$portfolio, r$spec, sf = netsimr_report_part(sf_result()), sign_off = tool$sign_off$report(with),
                              copulas = quiet(tool$copulas_compared()), allocation = quiet(tool$allocation()))
     }
   )
@@ -944,7 +947,7 @@ pfo_server_settings <- function(input, output, session, tool) {
       }
     }
     showNotification(paste0("Loaded the settings of ", input$load_settings$name,
-                            if (identical(v$line_source, "upload")) ". Upload the losses to apply their columns." else ".",
+                            if (identical(v$line_source, "upload") && !is.null(loaded$columns)) ". Upload the losses to apply their columns." else ".",
                             if (identical(v$cat_source, "upload")) " Upload the catastrophe table again."),
                      type = "message", duration = 6)
   })

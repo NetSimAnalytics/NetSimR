@@ -91,6 +91,10 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   formula_text <- paste(deparse(stats::formula(model), width.cutoff = 500), collapse = " ")
   test <- r$test
   training <- r$training
+  count <- function(n) format(n, big.mark = ",", scientific = FALSE)
+  # (a row held out with a value missing has no prediction, and no part in the figures)
+  held_out <- if (!is.null(test)) paste0(count(or_default(test$held, test$rows)), " rows")
+  complete <- if (isTRUE(test$held > test$rows)) paste0(", ", count(test$rows), " of them with every value")
 
   key <- list(id = "key-results", title = "Key results", content = tagList(
     tags$p(class = "section-intro", paste0(formula_text, ", ", if (identical(spec$family, "tweedie")) {
@@ -98,7 +102,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
     } else paste(spec$family, "family"), " with the ", spec$link, " link.", if (!is.null(r$outcome)) paste0(" It predicts ", r$outcome, "."))),
     netsimr_report_tiles(c(
       list(Observations = list(value = format(stats::nobs(model), big.mark = ",", scientific = FALSE),
-                               note = if (!is.null(test)) paste(format(test$rows, big.mark = ",", scientific = FALSE), "rows held out for testing")),
+                               note = if (!is.null(test)) paste0(held_out, " held out for testing", complete)),
            Parameters = format(sum(!is.na(stats::coef(model)))),
            AIC = list(value = fmt(aic, 7), note = if (!is.finite(aic)) paste0("None: ", glm_no_aic_reason(model))),
            `Deviance explained` = if (is.finite(explained)) paste0(netsimr_fmt(100 * explained, 3), "%") else netsimr_dash),
@@ -112,7 +116,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   settings <- list(id = "model", title = "Data and model", content = netsimr_report_settings(list(
     Data = list(Source = r$source, Rows = format(r$rows, big.mark = ",", scientific = FALSE),
                 `Left out` = if (isTRUE(r$left_out > 0)) paste(format(r$left_out, big.mark = ",", scientific = FALSE), glm_rows_left_out),
-               `Held out for testing` = if (!is.null(test)) paste0(format(test$rows, big.mark = ",", scientific = FALSE), " rows (seed ", spec$seed, ")") else "None"),
+               `Held out for testing` = if (!is.null(test)) paste0(held_out, complete, " (seed ", spec$seed, ")") else "None"),
     Model = list(Response = paste0(spec$response, if (!is.null(r$outcome)) paste0(" (predicted: ", r$outcome, ")")), Family = glm_family_label(spec), Link = spec$link,
                  Offset = if (spec$offset == "None") "None" else if (spec$offset_log) paste0("log(", spec$offset, ")") else spec$offset,
                  Weights = spec$weights, Terms = if (nzchar(spec$formula)) spec$formula else "1")
@@ -172,6 +176,7 @@ write_glm_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
           paste0(" At the rows fitted, the ", r$table_error$of, " read from the tables is at most ", glm_table_error_value(r$table_error), " from the ",
                  if (is.null(r$tariff)) "model's" else "tariff's own", ", and ", glm_table_error_value(r$table_error, "average"), " on average.")
         }, if (!is.null(r$tariff)) " These are the tariff's rates: the fitted model with the refinements below. The coefficients and the validation are the fitted model's.")),
+      if (!is.null(glm_rates_of_nothing(rates))) div(class = "callout callout-warning", tags$p(glm_rates_of_nothing(rates))),
       factor_cards
     ))
   }

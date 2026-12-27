@@ -21,7 +21,8 @@ check_claims(
 as in a file read without conversion.}
 
 \item{columns}{The columns of \code{data} by what they hold, a named character vector or list. The names are any of
-\code{claim}, \code{policy}, \code{loss_date}, \code{report_date}, \code{close_date}, \code{policy_start}, \code{policy_end},
+\code{claim}, \code{policy}, \code{loss_date}, \code{report_date}, \code{close_date}, \code{policy_start}, \code{policy_end}, \code{valued} (the date
+a row's amounts are as at),
 \code{status}, \code{type}, \code{class}, \code{paid}, \code{outstanding} and \code{incurred}. The other columns are kept as they are.}
 
 \item{several_rows}{TRUE when a claim can have several rows.}
@@ -66,22 +67,23 @@ The checks are, for the columns given:
       their column; Excel's day numbers; dates that stand for none, such as 1900-01-01.
     \item \strong{Dates}: after \code{as_at}; reported before the loss; closed before it was reported; a loss outside the policy's
       period; a policy that ends before it starts.
-    \item \strong{Amounts}: missing; below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
+    \item \strong{Amounts}: thousands read as decimals, such as 1.245 of a European file; missing (but for the outstanding of a closed claim); below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
       claims that cost nothing.
     \item \strong{Status}: closed claims with an outstanding amount or without a date closed; open claims with a date closed or
       with nothing outstanding; a status that is neither.
     \item \strong{Groups}: the same type, class or status written in several ways; a rare value one letter away from a common one;
       values with few rows; missing values.
   }
-  With \code{several_rows}, a claim may have a row for each payment or valuation: its number is then expected more than once and an
+  With \code{several_rows}, a claim may have a row for each payment or, with the column \code{valued}, for each valuation. The totals are of
+  all the payments, or of the latest valuation of each claim. In both, its number is expected more than once, an
   amount may be below 0, a row that repeats another may be a second payment, and the claims whose rows have different dates of loss, policies, types or classes are found instead.
 
   An amount is far above the others when its logarithm is more than \code{unusual} standard deviations over the middle one, the
   standard deviation taken from the quartiles so that the large ones do not hide themselves. It is compared with those of
   its type of claim when there are 30 or more. A large claim is not an error: the check says where to look.
 
-  In a date such as 03/04/2024 nothing says whether the day or the month comes first. The dates of the column with a part above 12 tell;
-  where there are none the day is taken to come first, and \code{either_order} of the result counts those dates.
+  In a date such as 03/04/2024 nothing says whether the day or the month comes first. The dates of the column with a part above 12 tell, or else those of
+  the other columns; where there are none the day is taken to come first, and \code{either_order} of the result counts those dates.
 }
 \examples{
 columns <- c(claim = "ClaimNo", policy = "PolicyNo", loss_date = "LossDate",

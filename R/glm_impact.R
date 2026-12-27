@@ -296,7 +296,7 @@ glm_server_impact <- function(input, output, session, tool) {
              if (identical(input$impact_basis, "asis")) " Set the overall change instead of taking the predictions as they are.")
     } else if (!identical(input$impact_source, "file") && !is.null(spec) && spec$family %in% c("Gamma", "inverse.gaussian")) {
       paste0("If this model predicts the average cost of a claim, the changes take every policy to have the same number of claims: ",
-             "combine it with a model of the frequency on the Rates tab, or fit one of the claims cost, for the whole premium.")
+             "for the whole premium, fit a model of the claims cost of a policy, such as a Tweedie model.")
     }
   }
 

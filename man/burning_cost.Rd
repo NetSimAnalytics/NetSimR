@@ -83,7 +83,10 @@ Each loss is indexed to the rating year with \code{inflation}, and its
   part in the layer, \eqn{\min(\max(x - d, 0), l)}, taken. Each year's layer
   losses are multiplied by its \code{development} factor (for the late reported
   claims and the development of the known ones, e.g. from
-  \code{\link{chain_ladder}}), and then the aggregate deductible and limit apply.
+  \code{\link{chain_ladder}}), and then the aggregate deductible and limit apply:
+  with \code{rating_premium}, to the year's losses at the rating year's premium, as
+  the terms are those of the year being priced, whose book may be larger than the past
+  ones'; without it, to the year's losses at its own size.
   The burning cost of a year is its layer losses over its subject premium times
   its \code{premium_index} (the on-level premium). The burning cost of the layer
   is the total over the total, weighting years by premium, or the mean of the

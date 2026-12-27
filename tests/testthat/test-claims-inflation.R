@@ -189,3 +189,16 @@ test_that("the report has a dash for the factor of a period without claims", {
   write_claims_inflation_report(file, claims_inflation(claims))
   expect_false(any(grepl(">NaN<", readLines(file, encoding = "UTF-8", warn = FALSE), fixed = TRUE)))
 })
+
+test_that("a constant frequency projects its mean, also with few claims a period", {
+  counts <- c(1, 5, 1, 5, 0, 6)
+  claims <- data.frame(date = rep(2019:2024, counts), amount = 100)
+  x <- claims_inflation(claims, data.frame(period = 2019:2024, exposure = 1000))
+  p <- project_claims(x, 2, frequency_trend = 0)
+  expect_equal(p$projection$frequency, rep(mean(counts) / 1000, 2), tolerance = 1e-6)
+  #the trend is that of the claims as counts
+  fit <- inflation_count_fit(counts, rep(1000, 6), 2019:2024, rep(TRUE, 6))
+  direct <- stats::glm(counts ~ I(2019:2024), family = stats::quasipoisson(), offset = rep(log(1000), 6))
+  expect_equal(fit$slope, unname(stats::coef(direct)[2]), tolerance = 1e-6)
+  expect_equal(fit$se, summary(direct)$coefficients[2, 2], tolerance = 1e-5)
+})

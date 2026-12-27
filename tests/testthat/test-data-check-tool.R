@@ -139,3 +139,71 @@ test_that("a listing with little in it still gives a page and a report", {
   })
   expect_match(paste(readLines(report, warn = FALSE), collapse = ""), "The checks found nothing", fixed = TRUE)
 })
+
+test_that("amounts to date, their parts and what only looks like an amount are told apart", {
+  guess <- function(...) {
+    x <- dck_guess_columns(c(...))
+    x[nzchar(x)]
+  }
+  expect_identical(guess("Claim No", "Paid to date", "Incurred to date"), c(claim = "Claim No", paid = "Paid to date", incurred = "Incurred to date"))
+  expect_identical(guess("Claim No", "IndemnityPaid", "TotalPaid", "Total OS"), c(claim = "Claim No", paid = "TotalPaid", outstanding = "Total OS"))
+  expect_identical(guess("Claim No", "LossYear", "Claim Handler", "Loss Time"), c(claim = "Claim No"))
+  expect_identical(guess("Claim No", "Loss Date", "Valuation Date", "Incurred"), c(claim = "Claim No", loss_date = "Loss Date", valued = "Valuation Date", incurred = "Incurred"))
+  expect_identical(guess("Policy No", "Policy to date"), c(policy = "Policy No", policy_end = "Policy to date"))
+})
+
+test_that("the choice of a problem not found at the moment is kept", {
+  skip_server_on_cran()
+  shiny::testServer(data_check_tool_Server, {
+    dck_page_inputs(session, source = "example")
+    session$setInputs(fix_1_not_adding = "incurred", reason_1_not_adding = "By hand")
+    expect_identical(fixes()[["not_adding"]], "incurred")
+    #amounts that may be out by more: the problem is gone, not what was chosen for it
+    session$setInputs(tolerance = 1e9)
+    expect_false("not_adding" %in% names(fixes()))
+    saved <- read_settings_file(output$save_settings, dck_settings_tool)$values
+    expect_identical(saved$fix[["not_adding"]], "incurred")
+    expect_identical(saved$reason[["not_adding"]], "By hand")
+    session$setInputs(suggested = 1)
+    session$setInputs(tolerance = 1)
+    expect_identical(fixes()[["not_adding"]], "incurred")
+    expect_identical(reasons()[["not_adding"]], "By hand")
+  })
+})
+
+test_that("loaded settings say that the extract's date and control totals are theirs", {
+  skip_server_on_cran()
+  said <- character(0)
+  local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, as.character(ui)))
+  shiny::testServer(data_check_tool_Server, {
+    dck_page_inputs(session, source = "example")
+    load <- function(...) {
+      said <<- character(0)
+      path <- tempfile(fileext = ".txt")
+      write_settings_file(utils::modifyList(settings_values(), list(...)), path, dck_settings_tool, dck_settings_version)
+      session$setInputs(load_settings = list(datapath = path, name = "last.txt"))
+      paste(said, collapse = " ")
+    }
+    expect_no_match(load(), "newer extract")
+    expect_match(load(as_at = "2025-11-30", control_paid = 100), "the date of the extract, 2025-11-30, and the control totals")
+  })
+})
+
+test_that("the claims are not checked again for each column that the browser reports", {
+  skip_server_on_cran()
+  runs <- 0
+  whole <- check_claims
+  local_mocked_bindings(check_claims = function(...) {
+    runs <<- runs + 1
+    whole(...)
+  })
+  shiny::testServer(data_check_tool_Server, {
+    dck_page_inputs(session, source = "example")
+    check()
+    cols <- columns()
+    runs <<- 0
+    do.call(session$setInputs, as.list(stats::setNames(cols, dck_columns$id)))
+    check()
+    expect_lte(runs, 1)
+  })
+})

@@ -183,5 +183,26 @@ test_that("the tool keeps a rate table, multiplies the next by it and saves the 
     report <- paste(readLines(output$download_glm_report, warn = FALSE, encoding = "UTF-8"), collapse = " ")
     expect_match(report, "Frequency and severity together")
     expect_match(report, "Significance of each term")
+    expect_match(report, "kept from a model of 'policies.csv'|kept from a model of &#39;policies.csv&#39;")
+    #the kept table can go, and does not stay for the example
+    session$setInputs(combine_remove = 1)
+    expect_null(combined())
+    session$setInputs(combine_keep = 2)
+    expect_false(is.null(kept_rates()))
+    session$setInputs(try_example = 1)
+    expect_null(kept_rates())
   })
+})
+
+test_that("two models of the same response are not multiplied", {
+  expect_error(glm_combined_spec(combined_spec(), combined_spec()), "both models predict claim_count")
+  expect_no_error(glm_combined_spec(combined_spec(), severity_spec("age")))
+})
+
+test_that("levels rated at next to nothing are named", {
+  d <- data.frame(n = c(rpois(60, 3) + 1, rep(0, 20)), area = rep(c("a", "b", "c", "d"), each = 20), stringsAsFactors = TRUE)
+  fit <- suppressWarnings(combined_fit(list(response = "n", family = "poisson", link = "log", offset = "None", offset_log = TRUE, weights = "None", formula = "area"), d))
+  expect_match(glm_rates_of_nothing(fit$rates), "area = d (20 rows)", fixed = TRUE)
+  fit <- combined_fit(list(response = "n", family = "poisson", link = "log", offset = "None", offset_log = TRUE, weights = "None", formula = "area"), droplevels(d[1:60, ]))
+  expect_null(glm_rates_of_nothing(fit$rates))
 })

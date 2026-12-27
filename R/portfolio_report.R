@@ -30,8 +30,10 @@ pfo_line_rows <- function(spec, lines) {
 # Writes the portfolio tool's report: the capital of the portfolio, its lines and their
 # dependence, each line's figures and capital, and the charts. `portfolio` is the result of
 # simulate_portfolio(), `spec` the run's settings (the lines described, the source, the
-# seed), `sf` the Standard formula tab's sii_premium_reserve_risk() result or NULL.
+# seed), `sf` the Standard formula tab's sii_premium_reserve_risk() result, the error that says why there is none, or NULL.
 write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated = Sys.time(), sign_off = NULL, copulas = NULL, allocation = NULL) {
+  omitted <- netsimr_report_omitted(list(`Standard formula` = sf))
+  if (inherits(sf, "error")) sf <- NULL
   p <- portfolio
   s <- p$summary
   total <- s[s$line == "total", ]
@@ -66,7 +68,9 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
                              note = if (!is.null(described)) "Each line simulated with simulate_claims(): its claim count and claim size distributions, with their parameters." else
                                paste0("Simulated losses uploaded from ", spec$source, ".")),
         netsimr_report_table(corr, title = "Correlations of the copula",
-                             note = "The correlations of the copula's normal draws, which give the ranks of the lines' losses.")),
+                             note = if (p$copula %in% c("gumbel", "clayton")) {
+                               "The strength of the copula is that of the Kendall's tau of this correlation, the same for every pair of lines."
+                             } else "The correlations of the copula's normal draws, which give the ranks of the lines' losses.")),
     netsimr_report_settings(list(Simulation = list(
       Simulations = format(p$n, big.mark = ",", scientific = FALSE), Level = label,
       Copula = pfo_copula_label(p$copula, p$df),
@@ -85,7 +89,7 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
       "Each line's VaR and TVaR are its own. Its allocated TVaR is its mean loss in the years when the total is at or beyond",
       "its VaR (co-TVaR, the Euler allocation of the TVaR), so they add up to the total's TVaR; it includes the line's",
       "expected loss.", pfo_tail_note(p)), collapse = " ")),
-    netsimr_report_chart(function(dark) pfo_capital_chart(s, p$level, dark), "Each line's own VaR and its allocated TVaR",
+    netsimr_report_chart(function(dark) pfo_capital_chart(s, p$level, dark), "Each line's own TVaR and its allocated TVaR",
                          title = "TVaR allocated by line"),
     if (!is.null(allocation)) netsimr_report_html_table(pfo_allocation_table(allocation), "The capital shared by other methods"),
     netsimr_report_html_table(pfo_return_table(p), "Capital by return period, with its simulation error")
@@ -136,7 +140,7 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
     tags$li("The figures are those of the simulations: with more simulations, the tail figures move less from one run to another.")
   )))
 
-  netsimr_write_report(file, "Portfolio Capital Report", "NetCapital by NetSimR", Filter(Negate(is.null), list(key, model, capital, dependence, standard, charts, guide)),
+  netsimr_write_report(file, "Portfolio Capital Report", "NetCapital by NetSimR", Filter(Negate(is.null), list(key, model, capital, dependence, standard, charts, omitted, guide)),
                        accent = c(glow = "rgba(74, 222, 128, 0.30)", dark = "#052e16", middle = "#14532d", bright = "#15803d",
                                   eyebrow = "#86efac"),
                        generated = generated, sign_off = sign_off)

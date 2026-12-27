@@ -183,3 +183,31 @@ test_that("your own frequency trend counts without the exposure", {
   expect_match(cit_projection_note(own), "frequency trend of -3.0% (your own)", fixed = TRUE)
   expect_output(print(own), "frequency trend of -3.0%")
 })
+
+test_that("the exposure of the example is not that of a file, nor its large loss and year left out", {
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(loss_date = paste0(rep(2020:2024, each = 4), "-06-01"), incurred = 100), path, row.names = FALSE)
+  shiny::testServer(claims_inflation_tool_Server, {
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) sent[[inputId]] <<- message
+    cit_page_inputs(session)
+    example <- periods()
+    session$setInputs(file = list(datapath = path, name = "own.csv"))
+    #(an empty box, as shiny writes it)
+    expect_identical(sent$large_loss$value, "NA")
+    expect_identical(sent$exclude$value, "")
+    session$setInputs(source = "upload", large_loss = NA, exclude = "")
+    expect_true(all(is.na(periods()$exposure)))
+    session$setInputs(source = "example")
+    expect_equal(periods()$exposure, example$exposure)
+  })
+})
+
+test_that("claims of one type are not called claims without types", {
+  one <- cit_change_figures(claims_inflation(data.frame(date = rep(2021:2023, each = 3), type = "Fire", amount = 100)))
+  none <- cit_change_figures(claims_inflation(data.frame(date = rep(2021:2023, each = 3), amount = 100)))
+  notes <- function(x) vapply(x, function(f) f$note, "")
+  expect_true("The claims are of one type" %in% notes(one))
+  expect_true("No types were given" %in% notes(none))
+})

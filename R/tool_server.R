@@ -185,9 +185,10 @@ netsimr_column_selects <- function(input, session, table) {
   memory <- new.env(parent = emptyenv())
   memory$made <- list()
   lapply(table$id, function(id) {
+    # (before the outputs: they would be drawn again after each select that the browser reports)
     observeEvent(input[[id]], {
       if (!is.null(picked()[[id]])) picked(utils::modifyList(picked(), stats::setNames(list(NULL), id)))
-    }, ignoreInit = TRUE)
+    }, ignoreInit = TRUE, priority = 10)
   })
   now <- function(name) {
     id <- table$id[match(name, table$name)]

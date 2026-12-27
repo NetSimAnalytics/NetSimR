@@ -66,7 +66,8 @@ The index of inflation is that of Geary and Khamis for prices. Each type of clai
   threshold per claim. The change between two periods is the change of each, at the average of the two periods'
   other one: the inflation, the mix and the large losses add up to it.
 
-  The trends are straight lines through the logs, weighted by the number of claims. The interval of a trend is
+  The trends of the costs are straight lines through the logs, weighted by the number of claims. That of the frequency is of the
+  numbers of claims (a quasi-Poisson model), so that a period without claims counts too. The interval of a trend is
   that of the line, with Student's distribution: it is wide when there are few periods, or when they do not
   follow a line.
 

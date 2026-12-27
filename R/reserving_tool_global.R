@@ -130,6 +130,7 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
   incurred_problem <- NULL
   counts_triangle <- NULL
   counts_problem <- NULL
+  unnamed <- NULL
   if (identical(layout, "long")) {
     if (!has(development) || !has(value)) stop("Choose the development period and value columns.", call. = FALSE)
     incurred_column <- if (has(incurred)) incurred
@@ -175,6 +176,9 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
     columns <- setdiff(names(df), c(origin, premium_column, prior_column))
     columns <- columns[columns %in% numbers]
     if (length(columns) < 2) stop("The table needs at least two numeric development period columns besides the origin.", call. = FALSE)
+    # (a column whose name has no number among some that have one may be no development period: the tool says so)
+    numbered <- grepl("[0-9]", columns)
+    if (any(numbered)) unnamed <- columns[!numbered]
     values <- vapply(columns, function(column) number(column), numeric(nrow(df)))
     if (!is.matrix(values)) values <- matrix(values, nrow = 1, dimnames = list(NULL, columns))
     keep <- !is.na(df[[origin]]) & nzchar(trimws(as.character(df[[origin]])))
@@ -192,7 +196,7 @@ rsv_upload_input <- function(df, layout, origin, development = NULL, value = NUL
   list(triangle = triangle, incurred = incurred_triangle,
        premium = if (!is.null(premium_column)) by_origin(number(premium_column), "premium"),
        prior = if (!is.null(prior_column)) by_origin(rsv_percentages(df[[prior_column]], dec), "loss ratio"),
-       incurred_problem = incurred_problem, counts = counts_triangle, counts_problem = counts_problem)
+       incurred_problem = incurred_problem, counts = counts_triangle, counts_problem = counts_problem, unnamed = if (length(unnamed)) unnamed)
 }
 
 # The names of a column of a priori loss ratios.
@@ -311,6 +315,8 @@ rsv_listing_input <- function(df, value, incurred, listing, dec = ".") {
 # (`numbers` are its numeric columns). The development column is guessed first, so that
 # "development_year" or "dev_period" is not taken for the origin, and "ay" or "uwy" count only
 # as words, so that "payments" is not the origin.
+# (GWP and the like as words of their own)
+rsv_premium_pattern <- "prem|exposure|epi|(^|[^a-z])(e?gnpi|gpi|[gn][wen]p)([^a-z]|$)"
 rsv_guess_columns <- function(columns, numbers) {
   development <- netsimr_guess_column(numbers, "dev|lag|delay")
   origin <- or_default(netsimr_guess_column(
@@ -738,6 +744,11 @@ rsv_exclusion_matrix <- function(labels, ratios) {
     }
   }
   excluded
+}
+
+# Whether anything was chosen or typed for the triangle showing: `showing` as the tool keeps it.
+rsv_has_choices <- function(showing) {
+  isTRUE(showing$typed) || any(lengths(showing$development[c("exclusions", "entered")]) > 0)
 }
 
 # The factors entered by judgement and their reasons from a settings file, each named by its

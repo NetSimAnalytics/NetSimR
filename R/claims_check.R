@@ -4,10 +4,10 @@
 
 # What the columns of a listing can hold: the names check_claims() takes, what they are called and their kind.
 claims_check_fields <- data.frame(
-  name = c("claim", "policy", "loss_date", "report_date", "close_date", "policy_start", "policy_end", "status", "type", "class", "paid", "outstanding", "incurred"),
-  label = c("Claim number", "Policy number", "Date of loss", "Date reported", "Date closed", "Policy start", "Policy end", "Status", "Type of claim", "Class of business",
+  name = c("claim", "policy", "loss_date", "report_date", "close_date", "policy_start", "policy_end", "valued", "status", "type", "class", "paid", "outstanding", "incurred"),
+  label = c("Claim number", "Policy number", "Date of loss", "Date reported", "Date closed", "Policy start", "Policy end", "Valued at", "Status", "Type of claim", "Class of business",
             "Paid", "Outstanding", "Incurred"),
-  kind = c("id", "id", "date", "date", "date", "date", "date", "group", "group", "group", "amount", "amount", "amount"),
+  kind = c("id", "id", "date", "date", "date", "date", "date", "date", "group", "group", "group", "amount", "amount", "amount"),
   stringsAsFactors = FALSE
 )
 claims_check_label <- function(field) claims_check_fields$label[match(field, claims_check_fields$name)]
@@ -26,14 +26,14 @@ claims_check_strange <- function(d) {
 }
 
 # The dates of a column, each value read on its own, as a listing with errors has dates of several forms: list(date,
-# unread, order, serial, either). `unread` marks what is not a date, `order` the dates whose day and month can only be the other
+# unread, order, serial, either, told). `unread` marks what is not a date, `order` the dates whose day and month can only be the other
 # way round than in the rest of the column, and `serial` Excel's day numbers. `day_first` says which comes first in
 # 03/04/2024; when NA, the dates with a part above 12 tell, and `either` counts those that nothing tells: they are read as
-# day first.
+# day first. `told` is what the dates of the column told, TRUE for the day first, NA for nothing.
 claims_check_dates <- function(x, day_first = NA) {
   none <- rep(FALSE, length(x))
   if (inherits(x, c("Date", "POSIXt"))) {
-    return(list(date = if (inherits(x, "Date")) x else as.Date(format(x, "%Y-%m-%d")), unread = none, order = none, serial = none, either = 0L))
+    return(list(date = if (inherits(x, "Date")) x else as.Date(format(x, "%Y-%m-%d")), unread = none, order = none, serial = none, either = 0L, told = NA))
   }
   text <- claims_listing_ids(x)
   text[claims_check_blank(text) | !validUTF8(text)] <- NA
@@ -42,6 +42,7 @@ claims_check_dates <- function(x, day_first = NA) {
   out <- rep(as.Date(NA), length(distinct))
   order <- serial <- rep(FALSE, length(distinct))
   either <- character(0)
+  told <- NA
   day <- function(y, m, d) {
     text <- sprintf("%04d-%02d-%02d", as.integer(y), as.integer(m), as.integer(d))
     date <- as.Date(text, format = "%Y-%m-%d")
@@ -80,14 +81,30 @@ claims_check_dates <- function(x, day_first = NA) {
     y <- full_year(f$p[[3]])
     rows <- as.numeric(table(factor(text, levels = distinct))[f$at])
     first <- if (is.na(day_first)) sum(rows[a > 12]) >= sum(rows[b > 12]) else isTRUE(day_first)
-    if (is.na(day_first) && !any(a > 12 | b > 12)) either <- distinct[f$at][a != b]
+    if (any(a > 12 | b > 12)) told <- first
+    if (is.na(day_first) && is.na(told)) either <- distinct[f$at][a != b]
     one <- if (first) day(y, b, a) else day(y, a, b)
     other <- if (first) day(y, a, b) else day(y, b, a)
     order[f$at] <- is.na(one) & !is.na(other)
     out[f$at] <- as.Date(ifelse(is.na(one), as.numeric(other), as.numeric(one)), origin = "1970-01-01")
   }
   k <- match(text, distinct)
-  list(date = out[k], unread = !is.na(text) & is.na(out[k]), order = claims_check_yes(order[k]), serial = claims_check_yes(serial[k]), either = sum(text %in% either))
+  list(date = out[k], unread = !is.na(text) & is.na(out[k]), order = claims_check_yes(order[k]), serial = claims_check_yes(serial[k]), either = sum(text %in% either), told = told)
+}
+
+# Whether text is what a row of totals has in the place of a name, or of a date: also "Total claims" and "Total (12)".
+claims_check_is_total <- function(x) {
+  netsimr_is_total(x) | (!is.na(x) & grepl("^\\s*((grand|sub|overall)[ -]?)?totals?\\s*(claims?|rows?|records?|paid|outstanding|incurred|amounts?)?\\s*:?\\s*[(]?[0-9., ]*[)]?\\s*$", x, ignore.case = TRUE, useBytes = TRUE))
+}
+
+# Amounts that may have the mark of the thousands read as the decimal mark, as 1.245 of a European file: every amount with
+# decimals has up to three of them, most have the third (which cents never do), and none reaches 1,000.
+claims_check_thousands <- function(value) {
+  broken <- claims_check_yes(value != round(value))
+  x <- value[broken]
+  third <- abs(x * 100 - round(x * 100)) > 1e-6
+  if (length(x) < 5 || mean(third) < 0.5 || any(abs(x * 1000 - round(x * 1000)) > 1e-6) || any(abs(value) >= 1000, na.rm = TRUE)) return(rep(FALSE, length(value)))
+  broken
 }
 
 # A listing as the checks work on it: `v` the values of its columns by field, read as dates, numbers and trimmed text, `marks` what was
@@ -106,15 +123,23 @@ claims_check_state <- function(data, columns, settings) {
     if (kind == "date") {
       read <- claims_check_dates(x, settings$day_first)
       v[[field]] <- read$date
-      marks[[field]] <- read[c("unread", "order", "serial", "either")]
+      marks[[field]] <- c(read[c("unread", "order", "serial", "either", "told")], list(total = read$unread & claims_check_is_total(as.character(x))))
     } else if (kind == "amount") {
       value <- netsimr_as_numeric(x, settings$dec)
       value[!is.finite(value)] <- NA
       v[[field]] <- value
-      marks[[field]] <- list(unread = is.na(value) & !claims_check_blank(as.character(x)))
+      marks[[field]] <- list(unread = is.na(value) & !claims_check_blank(as.character(x)), thousands = claims_check_thousands(value))
     } else {
       v[[field]] <- text(x)
     }
+  }
+  # (a column whose dates do not tell whether the day or the month comes first, such as policies that all start on the 1st, is read as
+  # the others of the file)
+  told <- unique(stats::na.omit(unlist(lapply(marks, `[[`, "told"))))
+  if (length(told) == 1) for (field in names(Filter(function(m) isTRUE(m$either > 0), marks))) {
+    read <- claims_check_dates(data[[columns[[field]]]], told)
+    v[[field]] <- read$date
+    marks[[field]][c("unread", "order", "serial", "either")] <- read[c("unread", "order", "serial", "either")]
   }
   rest <- data[setdiff(names(data), columns)]
   list(v = v, marks = marks, rest = rest, row = seq_len(nrow(data)), settings = settings)
@@ -159,11 +184,19 @@ claims_check_ids <- function(s) {
   ifelse(is.na(ids), paste0("\r", s$row), ids)
 }
 
+# The rows that a claim is counted by: all of them, or, when they are valuations of it, the latest of each claim among `rows`.
+claims_check_latest <- function(s, rows = seq_along(s$row)) {
+  if (!s$settings$several_rows || is.null(s$v$claim) || is.null(s$v$valued)) return(rows)
+  rows <- rows[order(s$v$valued[rows], na.last = FALSE)]
+  sort(rows[!duplicated(claims_check_ids(s)[rows], fromLast = TRUE)])
+}
+
 # The cost of each row: the incurred, or the paid and outstanding together, or the one there is. NULL without amounts.
 claims_check_cost <- function(s) {
   if (!is.null(s$v$incurred)) return(s$v$incurred)
   both <- c(paid = !is.null(s$v$paid), outstanding = !is.null(s$v$outstanding))
-  if (all(both)) s$v$paid + s$v$outstanding else if (any(both)) s$v[[names(both)[both]]]
+  # (one of the two missing counts as nothing)
+  if (all(both)) ifelse(is.na(s$v$paid), s$v$outstanding, s$v$paid + ifelse(is.na(s$v$outstanding), 0, s$v$outstanding)) else if (any(both)) s$v[[names(both)[both]]]
 }
 
 # A number for each row, the same for rows with the same values in every one of `columns`, a list of vectors. (duplicated() of a data
@@ -187,9 +220,31 @@ claims_check_copies <- function(s) duplicated(claims_check_same(c(s$v, as.list(s
 # Whether each row's status says that its claim is open or closed, NA when it does not say.
 claims_check_closed <- function(s) {
   if (is.null(s$v$status)) return(rep(NA, length(s$row)))
-  word <- tolower(gsub("[[:space:][:punct:]]+", " ", s$v$status))
-  ifelse(word %in% c("closed", "c", "settled", "final", "finalised", "finalized", "closed settled", "paid closed"), TRUE,
-         ifelse(word %in% c("open", "o", "reopened", "re opened", "reopen", "outstanding", "pending", "in progress", "active"), FALSE, NA))
+  status <- unique(s$v$status)
+  word <- trimws(tolower(gsub("[[:space:][:punct:]]+", " ", status)))
+  # (the first word says it: "Closed - nil", "Settled, paid"; but one closed and opened again is open)
+  open <- word %in% c("o", "outstanding", "pending", "in progress", "active") | grepl("^open( |$)|(^| )re ?open(ed)?( |$)", word)
+  closed <- word %in% c("c", "final", "finalised", "finalized", "paid closed", "cwp", "cnp") | grepl("^(closed|settled|declined|repudiated|withdrawn|cancelled)( |$)", word)
+  ifelse(open, FALSE, ifelse(closed, TRUE, NA))[match(s$v$status, status)]
+}
+
+# The words of a group's values, the same however they are spelt: "Own-damage" and "own damage". Signs that make another value stay:
+# "< 25" and "> 25", "A+", "A-" and "A".
+claims_check_key <- function(x) {
+  key <- gsub("-[[:space:]]*$", " minus", x)
+  for (sign in c("<", ">", "=", "+")) key <- gsub(sign, c("<" = " below ", ">" = " above ", "=" = " equal ", "+" = " plus ")[[sign]], key, fixed = TRUE)
+  key <- trimws(tolower(gsub("[[:space:][:punct:]]+", " ", key)))
+  ifelse(nzchar(key), key, x)
+}
+
+# Whether two keys a letter apart can be one word mistyped: words of 4 letters or more, as "Class A" and "Class B" or "Band I" and
+# "Band II" are codes, or the same but for a space.
+claims_check_mistyped <- function(a, b) {
+  if (gsub(" ", "", a) == gsub(" ", "", b)) return(TRUE)
+  a <- strsplit(a, " ")[[1]]
+  b <- strsplit(b, " ")[[1]]
+  if (length(a) != length(b)) return(all(nchar(c(setdiff(a, b), setdiff(b, a))) >= 4))
+  all(nchar(c(a[a != b], b[a != b])) >= 4)
 }
 
 # For each row, the value of a group its own should be: the commonest spelling of the same words ("spelling"), or the common value that
@@ -199,8 +254,7 @@ claims_check_group <- function(x, what) {
   counts <- sort(table(x), decreasing = TRUE)
   if (length(counts) < 2) return(out)
   level <- names(counts)
-  key <- trimws(tolower(gsub("[[:space:][:punct:]]+", " ", level)))
-  key[!nzchar(key)] <- level[!nzchar(key)]
+  key <- claims_check_key(level)
   main <- level[match(key, key)]
   if (what == "spelling") {
     target <- ifelse(main == level, NA, main)
@@ -214,6 +268,7 @@ claims_check_group <- function(x, what) {
     distance <- utils::adist(k)
     like <- (distance == 1 | (distance == 2 & outer(sorted, sorted, `==`))) & outer(digits, digits, `==`) & outer(total, total, function(a, b) a <= 0.05 * b)
     like[nchar(k) < 5, ] <- FALSE
+    for (i in which(like)) like[i] <- claims_check_mistyped(k[row(like)[i]], k[col(like)[i]])
     best <- apply(like, 1, function(z) if (any(z)) which(z)[1] else NA)
     target <- level[match(k[best], key)][match(key, k)]
   }
@@ -227,7 +282,8 @@ claims_check_rare <- function(s, field) {
   x <- ifelse(is.na(same), x, same)
   counts <- table(x)
   if (sum(counts) < 30 || length(counts) > 200) return(rep(FALSE, length(x)))
-  x %in% names(counts)[counts < s$settings$rare]
+  # (those already put together stay)
+  x %in% names(counts)[counts < s$settings$rare] & !tolower(x) %in% c("other", "others", "unknown")
 }
 
 # How far above the others the cost of each row is: the distance of its logarithm from the middle one, in standard deviations as the
@@ -288,10 +344,13 @@ claims_check_rules <- function(s) {
   add("empty_row", character(0), "Rows with nothing in the columns chosen", "error", function(s) Reduce(`&`, lapply(names(s$v), function(f) is.na(s$v[[f]]) & !claims_check_unread(s, f))),
       suggested = "remove")
   add("total_row", character(0), "Rows that look like a total", "error", function(s) {
+    none <- rep(FALSE, length(s$row))
     text <- c(s$v[setdiff(names(s$v), c(dates, amounts))], as.list(s$rest))
-    total <- Reduce(`|`, lapply(text, function(x) if (is.character(x)) netsimr_is_total(x) else rep(FALSE, length(s$row))), rep(FALSE, length(s$row)))
+    total <- Reduce(`|`, lapply(text, function(x) if (is.character(x)) claims_check_is_total(x) else none), none)
     # (a type of claim may be called Total: a row of totals has no date of loss)
-    total & if (has("loss_date")) is.na(s$v$loss_date) else netsimr_is_total(or_default(s$v$claim, rep("", length(s$row))))
+    total <- total & if (has("loss_date")) is.na(s$v$loss_date) else claims_check_is_total(or_default(s$v$claim, rep("", length(s$row))))
+    in_dates <- Reduce(`|`, lapply(s$marks[dates], function(m) or_default(m$total, none)), none)
+    total | in_dates | claims_check_sums(s, setdiff(names(s$v), amounts), amounts)
   }, suggested = "remove")
 
   # what cannot be read, or not surely
@@ -300,6 +359,12 @@ claims_check_rules <- function(s) {
     is_date <- field %in% dates
     add(paste0("unread:", field), field, paste0(claims_check_label(field), if (is_date) ": not a date" else ": not a number"), "error", function(s) s$marks[[field]]$unread,
         c(if (!is_date && three) list(work_out = work_out(field)), list(clear = clear(field))))
+  })
+  for (field in amounts) local({
+    field <- field
+    add(paste0("thousands:", field), field, paste0(claims_check_label(field), ": the decimal mark may be the thousands' mark"), "error", function(s) or_default(s$marks[[field]]$thousands, rep(FALSE, length(s$row))),
+        list(thousand = function(s, rows) claims_check_set(s, field, rows, round(s$v[[field]] * 1000))),
+        note = function(s) paste0("Read as ", format(s$v[[field]], digits = 7, trim = TRUE)))
   })
   for (field in dates) local({
     field <- field
@@ -323,7 +388,8 @@ claims_check_rules <- function(s) {
   # rows that are there twice
   # (two payments of a claim on one day may be the same, and so may two claims without a number)
   sure <- has("claim") && !several
-  add("copy", character(0), "Rows that repeat an earlier row in full", if (sure) "error" else "warning", claims_check_copies, suggested = if (sure) "remove")
+  add("copy", character(0), "Rows that repeat an earlier row in full", if (sure) "error" else "warning",
+      function(s) claims_check_copies(s) & if (sure) !is.na(s$v$claim) else TRUE, suggested = if (sure) "remove")
   if (has("claim") && !several) {
     keep_one <- function(last) function(s, rows) {
       ids <- claims_check_ids(s)
@@ -339,8 +405,9 @@ claims_check_rules <- function(s) {
         x <- s$v[[field]]
         known <- rows & !is.na(x)
         total <- rowsum(x[known], ids[known])
-        at <- match(ids[rows], rownames(total))
-        s$v[[field]][rows] <- total[at]
+        x[rows] <- total[match(ids[rows], rownames(total))]
+        # (the sum is a number, also in a row whose own amount could not be read)
+        s <- claims_check_set(s, field, rows & !is.na(x), x)
       }
       claims_check_keep(s, !(rows & duplicated(ids)))
     }), note = function(s) {
@@ -409,7 +476,9 @@ claims_check_rules <- function(s) {
     field <- field
     fixes <- list(zero = function(s, rows) claims_check_put(s, field, rows, 0))
     if (three) fixes <- c(list(work_out = work_out(field)), fixes)
-    add(paste0("missing:", field), field, paste0(claims_check_label(field), ": missing"), "error", function(s) is.na(s$v[[field]]) & !s$marks[[field]]$unread, fixes)
+    # (a system leaves the outstanding of a closed claim empty)
+    add(paste0("missing:", field), field, paste0(claims_check_label(field), ": missing"), "error",
+        function(s) is.na(s$v[[field]]) & !s$marks[[field]]$unread & !(field == "outstanding" & claims_check_yes(claims_check_closed(s))), fixes)
     if (!several) {
       add(paste0("negative:", field), field, paste0(claims_check_label(field), ": below 0"), "error", function(s) claims_check_yes(s$v[[field]] < 0),
           list(zero = fixes$zero, positive = function(s, rows) claims_check_put(s, field, rows, abs(s$v[[field]]))))
@@ -425,7 +494,8 @@ claims_check_rules <- function(s) {
     add("negative_claim", c("claim", amounts), "Claims whose rows add up to less than 0", "warning", function(s) {
       cost <- claims_check_cost(s)
       ids <- claims_check_ids(s)
-      total <- rowsum(ifelse(is.na(cost), 0, cost), ids)
+      latest <- claims_check_latest(s)
+      total <- rowsum(ifelse(is.na(cost), 0, cost)[latest], ids[latest])
       ids %in% rownames(total)[total < -s$settings$tolerance]
     })
   }
@@ -485,15 +555,16 @@ claims_check_none <- function(rules, s) rules$empty_row$find(s) | rules$total_ro
 # What a fix does, in words. Every problem can also be left, accepted or have its rows removed.
 claims_check_fix_names <- c(
   leave = "Leave as it is", accept = "Accept: it is right", remove = "Remove the rows", clear = "Clear the value", use = "Use the common value", first = "Keep the first",
-  last = "Keep the last", add_up = "Add them up into one", earliest = "Use the earliest", swap = "Swap the two dates", zero = "Set to 0", positive = "Drop the minus sign",
+  last = "Keep the last", add_up = "Add them up into one", earliest = "Use the earliest", swap = "Swap the two dates", thousand = "Multiply by 1,000", zero = "Set to 0", positive = "Drop the minus sign",
   work_out = "Work it out from the other two", incurred = "Set the incurred to their sum", outstanding = "Set the outstanding to the difference", close = "Set the status to closed",
   unknown = "Call it Unknown", other = "Call them Other"
 )
 claims_check_fix_choices <- function(rule) unique(c("leave", "accept", names(rule$fixes), "remove"))
 
-# The rows and the amounts of a listing: the claims, and the totals of the amounts.
+# The rows and the amounts of a listing: the claims, and the totals of the amounts, at the latest valuation of each claim.
 claims_check_totals <- function(s) {
-  total <- function(field) if (is.null(s$v[[field]])) NA_real_ else sum(s$v[[field]], na.rm = TRUE)
+  latest <- claims_check_latest(s)
+  total <- function(field) if (is.null(s$v[[field]])) NA_real_ else sum(s$v[[field]][latest], na.rm = TRUE)
   data.frame(rows = length(s$row), claims = length(unique(claims_check_ids(s))), paid = total("paid"), outstanding = total("outstanding"), incurred = total("incurred"))
 }
 
@@ -512,7 +583,7 @@ claims_check_find <- function(s) {
   issues <- data.frame(
     id = vapply(rules, `[[`, "", "id"), problem = vapply(rules, `[[`, "", "title"), severity = vapply(rules, `[[`, "", "severity"),
     rows = lengths(found), claims = vapply(found, function(i) length(unique(ids[i])), integer(1)), share = lengths(found) / max(n, 1),
-    amount = vapply(found, function(i) if (is.null(cost)) NA_real_ else sum(cost[i], na.rm = TRUE), numeric(1)),
+    amount = vapply(found, function(i) if (is.null(cost)) NA_real_ else sum(cost[claims_check_latest(s, i)], na.rm = TRUE), numeric(1)),
     suggested = vapply(rules, `[[`, "", "suggested"), stringsAsFactors = FALSE, row.names = NULL)
   notes <- lapply(names(rules), function(id) {
     note <- rules[[id]]$note
@@ -521,6 +592,21 @@ claims_check_find <- function(s) {
   rows <- lapply(found, function(i) s$row[i])
   order <- order(match(issues$severity, c("error", "warning", "note")))
   list(issues = issues[order, , drop = FALSE], rows = rows, notes = stats::setNames(notes, names(rules)))
+}
+
+# The rows with nothing but amounts, of which one is the sum of all the claims'.
+claims_check_sums <- function(s, others, amounts) {
+  out <- rep(FALSE, length(s$row))
+  bare <- which(Reduce(`&`, lapply(others, function(f) is.na(s$v[[f]]) & !claims_check_unread(s, f)), length(others) > 0 & !out))
+  if (length(bare)) bare <- bare[Reduce(`&`, lapply(s$rest, function(x) claims_check_blank(as.character(x[bare]))), rep(TRUE, length(bare)))]
+  claims <- setdiff(seq_along(out), bare)
+  if (!length(bare) || length(claims) < 2) return(out)
+  for (field in amounts) {
+    x <- s$v[[field]]
+    of_claims <- sum(x[claims], na.rm = TRUE)
+    if (of_claims != 0) out[bare] <- out[bare] | claims_check_yes(abs(x[bare] - of_claims) <= s$settings$tolerance)
+  }
+  out
 }
 
 # What each column of the file holds: how full it is and its range.
@@ -559,27 +645,29 @@ claims_check_profile <- function(data, columns, s) {
 #'       their column; Excel's day numbers; dates that stand for none, such as 1900-01-01.
 #'     \item \strong{Dates}: after \code{as_at}; reported before the loss; closed before it was reported; a loss outside the policy's
 #'       period; a policy that ends before it starts.
-#'     \item \strong{Amounts}: missing; below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
+#'     \item \strong{Amounts}: thousands read as decimals, such as 1.245 of a European file; missing (but for the outstanding of a closed claim); below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
 #'       claims that cost nothing.
 #'     \item \strong{Status}: closed claims with an outstanding amount or without a date closed; open claims with a date closed or
 #'       with nothing outstanding; a status that is neither.
 #'     \item \strong{Groups}: the same type, class or status written in several ways; a rare value one letter away from a common one;
 #'       values with few rows; missing values.
 #'   }
-#'   With \code{several_rows}, a claim may have a row for each payment or valuation: its number is then expected more than once and an
+#'   With \code{several_rows}, a claim may have a row for each payment or, with the column \code{valued}, for each valuation. The totals are of
+#'   all the payments, or of the latest valuation of each claim. In both, its number is expected more than once, an
 #'   amount may be below 0, a row that repeats another may be a second payment, and the claims whose rows have different dates of loss, policies, types or classes are found instead.
 #'
 #'   An amount is far above the others when its logarithm is more than \code{unusual} standard deviations over the middle one, the
 #'   standard deviation taken from the quartiles so that the large ones do not hide themselves. It is compared with those of
 #'   its type of claim when there are 30 or more. A large claim is not an error: the check says where to look.
 #'
-#'   In a date such as 03/04/2024 nothing says whether the day or the month comes first. The dates of the column with a part above 12 tell;
-#'   where there are none the day is taken to come first, and \code{either_order} of the result counts those dates.
+#'   In a date such as 03/04/2024 nothing says whether the day or the month comes first. The dates of the column with a part above 12 tell, or else those of
+#'   the other columns; where there are none the day is taken to come first, and \code{either_order} of the result counts those dates.
 #'
 #' @param data A data frame, a row per claim or, with \code{several_rows}, per payment or valuation. Dates and amounts can be text,
 #'   as in a file read without conversion.
 #' @param columns The columns of \code{data} by what they hold, a named character vector or list. The names are any of
-#'   \code{claim}, \code{policy}, \code{loss_date}, \code{report_date}, \code{close_date}, \code{policy_start}, \code{policy_end},
+#'   \code{claim}, \code{policy}, \code{loss_date}, \code{report_date}, \code{close_date}, \code{policy_start}, \code{policy_end}, \code{valued} (the date
+#'   a row's amounts are as at),
 #'   \code{status}, \code{type}, \code{class}, \code{paid}, \code{outstanding} and \code{incurred}. The other columns are kept as they are.
 #' @param several_rows TRUE when a claim can have several rows.
 #' @param as_at The date of the extract: dates after it are errors. Today by default.

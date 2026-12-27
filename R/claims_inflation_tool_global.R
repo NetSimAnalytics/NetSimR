@@ -81,6 +81,9 @@ cit_fields <- c(exposure = "Exposure", count_factor = "Claims factor", amount_fa
 cit_period_id <- function(field, label, example = FALSE) paste0("per_", field, "_", gsub("[^0-9A-Za-z]", "_", label), if (example) "_ex")
 cit_max_periods <- 80L
 
+# What Try the example sets beside the source: its large losses, and the year of lockdowns left out.
+cit_example_choices <- list(large_loss = 50000, exclude = "2020")
+
 # The example's figures for periods of other lengths than a year: its exposure in equal parts.
 cit_example_periods <- function(labels, period) {
   x <- NetSimR::motor_exposure_history
@@ -323,7 +326,7 @@ cit_change_figures <- function(x) {
   list(
     list(label = "Average cost", value = netsimr_signed_percent(s$to / s$from - 1), icon = "coins", note = paste("From", netsimr_amount(s$from), "in", p$period[1], "to", netsimr_amount(s$to), "in", p$period[nrow(p)])),
     part("Inflation", s$inflation, "arrow-trend-up", paste0(netsimr_signed_percent(p$index[nrow(p)] / p$index[1] - 1), " on the same claims")),
-    part("Mix of claims", s$mix, "layer-group", if (nrow(x$types) > 1) paste("Of", nrow(x$types), "types") else "No types were given"),
+    part("Mix of claims", s$mix, "layer-group", if (nrow(x$types) > 1) paste("Of", nrow(x$types), "types") else if (identical(x$types$type, "All claims")) "No types were given" else "The claims are of one type"),
     part("Large losses", s$large, "bolt", if (is.null(x$large_loss)) "No amount was given for them" else paste("Above", netsimr_amount(x$large_loss), "in", x$periods$period[nrow(x$periods)], "prices")))
 }
 cit_trend_figures <- function(x, published = NA_real_) {

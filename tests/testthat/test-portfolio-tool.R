@@ -486,3 +486,37 @@ test_that("a run uses worker processes only when they are faster, with the same 
   spec$lines$motor$severity_params <- c(9, -1)
   expect_error(pfo_simulate(spec), "Line 'motor' could not be simulated: .*sd of log")
 })
+
+test_that("a value at risk of 0 has no shares, and the workbook says what is shared", {
+  skip_server_on_cran()
+  set.seed(1)
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(a = c(rep(0, 997), 1, 2, 3), b = c(rep(0, 998), 5, 6)), path, row.names = FALSE)
+  testServer(portfolio_tool_Server, {
+    session$setInputs(line_source = "upload", upload_file = list(datapath = path, name = "sims.csv"), upload_header = TRUE, upload_sep = ",", upload_dec = ".",
+                      corr_mode = "all", corr_all = 0, copula = "gaussian", level = "0.99", seed = 1, allocation_measure = "var")
+    session$setInputs(upload_columns = c("a", "b"), run = 1)
+    expect_equal(allocation()$measure, "var")
+    expect_no_error(pfo_allocation_table(allocation()))
+    skip_if_not_installed("writexl")
+    skip_if_not_installed("readxl")
+    sheet <- readxl::read_excel(output$download_excel, "Allocation methods")
+    expect_identical(unique(sheet$measure), "VaR")
+    expect_equal(unique(sheet$level), 0.99)
+  })
+})
+
+test_that("the report names a standard formula it could not have, and its settings have the measure now chosen", {
+  skip_server_on_cran()
+  testServer(portfolio_tool_Server, {
+    session$setInputs(line_source = "model", n_lines = 2, copula = "gumbel", corr_mode = "all", corr_all = 0.3, n_sims = 1000, level = "0.99", seed = 1, allocation_measure = "tvar", run = 1)
+    session$setInputs(allocation_measure = "var", sf_premium_1 = NA)
+    html <- paste(readLines(output$download_report, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, "Not in this report")
+    expect_match(html, "cannot read those of segment 1")
+    expect_match(html, "allocation_measure[^\n]*var")
+    expect_match(html, "Kendall's tau of this correlation|Kendall&#39;s tau of this correlation")
+    session$setInputs(sf_premium_1 = 4e7)
+    expect_no_match(paste(readLines(output$download_report, warn = FALSE), collapse = "\n"), "Not in this report")
+  })
+})

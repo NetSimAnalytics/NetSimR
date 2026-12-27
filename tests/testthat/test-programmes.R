@@ -230,3 +230,10 @@ test_that("a quota share's terms without a quota share are refused", {
   expect_error(run(list(surplus = surplus, profit_commission = list(share = 0.2))), "those of a surplus treaty go in its own list")
   expect_s3_class(run(list(surplus = c(surplus, loss_ratio_cap = 1.2))), "netsimr_programmes")
 })
+
+test_that("a surplus treaty in one programme does not move the others", {
+  run <- function(...) compare_reinsurance("Poisson", 30, "LogNormal", c(13, 1.5), list(...), premium = 60e6, n = 500, seed = 4)
+  by_time <- list(xl = list(deductible = 1e6, limit = 2e6, reinstatements = 1, premium = 4e5, reinstatement_time = TRUE))
+  beside <- run(T = by_time, S = list(surplus = list(retention = 1e6, lines = 4, sum_insured = c(2e6, 1e7), weights = c(1, 1))))
+  expect_identical(beside$results[, "T"], run(T = by_time)$results[, "T"])
+})

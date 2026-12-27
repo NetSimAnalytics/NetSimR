@@ -523,7 +523,10 @@ pricing_experience <- function(losses, premium, inflation, rating_year, developm
 #'   part in the layer, \eqn{\min(\max(x - d, 0), l)}, taken. Each year's layer
 #'   losses are multiplied by its \code{development} factor (for the late reported
 #'   claims and the development of the known ones, e.g. from
-#'   \code{\link{chain_ladder}}), and then the aggregate deductible and limit apply.
+#'   \code{\link{chain_ladder}}), and then the aggregate deductible and limit apply:
+#'   with \code{rating_premium}, to the year's losses at the rating year's premium, as
+#'   the terms are those of the year being priced, whose book may be larger than the past
+#'   ones'; without it, to the year's losses at its own size.
 #'   The burning cost of a year is its layer losses over its subject premium times
 #'   its \code{premium_index} (the on-level premium). The burning cost of the layer
 #'   is the total over the total, weighting years by premium, or the mean of the
@@ -601,7 +604,9 @@ burning_cost <- function(losses, premium, deductible, limit, aggregate_deductibl
   }
   layer <- sum_by_year(detail$layer)
   developed <- layer * ex$development
-  aggregate <- pmin(pmax(developed - aggregate_deductible, 0), aggregate_limit)
+  # (the terms are of the rating year, so they apply to a past year's losses brought to its size)
+  size <- if (is.null(rating_premium)) 1 else rating_premium / ex$onlevel
+  aggregate <- pmin(pmax(developed * size - aggregate_deductible, 0), aggregate_limit) / size
   by_year <- data.frame(
     year = ex$years, losses = sum_by_year(rep(1, nrow(detail))), layer_count = sum_by_year(as.numeric(detail$layer > 0)),
     indexed_losses = sum_by_year(detail$indexed), index = ex$index, layer_losses = layer,

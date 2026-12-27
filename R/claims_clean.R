@@ -22,9 +22,14 @@ claims_clean_difference <- function(before, after) {
 }
 
 # The listing as a data frame with the columns of the file: dates as dates, amounts as numbers, and text without the spaces around it.
+# Text that stands for nothing, such as "None", stays as the file has it: nothing was changed.
 claims_clean_data <- function(s, data, columns) {
   out <- data[s$row, , drop = FALSE]
-  for (field in names(columns)) out[[columns[[field]]]] <- s$v[[field]]
+  for (field in names(columns)) {
+    x <- s$v[[field]]
+    if (is.character(x)) x <- ifelse(is.na(x), claims_listing_ids(out[[columns[[field]]]]), x)
+    out[[columns[[field]]]] <- x
+  }
   rownames(out) <- NULL
   out
 }
@@ -37,6 +42,7 @@ claims_clean_years <- function(read, clean) {
     # (a date that stands for none is no year)
     year[is.na(year) | claims_check_strange(s$v$loss_date)] <- "No date"
     cost <- or_default(claims_check_cost(s), rep(NA_real_, length(year)))
+    cost[setdiff(seq_along(cost), claims_check_latest(s))] <- 0
     first <- !duplicated(claims_check_ids(s))
     list(claims = tapply(first, year, sum), cost = tapply(ifelse(is.na(cost), 0, cost), year, sum))
   }
@@ -85,7 +91,8 @@ claims_clean_reconciliation <- function(controls, totals, tolerance) {
 #'   }
 #'   The fixes are made in a fixed order (what cannot be read, spellings, rows there twice, dates, amounts, status, missing values), each on what the ones
 #'   before it left: a row removed as a copy is not added up again. A fix is therefore sometimes of other rows than the check
-#'   counted. The clean listing is then checked again: \code{remaining} has what is left, including what a fix brought about.
+#'   counted. What a fix brings about is fixed too, as long as a fix was chosen for that problem: the fixes are made again, up to five times,
+#'   until there is nothing left for them to do (but those of rare or large values, which are judged once). The clean listing is then checked again: \code{remaining} has what is left, including what a fix brought about.
 #'
 #'   A paid or outstanding amount that is changed changes the incurred too where they added up before.
 #'
@@ -147,20 +154,34 @@ clean_claims <- function(check, fixes = "suggested", reasons = NULL, controls = 
   first <- claims_check_totals(s)
   before <- first
   log <- changes <- removed <- list()
-  for (id in intersect(names(rules), union(names(fixes), issues$id))) {
-    fix <- if (id %in% names(fixes)) fixes[[id]] else "leave"
-    found <- claims_check_rows(rules, id, s)
-    old <- s
-    if (any(found)) {
-      if (fix == "remove") s <- claims_check_keep(s, !found) else if (!fix %in% c("leave", "accept")) s <- rules[[id]]$fixes[[fix]](s, found)
+  ids <- intersect(names(rules), union(names(fixes), issues$id))
+  fix_of <- function(id) if (id %in% names(fixes)) fixes[[id]] else "leave"
+  # (a value judged against the others would be judged against fewer of them each time)
+  again <- Filter(function(id) !fix_of(id) %in% c("leave", "accept") && !grepl("^(large|rare|typo)", id), ids)
+  for (pass in 1:5) {
+    moved <- FALSE
+    for (id in if (pass == 1) ids else again) {
+      fix <- fix_of(id)
+      found <- claims_check_rows(rules, id, s)
+      old <- s
+      if (any(found)) {
+        if (fix == "remove") s <- claims_check_keep(s, !found) else if (!fix %in% c("leave", "accept")) s <- rules[[id]]$fixes[[fix]](s, found)
+      }
+      done <- if (fix %in% c("leave", "accept")) list(removed = integer(0)) else claims_clean_difference(old, s)
+      after <- claims_check_totals(s)
+      if (length(done$removed)) removed[[length(removed) + 1]] <- data.frame(row = done$removed, id = id, stringsAsFactors = FALSE)
+      if (!is.null(done$changed)) changes[[length(changes) + 1]] <- cbind(done$changed, id = id, stringsAsFactors = FALSE)
+      changed <- length(done$removed) > 0 || !is.null(done$changed)
+      moved <- moved || changed
+      if (pass > 1 && !changed) next
+      entry <- data.frame(id = id, problem = rules[[id]]$title, fix = fix, rows = sum(found), removed = length(done$removed), cells = or_default(nrow(done$changed), 0L),
+                              after[claims_clean_figures] - before[claims_clean_figures], reason = if (id %in% names(reasons)) reasons[[id]] else "", stringsAsFactors = FALSE)
+      figures <- c("rows", "removed", "cells", claims_clean_figures)
+      if (!is.null(log[[id]])) entry[figures] <- entry[figures] + log[[id]][figures]
+      log[[id]] <- entry
+      before <- after
     }
-    done <- if (fix %in% c("leave", "accept")) list(removed = integer(0)) else claims_clean_difference(old, s)
-    after <- claims_check_totals(s)
-    if (length(done$removed)) removed[[id]] <- data.frame(row = done$removed, id = id, stringsAsFactors = FALSE)
-    if (!is.null(done$changed)) changes[[id]] <- cbind(done$changed, id = id, stringsAsFactors = FALSE)
-    log[[id]] <- data.frame(id = id, problem = rules[[id]]$title, fix = fix, rows = sum(found), removed = length(done$removed), cells = or_default(nrow(done$changed), 0L),
-                            after[claims_clean_figures] - before[claims_clean_figures], reason = if (id %in% names(reasons)) reasons[[id]] else "", stringsAsFactors = FALSE)
-    before <- after
+    if (!moved) break
   }
 
   # what could not be read, and no fix was chosen for, is empty in the clean listing

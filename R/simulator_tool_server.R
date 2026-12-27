@@ -616,9 +616,22 @@ sim_server_run <- function(input, output, session, tool) {
   })
 
   #whether the settings on the page are no longer those of the run shown; how it is run does not
-  #change its results, nor does the seed's field while the seed is random
+  #change its results, nor do the fields that its choices do not use, such as the cap while it is off
   run_outdated <- reactive({
-    in_use <- function(s) s[setdiff(names(s), c("multiprocessing", if (!isTRUE(s$seedSetBinary)) "seedValue"))]
+    in_use <- function(s) {
+      layer <- function(kind) {
+        structure <- s[[c(eel = "reinsuranceStructureEEL", al = "reinsuranceStructureAL")[[kind]]]]
+        paste0("reinsurance_structure_", kind, c(if (!isTRUE(structure %in% c("Unlimited Layer", "Limited Layer", "Exclude Layer"))) "_deductible_amount",
+                                                 if (!isTRUE(structure %in% c("Limited Layer", "Exclude Layer"))) "_limit_amount"), recycle0 = TRUE)
+      }
+      limited <- identical(s$reinsuranceStructureEEL, "Limited Layer")
+      s$reinsuranceStructureLimitedReinstatements <- limited && isTRUE(s$reinsuranceStructureLimitedReinstatements)
+      unused <- c("multiprocessing", if (!isTRUE(s$seedSetBinary)) "seedValue", if (!isTRUE(s$sevCapBinary)) "sev_cap_amount", layer("eel"), layer("al"),
+                  if (!s$reinsuranceStructureLimitedReinstatements) c("reinsuranceStructureReinstatementLimit", "reinsurance_structure_eel_premium",
+                                                                     "reinsurance_structure_eel_reinstatement_rates"))
+      #(a field not drawn yet is an empty one)
+      Filter(function(x) !all(is.na(x)), s[setdiff(names(s), unused)])
+    }
     run <- last_run()
     !is.null(run) && !identical(in_use(run$asked), in_use(tryCatch(collect_run_settings(), error = function(e) NULL)))
   })

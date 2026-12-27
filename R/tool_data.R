@@ -523,10 +523,15 @@ netsimr_convert_number_columns <- function(df, dec = ".") {
 }
 
 # The numbers of a text field that takes several, separated by commas or semicolons, each with or
-# without a % sign: list(parts, values), the values NA where a part is not a number. A part left empty
+# without a % sign: list(parts, values), the values NA where a part is not a number. In "2,5; 3,0" the
+# commas are decimal marks: with semicolons between the numbers, one within them is. A part left empty
 # between two others is kept, so that the later numbers keep their places; one at the end is not.
 netsimr_number_list <- function(text) {
-  parts <- trimws(strsplit(gsub(";", ",", paste(or_default(text, ""), collapse = ",")), ",", fixed = TRUE)[[1]])
+  text <- paste(or_default(text, ""), collapse = ",")
+  parts <- trimws(strsplit(text, ";", fixed = TRUE)[[1]])
+  if (length(parts) > 1 && all(grepl("^([-+]?[0-9]*([.,][0-9]+)?\\s*%?)?$", parts))) {
+    parts <- sub(",", ".", parts, fixed = TRUE)
+  } else parts <- trimws(strsplit(gsub(";", ",", text), ",", fixed = TRUE)[[1]])
   while (length(parts) > 0 && (is.na(parts[length(parts)]) || !nzchar(parts[length(parts)]))) parts <- parts[-length(parts)]
   list(parts = parts, values = suppressWarnings(as.numeric(sub("\\s*%$", "", parts))))
 }

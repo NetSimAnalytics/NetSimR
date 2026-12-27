@@ -429,3 +429,10 @@ test_that("a model whose offset is glm()'s argument is refused, as its refit wou
   tariff <- refine_relativities(model, motor_policies, list(age = list(max = 100)))
   expect_equal(predict(tariff, motor_policies), unname(predict(model, motor_policies, type = "response")), tolerance = 0.01, ignore_attr = TRUE)
 })
+
+test_that("bands go in a formula whose columns need quotes", {
+  d <- data.frame(y = 1:6, `Driver Age` = 21:26, check.names = FALSE)
+  f <- glm_formula_with_bands("`Driver Age` + z", "Driver Age", "cut(`Driver Age`, c(20, 23, 26))")
+  expect_no_error(str2lang(f))
+  expect_match(f, "cut(`Driver Age`", fixed = TRUE)
+})

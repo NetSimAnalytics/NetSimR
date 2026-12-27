@@ -83,7 +83,7 @@ write_rate_change_report <- function(file, rates = NULL, plan = NULL, parts = li
       if (nrow(problems)) {
         netsimr_report_table(data.frame(Reason = problems$problem, Policies = netsimr_count(problems$policies),
                                         `Expiring premium` = netsimr_amount(problems$expiring_premium), check.names = FALSE),
-                             title = "Policies left out of the rate change")
+                             title = "Left out: policies without a rate change")
       }))
   }
   sections$omitted <- netsimr_report_omitted(parts)

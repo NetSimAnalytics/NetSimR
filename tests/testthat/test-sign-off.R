@@ -209,3 +209,14 @@ test_that("a settings file without a sign-off leaves the names typed, also when 
     expect_identical(sent$sign_prepared_by, "A. Actuary")
   })
 })
+
+test_that("a report of a run without a seed says that its figures do not come again", {
+  expect_true(settings_without_seed(list(seedSetBinary = FALSE, seedValue = 1)))
+  expect_false(settings_without_seed(list(seedSetBinary = TRUE, seedValue = 1)))
+  expect_true(settings_without_seed(list(seed = NA)))
+  expect_false(settings_without_seed(list(seed = 3)))
+  expect_false(settings_without_seed(list(level = 0.99)))
+  says <- function(random) as.character(netsimr_settings_file_section(list(text = "a = 1", file_name = "s.txt", random = random))$content)
+  expect_match(says(TRUE), "without a seed, each run has other random numbers")
+  expect_no_match(says(FALSE), "without a seed")
+})

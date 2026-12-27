@@ -38,10 +38,12 @@ reinsurance_pricing_tool_Server <- function(input, output, session) {
   }
 
   # what a loaded settings file sets once its data shows: the columns of an uploaded file
-  # (loaded$columns), and the first and last years (loaded$years)
+  # (loaded$columns), and the first and last years (loaded$years). The years typed or loaded for each source of losses,
+  # when they are not just the range of its losses, are in loaded$own_years, and what the page was last sent in loaded$shown_years
   loaded <- new.env(parent = emptyenv())
   loaded$columns <- list()
   loaded$years <- NULL
+  loaded$own_years <- list()
   # the column the tool last chose for each input (loaded$placed), so that another one is known as the user's
   loaded$placed <- list()
   # goes up with each settings file loaded, whose columns are then chosen in the files on the page too
@@ -168,16 +170,37 @@ xlp_server_experience <- function(input, output, session, tool) {
     }
   })
 
-  # new losses set the first and last years to theirs, unless a loaded settings file
-  # gives them
-  observeEvent(losses(), {
-    years <- range(losses()$year)
-    if (!is.null(loaded$years)) {
-      years <- c(or_default(loaded$years$first, years[1]), or_default(loaded$years$last, years[2]))
-      loaded$years <- NULL
-    }
+  # new losses set the first and last years to theirs, unless a loaded settings file gives them or others were typed: a
+  # year without a large loss at either end is part of the experience, which the losses do not tell
+  sent <- netsimr_replaced_inputs(input)
+  show_years <- function(source, years, range) {
+    loaded$shown_years <- list(source = source, years = as.numeric(years), range = as.numeric(range))
+    # (what the browser has already stays as the user's)
+    now <- c(number(isolate(input$first_year)), number(isolate(input$last_year)))
+    sent$replace(c("first_year", "last_year")[!(now %in% years & now == years)])
     updateNumericInput(session, "first_year", value = years[1])
     updateNumericInput(session, "last_year", value = years[2])
+  }
+  keep_typed_years <- function() {
+    before <- loaded$shown_years
+    typed <- c(number(isolate(sent$value("first_year"))), number(isolate(sent$value("last_year"))))
+    if (is.null(before) || anyNA(typed) || identical(typed, before$years)) return()
+    loaded$own_years[[before$source]] <- if (!identical(typed, before$range)) typed
+  }
+  observeEvent(losses(), {
+    range <- range(losses()$year)
+    source <- if (identical(input$loss_source, "upload")) "upload" else "example"
+    if (!is.null(loaded$years)) {
+      years <- c(or_default(loaded$years$first, range[1]), or_default(loaded$years$last, range[2]))
+      loaded$years <- NULL
+      loaded$own_years[[source]] <- if (!identical(as.numeric(years), as.numeric(range))) as.numeric(years)
+    } else {
+      keep_typed_years()
+      own <- loaded$own_years[[source]]
+      # (years that none of the losses are in are of other losses)
+      years <- if (!is.null(own) && own[1] <= range[2] && own[2] >= range[1]) own else range
+    }
+    show_years(source, years, range)
   })
 
   years <- reactive({
@@ -302,7 +325,7 @@ xlp_server_experience <- function(input, output, session, tool) {
   })
 
   list(read_upload = read_upload, keep_column = keep_column, loss_upload = loss_upload, losses = losses,
-       years = years, generation = generation, year_id = year_id, year_defaults = year_defaults,
+       years = years, show_years = show_years, generation = generation, year_id = year_id, year_defaults = year_defaults,
        year_values = year_values)
 }
 
@@ -504,7 +527,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
     columns <- names(df)
     numbers <- netsimr_numeric_columns(df, or_default(input$profile_dec, "."))
     ratio_guess <- or_default(netsimr_guess_column(numbers, "loss.?ratio|^lr$|elr"), "none")
-    guess <- xlp_guess_pair(numbers, "sum|insured|tsi|mpl|pml|limit|size|value", "prem|gnpi|epi", ratio_guess)
+    guess <- xlp_guess_profile(numbers, ratio_guess)
     size <- keep_column("size_col", columns, guess[1])
     premium <- keep_column("premium_col", columns, guess[2])
     ratio <- keep_column("loss_ratio_col", columns, if (ratio_guess %in% c(size, premium)) "none" else ratio_guess)
@@ -589,6 +612,13 @@ xlp_server_exposure <- function(input, output, session, tool) {
     }
   }
   exposure <- reactive(exposure_for(layer()))
+  # what the exposure rates rest on, in words: the curve or the claim sizes, and the loss ratio
+  exposure_basis <- function() {
+    e <- exposure()
+    ratio <- unique(e$bands$loss_ratio)
+    paste0(if (identical(e$type, "property")) paste0("Property, ", e$curve$label) else paste0("Casualty, ", xlp_severity_text(e$severity)),
+           "; loss ratio ", if (length(ratio) == 1) netsimr_percent_typed(ratio) else "by band, from the profile")
+  }
 
   output$exposure_stats <- renderUI({
     e <- exposure()
@@ -675,7 +705,7 @@ xlp_server_exposure <- function(input, output, session, tool) {
     content = function(file) netsimr_write_csv(xlp_exposure_download(exposure()), file)
   )
 
-  list(profile_upload = profile_upload, profile = profile, curve = curve, severity = severity,
+  list(profile_upload = profile_upload, profile = profile, exposure_basis = exposure_basis, curve = curve, severity = severity,
        exposure = exposure, exposure_for = exposure_for, exposure_table = exposure_table)
 }
 
@@ -701,7 +731,7 @@ xlp_server_pricing <- function(input, output, session, tool) {
     premium <- rating()$premium
     # the exposure and the Pareto ratings are before the annual terms: the rate after them, with the
     # reinstated cover used, from the distribution of the layer's losses in a year. (The burning cost
-    # applies them to each past year.)
+    # applies them to each past year, at the rating year's premium.)
     after_terms <- function(x) {
       if (!xlp_annual_terms(terms)) {
         return(list(rate = x$rate, before = x$rate, used = if (terms$reinstatements > 0) x$rate * premium / terms$limit else 0))
@@ -709,15 +739,8 @@ xlp_server_pricing <- function(input, output, session, tool) {
       a <- annual_layer_loss(x, terms$aggregate_deductible, terms$aggregate_limit, premium)
       list(rate = a$rate, before = x$rate, used = a$reinstated)
     }
-    # (the burning cost's terms are on the past years as they were: those of a much smaller book, brought
-    # to the rating year's premium, can come to more than the layer pays)
-    most <- (1 + terms$reinstatements) * terms$limit
     burning <- rate_of({
       b <- bc()
-      if (is.finite(b$rate) && b$rate * premium > most * (1 + 1e-9)) {
-        stop("Its expected loss of ", netsimr_amount(b$rate * premium), " is more than the layer can pay in a year with its reinstatements (", netsimr_amount(most),
-             "): the past years, at the rating year's premium, would use up the cover. The Pareto and the exposure rates allow for that.", call. = FALSE)
-      }
       list(rate = b$rate, used = reinstated_share(b$rate * premium, terms, past_years_of(b)), n = b$n_layer_losses, note = NULL)
     })
     par <- rate_of({
@@ -1786,6 +1809,13 @@ xlp_server_settings <- function(input, output, session, tool) {
       (identical(v$loss_source, "upload") && (is.null(input$loss_file) || any(read_again)))
     if (new_losses) {
       loaded$years <- list(first = if (usable("first_year")) v$first_year, last = if (usable("last_year")) v$last_year)
+    } else if (usable("first_year") && usable("last_year") && !anyNA(c(v$first_year, v$last_year))) {
+      # (the losses on the page may be read again, for the columns of the settings, before it reports these years)
+      source <- if (identical(input$loss_source, "upload")) "upload" else "example"
+      own <- as.numeric(c(v$first_year, v$last_year))
+      range <- quiet(range(isolate(tool$losses())$year))
+      loaded$own_years[[source]] <- if (!identical(own, as.numeric(range))) own
+      tool$show_years(source, own, or_default(range, own))
     }
     labels <- suppressWarnings(as.numeric(v$year_labels))
     if (length(labels) > 0 && !anyNA(labels)) {

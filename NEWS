@@ -794,6 +794,32 @@ Changes in Version 0.4.1
   o In the tools, a table or grid wider than its card has a shadow at its edge
     and keeps its first column in sight as it scrolls. On a phone the settings
     file and the sign-off come after the results.
+  o burning_cost() applies the annual aggregate deductible and limit to the
+    past years at the size of the rating year, when a rating premium is given:
+    they are the terms of the year being priced. It applied them to each year
+    at its own size. NetTreaty's burning cost is then never more than the
+    layer's cover.
+  o NetTreaty keeps the first and last years typed when the losses are read
+    again, prefers a band's average sum insured to its total and the year of
+    the accident to that of the report, and shows the reinstatements and the
+    exposure basis in the renewal pack.
+  o NetReserve keeps the link ratios left out, entered factors, premiums and
+    methods when only the cap on large losses or the valuation date of a
+    claims listing changes, and says so when other claims start again. It
+    takes GWP, NEP and GNPI for premiums.
+  o NetDisFit asks for a new run when a column or an option of an analysis has
+    changed, its report names the analyses it could not show, and the summary
+    of weighted counts uses the weights.
+  o NetGLM says when new data lacks the model's offset or weights, and which
+    levels have no claims, so that their rate is next to nothing. The kept
+    rate table can be removed.
+  o NetSimulator shows the premiums and the expected loss ratio of the runs
+    compared. The report of a run without a seed says that the same settings
+    do not give the same figures again. A setting that is not in use no
+    longer makes the results out of date.
+  o NetCapital's report names a standard formula that it could not have.
+  o A list of numbers in one box can have decimal commas, such as "2,5; 3,0".
+  o The tables of eight columns or more in the reports fit a printed page.
 
 Changes in Version 0.4.0
 

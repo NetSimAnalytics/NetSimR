@@ -82,11 +82,26 @@ xlp_guess_pair <- function(numbers, first, second, not = NULL) {
   c(one, two)
 }
 
+# The columns of a risk profile's sizes and premiums, c(size, premium). The size is a risk's: a band's average
+# comes first, and the total of its risks or its lower end only where nothing says that a row has several risks.
+xlp_guess_profile <- function(numbers, ratio) {
+  has <- function(pattern) grepl(pattern, numbers, ignore.case = TRUE)
+  size <- "sum|insured|tsi|mpl|pml|limit|size|value|(^|[^a-z])si([^a-z]|$)"
+  sizes <- has(size) & !has("prem|gnpi|epi")
+  of_band <- sizes & has("(^|[^a-z])(total|tot|lower|min|from|low)([^a-z]|$)")
+  counts <- has("(no|nr|num|number|count)[^a-z]*(of)?[^a-z]*(risk|polic)|^(risks|policies)$")
+  bands <- any(sizes & !of_band) || any(counts)
+  xlp_guess_pair(numbers[order(!has("average|avg|mean|per.?risk"))], size, "prem|gnpi|epi", c(ratio, numbers[counts], if (bands) numbers[of_band]))
+}
+
 # The columns of the losses' years and amounts, c(year, amount): a column of numbers named as a year, or
 # without one a column of dates (`dates`), by preference the date of loss.
 xlp_guess_losses <- function(numbers, dates) {
   year <- "year|uwy|(^|[^a-z])[au]y([^a-z]|$)|accident|underwriting|period"
-  guess <- xlp_guess_pair(numbers, year, "amount|loss|incurred|claim|value|cost|gross")
+  # (the year of the loss before the one it was reported or paid in, and none of them for the amount)
+  years <- numbers[grepl("year|uwy|(^|[^a-z])[au]y([^a-z]|$)", numbers, ignore.case = TRUE)]
+  years <- years[order(grepl("report|notif|paid|pay|clos|settle", years, ignore.case = TRUE))]
+  guess <- xlp_guess_pair(numbers, year, "amount|loss|incurred|claim|value|cost|gross", years[-1])
   if (length(dates) == 0 || grepl(year, guess[1], ignore.case = TRUE)) return(guess)
   c(or_default(netsimr_guess_column(dates, "loss|accident|occur|incep|underwrit"), dates[1]),
     if (!nzchar(guess[2]) && length(numbers) == 1) numbers else guess[2])

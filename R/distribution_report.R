@@ -24,7 +24,8 @@
 write_distribution_report <- function(file, r, generated = Sys.time(), sign_off = NULL) {
   parts <- c(frequency = "Frequency", severity = "Severity", sliced = "Sliced severity", piecewise = "Piecewise Pareto",
              exposure = "Exposure curve", limits = "Increased limits factors")
-  parts <- parts[vapply(names(parts), function(part) !is.null(r[[part]]), logical(1))]
+  omitted <- netsimr_report_omitted(stats::setNames(r[names(parts)], parts))
+  parts <- parts[vapply(names(parts), function(part) !is.null(r[[part]]) && !inherits(r[[part]], "error"), logical(1))]
   count <- function(n) format(n, big.mark = ",", scientific = FALSE)
 
   headlines <- lapply(unname(r[names(parts)]), function(a) a$headline)
@@ -36,7 +37,7 @@ write_distribution_report <- function(file, r, generated = Sys.time(), sign_off 
   )
   key <- list(id = "key-results", title = "Key results", content = tagList(
     netsimr_report_tiles(tiles),
-    if (length(parts) == 0) div(class = "callout callout-warning", tags$ul(tags$li(
+    if (length(parts) == 0 && is.null(omitted)) div(class = "callout callout-warning", tags$ul(tags$li(
       "No analysis has been run. Choose the columns on a tab of the tool and click Run analysis, then save the report again.")))
   ))
 
@@ -85,7 +86,7 @@ write_distribution_report <- function(file, r, generated = Sys.time(), sign_off 
   )))
 
   netsimr_write_report(file, "Distribution Fitting Report", "NetDisFit by NetSimR",
-                       c(list(key, settings), analyses, list(guide)),
+                       c(list(key, settings), analyses, if (!is.null(omitted)) list(omitted), list(guide)),
                        accent = c(glow = "rgba(167, 139, 250, 0.35)", dark = "#1e1b4b", middle = "#4c1d95", bright = "#7c3aed",
                                   eyebrow = "#c4b5fd"),
                        generated = generated, sign_off = sign_off)

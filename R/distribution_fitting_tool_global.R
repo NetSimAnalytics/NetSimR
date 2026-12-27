@@ -52,6 +52,20 @@ dft_settings_inputs <- c(
   export_frequency = "select", export_severity = "select"
 )
 
+# summary() of counts that stand for `weights` observations each: for whole weights, that of the counts repeated so often.
+dft_weighted_summary <- function(counts, weights) {
+  keep <- weights > 0
+  sorted <- order(counts[keep])
+  x <- counts[keep][sorted]
+  upto <- cumsum(weights[keep][sorted])
+  total <- upto[length(upto)]
+  at <- function(k) x[pmin(findInterval(k - 1e-9 * total, upto, left.open = TRUE) + 1, length(x))]
+  place <- 1 + max(total - 1, 0) * c(0, 0.25, 0.5, 0.75, 1)
+  q <- at(floor(place)) + (place - floor(place)) * (at(ceiling(place)) - at(floor(place)))
+  structure(c(Min. = q[1], `1st Qu.` = q[2], Median = q[3], Mean = sum(counts * weights) / sum(weights), `3rd Qu.` = q[4], Max. = q[5]),
+            class = c("summaryDefault", "table"))
+}
+
 # Rounds a slider bound to three significant digits, down or up, so that the
 # bound still includes the data.
 dft_nice_bound <- function(x, up = FALSE) {

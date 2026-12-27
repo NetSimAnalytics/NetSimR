@@ -174,3 +174,18 @@ test_that("the simulator's settings file holds the tab's settings, and the sign-
   back[["histories-severity"]] <- "Cauchy"
   expect_match(sim_settings_validate(back), "unknown claim size of the claim histories")
 })
+
+test_that("the workbook has what the methods' errors are measured by", {
+  skip_server_on_cran()
+  skip_if_not_installed("readxl")
+  skip_if_not_installed("writexl")
+  testServer(sim_histories_tab_server, {
+    do.call(session$setInputs, history_inputs)
+    session$setInputs(run = 1)
+    session$setInputs(test = 1)
+    settings <- sim_history_sheets(current(), tested())$Settings
+    expect_equal(as.numeric(settings$value[settings$setting == "portfolios_tested"]), 10)
+    expect_gt(as.numeric(settings$value[settings$setting == "mean_reserve_needed"]), 0)
+    expect_false("portfolios_tested" %in% sim_history_sheets(current())$Settings$setting)
+  }, args = list(id = "histories"))
+})

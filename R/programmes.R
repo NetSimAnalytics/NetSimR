@@ -214,15 +214,15 @@ gross_claims <- function(model, n, surplus = FALSE, by_time = FALSE) {
   ends <- cumsum(counts)
   by_year <- claims_by_year(ends)
   gross <- by_year(sizes)
-  # where each claim falls among the risks of a surplus treaty, drawn after the claims (the
-  # claims of a seed are the same with or without a surplus treaty)
-  place <- if (surplus) stats::runif(total) else NULL
   # when in the year each claim happens, for the reinstatements paid by time. (The sizes of a year are in no
   # order, so they are taken to be in that of the times.)
   when <- if (by_time) {
     u <- stats::runif(total)
     u[order(rep(seq_len(n), counts), u)]
   }
+  # where each claim falls among the risks of a surplus treaty, drawn after the claims (the
+  # claims of a seed are the same with or without a surplus treaty)
+  place <- if (surplus) stats::runif(total) else NULL
   # the sum of a year's claims before each of them
   before <- function(x) {
     running <- c(0, cumsum(x))

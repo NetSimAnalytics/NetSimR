@@ -132,6 +132,8 @@ sim_history_sheets <- function(run, tested = NULL, max_rows = 1048575) {
   a <- run$arguments
   a$seed <- or_default(run$seed, "none")
   a$severity_cap <- or_default(a$severity_cap, "none")
+  # (what the bias and the error of the methods are measured by)
+  if (same) a <- c(a, list(portfolios_tested = tested$result$n, mean_reserve_needed = tested$result$needed))
   settings <- data.frame(setting = names(a), value = vapply(a, function(x) paste(x, collapse = ", "), character(1)), stringsAsFactors = FALSE)
   list(Notes = if (length(notes)) data.frame(note = notes, stringsAsFactors = FALSE),
        Listing = listing, Paid = triangle(h$paid), Incurred = triangle(h$incurred), `Claims reported` = triangle(h$counts), Answer = h$by_origin,
