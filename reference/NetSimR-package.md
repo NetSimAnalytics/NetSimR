@@ -30,9 +30,12 @@ The NetSimR package provides these categories of functions:
     with MBBEFD curves, catastrophe model output, programmes compared
     and the technical premium
 
-8.  Shiny apps for simulating claims, fitting distributions, fitting
+8.  Claims data: checks of a listing for errors, and fixes with a record
+    of every change
+
+9.  Shiny apps for simulating claims, fitting distributions, fitting
     GLMs, reserving, reinsurance pricing, portfolio capital, rate
-    monitoring and claims inflation
+    monitoring, claims inflation and checking claims data
 
 ## NetSimR special functions
 
@@ -144,6 +147,11 @@ The NetSimR package provides these categories of functions:
 [`claims_inflation`](https://netsimr.netsimanalytics.com/reference/claims_inflation.md)
 [`project_claims`](https://netsimr.netsimanalytics.com/reference/project_claims.md)
 
+## NetSimR claims data functions
+
+[`check_claims`](https://netsimr.netsimanalytics.com/reference/check_claims.md)
+[`clean_claims`](https://netsimr.netsimanalytics.com/reference/clean_claims.md)
+
 ## NetSimR reinsurance pricing functions
 
 [`burning_cost`](https://netsimr.netsimanalytics.com/reference/burning_cost.md)
@@ -183,6 +191,7 @@ named (`pareto_capped_mean`). Both work.
 [`run_shiny_portfolio_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_portfolio_tool.md)
 [`run_shiny_rate_change_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_rate_change_tool.md)
 [`run_shiny_claims_inflation_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_claims_inflation_tool.md)
+[`run_shiny_data_check_tool`](https://netsimr.netsimanalytics.com/reference/run_shiny_data_check_tool.md)
 
 ## See also
 

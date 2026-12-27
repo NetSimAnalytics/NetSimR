@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
-| **Automated tests** | 1,132 tests with 7,393 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,149 tests with 7,552 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -85,7 +85,7 @@ To copy and complete:
 | Field | Entry |
 |:---|:---|
 | Name and version | NetSimR 0.4.0.9000 |
-| Kind | Open-source R package of actuarial methods, with eight tools that open in a browser |
+| Kind | Open-source R package of actuarial methods, with nine tools that open in a browser |
 | Supplier | Yiannis Parizas, NetSim Analytics, Cyprus; no service agreement for the free package |
 | Licence | GPL-3, free |
 | Source and change log | [github.com/NetSimAnalytics/NetSimR](https://github.com/NetSimAnalytics/NetSimR), [change log](https://github.com/NetSimAnalytics/NetSimR/blob/main/NEWS) |
@@ -189,6 +189,7 @@ properties that must hold.
 | Copulas compared | [`compare_copulas()`](https://netsimr.netsimanalytics.com/reference/compare_copulas.md), [`copula_tail_dependence()`](https://netsimr.netsimanalytics.com/reference/copula_tail_dependence.md) | The textbook formulas; the draws have the strength asked for |
 | Rate change, rate index, plan against actual, rate impact | [`rate_change()`](https://netsimr.netsimanalytics.com/reference/rate_change.md), [`rate_index()`](https://netsimr.netsimanalytics.com/reference/rate_index.md), [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md), [`rate_impact()`](https://netsimr.netsimanalytics.com/reference/rate_impact.md) | An independent calculation; the parts add up |
 | Claims inflation, trends, projection | [`claims_inflation()`](https://netsimr.netsimanalytics.com/reference/claims_inflation.md), [`project_claims()`](https://netsimr.netsimanalytics.com/reference/project_claims.md) | The two equations of the Geary-Khamis index; the lines and their standard errors against [`lm()`](https://rdrr.io/r/stats/lm.html); simulated claims with a known inflation, of which the 90% intervals held 90% and the 80% intervals of the next year’s cost 78% |
+| Claims data checks and fixes | [`check_claims()`](https://netsimr.netsimanalytics.com/reference/check_claims.md), [`clean_claims()`](https://netsimr.netsimanalytics.com/reference/clean_claims.md) | A listing with 19 kinds of error put in known rows: every one found, and no other; each fix by hand; the record of the changes applied to the file gives the clean one, and adds up to the change of the totals |
 | Refined relativities, bands | [`refine_relativities()`](https://netsimr.netsimanalytics.com/reference/refine_relativities.md), [`suggest_bands()`](https://netsimr.netsimanalytics.com/reference/suggest_bands.md) | A model with the relativity as an offset; the total is kept; the splits with the largest fall in deviance |
 | Pure IBNR | [`pure_ibnr_lnorm()`](https://netsimr.netsimanalytics.com/reference/PureIBNRLNorm.md), [`pure_ibnr_gamma()`](https://netsimr.netsimanalytics.com/reference/PureIBNRGamma.md) | The capped mean of the reporting delay |
 
@@ -201,9 +202,9 @@ properties that must hold.
 | Simulation and capital               |   237 |                  1,386 |
 | Pricing and rate monitoring          |   183 |                  1,230 |
 | Reinsurance                          |    82 |                    655 |
-| The tools in a browser               |    64 |                    334 |
-| Reports, charts, settings and other  |   184 |                  1,049 |
-| **In all**                           | 1,132 |                  7,393 |
+| The tools in a browser               |    65 |                    340 |
+| Reports, charts, settings and other  |   200 |                  1,202 |
+| **In all**                           | 1,149 |                  7,552 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -344,6 +345,7 @@ it is released):
 | Pricing models | GLMs without automatic checks for fairness or proxy discrimination |
 | Rate change | The rate change depends on how each class’s limits and deductibles are valued. The split of the rest between share and term, exposure, limit and deductible depends on the order of the steps |
 | Claims inflation | Without a type of claim, a change of the mix passes for inflation. The latest periods rest on the claims and cost factors entered. The projection carries the trends on: its intervals do not allow for a trend that changes |
+| Claims data | The checks find what contradicts itself or cannot be. A wrong amount or date that looks right, or a claim that is missing from the file, is not found: compare with control totals |
 | The tools | No sign-in, and the names in a sign-off are as typed: nothing verifies them. Results aren’t kept unless saved |
 
 ## 8. Check your own installation

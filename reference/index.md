@@ -20,6 +20,8 @@ Applications that run the package’s models without writing code.
   : Run the rate change monitoring application
 - [`run_shiny_claims_inflation_tool()`](https://netsimr.netsimanalytics.com/reference/run_shiny_claims_inflation_tool.md)
   : Run the claims inflation application
+- [`run_shiny_data_check_tool()`](https://netsimr.netsimanalytics.com/reference/run_shiny_data_check_tool.md)
+  : Run the data check application
 
 ## Claims simulation and reinsurance
 
@@ -218,6 +220,16 @@ adequacy and the plan.
   [`print(`*`<netsimr_plan_actual>`*`)`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md)
   : Planned loss ratios and rate changes against what happened
 
+## Claims data
+
+The errors of a claims listing found, and fixed with a record of every
+change.
+
+- [`check_claims()`](https://netsimr.netsimanalytics.com/reference/check_claims.md)
+  : Check a claims listing for errors
+- [`clean_claims()`](https://netsimr.netsimanalytics.com/reference/clean_claims.md)
+  : Fix the errors of a claims listing, with a record of every change
+
 ## Claims inflation
 
 What changed the average cost of a claim, the trends of the frequency
@@ -381,5 +393,7 @@ LogNormal or Gamma bodies with a Pareto tail.
   : Planned and actual loss ratios of three classes
 - [`motor_claims_history`](https://netsimr.netsimanalytics.com/reference/motor_claims_history.md)
   : Nine years of simulated motor claims
+- [`messy_claims`](https://netsimr.netsimanalytics.com/reference/messy_claims.md)
+  : A listing of motor claims with errors in it
 - [`motor_exposure_history`](https://netsimr.netsimanalytics.com/reference/motor_exposure_history.md)
   : The exposure and the development of nine years of motor claims

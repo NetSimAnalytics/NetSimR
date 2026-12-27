@@ -5,7 +5,7 @@ downloads](https://cranlogs.r-pkg.org/badges/NetSimR)](https://cran.r-project.or
 [![Total
 downloads](https://cranlogs.r-pkg.org/badges/grand-total/NetSimR)](https://cran.r-project.org/package=NetSimR)
 
-The eight Shiny tools of NetSimR run right here, in your browser, with
+The nine Shiny tools of NetSimR run right here, in your browser, with
 [webR](https://docs.r-wasm.org/webr/latest/), R compiled to WebAssembly,
 and [shinylive](https://posit-dev.github.io/r-shinylive/). Nothing to
 install.
@@ -19,7 +19,7 @@ a set of static pages: there is no server behind it that could receive
 your data. [How this works, and how it was
 checked](#your-data-stays-on-your-computer).
 
-## The eight Shiny tools
+## The nine Shiny tools
 
 ### NetSimulator Claims & reinsurance simulator
 
@@ -104,6 +104,17 @@ NetRateChange.
 [Open
 NetInflation](https://netsimr.netsimanalytics.com/apps/claims-inflation/)
 
+### NetDataCheck Claims data checks
+
+Check a listing of claims before you use it: claims there twice, dates
+that cannot be right, amounts that do not add up, a class written in
+several ways. Choose the fix for each, compare the totals with the
+ledger's, and save a clean file with a record of every change, and a
+report.
+
+[Open
+NetDataCheck](https://netsimr.netsimanalytics.com/apps/data-check/)
+
 New to the tools? [A worked
 example](https://netsimr.netsimanalytics.com/articles/worked-example.md)
 runs each of them on the package’s example data, with the report it
@@ -172,6 +183,11 @@ mix of claims and large
 losses](../screenshots/claims-inflation.png)](https://netsimr.netsimanalytics.com/screenshots/claims-inflation.png)
 
 NetInflation: what changed the average cost of a claim.
+
+[![The problems found in a listing of claims, each with its fix and a
+reason](../screenshots/data-check.png)](https://netsimr.netsimanalytics.com/screenshots/data-check.png)
+
+NetDataCheck: the problems of a claims listing, with their fixes.
 
 [![The report of the distribution fitting
 tool](../screenshots/report-netdisfit.png)](https://netsimr.netsimanalytics.com/reports/netdisfit-report.md)
@@ -273,4 +289,5 @@ run_shiny_reinsurance_pricing_tool()
 run_shiny_portfolio_tool()
 run_shiny_rate_change_tool()
 run_shiny_claims_inflation_tool()
+run_shiny_data_check_tool()
 ```

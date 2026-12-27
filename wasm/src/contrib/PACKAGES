@@ -7,5 +7,5 @@ Suggests: knitr, rmarkdown, testthat (>= 3.0.0), shinytest2, chromote,
         pkgload, htmltools, jsonlite, DBI, RODBC, RPostgres, RSQLite,
         glmnet, readxl, writexl
 License: GPL-3
-MD5sum: 00714f564009968a1f790480b9216630
+MD5sum: 79956c7a76fa22d44753b2d676b28f7d
 NeedsCompilation: no

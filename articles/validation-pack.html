@@ -69,7 +69,7 @@
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Shiny tools</h6></li>
     <li><a class="dropdown-item" href="../articles/try-online.html">Try the Shiny tools in your browser</a></li>
-    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the eight tools and their reports</a></li>
+    <li><a class="dropdown-item" href="../articles/worked-example.html">A worked example: the nine tools and their reports</a></li>
     <li><a class="dropdown-item" href="../articles/it-security.html">IT and security fact sheet</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Custom tools</h6></li>
@@ -140,7 +140,7 @@ tables</strong></td>
 </tr>
 <tr class="even">
 <td align="left"><strong>Automated tests</strong></td>
-<td align="left">1,132 tests with 7,393 checks written in them, run on
+<td align="left">1,149 tests with 7,552 checks written in them, run on
 Windows, macOS and Linux when the code changes</td>
 </tr>
 <tr class="odd">
@@ -386,7 +386,7 @@ evidence goes.</p>
 </tr>
 <tr class="even">
 <td align="left">Kind</td>
-<td align="left">Open-source R package of actuarial methods, with eight
+<td align="left">Open-source R package of actuarial methods, with nine
 tools that open in a browser</td>
 </tr>
 <tr class="odd">
@@ -1042,6 +1042,17 @@ with a known inflation, of which the 90% intervals held 90% and the 80%
 intervals of the next year’s cost 78%</td>
 </tr>
 <tr class="even">
+<td align="left">Claims data checks and fixes</td>
+<td align="left">
+<code><a href="../reference/check_claims.html">check_claims()</a></code>,
+<code><a href="../reference/clean_claims.html">clean_claims()</a></code>
+</td>
+<td align="left">A listing with 19 kinds of error put in known rows:
+every one found, and no other; each fix by hand; the record of the
+changes applied to the file gives the clean one, and adds up to the
+change of the totals</td>
+</tr>
+<tr class="odd">
 <td align="left">Refined relativities, bands</td>
 <td align="left">
 <code><a href="../reference/refine_relativities.html">refine_relativities()</a></code>,
@@ -1050,7 +1061,7 @@ intervals of the next year’s cost 78%</td>
 <td align="left">A model with the relativity as an offset; the total is
 kept; the splits with the largest fall in deviance</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Pure IBNR</td>
 <td align="left">
 <code><a href="../reference/PureIBNRLNorm.html">pure_ibnr_lnorm()</a></code>,
@@ -1099,18 +1110,18 @@ kept; the splits with the largest fall in deviance</td>
 </tr>
 <tr class="even">
 <td align="left">The tools in a browser</td>
-<td align="right">64</td>
-<td align="right">334</td>
+<td align="right">65</td>
+<td align="right">340</td>
 </tr>
 <tr class="odd">
 <td align="left">Reports, charts, settings and other</td>
-<td align="right">184</td>
-<td align="right">1,049</td>
+<td align="right">200</td>
+<td align="right">1,202</td>
 </tr>
 <tr class="even">
 <td align="left"><strong>In all</strong></td>
-<td align="right">1,132</td>
-<td align="right">7,393</td>
+<td align="right">1,149</td>
+<td align="right">7,552</td>
 </tr>
 </tbody>
 </table>
@@ -1848,6 +1859,12 @@ entered. The projection carries the trends on: its intervals do not
 allow for a trend that changes</td>
 </tr>
 <tr class="odd">
+<td align="left">Claims data</td>
+<td align="left">The checks find what contradicts itself or cannot be. A
+wrong amount or date that looks right, or a claim that is missing from
+the file, is not found: compare with control totals</td>
+</tr>
+<tr class="even">
 <td align="left">The tools</td>
 <td align="left">No sign-in, and the names in a sign-off are as typed:
 nothing verifies them. Results aren’t kept unless saved</td>

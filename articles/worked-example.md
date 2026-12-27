@@ -1,6 +1,6 @@
-# A worked example: the eight tools and their reports
+# A worked example: the nine tools and their reports
 
-The eight tools of NetSimR, each run on the example data that comes with
+The nine tools of NetSimR, each run on the example data that comes with
 the package, with the report it writes. Every step can be repeated in a
 few clicks, in your browser on the [Try
 online](https://netsimr.netsimanalytics.com/articles/try-online.md) page
@@ -228,6 +228,36 @@ and the claims cost a
 year](../screenshots/report-netinflation.png)](https://netsimr.netsimanalytics.com/reports/netinflation-report.md)
 
 The claims inflation report.
+
+## 9. Checking the claims first: NetDataCheck
+
+On your own claims, this step comes before the others. The example is a
+listing of 1,200 simulated motor claims with errors put in: 1,225 rows
+and an incurred of 18.7 million, as the file ends in a row of totals.
+The tool finds 20 kinds of problem, among them 18 rows that repeat
+another, 60 causes of loss written in another way and 9 claims reported
+before they happened.
+
+Nothing changes until a fix is chosen. With the fixes of this report the
+claims are 1,200, as the control total says, and their incurred is 9.3
+million. The report has what was done about each problem, with the
+reasons typed in, how it moved the total, each cell changed with what it
+was, and the 5 problems left open.
+
+To repeat it: open the tool, click **Try the example**, click **Use the
+suggested fixes** on the Fixes tab, choose the others as in the report,
+and save the report on the Clean data tab.
+
+[Open the
+report](https://netsimr.netsimanalytics.com/reports/netdatacheck-report.md)
+[Open
+NetDataCheck](https://netsimr.netsimanalytics.com/apps/data-check/)
+
+[![The top of the data check report: the rows, the problems found, and
+the claims after the
+fixes](../screenshots/report-netdatacheck.png)](https://netsimr.netsimanalytics.com/reports/netdatacheck-report.md)
+
+The data check report.
 
 ## The same in code
 
