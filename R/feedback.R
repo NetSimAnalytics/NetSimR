@@ -8,6 +8,8 @@ netsimr_website_url <- "https://netsimr.netsimanalytics.com/"
 netsimr_doi_url <- "https://doi.org/10.32614/CRAN.package.NetSimR"
 netsimr_github_url <- "https://github.com/NetSimAnalytics/NetSimR"
 netsimr_issues_url <- "https://github.com/NetSimAnalytics/NetSimR/issues/new"
+# The page on tools built for a client.
+netsimr_custom_tools_url <- paste0(netsimr_website_url, "articles/custom-tools.html")
 # The company behind the package, and its address (it forwards to the author).
 netsimr_company_url <- "https://netsimanalytics.com/"
 netsimr_company_linkedin_url <- "https://www.linkedin.com/company/netsim-analytics"
@@ -84,7 +86,7 @@ netsimr_about_card <- function(tool, note = NULL) {
           netsimr_link_button("All eight tools online", paste0(netsimr_website_url, "articles/try-online.html"), "play"),
           netsimr_link_button("IT and security", paste0(netsimr_website_url, "articles/it-security.html"), "shield-halved"),
           netsimr_link_button("GitHub", netsimr_github_url, "github"),
-          netsimr_link_button("Custom tools", paste0(netsimr_website_url, "articles/custom-tools.html"), "handshake"),
+          netsimr_link_button("Custom tools", netsimr_custom_tools_url, "handshake"),
           netsimr_link_button("NetSim Analytics", netsimr_company_url, "building"),
           netsimr_feedback_links(tool)),
       p(class = "sim-muted mb-2",
@@ -95,6 +97,15 @@ netsimr_about_card <- function(tool, note = NULL) {
       if (!is.null(note)) p(class = "sim-muted mb-0", note)
     )
   )
+}
+
+# The button that downloads a tool's report, and the script that shows a line with a link to the custom tools
+# page under it once it is clicked (in every tool's page, from netsimr_tool_head()).
+netsimr_report_button <- function(id, label = "Report (HTML)", ..., class = "btn-outline-dft") {
+  downloadButton(id, label, class = paste(class, "netsimr-report-download"), ...)
+}
+netsimr_report_contact_script <- function() {
+  tags$script(HTML(sub("@url@", netsimr_custom_tools_url, netsimr_js("report-contact"), fixed = TRUE)))
 }
 
 # The footer of a report: the version of NetSimR that made it, with a link to the website,

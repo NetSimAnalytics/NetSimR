@@ -24,7 +24,7 @@ template:
   # page views, counted by GoatCounter without cookies or personal data
   # (https://netsimanalytics.goatcounter.com), and clicks on contact links (the email address,
   # LinkedIn, the company website) as events; the browser tools get the same scripts from
-  # pkgdown/shinylive-apps.R. The company website counts into the same GoatCounter site, so
+  # pkgdown/shinylive-apps.R, which also counts that a tool's example, analysis or report was used. The company website counts into the same GoatCounter site, so
   # this site's pages are counted under /NetSimR/..., the paths they had before the site moved
   # from netsimanalytics.github.io/NetSimR/
   includes:

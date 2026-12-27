@@ -296,7 +296,7 @@ xlp_pricing_panel <- function() {
         netsimr_card_header("table-cells", "Methods", "Each method's rate, expected loss and technical premium."),
         bslib::card_body(
           uiOutput("pricing_table"),
-          div(class = "netsimr-downloads", downloadButton("download_report", "Report (HTML)", class = "btn-outline-dft"),
+          div(class = "netsimr-downloads", netsimr_report_button("download_report"),
               downloadButton("download_pricing", "Pricing (CSV)", class = "btn-outline-dft"),
               netsimr_excel_button("download_excel", class = "btn-outline-dft"))
         )
@@ -447,7 +447,7 @@ xlp_renewal_panel <- function() {
       netsimr_settings_card(
         "file-signature", "Renewal pack", "A page for the person who decides.",
         textAreaInput("rnw_text", "Your recommendation", rows = 6, width = "100%", placeholder = "What you recommend for each layer, and why."),
-        downloadButton("download_renewal", "Renewal pack (HTML)", class = "btn-outline-dft"),
+        netsimr_report_button("download_renewal", "Renewal pack (HTML)"),
         downloadButton("download_renewal_csv", "Quotes (CSV)", class = "btn-outline-dft"),
         netsimr_help("The pack opens with your recommendation, then a sentence on each layer from its figures, the quotes against the",
                      "technical prices and each layer's history."),

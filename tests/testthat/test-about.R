@@ -47,3 +47,19 @@ test_that("a report's source names the permission to share it, and its page does
   copyrights <- paste(readLines(system.file("COPYRIGHTS", package = "NetSimR")), collapse = " ")
   expect_match(copyrights, "additional permission under section 7", fixed = TRUE)
 })
+
+test_that("a tool's report button brings a line with a link to the custom tools page", {
+  button <- as.character(netsimr_report_button("download_report"))
+  expect_match(button, "netsimr-report-download", fixed = TRUE)
+  expect_match(button, "btn-outline-dft", fixed = TRUE)
+  expect_match(button, "Report (HTML)", fixed = TRUE)
+  script <- as.character(netsimr_report_contact_script())
+  expect_match(script, "https://netsimr.netsimanalytics.com/articles/custom-tools.html", fixed = TRUE)
+  expect_no_match(script, "@url@", fixed = TRUE)
+  # every tool's page has the script
+  skip_if_not_installed("htmltools")
+  for (ui in list(shiny_simulator_ui, distribution_fitting_tool_UI, GLMFittingToolUI, reserving_tool_UI,
+                  reinsurance_pricing_tool_UI, portfolio_tool_UI, rate_change_tool_UI, claims_inflation_tool_UI)) {
+    expect_match(as.character(htmltools::renderTags(ui(NULL))$head), "netsimr-report-contact", fixed = TRUE)
+  }
+})

@@ -657,7 +657,7 @@ glm_server_downloads <- function(input, output, session, tool) {
       downloadButton("download_summary", "Model summary (text)", class = "btn-outline-dft"),
       downloadButton("download_data_with_predictions", "Data with predictions (CSV)", class = "btn-outline-dft"),
       downloadButton("download_relativities", "Rating factors (CSV)", class = "btn-outline-dft"),
-      downloadButton("download_glm_report", "Report (HTML)", class = "btn-outline-dft"),
+      netsimr_report_button("download_glm_report"),
       netsimr_help("The model refers to its data as model_data: to update() it in R, assign the data to ",
                "model_data first, or pass it to update() as data =. The predictions are added to the data ",
                "as the column prediction (model_prediction when the data has a column of that name). ",
