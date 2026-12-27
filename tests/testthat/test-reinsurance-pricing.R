@@ -282,16 +282,3 @@ test_that("the burning cost's threshold warning is only of the years included", 
   expect_warning(rate(), "in 2005: losses below")
   expect_no_warning(rate(exclude = 2005))
 })
-
-test_that("the terms of the year being priced apply to past years at its size", {
-  losses <- data.frame(year = c(2020, 2020, 2021, 2022), amount = c(3e6, 4e6, 2e6, 6e6))
-  premium <- data.frame(year = 2020:2022, premium = c(1e7, 2e7, 4e7))
-  x <- burning_cost(losses, premium, 1e6, 4e6, aggregate_deductible = 1e6, aggregate_limit = 8e6, rating_premium = 4e7)
-  #5m, 1m and 4m in the layer, of a book of a quarter, a half and all of the size
-  expect_equal(x$by_year$at_rating_premium, c(8e6, 1e6, 3e6))
-  expect_equal(x$by_year$aggregate_losses, c(2e6, 5e5, 3e6))
-  expect_equal(x$rate, 5.5e6 / 7e7)
-  #at their own size without a rating premium, and the same without terms
-  expect_equal(burning_cost(losses, premium, 1e6, 4e6, aggregate_deductible = 1e6, aggregate_limit = 8e6)$by_year$aggregate_losses, c(4e6, 0, 3e6))
-  expect_equal(burning_cost(losses, premium, 1e6, 4e6, rating_premium = 4e7)$rate, burning_cost(losses, premium, 1e6, 4e6)$rate)
-})

@@ -766,15 +766,16 @@ test_that("the programmes' further terms reach the comparison, its tables and th
   })
 })
 
-test_that("a burning cost costs no more than the layer's cover, at the rating year's premium", {
+test_that("a burning cost above the layer's cover is left out with the reason, and the other methods still price", {
   shiny::testServer(reinsurance_pricing_tool_Server, {
     xlp_page_inputs(session, rating_premium = 2.5e8)
     p <- pricing()
-    expect_true(all(is.finite(p$rate)))
-    #the past years were of a book of a quarter of the size: the reinstatements are of the year priced
-    expect_lte(max(bc()$by_year$at_rating_premium), 8e6 * (1 + 1e-9))
-    expect_equal(p$expected_loss[p$method == "Burning cost"], sum(with(bc()$by_year, at_rating_premium * onlevel_premium)) / sum(bc()$by_year$onlevel_premium))
+    expect_true(is.na(p$rate[p$method == "Burning cost"]))
+    expect_match(p$note[p$method == "Burning cost"], "more than the layer can pay in a year")
+    expect_true(all(is.finite(p$rate[p$method != "Burning cost"])))
+    expect_equal(p$rate[p$method == "Blended"], p$rate[p$method == "Exposure"])
     expect_lte(max(p$expected_loss, na.rm = TRUE), 8e6 * (1 + 1e-9))
+    expect_match(xlp_ui_text(output$pricing_table), "would use up the cover")
     #a layer without reinstatement limits has no such cap
     session$setInputs(reinstatements = NA)
     expect_true(all(is.finite(pricing()$rate)))

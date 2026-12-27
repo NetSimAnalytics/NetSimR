@@ -794,11 +794,6 @@ Changes in Version 0.4.1
   o In the tools, a table or grid wider than its card has a shadow at its edge
     and keeps its first column in sight as it scrolls. On a phone the settings
     file and the sign-off come after the results.
-  o burning_cost() applies the annual aggregate deductible and limit to the
-    past years at the size of the rating year, when a rating premium is given:
-    they are the terms of the year being priced. It applied them to each year
-    at its own size. NetTreaty's burning cost is then never more than the
-    layer's cover.
   o NetTreaty keeps the first and last years typed when the losses are read
     again, prefers a band's average sum insured to its total and the year of
     the accident to that of the report, and shows the reinstatements and the

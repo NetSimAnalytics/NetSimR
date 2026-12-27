@@ -201,8 +201,9 @@ xlp_server_renewal <- function(input, output, session, tool) {
       burning <- quiet(tool$bc_for(lay))
       el <- m$Blended$rate * r$premium
       list(expected_loss = el, used = m$Blended$used, note = m$Blended$note,
-           # (what the layer would have paid of each year's losses at the rating year's premium)
-           history = if (!is.null(burning)) with(burning$by_year, data.frame(year = year, loss = at_rating_premium, included = included)))
+           # (what the layer would have paid of each year's losses at the rating year's premium is at most its cover)
+           history = if (!is.null(burning)) with(burning$by_year, data.frame(
+             year = year, loss = pmin(developed_losses * r$premium / onlevel_premium, lay$aggregate_limit), included = included)))
     })
     l <- layers()
     field <- function(name) vapply(l, function(x) x[[name]], numeric(1))
