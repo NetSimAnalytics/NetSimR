@@ -39,7 +39,7 @@ test_that("every data upload says where its file is read, and claims no more tha
   page_text <- function(ui) as.character(htmltools::renderTags(ui(NULL))$html)
   uploads <- list(list(distribution_fitting_tool_UI, 1), list(GLMFittingToolUI, 5), list(reserving_tool_UI, 1),
                   list(reinsurance_pricing_tool_UI, 3), list(portfolio_tool_UI, 2),
-                  list(rate_change_tool_UI, 2), list(claims_inflation_tool_UI, 1))
+                  list(rate_change_tool_UI, 2), list(claims_inflation_tool_UI, 1), list(data_check_tool_UI, 1))
   notes <- function(ui) {
     text <- page_text(ui)
     lengths(regmatches(text, gregexpr("netsimr-private", text, fixed = TRUE)))
@@ -64,7 +64,7 @@ test_that("on the website every tool saves its downloads through the page", {
   #download failed ("File wasn't available on site"): the page fetches them itself
   head_of <- function(ui) htmltools::renderTags(ui(NULL))$head
   uis <- list(shiny_simulator_ui, distribution_fitting_tool_UI, GLMFittingToolUI, reserving_tool_UI,
-              reinsurance_pricing_tool_UI, portfolio_tool_UI, rate_change_tool_UI, claims_inflation_tool_UI)
+              reinsurance_pricing_tool_UI, portfolio_tool_UI, rate_change_tool_UI, claims_inflation_tool_UI, data_check_tool_UI)
   marker <- "a.shiny-download-link"
   for (ui in uis) expect_no_match(head_of(ui), marker, fixed = TRUE)
   local_mocked_bindings(netsimr_in_browser = function() TRUE)

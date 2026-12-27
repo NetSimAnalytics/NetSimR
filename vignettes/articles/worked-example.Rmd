@@ -1,11 +1,11 @@
 ---
-title: "A worked example: the eight tools and their reports"
+title: "A worked example: the nine tools and their reports"
 description: >
-  The eight Shiny tools of NetSimR run on the package's example data, from pricing to rate monitoring,
+  The nine Shiny tools of NetSimR run on the package's example data, from pricing to rate monitoring,
   with the report each one writes.
 ---
 
-The eight tools of NetSimR, each run on the example data that comes with the package, with the
+The nine tools of NetSimR, each run on the example data that comes with the package, with the
 report it writes. Every step can be repeated in a few clicks, in your browser on the
 [Try online](try-online.html) page or in R, and every report below is the tool's own: a single
 HTML file that opens anywhere, with its charts in a light and a dark theme, to send to a
@@ -168,6 +168,24 @@ are now.
   </div>
   <figure><a href="../reports/netinflation-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netinflation.png" alt="The top of the claims inflation report: the inflation, the frequency and the claims cost a year" loading="lazy"></a>
     <figcaption>The claims inflation report.</figcaption></figure>
+</div>
+```
+
+## 9. Checking the claims first: NetDataCheck
+
+```{=html}
+<div class="netsimr-step">
+  <div>
+    <p>On your own claims, this step comes before the others. The example is a listing of 1,200 simulated motor claims with errors put in: 1,225 rows and an incurred of 18.7 million, as the file ends in a row of totals. The tool finds 20 kinds of problem, among them 18 rows that repeat another, 60 causes of loss written in another way and 9 claims reported before they happened.</p>
+    <p>Nothing changes until a fix is chosen. With the fixes of this report the claims are 1,200, as the control total says, and their incurred is 9.3 million. The report has what was done about each problem, with the reasons typed in, how it moved the total, each cell changed with what it was, and the 5 problems left open.</p>
+    <p class="netsimr-step-how">To repeat it: open the tool, click <strong>Try the example</strong>, click <strong>Use the suggested fixes</strong> on the Fixes tab, choose the others as in the report, and save the report on the Clean data tab.</p>
+    <div class="netsimr-step-links">
+      <a class="btn btn-primary" href="../reports/netdatacheck-report.html" target="_blank" rel="noopener">Open the report</a>
+      <a class="btn btn-outline-primary" href="../apps/data-check/" target="_blank" rel="noopener">Open NetDataCheck</a>
+    </div>
+  </div>
+  <figure><a href="../reports/netdatacheck-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netdatacheck.png" alt="The top of the data check report: the rows, the problems found, and the claims after the fixes" loading="lazy"></a>
+    <figcaption>The data check report.</figcaption></figure>
 </div>
 ```
 

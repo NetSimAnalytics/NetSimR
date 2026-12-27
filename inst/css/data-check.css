@@ -1,0 +1,100 @@
+/* The data check tool's styles, after tools.css and analysis.css: its cyan accent and
+   the parts only it has. */
+
+:root, [data-bs-theme='light'] {
+  --dft-accent: #0e7490;
+  --dft-accent-strong: #155e75;
+  --dft-pill-bg: #155e75;
+  --dft-pill-text: #ffffff;
+  --dft-accent-shadow: rgba(14, 116, 144, 0.26);
+  --sim-accent-soft: #ecfeff;
+  --sim-accent-text: #155e75;
+  --dft-row-hover: #f5fdff;
+  --dft-slider-value: #155e75;
+}
+
+[data-bs-theme='dark'] {
+  --dft-accent: #22d3ee;
+  --dft-accent-strong: #06b6d4;
+  --dft-pill-bg: #22d3ee;
+  --dft-pill-text: #0f172a;
+  --dft-accent-shadow: rgba(34, 211, 238, 0.28);
+  --sim-accent-soft: rgba(34, 211, 238, 0.14);
+  --sim-accent-text: #67e8f9;
+  --dft-row-hover: rgba(34, 211, 238, 0.08);
+  --dft-slider-value: #155e75;
+  --bs-link-color: #67e8f9;
+  --bs-link-color-rgb: 103, 232, 249;
+  --bs-link-hover-color: #a5f3fc;
+  --bs-link-hover-color-rgb: 165, 243, 252;
+}
+
+/* the accent of the navbar, the welcome card, the run button and the focus rings (see
+   analysis.css) */
+:root {
+  --tool-navbar-bg: linear-gradient(90deg, #083344 0%, #164e63 100%);
+  --tool-mark-bg: linear-gradient(135deg, #22d3ee, #0e7490);
+  --tool-mark-shadow: 0 6px 18px rgba(14, 116, 144, 0.35);
+  --tool-on-accent: #083344;
+  --tool-focus-outline: #67e8f9;
+  --tool-focus-ring: rgba(14, 116, 144, 0.18);
+  /* white on the button: the darker shades, as white on the lighter ones is under 4.5:1 */
+  --tool-run-bg: linear-gradient(135deg, #0e7490, #155e75);
+  --tool-run-hover-bg: linear-gradient(135deg, #155e75, #164e63);
+  --tool-hero-bg: radial-gradient(circle at 85% 20%, rgba(34, 211, 238, 0.30), transparent 45%),
+    linear-gradient(135deg, #083344 0%, #164e63 55%, #0e7490 130%);
+  --tool-eyebrow: #67e8f9;
+}
+
+/* ---------- The problems with their fixes ---------- */
+.dck-fix-grid {
+  grid-template-columns: minmax(12rem, 1.6fr) minmax(4rem, 0.4fr) minmax(12rem, 1.1fr) minmax(12rem, 1.3fr);
+  align-items: center;
+  min-width: 720px;
+}
+
+.dck-fix-rows {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding-right: 0.6rem;
+}
+
+.dck-fix-grid .dft-grid-head:nth-child(2) {
+  text-align: right;
+  padding-right: 0.6rem;
+}
+
+/* on a phone, a problem above its fix and its reason */
+@media (max-width: 767.98px) {
+  .dck-fix-grid {
+    grid-template-columns: 1fr;
+    min-width: 0;
+  }
+
+  .dck-fix-grid .dft-grid-head {
+    display: none;
+  }
+
+  .dck-fix-grid .netsimr-input-name {
+    margin-top: 0.9rem;
+  }
+
+  .dck-fix-rows {
+    text-align: left;
+  }
+}
+
+/* what kind of problem it is, by its name */
+.dck-kind {
+  display: block;
+  font-weight: 500;
+  font-size: 0.78rem;
+  color: var(--sim-muted);
+}
+
+/* room for the names of the problems */
+@media (min-width: 768px) {
+  .dck-table td:first-child {
+    min-width: 11rem;
+  }
+}

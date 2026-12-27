@@ -15,7 +15,8 @@ The NetSimR package provides these categories of functions:
 \item Claims reserving: chain ladder with Mack's standard errors, Bornhuetter-Ferguson, Benktander, Cape Cod, a bootstrap, Clark's growth curves, average costs and a chain ladder for claims inflation; checks of the methods on simulated claims; large losses and the net reserve; the roll-forward from the last valuation; IFRS 17 discounting and risk adjustment, and the Solvency II standard formula's premium and reserve risk
 \item Pricing models: a Tweedie family for generalised linear models, and rate reviews: on-level premiums, the indicated rate change, Buhlmann-Straub credibility, refined relativities and the effect of new rates on a book
 \item Excess of loss pricing: burning cost, Pareto rating, exposure rating with MBBEFD curves, catastrophe model output, programmes compared and the technical premium
-\item Shiny apps for simulating claims, fitting distributions, fitting GLMs, reserving, reinsurance pricing, portfolio capital, rate monitoring and claims inflation
+\item Claims data: checks of a listing for errors, and fixes with a record of every change
+\item Shiny apps for simulating claims, fitting distributions, fitting GLMs, reserving, reinsurance pricing, portfolio capital, rate monitoring, claims inflation and checking claims data
 }
 }
 \section{NetSimR special functions}{
@@ -138,6 +139,12 @@ The NetSimR package provides these categories of functions:
 \code{\link{project_claims}}
 }
 
+\section{NetSimR claims data functions}{
+
+\code{\link{check_claims}}
+\code{\link{clean_claims}}
+}
+
 \section{NetSimR reinsurance pricing functions}{
 
 \code{\link{burning_cost}}
@@ -179,6 +186,7 @@ snake_case name, the same function, as the newer functions are named
 \code{\link{run_shiny_portfolio_tool}}
 \code{\link{run_shiny_rate_change_tool}}
 \code{\link{run_shiny_claims_inflation_tool}}
+\code{\link{run_shiny_data_check_tool}}
 }
 
 \seealso{

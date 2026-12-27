@@ -225,7 +225,7 @@ claims_listing_dates <- function(x, what) {
   if (is.numeric(x)) stop("The column ", what, " holds numbers, not dates: give it as dates, such as 2024-03-31.", call. = FALSE)
   text <- trimws(as.character(x))
   text[!nzchar(text)] <- NA
-  text <- sub("[ T]+[0-9]{1,2}:[0-9]{2}(:[0-9]{2}([.,][0-9]+)?)?( ?[AaPp][Mm])?( ?Z| ?[+-][0-9]{2}:?[0-9]{2})?$", "", text)
+  text <- claims_listing_day(text)
   out <- rep(as.Date(NA), length(text))
   distinct <- unique(text[!is.na(text)])
   if (!length(distinct)) return(out)
@@ -241,6 +241,11 @@ claims_listing_dates <- function(x, what) {
     as.Date(key$key, origin = "1970-01-01")
   out[!is.na(text)] <- dates[match(text[!is.na(text)], distinct)]
   out
+}
+
+# Dates of text without their time of day.
+claims_listing_day <- function(text) {
+  sub("[ T]+[0-9]{1,2}:[0-9]{2}(:[0-9]{2}([.,][0-9]+)?)?( ?[AaPp][Mm])?( ?Z| ?[+-][0-9]{2}:?[0-9]{2})?$", "", text)
 }
 
 # Claim identifiers as text: NA for blanks, which would otherwise be one claim, and numbers in full (as.character()
