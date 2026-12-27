@@ -212,11 +212,15 @@ exact about.
   webR](https://repo.r-wasm.org/). None of these requests carries
   anything from your files or your results. The tools bring their own
   fonts and icons, so a page asks no other server for anything.
-- **The one thing reported: that a page was visited.** The website
-  counts page visits with [GoatCounter](https://www.goatcounter.com/):
-  the address of the page, where the visit came from, the kind of
-  browser, the size of its screen and the country, without cookies or
-  personal data. Nothing you upload, type or compute is part of it.
+- **What is reported: that a page was visited and a tool used.** The
+  website counts page visits with
+  [GoatCounter](https://www.goatcounter.com/): the address of the page,
+  where the visit came from, the kind of browser, the size of its screen
+  and the country, without cookies or personal data. In a tool it also
+  counts, in the same way, that the example was loaded, an analysis run,
+  a report downloaded, or a contact link or the link to custom tools
+  clicked: only that it happened, and in which tool. Nothing you upload,
+  type or compute is part of it. NetSimR installed in R counts nothing.
 - **What you save stays with you.** Reports, settings files and CSV or
   Excel downloads are written by your browser to your own computer.
   Closing the tab ends the session and clears its memory.

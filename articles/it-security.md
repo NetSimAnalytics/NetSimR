@@ -15,7 +15,7 @@ installed. In both, **the data stays on the user’s computer.**
 |:---|:---|:---|
 | Where are files read? | In the R session that runs the tool | In R running inside the user’s own browser |
 | Is data sent to NetSim Analytics or anyone else? | No | No |
-| Usage tracking | None | Page visits are counted, without cookies; never files or results |
+| Usage tracking | None | Page visits and the use of a few buttons are counted, without cookies; never files or results |
 | Account or sign-in | None | None |
 | Price and licence | Free, GPL-3 | Free, GPL-3 |
 
@@ -48,8 +48,12 @@ installed. In both, **the data stays on the user’s computer.**
   `netsimr.netsimanalytics.com` and `repo.r-wasm.org`, then works in the
   browser’s memory. Visits are counted with GoatCounter (`gc.zgo.at` and
   `netsimanalytics.goatcounter.com`): the page, the referring site, and
-  the browser type, screen size and country. The site is static pages on
-  GitHub Pages, so there is no server of ours that could receive a file.
+  the browser type, screen size and country. In a tool, it also counts,
+  with the same details, that its example was loaded, an analysis run, a
+  report downloaded, or a contact link or the link to custom tools
+  clicked: only that it happened and in which tool, never a file, an
+  input or a result. The site is static pages on GitHub Pages, so there
+  is no server of ours that could receive a file.
 - **The reports** the tools write are single HTML files that load
   nothing from the internet.
 - **How this was checked**: in December 2026 all eight tools were run in

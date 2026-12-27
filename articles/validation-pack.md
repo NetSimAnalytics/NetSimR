@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
-| **Automated tests** | 1,130 tests with 7,385 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,132 tests with 7,393 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -201,9 +201,9 @@ properties that must hold.
 | Simulation and capital               |   237 |                  1,386 |
 | Pricing and rate monitoring          |   183 |                  1,230 |
 | Reinsurance                          |    82 |                    655 |
-| The tools in a browser               |    63 |                    332 |
-| Reports, charts, settings and other  |   183 |                  1,043 |
-| **In all**                           | 1,130 |                  7,385 |
+| The tools in a browser               |    64 |                    334 |
+| Reports, charts, settings and other  |   184 |                  1,049 |
+| **In all**                           | 1,132 |                  7,393 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -382,7 +382,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
 |:------|:-----------|:------------|:-------|:-------|:-------------|:--------|
 | 4.6.2 | 0.4.0.9000 | 0.2.21      | 3.3.7  | 0.8.14 | 1.2.6        | 1.5.3   |
 
-Made on 26 December 2026 from the package’s source. General information,
+Made on 27 December 2026 from the package’s source. General information,
 not legal or regulatory advice. The current pack is at
 [netsimr.netsimanalytics.com/articles/validation-pack.html](https://netsimr.netsimanalytics.com/articles/validation-pack.html).
 Found something wrong or missing? [Tell
