@@ -108,13 +108,13 @@ their code, and explains the five cases where the packages differ.
 
 | Area | Compared | Against | Figures | Largest difference | Allowed |
 |:---|:---|:---|---:|---:|---:|
-| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 1e-15 | 1e-08 |
+| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 2e-15 | 1e-08 |
 | Reserving | Mack standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | One-year standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | Mack’s two tests, 17 triangles | ChainLadder | 68 | 0 | 1e-08 |
 | Reserving | Simple averages of the link ratios | ChainLadder | 21 | 1e-14 | 1e-08 |
 | Reserving | Regression through the origin | ChainLadder | 21 | 3e-15 | 1e-08 |
-| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 1e-15 | 1e-08 |
+| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 4e-15 | 1e-08 |
 | Reserving | A fitted exponential tail | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Two link ratios left out | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Munich chain ladder ultimates | ChainLadder | 14 | 8e-16 | 1e-08 |
@@ -404,7 +404,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
      Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
      Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
      Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
-     Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
+     Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
 
     All 10 checks passed.
 
