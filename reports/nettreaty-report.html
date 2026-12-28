@@ -171,9 +171,8 @@ h3 {
   font-weight: 800;
   margin-top: 4px;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* (a value of several words, such as a programme, takes more lines) */
+  overflow-wrap: anywhere;
 }
 
 .kpi-note {
@@ -442,8 +441,11 @@ h3 {
 }
 
 @media (max-width: 420px) {
-  .kpi-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* the headings of a wide table take several lines, so that its last columns are in view */
+.report-table:has(th:nth-child(8)) th { white-space: normal; }
 
 @media print {
   .report-nav, .settings-link { display: none; }
@@ -452,10 +454,10 @@ h3 {
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
   /* a wide table cannot be scrolled on paper: smaller, so that its last columns are not cut off */
-  .report-table:has(th:nth-child(10)) { font-size: 6.8pt; }
-  .report-table:has(th:nth-child(10)) th { font-size: 5.8pt; letter-spacing: 0; }
-  .report-table:has(th:nth-child(10)) th,
-  .report-table:has(th:nth-child(10)) td { padding: 3px; }
+  .report-table:has(th:nth-child(8)) { font-size: 6.8pt; }
+  .report-table:has(th:nth-child(8)) th { font-size: 5.8pt; letter-spacing: 0; }
+  .report-table:has(th:nth-child(8)) th,
+  .report-table:has(th:nth-child(8)) td { padding: 3px; }
   .report-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }/* The interactive charts of the reports and the tools (inst/js/charts.js), with the values
    under the pointer. Their colours are the --r-* variables: a report sets them for its theme
@@ -1624,7 +1626,7 @@ body {
           </div>
         </div>
         <h1>Reinsurance Pricing Report</h1>
-        <p class="report-date">Generated 27 December 2026, 19:24</p>
+        <p class="report-date">Generated 28 December 2026, 09:42</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -2517,7 +2519,7 @@ sign_results: c("Expected layer loss" = 3325087.6411715262, "Technical premium" 
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 27 December 2026, 19:24
+         · 28 December 2026, 09:42
       </footer>
     </main>
   </div>

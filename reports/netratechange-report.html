@@ -171,9 +171,8 @@ h3 {
   font-weight: 800;
   margin-top: 4px;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* (a value of several words, such as a programme, takes more lines) */
+  overflow-wrap: anywhere;
 }
 
 .kpi-note {
@@ -442,8 +441,11 @@ h3 {
 }
 
 @media (max-width: 420px) {
-  .kpi-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* the headings of a wide table take several lines, so that its last columns are in view */
+.report-table:has(th:nth-child(8)) th { white-space: normal; }
 
 @media print {
   .report-nav, .settings-link { display: none; }
@@ -452,10 +454,10 @@ h3 {
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
   /* a wide table cannot be scrolled on paper: smaller, so that its last columns are not cut off */
-  .report-table:has(th:nth-child(10)) { font-size: 6.8pt; }
-  .report-table:has(th:nth-child(10)) th { font-size: 5.8pt; letter-spacing: 0; }
-  .report-table:has(th:nth-child(10)) th,
-  .report-table:has(th:nth-child(10)) td { padding: 3px; }
+  .report-table:has(th:nth-child(8)) { font-size: 6.8pt; }
+  .report-table:has(th:nth-child(8)) th { font-size: 5.8pt; letter-spacing: 0; }
+  .report-table:has(th:nth-child(8)) th,
+  .report-table:has(th:nth-child(8)) td { padding: 3px; }
   .report-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }/* The interactive charts of the reports and the tools (inst/js/charts.js), with the values
    under the pointer. Their colours are the --r-* variables: a report sets them for its theme
@@ -1624,7 +1626,7 @@ body {
           </div>
         </div>
         <h1>Rate Monitoring Report</h1>
-        <p class="report-date">Generated 27 December 2026, 19:24</p>
+        <p class="report-date">Generated 28 December 2026, 09:42</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -2906,7 +2908,7 @@ body {
               <dd>None uploaded</dd>
               <dt>Settings</dt>
               <dd>
-                <code class="fingerprint">65a6ab1f9d4e3ff5541593ba5c5ae9325d55d6fc952c6ba35732f5b604671897</code>
+                <code class="fingerprint">8ad48cdfbba7627dd04792a439a0e713e793956a983c3660b79913bb98a794f2</code>
               </dd>
             </dl>
           </div>
@@ -2917,7 +2919,7 @@ body {
         <h2>Settings file</h2>
         <p class="section-intro">The settings this report was made with. Loaded in the tool they give this work again.</p>
         <p>
-          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Rate%20change%20tool%0ASettingsVersion%3A%201%0Asource%3A%20%22example%22%0Aother_units%3A%20%22share%22%0Aplan_source%3A%20%22example%22%0Aplan_trend%3A%204%0Aplan_next%3A%200%0Acolumns%3A%20c%28policy%20%3D%20%22policy%22%2C%20renewal_date%20%3D%20%22renewal_date%22%2C%20class%20%3D%20%22class%22%2C%20expiring_premium%20%3D%20%22expiring_premium%22%2C%20renewing_premium%20%3D%20%22renewing_premium%22%2C%20technical_premium%20%3D%20%22technical_premium%22%2C%20expiring_exposure%20%3D%20%22expiring_exposure%22%2C%20renewing_exposure%20%3D%20%22renewing_exposure%22%2C%20expiring_limit%20%3D%20%22expiring_limit%22%2C%20renewing_limit%20%3D%20%22renewing_limit%22%2C%20expiring_deductible%20%3D%20%22expiring_deductible%22%2C%20renewing_deductible%20%3D%20%22renewing_deductible%22%2C%20other_change%20%3D%20%22other_change%22%2C%20expiring_share%20%3D%20%22%22%2C%20renewing_share%20%3D%20%22%22%2C%20%20expiring_term%20%3D%20%22%22%2C%20renewing_term%20%3D%20%22%22%2C%20currency%20%3D%20%22%22%29%0Asegment%3A%20%22class%22%0Aadequacy_segment%3A%20%22class%22%0Aterm_class%3A%20c%28%22Cyber%22%2C%20%22Liability%22%2C%20%22Property%22%29%0Aterm_method%3A%20c%28%22lognormal%22%2C%20%22doubling%22%2C%20%22curve%22%29%0Aterm_curve%3A%20c%28%22Y3%22%2C%20%22Y3%22%2C%20%22Y3%22%29%0Aterm_doubling%3A%20c%2820%2C%2020%2C%2020%29%0Aterm_meanlog%3A%20c%2811%2C%2010%2C%2010%29%0Aterm_sdlog%3A%20c%282%2C%202%2C%202%29%0Aterm_alpha%3A%20c%281.5%2C%201.5%2C%201.5%29%0Aterm_minimum%3A%20c%2810000%2C%2010000%2C%2010000%29%0Asign_results%3A%20c%28%22Risk-adjusted%20rate%20change%20%25%22%20%3D%20-0.0059989325074303324%2C%20%22Premium%20change%20%25%22%20%3D%200.027595632657210878%2C%20%22Retention%20%25%22%20%3D%200.88869547878791655%2C%20%22Price%20adequacy%20%25%22%20%3D%200.91926314541761833%2C%20%22Actual%20loss%20ratio%20%25%22%20%3D%200.58404282115869022%2C%20%22Actual%20less%20plan%20%25%22%20%3D%200.027884130982367743%2C%20%22Indicated%20loss%20ratio%20%25%22%20%3D%200.61913925867252695%29" download="rate_change_settings.txt">Save as rate_change_settings.txt</a>
+          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Rate%20change%20tool%0ASettingsVersion%3A%201%0Asource%3A%20%22example%22%0Aother_units%3A%20%22share%22%0Aplan_source%3A%20%22example%22%0Aplan_trend%3A%204%0Aplan_next%3A%200%0Acolumns%3A%20c%28policy%20%3D%20%22policy%22%2C%20renewal_date%20%3D%20%22renewal_date%22%2C%20class%20%3D%20%22class%22%2C%20expiring_premium%20%3D%20%22expiring_premium%22%2C%20renewing_premium%20%3D%20%22renewing_premium%22%2C%20technical_premium%20%3D%20%22technical_premium%22%2C%20expiring_exposure%20%3D%20%22expiring_exposure%22%2C%20renewing_exposure%20%3D%20%22renewing_exposure%22%2C%20expiring_limit%20%3D%20%22expiring_limit%22%2C%20renewing_limit%20%3D%20%22renewing_limit%22%2C%20expiring_deductible%20%3D%20%22expiring_deductible%22%2C%20renewing_deductible%20%3D%20%22renewing_deductible%22%2C%20other_change%20%3D%20%22other_change%22%2C%20expiring_share%20%3D%20%22%22%2C%20renewing_share%20%3D%20%22%22%2C%20%20expiring_term%20%3D%20%22%22%2C%20renewing_term%20%3D%20%22%22%2C%20currency%20%3D%20%22%22%29%0Asegment%3A%20%22class%22%0Aadequacy_segment%3A%20%22class%22%0Aterm_class%3A%20c%28%22Cyber%22%2C%20%22Liability%22%2C%20%22Property%22%29%0Aterm_method%3A%20c%28%22lognormal%22%2C%20%22doubling%22%2C%20%22curve%22%29%0Aterm_curve%3A%20c%28%22Y3%22%2C%20%22Y3%22%2C%20%22Y3%22%29%0Aterm_b%3A%20c%283.67%2C%203.67%2C%203.67%29%0Aterm_g%3A%20c%2830.57%2C%2030.57%2C%2030.57%29%0Aterm_doubling%3A%20c%2820%2C%2020%2C%2020%29%0Aterm_meanlog%3A%20c%2811%2C%2010%2C%2010%29%0Aterm_sdlog%3A%20c%282%2C%202%2C%202%29%0Aterm_alpha%3A%20c%281.5%2C%201.5%2C%201.5%29%0Aterm_minimum%3A%20c%2810000%2C%2010000%2C%2010000%29%0Asign_results%3A%20c%28%22Risk-adjusted%20rate%20change%20%25%22%20%3D%20-0.0059989325074303324%2C%20%22Premium%20change%20%25%22%20%3D%200.027595632657210878%2C%20%22Retention%20%25%22%20%3D%200.88869547878791655%2C%20%22Price%20adequacy%20%25%22%20%3D%200.91926314541761833%2C%20%22Actual%20loss%20ratio%20%25%22%20%3D%200.58404282115869022%2C%20%22Actual%20less%20plan%20%25%22%20%3D%200.027884130982367743%2C%20%22Indicated%20loss%20ratio%20%25%22%20%3D%200.61913925867252695%29" download="rate_change_settings.txt">Save as rate_change_settings.txt</a>
         </p>
         <pre class="settings-text">NetSimRSettings: Rate change tool
 SettingsVersion: 1
@@ -2932,6 +2934,8 @@ adequacy_segment: "class"
 term_class: c("Cyber", "Liability", "Property")
 term_method: c("lognormal", "doubling", "curve")
 term_curve: c("Y3", "Y3", "Y3")
+term_b: c(3.67, 3.67, 3.67)
+term_g: c(30.57, 30.57, 30.57)
 term_doubling: c(20, 20, 20)
 term_meanlog: c(11, 10, 10)
 term_sdlog: c(2, 2, 2)
@@ -2942,7 +2946,7 @@ sign_results: c("Risk-adjusted rate change %" = -0.0059989325074303324, "Premium
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 27 December 2026, 19:24
+         · 28 December 2026, 09:42
       </footer>
     </main>
   </div>

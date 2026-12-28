@@ -140,7 +140,7 @@ tables</strong></td>
 </tr>
 <tr class="even">
 <td align="left"><strong>Automated tests</strong></td>
-<td align="left">1,149 tests with 7,552 checks written in them, run on
+<td align="left">1,188 tests with 7,722 checks written in them, run on
 Windows, macOS and Linux when the code changes</td>
 </tr>
 <tr class="odd">
@@ -478,7 +478,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">Chain ladder ultimates, 17 triangles</td>
 <td align="left">ChainLadder</td>
 <td align="right">358</td>
-<td align="right">2e-15</td>
+<td align="right">1e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -526,7 +526,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">A tail factor of 1.05</td>
 <td align="left">ChainLadder</td>
 <td align="right">21</td>
-<td align="right">4e-15</td>
+<td align="right">1e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -1085,43 +1085,43 @@ kept; the splits with the largest fall in deviance</td>
 <tbody>
 <tr class="odd">
 <td align="left">Reserving, IFRS 17 and Solvency II</td>
-<td align="right">186</td>
-<td align="right">1,354</td>
+<td align="right">190</td>
+<td align="right">1,376</td>
 </tr>
 <tr class="even">
 <td align="left">Claim sizes and distribution fitting</td>
-<td align="right">196</td>
-<td align="right">1,385</td>
+<td align="right">198</td>
+<td align="right">1,398</td>
 </tr>
 <tr class="odd">
 <td align="left">Simulation and capital</td>
-<td align="right">237</td>
-<td align="right">1,386</td>
+<td align="right">241</td>
+<td align="right">1,402</td>
 </tr>
 <tr class="even">
 <td align="left">Pricing and rate monitoring</td>
-<td align="right">183</td>
-<td align="right">1,230</td>
+<td align="right">190</td>
+<td align="right">1,259</td>
 </tr>
 <tr class="odd">
 <td align="left">Reinsurance</td>
-<td align="right">82</td>
-<td align="right">655</td>
+<td align="right">86</td>
+<td align="right">669</td>
 </tr>
 <tr class="even">
 <td align="left">The tools in a browser</td>
 <td align="right">65</td>
-<td align="right">340</td>
+<td align="right">345</td>
 </tr>
 <tr class="odd">
 <td align="left">Reports, charts, settings and other</td>
-<td align="right">200</td>
-<td align="right">1,202</td>
+<td align="right">218</td>
+<td align="right">1,273</td>
 </tr>
 <tr class="even">
 <td align="left"><strong>In all</strong></td>
-<td align="right">1,149</td>
-<td align="right">7,552</td>
+<td align="right">1,188</td>
+<td align="right">7,722</td>
 </tr>
 </tbody>
 </table>
@@ -1572,6 +1572,18 @@ amount very far above the scale of a Burr distribution, which was 0</td>
 it counted two parameters</td>
 </tr>
 <tr class="even">
+<td align="left">NetDisFit</td>
+<td align="left">The counts had weights: the summary under the table,
+with the mean and the quartiles, was of the rows without them. The fits
+were right</td>
+</tr>
+<tr class="odd">
+<td align="left">NetDisFit</td>
+<td align="left">A column or an option was changed and the analysis not
+run again: the report gave the new choice in its settings beside the
+figures of the old one</td>
+</tr>
+<tr class="even">
 <td align="left">NetDisFit, To the simulator</td>
 <td align="left">A Pareto or Generalised Pareto fitted above a threshold
 was sent with counts of all claims: every simulated claim is above the
@@ -1596,6 +1608,21 @@ premiums and factors by year of the first</td>
 already on the page: the columns and first year on the page stayed. Also
 when an amount in the programmes could not be read, such as 4m: it was
 taken as empty</td>
+</tr>
+<tr class="even">
+<td align="left">NetTreaty</td>
+<td align="left">The first or last year of the experience was typed,
+such as one without a large loss, and the losses were then read again,
+with another column or option: the range of the losses replaced it, so
+the years without losses were left out and the burning cost was too
+high</td>
+</tr>
+<tr class="odd">
+<td align="left">NetTreaty</td>
+<td align="left">A profile’s column of the total sum insured, or of the
+lower end, of a band was suggested as the size of its risks when it came
+before the average; and the year a loss was reported in before that of
+the accident</td>
 </tr>
 <tr class="even">
 <td align="left">NetTreaty’s Renewal tab</td>
@@ -1697,6 +1724,38 @@ curve, were loaded with work already on the page: the choices they do
 not have, such as link ratios left out, went back to the defaults</td>
 </tr>
 <tr class="even">
+<td align="left">NetInflation, <code><a href="../reference/claims_inflation.html">claims_inflation()</a></code>,
+<code><a href="../reference/project_claims.html">project_claims()</a></code>
+</td>
+<td align="left">On the website or in a development version before 29
+December 2026: there were few claims a period, up to some tens: the
+frequency’s trend and level were fitted to logarithms weighted by the
+claims, and left out periods without claims, so the claims projected
+were too many, by up to a quarter at three claims a period</td>
+</tr>
+<tr class="odd">
+<td align="left">NetInflation</td>
+<td align="left">On the website or in a development version before 29
+December 2026: exposures were typed for the example or for a file and
+the other was then chosen: those of the first were used for it</td>
+</tr>
+<tr class="even">
+<td align="left">NetDataCheck, <code><a href="../reference/check_claims.html">check_claims()</a></code>
+</td>
+<td align="left">On the website or in a development version before 29
+December 2026: the rows were several valuations of each claim: their
+totals were added up, and now with the column of the valuation date the
+latest counts. Also types that differ by a sign only, such as “Aged
+&lt;25” and “Aged &gt;25”, were suggested to be made one</td>
+</tr>
+<tr class="odd">
+<td align="left">NetRateChange</td>
+<td align="left">On the website or in a development version before 29
+December 2026: the policies had several currencies: the downloads had
+each policy’s own amounts beside figures in one currency, without saying
+which</td>
+</tr>
+<tr class="even">
 <td align="left">
 <code><a href="../reference/simulate_claim_histories.html">simulate_claim_histories()</a></code>,
 <code><a href="../reference/compare_reserving_methods.html">compare_reserving_methods()</a></code>, the Claims Simulator’s
@@ -1731,11 +1790,16 @@ unclosed quote marks, such as 5” and 6”: the rows between them were read
 as one value</td>
 </tr>
 <tr class="odd">
+<td align="left">Every tool with a list of numbers in one box</td>
+<td align="left">The list had decimal commas, such as “2,5; 3,0”: it was
+read as four numbers</td>
+</tr>
+<tr class="even">
 <td align="left">Every tool</td>
 <td align="left">An amount such as 0,653 was typed or pasted: it was
 read as 653</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Every tool</td>
 <td align="left">An optional amount was typed in a form that can’t be
 read, such as “50k”: it was taken as none, or as 0 for a volume on
@@ -1893,7 +1957,7 @@ first</a>, then run:</p>
  Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
  Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
  Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
- Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
+ Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
 
 All 10 checks passed.</code></pre>
 </div>
@@ -1921,7 +1985,7 @@ All 10 checks passed.</code></pre>
 </tr></tbody>
 </table>
 <div class="checked">
-<p>Made on 27 December 2026 from the package’s source. General
+<p>Made on 28 December 2026 from the package’s source. General
 information, not legal or regulatory advice. The current pack is at <a href="https://netsimr.netsimanalytics.com/articles/validation-pack.html">netsimr.netsimanalytics.com/articles/validation-pack.html</a>.
 Found something wrong or missing? <a href="https://github.com/NetSimAnalytics/NetSimR/issues" class="external-link">Tell
 us</a>.</p>

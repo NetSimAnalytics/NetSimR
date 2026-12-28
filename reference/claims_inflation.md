@@ -101,10 +101,11 @@ prices, and the cost above the threshold per claim. The change between
 two periods is the change of each, at the average of the two periods'
 other one: the inflation, the mix and the large losses add up to it.
 
-The trends are straight lines through the logs, weighted by the number
-of claims. The interval of a trend is that of the line, with Student's
-distribution: it is wide when there are few periods, or when they do not
-follow a line.
+The trends of the costs are straight lines through the logs, weighted by
+the number of claims. That of the frequency is of the numbers of claims
+(a quasi-Poisson model), so that a period without claims counts too. The
+interval of a trend is that of the line, with Student's distribution: it
+is wide when there are few periods, or when they do not follow a line.
 
 The latest periods are not finished: more claims are reported and their
 costs change. Give their development factors, such as those of a
@@ -133,7 +134,7 @@ x
 #> 
 #> Trends a year, with their 90% intervals
 #>              Trend  From    To
-#> Frequency    -1.6% -3.2%  0.0%
+#> Frequency    -1.6% -3.3% +0.1%
 #> Inflation    +6.2% +4.8% +7.6%
 #> Average cost +6.9% +4.2% +9.6%
 #> Claims cost  +5.1% +3.7% +6.6%
@@ -151,9 +152,9 @@ project_claims(x, periods = 3)
 #> Projected claims, with inflation of 6.2% a year and a frequency trend of -1.6%
 #> 
 #>  Period Claims Average cost Claims cost      From        To
-#>    2026    686        3,345   2,295,808 1,929,863 2,731,145
-#>    2027    675        3,553   2,398,668 2,001,697 2,874,364
-#>    2028    664        3,773   2,506,136 2,074,072 3,028,206
+#>    2026    685        3,345   2,292,252 1,926,714 2,727,141
+#>    2027    674        3,553   2,395,010 1,997,437 2,871,716
+#>    2028    663        3,773   2,502,373 2,068,656 3,027,023
 #> 
 #> From and To: the 80% interval of the claims cost
 ```

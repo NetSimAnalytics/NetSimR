@@ -35,9 +35,10 @@ check_claims(
 
   The columns of `data` by what they hold, a named character vector or
   list. The names are any of `claim`, `policy`, `loss_date`,
-  `report_date`, `close_date`, `policy_start`, `policy_end`, `status`,
-  `type`, `class`, `paid`, `outstanding` and `incurred`. The other
-  columns are kept as they are.
+  `report_date`, `close_date`, `policy_start`, `policy_end`, `valued`
+  (the date a row's amounts are as at), `status`, `type`, `class`,
+  `paid`, `outstanding` and `incurred`. The other columns are kept as
+  they are.
 
 - several_rows:
 
@@ -131,9 +132,10 @@ The checks are, for the columns given:
   was reported; a loss outside the policy's period; a policy that ends
   before it starts.
 
-- **Amounts**: missing; below 0; paid and outstanding that do not add up
-  to the incurred; amounts far above the others; claims that cost
-  nothing.
+- **Amounts**: thousands read as decimals, such as 1.245 of a European
+  file; missing (but for the outstanding of a closed claim); below 0;
+  paid and outstanding that do not add up to the incurred; amounts far
+  above the others; claims that cost nothing.
 
 - **Status**: closed claims with an outstanding amount or without a date
   closed; open claims with a date closed or with nothing outstanding; a
@@ -143,11 +145,12 @@ The checks are, for the columns given:
   rare value one letter away from a common one; values with few rows;
   missing values.
 
-With `several_rows`, a claim may have a row for each payment or
-valuation: its number is then expected more than once and an amount may
-be below 0, a row that repeats another may be a second payment, and the
-claims whose rows have different dates of loss, policies, types or
-classes are found instead.
+With `several_rows`, a claim may have a row for each payment or, with
+the column `valued`, for each valuation. The totals are of all the
+payments, or of the latest valuation of each claim. In both, its number
+is expected more than once, an amount may be below 0, a row that repeats
+another may be a second payment, and the claims whose rows have
+different dates of loss, policies, types or classes are found instead.
 
 An amount is far above the others when its logarithm is more than
 `unusual` standard deviations over the middle one, the standard
@@ -157,9 +160,9 @@ are 30 or more. A large claim is not an error: the check says where to
 look.
 
 In a date such as 03/04/2024 nothing says whether the day or the month
-comes first. The dates of the column with a part above 12 tell; where
-there are none the day is taken to come first, and `either_order` of the
-result counts those dates.
+comes first. The dates of the column with a part above 12 tell, or else
+those of the other columns; where there are none the day is taken to
+come first, and `either_order` of the result counts those dates.
 
 ## See also
 

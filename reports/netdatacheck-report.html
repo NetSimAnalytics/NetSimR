@@ -171,9 +171,8 @@ h3 {
   font-weight: 800;
   margin-top: 4px;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* (a value of several words, such as a programme, takes more lines) */
+  overflow-wrap: anywhere;
 }
 
 .kpi-note {
@@ -442,8 +441,11 @@ h3 {
 }
 
 @media (max-width: 420px) {
-  .kpi-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* the headings of a wide table take several lines, so that its last columns are in view */
+.report-table:has(th:nth-child(8)) th { white-space: normal; }
 
 @media print {
   .report-nav, .settings-link { display: none; }
@@ -452,10 +454,10 @@ h3 {
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
   /* a wide table cannot be scrolled on paper: smaller, so that its last columns are not cut off */
-  .report-table:has(th:nth-child(10)) { font-size: 6.8pt; }
-  .report-table:has(th:nth-child(10)) th { font-size: 5.8pt; letter-spacing: 0; }
-  .report-table:has(th:nth-child(10)) th,
-  .report-table:has(th:nth-child(10)) td { padding: 3px; }
+  .report-table:has(th:nth-child(8)) { font-size: 6.8pt; }
+  .report-table:has(th:nth-child(8)) th { font-size: 5.8pt; letter-spacing: 0; }
+  .report-table:has(th:nth-child(8)) th,
+  .report-table:has(th:nth-child(8)) td { padding: 3px; }
   .report-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }/* The interactive charts of the reports and the tools (inst/js/charts.js), with the values
    under the pointer. Their colours are the --r-* variables: a report sets them for its theme
@@ -1621,7 +1623,7 @@ body {
           </div>
         </div>
         <h1>Data Check Report</h1>
-        <p class="report-date">Generated 27 December 2026, 19:25</p>
+        <p class="report-date">Generated 28 December 2026, 09:42</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -3119,7 +3121,7 @@ body {
               <dd>None uploaded</dd>
               <dt>Settings</dt>
               <dd>
-                <code class="fingerprint">f5c33bb4f1ac51d2fe982af1ad551f593c86bbd39d5d1a7dc502339ca4caf4ef</code>
+                <code class="fingerprint">f0bd9044f38052ad11cedb224882ea858a3ab51d7e9cdeb4296714f2f85b9ddb</code>
               </dd>
             </dl>
           </div>
@@ -3130,7 +3132,7 @@ body {
         <h2>Settings file</h2>
         <p class="section-intro">The settings this report was made with. Loaded in the tool they give this work again.</p>
         <p>
-          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Data%20check%20tool%0ASettingsVersion%3A%201%0Asource%3A%20%22example%22%0Alayout%3A%20%22claim%22%0Aas_at%3A%20%22%22%0Aday_order%3A%20%22auto%22%0Atolerance%3A%201%0Aunusual%3A%20%224.5%22%0Arare%3A%205%0Acontrol_claims%3A%201200%0Acontrol_tolerance%3A%201%0Acolumns%3A%20c%28claim%20%3D%20%22ClaimNo%22%2C%20policy%20%3D%20%22PolicyNo%22%2C%20loss_date%20%3D%20%22LossDate%22%2C%20report_date%20%3D%20%22Reported%22%2C%20close_date%20%3D%20%22Closed%22%2C%20policy_start%20%3D%20%22PolicyStart%22%2C%20policy_end%20%3D%20%22PolicyEnd%22%2C%20status%20%3D%20%22Status%22%2C%20type%20%3D%20%22Cause%22%2C%20class%20%3D%20%22%22%2C%20paid%20%3D%20%22Paid%22%2C%20outstanding%20%3D%20%22Outstanding%22%2C%20incurred%20%3D%20%22Incurred%22%29%0Afix%3A%20c%28total_row%20%3D%20%22remove%22%2C%20%22unread%3Apaid%22%20%3D%20%22work_out%22%2C%20%22strange%3Aclose_date%22%20%3D%20%22clear%22%2C%20%22spelling%3Atype%22%20%3D%20%22use%22%2C%20copy%20%3D%20%22remove%22%2C%20repeated%20%3D%20%22last%22%2C%20%22future%3Aclose_date%22%20%3D%20%22clear%22%2C%20report_first%20%3D%20%22swap%22%2C%20%22missing%3Apaid%22%20%3D%20%22work_out%22%2C%20%22negative%3Apaid%22%20%3D%20%22positive%22%2C%20not_adding%20%3D%20%22incurred%22%2C%20closed_reserve%20%3D%20%22zero%22%2C%20%22typo%3Atype%22%20%3D%20%22use%22%2C%20large%20%3D%20%22accept%22%29%0Areason%3A%20c%28repeated%20%3D%20%22The%20second%20row%20is%20the%20later%20valuation%22%2C%20report_first%20%3D%20%22The%20two%20columns%20were%20swapped%22%2C%20%22negative%3Apaid%22%20%3D%20%22Payments%20with%20the%20wrong%20sign%22%2C%20large%20%3D%20%22Confirmed%20by%20the%20claims%20team%22%29%0Asign_results%3A%20c%28%22Clean%20rows%22%20%3D%201200%2C%20%22Clean%20claims%22%20%3D%201200%2C%20%22Clean%20paid%22%20%3D%209090780%2C%20%22Clean%20outstanding%22%20%3D%20180790%2C%20%22Clean%20incurred%22%20%3D%209271570%29" download="data_check_settings.txt">Save as data_check_settings.txt</a>
+          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Data%20check%20tool%0ASettingsVersion%3A%201%0Asource%3A%20%22example%22%0Alayout%3A%20%22claim%22%0Aas_at%3A%20%22%22%0Aday_order%3A%20%22auto%22%0Atolerance%3A%201%0Aunusual%3A%20%224.5%22%0Arare%3A%205%0Acontrol_claims%3A%201200%0Acontrol_tolerance%3A%201%0Acolumns%3A%20c%28claim%20%3D%20%22ClaimNo%22%2C%20policy%20%3D%20%22PolicyNo%22%2C%20loss_date%20%3D%20%22LossDate%22%2C%20report_date%20%3D%20%22Reported%22%2C%20close_date%20%3D%20%22Closed%22%2C%20policy_start%20%3D%20%22PolicyStart%22%2C%20policy_end%20%3D%20%22PolicyEnd%22%2C%20valued%20%3D%20%22%22%2C%20status%20%3D%20%22Status%22%2C%20type%20%3D%20%22Cause%22%2C%20class%20%3D%20%22%22%2C%20paid%20%3D%20%22Paid%22%2C%20outstanding%20%3D%20%22Outstanding%22%2C%20incurred%20%3D%20%22Incurred%22%29%0Afix%3A%20c%28total_row%20%3D%20%22remove%22%2C%20%22unread%3Apaid%22%20%3D%20%22work_out%22%2C%20%22strange%3Aclose_date%22%20%3D%20%22clear%22%2C%20%22spelling%3Atype%22%20%3D%20%22use%22%2C%20%22typo%3Atype%22%20%3D%20%22use%22%2C%20copy%20%3D%20%22remove%22%2C%20repeated%20%3D%20%22last%22%2C%20%22future%3Aclose_date%22%20%3D%20%22clear%22%2C%20report_first%20%3D%20%22swap%22%2C%20%22missing%3Apaid%22%20%3D%20%22work_out%22%2C%20%22negative%3Apaid%22%20%3D%20%22positive%22%2C%20not_adding%20%3D%20%22incurred%22%2C%20closed_reserve%20%3D%20%22zero%22%2C%20large%20%3D%20%22accept%22%29%0Areason%3A%20c%28repeated%20%3D%20%22The%20second%20row%20is%20the%20later%20valuation%22%2C%20report_first%20%3D%20%22The%20two%20columns%20were%20swapped%22%2C%20%22negative%3Apaid%22%20%3D%20%22Payments%20with%20the%20wrong%20sign%22%2C%20large%20%3D%20%22Confirmed%20by%20the%20claims%20team%22%29%0Asign_results%3A%20c%28%22Clean%20rows%22%20%3D%201200%2C%20%22Clean%20claims%22%20%3D%201200%2C%20%22Clean%20paid%22%20%3D%209090780%2C%20%22Clean%20outstanding%22%20%3D%20180790%2C%20%22Clean%20incurred%22%20%3D%209271570%29" download="data_check_settings.txt">Save as data_check_settings.txt</a>
         </p>
         <pre class="settings-text">NetSimRSettings: Data check tool
 SettingsVersion: 1
@@ -3143,15 +3145,15 @@ unusual: "4.5"
 rare: 5
 control_claims: 1200
 control_tolerance: 1
-columns: c(claim = "ClaimNo", policy = "PolicyNo", loss_date = "LossDate", report_date = "Reported", close_date = "Closed", policy_start = "PolicyStart", policy_end = "PolicyEnd", status = "Status", type = "Cause", class = "", paid = "Paid", outstanding = "Outstanding", incurred = "Incurred")
-fix: c(total_row = "remove", "unread:paid" = "work_out", "strange:close_date" = "clear", "spelling:type" = "use", copy = "remove", repeated = "last", "future:close_date" = "clear", report_first = "swap", "missing:paid" = "work_out", "negative:paid" = "positive", not_adding = "incurred", closed_reserve = "zero", "typo:type" = "use", large = "accept")
+columns: c(claim = "ClaimNo", policy = "PolicyNo", loss_date = "LossDate", report_date = "Reported", close_date = "Closed", policy_start = "PolicyStart", policy_end = "PolicyEnd", valued = "", status = "Status", type = "Cause", class = "", paid = "Paid", outstanding = "Outstanding", incurred = "Incurred")
+fix: c(total_row = "remove", "unread:paid" = "work_out", "strange:close_date" = "clear", "spelling:type" = "use", "typo:type" = "use", copy = "remove", repeated = "last", "future:close_date" = "clear", report_first = "swap", "missing:paid" = "work_out", "negative:paid" = "positive", not_adding = "incurred", closed_reserve = "zero", large = "accept")
 reason: c(repeated = "The second row is the later valuation", report_first = "The two columns were swapped", "negative:paid" = "Payments with the wrong sign", large = "Confirmed by the claims team")
 sign_results: c("Clean rows" = 1200, "Clean claims" = 1200, "Clean paid" = 9090780, "Clean outstanding" = 180790, "Clean incurred" = 9271570)</pre>
       </section>
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 27 December 2026, 19:25
+         · 28 December 2026, 09:42
       </footer>
     </main>
   </div>

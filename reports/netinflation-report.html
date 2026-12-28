@@ -171,9 +171,8 @@ h3 {
   font-weight: 800;
   margin-top: 4px;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* (a value of several words, such as a programme, takes more lines) */
+  overflow-wrap: anywhere;
 }
 
 .kpi-note {
@@ -442,8 +441,11 @@ h3 {
 }
 
 @media (max-width: 420px) {
-  .kpi-grid { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* the headings of a wide table take several lines, so that its last columns are in view */
+.report-table:has(th:nth-child(8)) th { white-space: normal; }
 
 @media print {
   .report-nav, .settings-link { display: none; }
@@ -452,10 +454,10 @@ h3 {
   body { background: #ffffff; }
   .kpi, .setting-card, .table-card, .chart-card { box-shadow: none; break-inside: avoid; }
   /* a wide table cannot be scrolled on paper: smaller, so that its last columns are not cut off */
-  .report-table:has(th:nth-child(10)) { font-size: 6.8pt; }
-  .report-table:has(th:nth-child(10)) th { font-size: 5.8pt; letter-spacing: 0; }
-  .report-table:has(th:nth-child(10)) th,
-  .report-table:has(th:nth-child(10)) td { padding: 3px; }
+  .report-table:has(th:nth-child(8)) { font-size: 6.8pt; }
+  .report-table:has(th:nth-child(8)) th { font-size: 5.8pt; letter-spacing: 0; }
+  .report-table:has(th:nth-child(8)) th,
+  .report-table:has(th:nth-child(8)) td { padding: 3px; }
   .report-header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }/* The interactive charts of the reports and the tools (inst/js/charts.js), with the values
    under the pointer. Their colours are the --r-* variables: a report sets them for its theme
@@ -1621,7 +1623,7 @@ body {
           </div>
         </div>
         <h1>Claims Inflation Report</h1>
-        <p class="report-date">Generated 27 December 2026, 19:25</p>
+        <p class="report-date">Generated 28 December 2026, 09:42</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1635,7 +1637,7 @@ body {
           <div class="kpi">
             <div class="kpi-label">Frequency</div>
             <div class="kpi-value">-1.6%</div>
-            <div class="kpi-note">-3.2% to 0.0%</div>
+            <div class="kpi-note">-3.3% to +0.1%</div>
           </div>
           <div class="kpi">
             <div class="kpi-label">Claims cost</div>
@@ -1644,8 +1646,8 @@ body {
           </div>
           <div class="kpi">
             <div class="kpi-label">Claims cost of 2026</div>
-            <div class="kpi-value">2,295,808</div>
-            <div class="kpi-note">1,929,863 to 2,731,145</div>
+            <div class="kpi-value">2,292,252</div>
+            <div class="kpi-note">1,926,714 to 2,727,141</div>
           </div>
         </div>
       </section>
@@ -1874,7 +1876,7 @@ body {
               <tr>
                 <td>Frequency</td>
                 <td class="num">-1.6%</td>
-                <td>-3.2% to 0.0%</td>
+                <td>-3.3% to +0.1%</td>
                 <td class="num">8</td>
               </tr>
               <tr>
@@ -1908,7 +1910,7 @@ body {
         <div class="chart-card">
           <h3>Frequency</h3>
           <div class="ichart" role="group" aria-label="The frequency with its trend">
-            <script type="application/json">{"height":324,"xmin":0.4,"xmax":9.6,"ymin":0,"ymax":0.127107692308,"xlog":false,"xcats":["2017","2018","2019","2020","2021","2022","2023","2024","2025"],"xgrid":false,"yticks":{"at":[0,0.02,0.04,0.06,0.08,0.1,0.12],"labels":["0","0.02","0.04","0.06","0.08","0.1","0.12"]},"xlabel":"Period","ylabel":"Claims per unit of exposure","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"Frequency","color":"#2563eb","type":"point","shape":"dot"},{"name":"Trend","color":"#a16207","type":"line","shape":"dot"},{"name":"Left out of the trend","color":{"l":"#64748b","d":"#94a3b8"},"type":"point","shape":"dot"}],"layers":[{"type":"line","name":"Trend","color":"#a16207","tip":true,"x":[1,2,3,4,5,6,7,8,9],"y":[0.110357053589,0.10857457371,0.106820884328,0.105095520422,0.103398024481,0.101727946382,0.100084843276,0.0984682794621,0.0968778262813],"width":2.2,"step":false,"markers":false,"msize":0.95},{"type":"points","name":"Frequency","color":"#2563eb","tip":true,"x":[1,2,3,5,6,7,8,9],"y":[0.117692307692,0.105925925926,0.109473684211,0.0953333333333,0.0911111111111,0.102686567164,0.10302,0.0996694444444],"shape":"dot","size":1.2},{"type":"points","name":"Left out of the trend","color":{"l":"#64748b","d":"#94a3b8"},"tip":true,"x":[4],"y":[0.0774576271186],"shape":"ring","size":1.2}]}</script>
+            <script type="application/json">{"height":324,"xmin":0.4,"xmax":9.6,"ymin":0,"ymax":0.127107692308,"xlog":false,"xcats":["2017","2018","2019","2020","2021","2022","2023","2024","2025"],"xgrid":false,"yticks":{"at":[0,0.02,0.04,0.06,0.08,0.1,0.12],"labels":["0","0.02","0.04","0.06","0.08","0.1","0.12"]},"xlabel":"Period","ylabel":"Claims per unit of exposure","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"Frequency","color":"#2563eb","type":"point","shape":"dot"},{"name":"Trend","color":"#a16207","type":"line","shape":"dot"},{"name":"Left out of the trend","color":{"l":"#64748b","d":"#94a3b8"},"type":"point","shape":"dot"}],"layers":[{"type":"line","name":"Trend","color":"#a16207","tip":true,"x":[1,2,3,4,5,6,7,8,9],"y":[0.110162596234,0.10838582957,0.106637719637,0.104917804241,0.103225628645,0.101560745445,0.0999227144524,0.0983111025804,0.0967254837254],"width":2.2,"step":false,"markers":false,"msize":0.95},{"type":"points","name":"Frequency","color":"#2563eb","tip":true,"x":[1,2,3,5,6,7,8,9],"y":[0.117692307692,0.105925925926,0.109473684211,0.0953333333333,0.0911111111111,0.102686567164,0.10302,0.0996694444444],"shape":"dot","size":1.2},{"type":"points","name":"Left out of the trend","color":{"l":"#64748b","d":"#94a3b8"},"tip":true,"x":[4],"y":[0.0774576271186],"shape":"ring","size":1.2}]}</script>
           </div>
         </div>
         <div class="chart-card">
@@ -2083,12 +2085,12 @@ body {
         <div class="kpi-grid">
           <div class="kpi">
             <div class="kpi-label">Claims cost of 2026</div>
-            <div class="kpi-value">2,295,808</div>
-            <div class="kpi-note">1,929,863 to 2,731,145</div>
+            <div class="kpi-value">2,292,252</div>
+            <div class="kpi-note">1,926,714 to 2,727,141</div>
           </div>
           <div class="kpi">
             <div class="kpi-label">Claims</div>
-            <div class="kpi-value">686</div>
+            <div class="kpi-value">685</div>
             <div class="kpi-note">Of an exposure of 7,200</div>
           </div>
           <div class="kpi">
@@ -2098,14 +2100,14 @@ body {
           </div>
           <div class="kpi">
             <div class="kpi-label">Cost per exposure</div>
-            <div class="kpi-value">318.86</div>
+            <div class="kpi-value">318.37</div>
             <div class="kpi-note">What a unit of exposure costs in claims</div>
           </div>
         </div>
         <div class="chart-card">
           <h3>The cost so far and projected</h3>
           <div class="ichart" role="group" aria-label="The cost of the claims so far and projected">
-            <script type="application/json">{"height":378,"xmin":0.4,"xmax":12.6,"ymin":0,"ymax":3270462.93304,"xlog":false,"xcats":["2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027","2028"],"xgrid":false,"yticks":{"at":[0,500000,1000000,1500000,2000000,2500000,3000000],"labels":["0","500,000","1,000,000","1,500,000","2,000,000","2,500,000","3,000,000"]},"xlabel":"Period","ylabel":"Claims cost","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"So far","color":"#2563eb","type":"bar","shape":"dot"},{"name":"Projected","color":"#a16207","type":"bar","shape":"dot"},{"name":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"type":"line","shape":"dot"}],"layers":[{"type":"rects","name":"So far","color":"#2563eb","tip":true,"x0":[0.58,1.58,2.58,3.58,4.58,5.58,6.58,7.58,8.58],"x1":[1.42,2.42,3.42,4.42,5.42,6.42,7.42,8.42,9.42],"y0":[0,0,0,0,0,0,0,0,0],"y1":[1049628,1135300,1166186,902881,1503516,1645987,1769873.5,1812470.9974,2254548.1956],"border_auto":true,"values":[1049628,1135300,1166186,902881,1503516,1645987,1769873.5,1812470.9974,2254548.1956]},{"type":"rects","name":"Projected","color":"#a16207","tip":true,"x0":[9.58,10.58,11.58],"x1":[10.42,11.42,12.42],"y0":[0,0,0],"y1":[2295808.27241,2398667.85792,2506135.88327],"border_auto":true,"values":[2295808.27241,2398667.85792,2506135.88327]},{"type":"line","name":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"x":[10,10],"y":[1929862.68585,2731145.41376],"width":3,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"x":[11,11],"y":[2001697.28007,2874364.44556],"width":3,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"x":[12,12],"y":[2074071.64354,3028206.41948],"width":3,"step":false,"markers":false,"msize":0.95},{"type":"points","name":"From","key":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"tip":true,"x":[10,11,12],"y":[1929862.68585,2001697.28007,2074071.64354],"shape":"dot","size":0.8},{"type":"points","name":"To","key":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"tip":true,"x":[10,11,12],"y":[2731145.41376,2874364.44556,3028206.41948],"shape":"dot","size":0.8}]}</script>
+            <script type="application/json">{"height":378,"xmin":0.4,"xmax":12.6,"ymin":0,"ymax":3269185.02616,"xlog":false,"xcats":["2017","2018","2019","2020","2021","2022","2023","2024","2025","2026","2027","2028"],"xgrid":false,"yticks":{"at":[0,500000,1000000,1500000,2000000,2500000,3000000],"labels":["0","500,000","1,000,000","1,500,000","2,000,000","2,500,000","3,000,000"]},"xlabel":"Period","ylabel":"Claims cost","xfmt":{"type":"num"},"yfmt":{"type":"num"},"legend":[{"name":"So far","color":"#2563eb","type":"bar","shape":"dot"},{"name":"Projected","color":"#a16207","type":"bar","shape":"dot"},{"name":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"type":"line","shape":"dot"}],"layers":[{"type":"rects","name":"So far","color":"#2563eb","tip":true,"x0":[0.58,1.58,2.58,3.58,4.58,5.58,6.58,7.58,8.58],"x1":[1.42,2.42,3.42,4.42,5.42,6.42,7.42,8.42,9.42],"y0":[0,0,0,0,0,0,0,0,0],"y1":[1049628,1135300,1166186,902881,1503516,1645987,1769873.5,1812470.9974,2254548.1956],"border_auto":true,"values":[1049628,1135300,1166186,902881,1503516,1645987,1769873.5,1812470.9974,2254548.1956]},{"type":"rects","name":"Projected","color":"#a16207","tip":true,"x0":[9.58,10.58,11.58],"x1":[10.42,11.42,12.42],"y0":[0,0,0],"y1":[2292252.4651,2395009.58051,2502373.09287],"border_auto":true,"values":[2292252.4651,2395009.58051,2502373.09287]},{"type":"line","name":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"x":[10,10],"y":[1926714.27609,2727140.93053],"width":3,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"x":[11,11],"y":[1997436.77839,2871715.86745],"width":3,"step":false,"markers":false,"msize":0.95},{"type":"line","name":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"tip":false,"x":[12,12],"y":[2068656.47844,3027023.17237],"width":3,"step":false,"markers":false,"msize":0.95},{"type":"points","name":"From","key":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"tip":true,"x":[10,11,12],"y":[1926714.27609,1997436.77839,2068656.47844],"shape":"dot","size":0.8},{"type":"points","name":"To","key":"80% interval","color":{"l":"#64748b","d":"#94a3b8"},"tip":true,"x":[10,11,12],"y":[2727140.93053,2871715.86745,3027023.17237],"shape":"dot","size":0.8}]}</script>
           </div>
         </div>
         <div class="table-card">
@@ -2126,29 +2128,29 @@ body {
               <tr>
                 <td>2026</td>
                 <td class="num">7,200</td>
-                <td class="num">686</td>
+                <td class="num">685</td>
                 <td class="num">3,345</td>
-                <td class="num">2,295,808</td>
-                <td class="num">1,929,863 to 2,731,145</td>
-                <td class="num">318.86</td>
+                <td class="num">2,292,252</td>
+                <td class="num">1,926,714 to 2,727,141</td>
+                <td class="num">318.37</td>
               </tr>
               <tr>
                 <td>2027</td>
                 <td class="num">7,200</td>
-                <td class="num">675</td>
+                <td class="num">674</td>
                 <td class="num">3,553</td>
-                <td class="num">2,398,668</td>
-                <td class="num">2,001,697 to 2,874,364</td>
-                <td class="num">333.15</td>
+                <td class="num">2,395,010</td>
+                <td class="num">1,997,437 to 2,871,716</td>
+                <td class="num">332.64</td>
               </tr>
               <tr>
                 <td>2028</td>
                 <td class="num">7,200</td>
-                <td class="num">664</td>
+                <td class="num">663</td>
                 <td class="num">3,773</td>
-                <td class="num">2,506,136</td>
-                <td class="num">2,074,072 to 3,028,206</td>
-                <td class="num">348.07</td>
+                <td class="num">2,502,373</td>
+                <td class="num">2,068,656 to 3,027,023</td>
+                <td class="num">347.55</td>
               </tr>
             </tbody>
           </table>
@@ -2170,23 +2172,23 @@ body {
               <tr>
                 <td>2026</td>
                 <td>Frequency</td>
-                <td class="num">0.09531</td>
-                <td class="num">0.08508</td>
-                <td class="num">0.1068</td>
+                <td class="num">0.09517</td>
+                <td class="num">0.08494</td>
+                <td class="num">0.1066</td>
               </tr>
               <tr>
                 <td>2027</td>
                 <td>Frequency</td>
-                <td class="num">0.09377</td>
-                <td class="num">0.08314</td>
-                <td class="num">0.1058</td>
+                <td class="num">0.09363</td>
+                <td class="num">0.08294</td>
+                <td class="num">0.1057</td>
               </tr>
               <tr>
                 <td>2028</td>
                 <td>Frequency</td>
-                <td class="num">0.09226</td>
-                <td class="num">0.08118</td>
-                <td class="num">0.1048</td>
+                <td class="num">0.09212</td>
+                <td class="num">0.08093</td>
+                <td class="num">0.1049</td>
               </tr>
               <tr>
                 <td>2026</td>
@@ -2406,7 +2408,7 @@ body {
         <h2>Settings file</h2>
         <p class="section-intro">The settings this report was made with. Loaded in the tool they give this work again.</p>
         <p>
-          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Claims%20inflation%20tool%0ASettingsVersion%3A%201%0Asource%3A%20%22example%22%0Aperiod%3A%20%22year%22%0Alarge_loss%3A%2050000%0Athreshold_trend%3A%205%0Aexclude%3A%20%222020%22%0Alevel%3A%2090%0Aahead%3A%203%0Aexposure_growth%3A%200%0Amix_trend%3A%20FALSE%0Aprojection_level%3A%2080%0Acolumns%3A%20c%28date%20%3D%20%22accident_date%22%2C%20amount%20%3D%20%22incurred%22%2C%20type%20%3D%20%22type%22%2C%20claim%20%3D%20%22claim%22%29%0Aperiod_label%3A%20c%28%222017%22%2C%20%222018%22%2C%20%222019%22%2C%20%222020%22%2C%20%222021%22%2C%20%222022%22%2C%20%222023%22%2C%20%222024%22%2C%20%222025%22%29%0Aperiod_exposure%3A%20c%285200%2C%205400%2C%205700%2C%205900%2C%206000%2C%206300%2C%206700%2C%207000%2C%207200%29%0Aperiod_count_factor%3A%20c%281%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201.01%2C%201.06%29%0Aperiod_amount_factor%3A%20c%281%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201.01%2C%201.03%2C%201.09%29%0Asign_results%3A%20c%28%22Inflation%20a%20year%20%25%22%20%3D%200.061955853514267412%2C%20%22Frequency%20trend%20%25%22%20%3D%20-0.016151934303680698%2C%20%22Average%20cost%20trend%20%25%22%20%3D%200.068710592090228242%2C%20%22Claims%20cost%20trend%20%25%22%20%3D%200.05144884881713882%2C%20%22Next%20average%20cost%22%20%3D%203345.420379747261%2C%20%22Next%20claims%20cost%22%20%3D%202295808.2724063643%29" download="claims_inflation_settings.txt">Save as claims_inflation_settings.txt</a>
+          <a class="settings-link" href="data:text/plain;charset=utf-8,NetSimRSettings%3A%20Claims%20inflation%20tool%0ASettingsVersion%3A%201%0Asource%3A%20%22example%22%0Aperiod%3A%20%22year%22%0Alarge_loss%3A%2050000%0Athreshold_trend%3A%205%0Aexclude%3A%20%222020%22%0Alevel%3A%2090%0Aahead%3A%203%0Aexposure_growth%3A%200%0Amix_trend%3A%20FALSE%0Aprojection_level%3A%2080%0Acolumns%3A%20c%28date%20%3D%20%22accident_date%22%2C%20amount%20%3D%20%22incurred%22%2C%20type%20%3D%20%22type%22%2C%20claim%20%3D%20%22claim%22%29%0Aperiod_label%3A%20c%28%222017%22%2C%20%222018%22%2C%20%222019%22%2C%20%222020%22%2C%20%222021%22%2C%20%222022%22%2C%20%222023%22%2C%20%222024%22%2C%20%222025%22%29%0Aperiod_exposure%3A%20c%285200%2C%205400%2C%205700%2C%205900%2C%206000%2C%206300%2C%206700%2C%207000%2C%207200%29%0Aperiod_count_factor%3A%20c%281%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201.01%2C%201.06%29%0Aperiod_amount_factor%3A%20c%281%2C%201%2C%201%2C%201%2C%201%2C%201%2C%201.01%2C%201.03%2C%201.09%29%0Asign_results%3A%20c%28%22Inflation%20a%20year%20%25%22%20%3D%200.061955853514267363%2C%20%22Frequency%20trend%20%25%22%20%3D%20-0.016128583784960855%2C%20%22Average%20cost%20trend%20%25%22%20%3D%200.068710592090228242%2C%20%22Claims%20cost%20trend%20%25%22%20%3D%200.05144884881713882%2C%20%22Next%20average%20cost%22%20%3D%203345.4203797472669%2C%20%22Next%20claims%20cost%22%20%3D%202292252.4651015149%29" download="claims_inflation_settings.txt">Save as claims_inflation_settings.txt</a>
         </p>
         <pre class="settings-text">NetSimRSettings: Claims inflation tool
 SettingsVersion: 1
@@ -2425,12 +2427,12 @@ period_label: c("2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024", 
 period_exposure: c(5200, 5400, 5700, 5900, 6000, 6300, 6700, 7000, 7200)
 period_count_factor: c(1, 1, 1, 1, 1, 1, 1, 1.01, 1.06)
 period_amount_factor: c(1, 1, 1, 1, 1, 1, 1.01, 1.03, 1.09)
-sign_results: c("Inflation a year %" = 0.061955853514267412, "Frequency trend %" = -0.016151934303680698, "Average cost trend %" = 0.068710592090228242, "Claims cost trend %" = 0.05144884881713882, "Next average cost" = 3345.420379747261, "Next claims cost" = 2295808.2724063643)</pre>
+sign_results: c("Inflation a year %" = 0.061955853514267363, "Frequency trend %" = -0.016128583784960855, "Average cost trend %" = 0.068710592090228242, "Claims cost trend %" = 0.05144884881713882, "Next average cost" = 3345.4203797472669, "Next claims cost" = 2292252.4651015149)</pre>
       </section>
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 27 December 2026, 19:25
+         · 28 December 2026, 09:42
       </footer>
     </main>
   </div>

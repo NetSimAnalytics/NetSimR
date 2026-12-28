@@ -110,9 +110,12 @@ Every problem can have one of these:
 The fixes are made in a fixed order (what cannot be read, spellings,
 rows there twice, dates, amounts, status, missing values), each on what
 the ones before it left: a row removed as a copy is not added up again.
-A fix is therefore sometimes of other rows than the check counted. The
-clean listing is then checked again: `remaining` has what is left,
-including what a fix brought about.
+A fix is therefore sometimes of other rows than the check counted. What
+a fix brings about is fixed too, as long as a fix was chosen for that
+problem: the fixes are made again, up to five times, until there is
+nothing left for them to do (but those of rare or large values, which
+are judged once). The clean listing is then checked again: `remaining`
+has what is left, including what a fix brought about.
 
 A paid or outstanding amount that is changed changes the incurred too
 where they added up before.

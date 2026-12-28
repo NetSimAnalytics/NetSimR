@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
-| **Automated tests** | 1,149 tests with 7,552 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,188 tests with 7,722 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -108,13 +108,13 @@ their code, and explains the five cases where the packages differ.
 
 | Area | Compared | Against | Figures | Largest difference | Allowed |
 |:---|:---|:---|---:|---:|---:|
-| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 2e-15 | 1e-08 |
+| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 1e-15 | 1e-08 |
 | Reserving | Mack standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | One-year standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | Mack’s two tests, 17 triangles | ChainLadder | 68 | 0 | 1e-08 |
 | Reserving | Simple averages of the link ratios | ChainLadder | 21 | 1e-14 | 1e-08 |
 | Reserving | Regression through the origin | ChainLadder | 21 | 3e-15 | 1e-08 |
-| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 4e-15 | 1e-08 |
+| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 1e-15 | 1e-08 |
 | Reserving | A fitted exponential tail | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Two link ratios left out | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Munich chain ladder ultimates | ChainLadder | 14 | 8e-16 | 1e-08 |
@@ -197,14 +197,14 @@ properties that must hold.
 
 | Area                                 | Tests | Checks written in them |
 |:-------------------------------------|------:|-----------------------:|
-| Reserving, IFRS 17 and Solvency II   |   186 |                  1,354 |
-| Claim sizes and distribution fitting |   196 |                  1,385 |
-| Simulation and capital               |   237 |                  1,386 |
-| Pricing and rate monitoring          |   183 |                  1,230 |
-| Reinsurance                          |    82 |                    655 |
-| The tools in a browser               |    65 |                    340 |
-| Reports, charts, settings and other  |   200 |                  1,202 |
-| **In all**                           | 1,149 |                  7,552 |
+| Reserving, IFRS 17 and Solvency II   |   190 |                  1,376 |
+| Claim sizes and distribution fitting |   198 |                  1,398 |
+| Simulation and capital               |   241 |                  1,402 |
+| Pricing and rate monitoring          |   190 |                  1,259 |
+| Reinsurance                          |    86 |                    669 |
+| The tools in a browser               |    65 |                    345 |
+| Reports, charts, settings and other  |   218 |                  1,273 |
+| **In all**                           | 1,188 |                  7,722 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -297,10 +297,14 @@ it is released):
 | NetDisFit | A file without a column of policy limits was used after the example with limits: its first column of numbers was taken for them. Also the BIC of a table of counts with weights, which took the rows as the number of observations |
 | NetDisFit | A zero-inflated model was fitted to counts of which one was far above the mean: its AIC was 2e300. Also the mean claim above an amount very far above the scale of a Burr distribution, which was 0 |
 | NetDisFit | The AIC of the Pareto above a threshold was 2 too high: it counted two parameters |
+| NetDisFit | The counts had weights: the summary under the table, with the mean and the quartiles, was of the rows without them. The fits were right |
+| NetDisFit | A column or an option was changed and the analysis not run again: the report gave the new choice in its settings beside the figures of the old one |
 | NetDisFit, To the simulator | A Pareto or Generalised Pareto fitted above a threshold was sent with counts of all claims: every simulated claim is above the threshold, so there were too many. The page now says that the frequency must count only the claims above it |
 | NetDisFit, Exposure curve tab | On the website or in a development version before 26 December 2026: the column of limits had 0 for no limit. Every such loss was taken as one at its limit |
 | NetTreaty | Settings saved on the example were loaded and other losses then uploaded, or the other way round: they were priced on the premiums and factors by year of the first |
 | NetTreaty | A settings file was loaded with its losses or profile already on the page: the columns and first year on the page stayed. Also when an amount in the programmes could not be read, such as 4m: it was taken as empty |
+| NetTreaty | The first or last year of the experience was typed, such as one without a large loss, and the losses were then read again, with another column or option: the range of the losses replaced it, so the years without losses were left out and the burning cost was too high |
+| NetTreaty | A profile’s column of the total sum insured, or of the lower end, of a band was suggested as the size of its risks when it came before the average; and the year a loss was reported in before that of the accident |
 | NetTreaty’s Renewal tab | On the website or in a development version before 26 December 2026: the history of a layer could show more than its cover |
 | NetTreaty | The past years had different weights, such as their premiums: the reinstatement premium gave them equal weights, unlike the burning cost |
 | NetTreaty | The layer had limited reinstatements or an annual aggregate deductible: the Pareto and exposure rates did not allow for them, as the page said. Those rates and the blended price were too high: on the example by 8% for the upfront premium |
@@ -315,11 +319,16 @@ it is released):
 | NetRateChange | On the website or in a development version before 26 December 2026: columns such as Client Country or Model Year were taken for a change of cover or the technical premium, renewals on the first of a month with the month first were all read as January, and a row of totals was counted as a policy |
 | NetInflation, [`project_claims()`](https://netsimr.netsimanalytics.com/reference/project_claims.md) | On the website or in a development version before 27 December 2026: the last period was left out as unfinished and had its own exposure: the claims cost to come was projected from that part of a year’s exposure. Also a frequency trend typed in for claims without exposure did not count in the trend sent to the other tools |
 | NetReserve, NetTreaty and NetRateChange | On the website or in a development version before 27 December 2026: settings from NetInflation, or NetDisFit’s exposure curve, were loaded with work already on the page: the choices they do not have, such as link ratios left out, went back to the defaults |
+| NetInflation, [`claims_inflation()`](https://netsimr.netsimanalytics.com/reference/claims_inflation.md), [`project_claims()`](https://netsimr.netsimanalytics.com/reference/project_claims.md) | On the website or in a development version before 29 December 2026: there were few claims a period, up to some tens: the frequency’s trend and level were fitted to logarithms weighted by the claims, and left out periods without claims, so the claims projected were too many, by up to a quarter at three claims a period |
+| NetInflation | On the website or in a development version before 29 December 2026: exposures were typed for the example or for a file and the other was then chosen: those of the first were used for it |
+| NetDataCheck, [`check_claims()`](https://netsimr.netsimanalytics.com/reference/check_claims.md) | On the website or in a development version before 29 December 2026: the rows were several valuations of each claim: their totals were added up, and now with the column of the valuation date the latest counts. Also types that differ by a sign only, such as “Aged \<25” and “Aged \>25”, were suggested to be made one |
+| NetRateChange | On the website or in a development version before 29 December 2026: the policies had several currencies: the downloads had each policy’s own amounts beside figures in one currency, without saying which |
 | [`simulate_claim_histories()`](https://netsimr.netsimanalytics.com/reference/simulate_claim_histories.md), [`compare_reserving_methods()`](https://netsimr.netsimanalytics.com/reference/compare_reserving_methods.md), the Claims Simulator’s histories | On the website or in a development version before 26 December 2026: there was claims inflation, or claim sizes were Normal: the premiums were too low for the loss ratio stated. When the inflation differed by year, the average cost methods took it half a year out |
 | The Claims Simulator’s report | There were fewer than 768 simulations: the 95% range of the 99.5% value at risk ended at the largest total, which is too low |
 | Every tool that reads files | A column of an Excel file was blank for its first 1,000 rows: its later amounts were read as 1. Also a number such as 0,653 was read as 653 with a decimal point chosen |
 | Every tool that reads files | A text file had a quote mark that is never closed: rows were left out |
 | Every tool that reads files | Claim or policy numbers had 16 digits or more: different ones could become the same. Also when a text file had two unclosed quote marks, such as 5” and 6”: the rows between them were read as one value |
+| Every tool with a list of numbers in one box | The list had decimal commas, such as “2,5; 3,0”: it was read as four numbers |
 | Every tool | An amount such as 0,653 was typed or pasted: it was read as 653 |
 | Every tool | An optional amount was typed in a form that can’t be read, such as “50k”: it was taken as none, or as 0 for a volume on NetCapital’s Standard formula tab |
 
@@ -374,7 +383,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
      Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
      Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
      Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
-     Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
+     Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
 
     All 10 checks passed.
 
@@ -384,7 +393,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
 |:------|:-----------|:------------|:-------|:-------|:-------------|:--------|
 | 4.6.2 | 0.4.0.9000 | 0.2.21      | 3.3.7  | 0.8.14 | 1.2.6        | 1.5.3   |
 
-Made on 27 December 2026 from the package’s source. General information,
+Made on 28 December 2026 from the package’s source. General information,
 not legal or regulatory advice. The current pack is at
 [netsimr.netsimanalytics.com/articles/validation-pack.html](https://netsimr.netsimanalytics.com/articles/validation-pack.html).
 Found something wrong or missing? [Tell

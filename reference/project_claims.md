@@ -89,9 +89,9 @@ project_claims(x, periods = 3)
 #> Projected claims, with inflation of 6.2% a year and a frequency trend of -1.6%
 #> 
 #>  Period Claims Average cost Claims cost      From        To
-#>    2026    686        3,345   2,295,808 1,929,863 2,731,145
-#>    2027    675        3,553   2,398,668 2,001,697 2,874,364
-#>    2028    664        3,773   2,506,136 2,074,072 3,028,206
+#>    2026    685        3,345   2,292,252 1,926,714 2,727,141
+#>    2027    674        3,553   2,395,010 1,997,437 2,871,716
+#>    2028    663        3,773   2,502,373 2,068,656 3,027,023
 #> 
 #> From and To: the 80% interval of the claims cost
 # with an inflation of your own, and 2% more vehicles a year
@@ -99,9 +99,9 @@ project_claims(x, periods = 3, inflation = 0.04, exposure_growth = 0.02)
 #> Projected claims, with inflation of 4.0% a year and a frequency trend of -1.6%
 #> 
 #>  Period Claims Average cost Claims cost      From        To
-#>    2026    700        3,030   2,120,591 1,758,932 2,556,611
-#>    2027    702        3,151   2,213,189 1,828,089 2,679,412
-#>    2028    705        3,277   2,309,830 1,898,668 2,810,030
+#>    2026    699        3,030   2,117,307 1,756,839 2,551,734
+#>    2027    701        3,151   2,209,813 1,825,822 2,674,562
+#>    2028    704        3,277   2,306,362 1,896,172 2,805,286
 #> 
 #> From and To: the 80% interval of the claims cost
 ```

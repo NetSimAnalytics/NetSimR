@@ -109,11 +109,17 @@ in the layer, \\\min(\max(x - d, 0), l)\\, taken. Each year's layer
 losses are multiplied by its `development` factor (for the late reported
 claims and the development of the known ones, e.g. from
 [`chain_ladder`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)),
-and then the aggregate deductible and limit apply. The burning cost of a
-year is its layer losses over its subject premium times its
-`premium_index` (the on-level premium). The burning cost of the layer is
-the total over the total, weighting years by premium, or the mean of the
-years' rates.
+and then the aggregate deductible and limit apply, to each year at its
+own size. For a book that has grown they are then of another size than
+the year being priced: with several claims a year in the layer, an
+aggregate limit takes too little from the smaller years, so the rate is
+too high, and an aggregate deductible too much, so it is too low.
+[`annual_layer_loss`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md)
+applies them to a Pareto or an exposure rating for the year being
+priced. The burning cost of a year is its layer losses over its subject
+premium times its `premium_index` (the on-level premium). The burning
+cost of the layer is the total over the total, weighting years by
+premium, or the mean of the years' rates.
 
 Losses are usually given above a reporting threshold. A loss just below
 the threshold, indexed, reaches the layer when the indexed threshold

@@ -112,7 +112,8 @@ as in a file read without conversion.</p></dd>
 
 <dt id="arg-columns">columns<a class="anchor" aria-label="anchor" href="#arg-columns"></a></dt>
 <dd><p>The columns of <code>data</code> by what they hold, a named character vector or list. The names are any of
-<code>claim</code>, <code>policy</code>, <code>loss_date</code>, <code>report_date</code>, <code>close_date</code>, <code>policy_start</code>, <code>policy_end</code>,
+<code>claim</code>, <code>policy</code>, <code>loss_date</code>, <code>report_date</code>, <code>close_date</code>, <code>policy_start</code>, <code>policy_end</code>, <code>valued</code> (the date
+a row's amounts are as at),
 <code>status</code>, <code>type</code>, <code>class</code>, <code>paid</code>, <code>outstanding</code> and <code>incurred</code>. The other columns are kept as they are.</p></dd>
 
 
@@ -182,19 +183,20 @@ as in a file read without conversion.</p></dd>
       their column; Excel's day numbers; dates that stand for none, such as 1900-01-01.</p></li>
 <li><p><strong>Dates</strong>: after <code>as_at</code>; reported before the loss; closed before it was reported; a loss outside the policy's
       period; a policy that ends before it starts.</p></li>
-<li><p><strong>Amounts</strong>: missing; below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
+<li><p><strong>Amounts</strong>: thousands read as decimals, such as 1.245 of a European file; missing (but for the outstanding of a closed claim); below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
       claims that cost nothing.</p></li>
 <li><p><strong>Status</strong>: closed claims with an outstanding amount or without a date closed; open claims with a date closed or
       with nothing outstanding; a status that is neither.</p></li>
 <li><p><strong>Groups</strong>: the same type, class or status written in several ways; a rare value one letter away from a common one;
       values with few rows; missing values.</p></li>
-</ul><p>With <code>several_rows</code>, a claim may have a row for each payment or valuation: its number is then expected more than once and an
+</ul><p>With <code>several_rows</code>, a claim may have a row for each payment or, with the column <code>valued</code>, for each valuation. The totals are of
+  all the payments, or of the latest valuation of each claim. In both, its number is expected more than once, an
   amount may be below 0, a row that repeats another may be a second payment, and the claims whose rows have different dates of loss, policies, types or classes are found instead.</p>
 <p>An amount is far above the others when its logarithm is more than <code>unusual</code> standard deviations over the middle one, the
   standard deviation taken from the quartiles so that the large ones do not hide themselves. It is compared with those of
   its type of claim when there are 30 or more. A large claim is not an error: the check says where to look.</p>
-<p>In a date such as 03/04/2024 nothing says whether the day or the month comes first. The dates of the column with a part above 12 tell;
-  where there are none the day is taken to come first, and <code>either_order</code> of the result counts those dates.</p>
+<p>In a date such as 03/04/2024 nothing says whether the day or the month comes first. The dates of the column with a part above 12 tell, or else those of
+  the other columns; where there are none the day is taken to come first, and <code>either_order</code> of the result counts those dates.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
