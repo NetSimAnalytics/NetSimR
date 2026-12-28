@@ -132,7 +132,8 @@ print.netsimr_mack_tests <- function(x, ...) {
   cat("Mack's tests of the chain ladder's assumptions\n\n")
   cat("Calendar period effects: Z = ", number(cal$z, 0), ", expected ", number(cal$expected, 2), ", ",
       100 * cal$level, "% range ", number(cal$range[1], 2), " to ", number(cal$range[2], 2), ": ",
-      if (cal$passed) "no calendar effect found" else "calendar effects found (Z below the range)", ".\n", sep = "")
+      if (cal$passed) "no calendar effect found" else if (cal$z < cal$range[1]) "calendar effects found (Z below the range)" else
+        "the diagonals are more even than chance makes them (Z above the range)", ".\n", sep = "")
   cat("Correlation of the development factors: T = ", number(cor$t, 4), ", ", 100 * cor$level, "% range ",
       number(cor$range[1], 4), " to ", number(cor$range[2], 4), ": ",
       if (cor$passed) "no correlation found" else "the factors are correlated", ".\n", sep = "")

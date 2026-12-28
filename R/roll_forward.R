@@ -476,7 +476,9 @@ reserving_roll_problem <- function(previous, current) {
     return(paste0("The previous valuation is of later claims than this one: ", old$origin[known][since < 0][1], " had ",
                   old$periods[known][since < 0][1], " development periods, and has ", new$periods[at[known]][since < 0][1], " now."))
   }
-  if (all(since == 0)) return("The two valuations are of the same date: no origin has developed since the previous one.")
+  if (all(since == 0)) {
+    return("The two valuations reach the same development period for every origin: they are of the same date, or less than a development period apart.")
+  }
   NULL
 }
 

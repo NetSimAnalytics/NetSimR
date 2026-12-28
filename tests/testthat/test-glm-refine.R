@@ -436,3 +436,12 @@ test_that("bands go in a formula whose columns need quotes", {
   expect_no_error(str2lang(f))
   expect_match(f, "cut(`Driver Age`", fixed = TRUE)
 })
+
+test_that("a code of 100,000 has its own rate in a refined tariff", {
+  d <- refine_data()
+  d$excess <- rep(c(0, 500, 100000, 200000), length.out = nrow(d))
+  m <- refine_model(d, "factor(excess) + region")
+  #(a change that changes nothing prices as the model does)
+  tariff <- refine_relativities(m, d, list(excess = list(max = 50)))
+  expect_equal(unname(predict(tariff, d)), unname(stats::fitted(m)), tolerance = 1e-6)
+})

@@ -475,7 +475,11 @@ sim_server_run <- function(input, output, session, tool) {
                                                netsimr_amount_unread(input, "reinsurance_structure_eel_premium")) {
         "unreadable"
       } else input$reinsurance_structure_eel_premium
-      ,reinsurance_structure_eel_reinstatement_rates = netsimr_number_list(input$reinsurance_structure_eel_reinstatement_rate_pct)$values / 100
+      # ("62,5" could be one rate or two: it is asked for again as text that is not a number is)
+      ,reinsurance_structure_eel_reinstatement_rates = {
+        rates <- netsimr_number_list(input$reinsurance_structure_eel_reinstatement_rate_pct)
+        if (is.null(rates$unclear)) rates$values / 100 else NA_real_
+      }
       #the largest claim of each period, for the report's occurrence exceedance (OEP); left out of
       #runs of more than 20 million claims, where drawing every claim would take many seconds
       ,largest_claims = sim_wants_largest_claims(tryCatch(freq_moments()[["mean"]], error = function(e) NA),

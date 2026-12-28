@@ -449,3 +449,11 @@ test_that("the selection leaves out the columns of the claims, and one that has 
   fit$model <- stats::glm(claim_count ~ age, stats::poisson(), d)
   expect_match(glm_penalised(fit$model, d, c("vehicle", "scheme"))$warnings, "'scheme' was not tried", fixed = TRUE)
 })
+
+test_that("the claims cost is part of the outcome of an average claim that is blank without claims", {
+  cost <- c(rep(0, 20), 100, 250, 80)
+  average <- c(rep(NA, 20), 100, 125, 80)
+  expect_match(glm_leak_reason(cost, average), "zero exactly where the response is")
+  expect_null(glm_leak_reason(seq_along(cost), average))
+  expect_null(glm_leak_reason(cost, c(average[-1], 90)))
+})

@@ -129,6 +129,9 @@ test_that("a field of several numbers is read part by part", {
   expect_identical(netsimr_number_list("3, 3.2%;4 %")$values, c(3, 3.2, 4))
   expect_identical(netsimr_number_list("3, ,4, ,")$values, c(3, NA, 4))
   expect_identical(netsimr_number_list("3, x")$parts, c("3", "x"))
+  #one number with a decimal comma, or two: a space tells
+  expect_identical(netsimr_number_list("2,5")$unclear, "2,5")
+  for (text in list("2, 5", "2,5; 3,0", "1,2,3", "100,50", "2.5")) expect_null(netsimr_number_list(text)$unclear)
   expect_length(netsimr_number_list(NULL)$values, 0)
   expect_identical(netsimr_number_list(100)$values, 100)
 })

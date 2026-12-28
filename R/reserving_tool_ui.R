@@ -284,6 +284,9 @@ rsv_ultimates_panel <- function() {
         numericInput("prior_loss_ratio", "A priori loss ratio (%)", value = 70, min = 0, step = 0.5),
         netsimr_help("The expected loss ratio of the Bornhuetter-Ferguson and Benktander methods. Changing it here sets it",
                  "for every origin, in place of the loss ratios of the data."),
+        bslib::input_switch("claims_to_date", "Only the claims so far of an origin that has only begun", value = FALSE),
+        netsimr_help("For origins longer than the development periods, such as years by quarter: the last origin's ultimate is then",
+                     "of the part of it that has passed, for claims that come evenly over it, and its premium the part earned."),
         sliderInput("decay", "Cape Cod decay", min = 0, max = 1, value = 1, step = 0.05),
         netsimr_help("1 for one Cape Cod loss ratio for all origins; below 1, each origin's loss ratio weighs the nearby",
                  "origins most."),
@@ -292,6 +295,7 @@ rsv_ultimates_panel <- function() {
         netsimr_help("The Bornhuetter-Ferguson, Benktander and Cape Cod methods need premiums: they come from the data's",
                  "premium column, or can be typed or pasted from Excel below.")
       ),
+      uiOutput("part_ultimates"),
       uiOutput("ultimate_stats"),
       bslib::card(
         netsimr_card_header("list-check", "By origin", "Each origin's premium, a priori loss ratio and method."),
@@ -470,6 +474,7 @@ rsv_ifrs17_panel <- function() {
                    "best estimate, the reserve volume of the segment on its own.")
         )
       ),
+      uiOutput("part_ifrs17"),
       uiOutput("ifrs_stats"),
       bslib::card(
         netsimr_card_header("table-cells", "By origin", "Each origin's reserve, discounted."),
@@ -561,6 +566,7 @@ rsv_uncertainty_panel <- function() {
                  "tab's factors over the volume-weighted ones, so that the average, the link ratios left out and the",
                  "factors entered there count.")
       ),
+      uiOutput("part_uncertainty"),
       uiOutput("uncertainty_stats"),
       bslib::card(
         netsimr_card_header("table-cells", "Mack's standard errors",

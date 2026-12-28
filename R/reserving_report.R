@@ -156,7 +156,8 @@ rsv_ultimates_report_section <- function(r) {
   list(id = "ultimates", title = "Ultimates", content = tagList(
     netsimr_report_table(ultimates_df, text_cols = c(1, 8), title = "By origin",
                          note = paste0("BF: Bornhuetter-Ferguson. The selected method of each origin gives its ultimate.",
-                                       if (is.finite(cc_ratio)) paste0(" The Cape Cod loss ratio is ", netsimr_percent(cc_ratio), "."))),
+                                       if (is.finite(cc_ratio)) paste0(" The Cape Cod loss ratio is ", netsimr_percent(cc_ratio), "."),
+                                       if (length(r$settings$Data[["Part of a period"]])) paste0(" ", r$settings$Data[["Part of a period"]]))),
     if (nzchar(or_default(r$method_reason, ""))) {
       div(class = "table-card sign-comments", tags$h3("Reasons for the methods"), tags$p(r$method_reason))
     },

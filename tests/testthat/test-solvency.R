@@ -212,3 +212,13 @@ test_that("a payment that was due in a period that has gone is discounted from t
   expect_equal(discounted$discounted[5], sum(c(diff(f[5, 6:10]), tail[5] / 2, tail[5] / 2) * 1.05^-(1:6)))
   expect_equal(discounted$discounted[1], sum(tail[1] / 2 * 1.05^-(1:2)))
 })
+
+test_that("payments that almost cancel with recoveries do not blow up the reserve's cash flows", {
+  #large payments, then recoveries of nearly all of them
+  C <- outer(c(100, 110, 120, 130), c(1, 2, 1.02, 1.01))
+  C[row(C) + col(C) > 5] <- NA
+  expect_warning(d <- discount_reserves(C, yield_curve = 0.03, reserves = c(0, -1, -100, 20)), "almost cancel")
+  expect_equal(sum(d$cash_flows$payments), -81)
+  expect_lt(max(abs(d$cash_flows$payments)), 150)
+  expect_lt(abs(d$by_origin$discounted[4] / 20 - 1), 0.1)
+})

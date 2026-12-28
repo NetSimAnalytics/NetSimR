@@ -5,7 +5,7 @@
 # The settings these parts added, with the values that leave everything as it was: a work approved
 # before them is still the work approved
 rsv_added_settings <- list(counts_col = "none", cost_method = "payments per claim", large_threshold = NA_real_, large_method = "cl",
-                           large_alpha = NA_real_, large_severity_cap = NA_real_, large_layers = "")
+                           large_alpha = NA_real_, large_severity_cap = NA_real_, large_layers = "", claims_to_date = FALSE)
 
 # The settings without those of rsv_added_settings that are not used
 rsv_without_unused <- function(values) {
@@ -56,6 +56,8 @@ rsv_read_layers <- function(text) {
   if (!length(lines)) return(data.frame(retention = numeric(0), limit = numeric(0), share = numeric(0)))
   amount <- function(x) {
     x <- tolower(gsub(" ", "", x))
+    # (750.000 is 750,000 in much of Europe, and could be 750)
+    if (netsimr_amount_unclear(x)) return(NA_real_)
     if (x %in% c("unlimited", "inf")) return(Inf)
     by <- if (grepl("k$", x)) 1e3 else if (grepl("m$", x)) 1e6 else 1
     # (a comma is between thousands: "4,5m" is not 45 million)

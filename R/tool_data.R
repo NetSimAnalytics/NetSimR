@@ -544,8 +544,20 @@ netsimr_number_list <- function(text) {
     parts <- sub(",", ".", parts, fixed = TRUE)
   } else parts <- trimws(strsplit(gsub(";", ",", text), ",", fixed = TRUE)[[1]])
   while (length(parts) > 0 && (is.na(parts[length(parts)]) || !nzchar(parts[length(parts)]))) parts <- parts[-length(parts)]
-  list(parts = parts, values = suppressWarnings(as.numeric(sub("\\s*%$", "", parts))))
+  # ("2,5" alone is two and a half in much of Europe, or 2 and 5, which a space tells: "2, 5")
+  written <- trimws(text)
+  list(parts = parts, values = suppressWarnings(as.numeric(sub("\\s*%$", "", parts))),
+       unclear = if (grepl("^[0-9]{1,2},[0-9]{1,2}\\s*%?$", written)) written)
 }
+
+# The validate() check of a list of percentages that could be one with a decimal comma
+netsimr_need_clear <- function(list, what) {
+  x <- list$unclear
+  need(is.null(x), paste0(what, " '", x, "' could be one number or two: enter ", sub(",", ".", x, fixed = TRUE), ", or ", sub(",", ", ", x, fixed = TRUE), " with a space."))
+}
+
+# Whether an amount is written so that its point could be between thousands: 250.000
+netsimr_amount_unclear <- function(x) grepl("^[1-9][0-9]{0,2}[.][0-9]{2}0$", x)
 
 # The amounts of a text field that takes several, in increasing order: "250,000, 500,000, 1,000,000",
 # "250000; 500000" or one a line. A comma between groups of three digits is a thousands separator.
@@ -556,7 +568,7 @@ netsimr_amount_list <- function(text) {
   parts <- unlist(ifelse(grouped, gsub(",", "", parts), strsplit(parts, ",", fixed = TRUE)))
   parts <- parts[!is.na(parts) & nzchar(parts)]
   values <- suppressWarnings(as.numeric(parts))
-  ok <- is.finite(values) & values > 0 & !grepl("^[1-9][0-9]{0,2}[.][0-9]{2}0$", parts)
+  ok <- is.finite(values) & values > 0 & !netsimr_amount_unclear(parts)
   list(values = sort(unique(values[ok])), bad = parts[!ok])
 }
 
