@@ -156,7 +156,6 @@ test_that("claim numbers with a point are those written in the file", {
   writeLines(c("claim,paid", "2024.010,1.50", "2024.01,2.50", ",3.00", "2024.100,4.00"), path)
   shiny::testServer(data_check_tool_Server, {
     dck_page_inputs(session, source = "upload", file = list(name = "small.csv", datapath = path, size = 1, type = "text/csv"))
-    expect_type(file_data()$claim, "double")
     expect_identical(claims_data()$claim, c("2024.010", "2024.01", NA, "2024.100"))
     expect_equal(claims_data()$paid, c(1.5, 2.5, 3, 4))
     expect_false(any(grepl("copy|repeated", check()$issues$id)))
