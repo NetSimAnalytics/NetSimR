@@ -205,7 +205,9 @@ xlp_server_experience <- function(input, output, session, tool) {
     range <- range(losses()$year)
     source <- if (identical(input$loss_source, "upload")) "upload" else "example"
     if (!is.null(loaded$years)) {
-      years <- with_new_years(as.numeric(c(or_default(loaded$years$first, range[1]), or_default(loaded$years$last, range[2]))), range[2], loaded$years$seen)
+      # (a year left empty is the first or the last one of the losses, in the settings as on the page)
+      own <- c(number(loaded$years$first), number(loaded$years$last))
+      years <- with_new_years(ifelse(is.na(own), as.numeric(range), own), range[2], loaded$years$seen)
       loaded$years <- NULL
       loaded$own_years[[source]] <- if (!identical(as.numeric(years), as.numeric(range))) as.numeric(years)
     } else {
