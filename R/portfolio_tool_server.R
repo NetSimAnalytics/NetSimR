@@ -290,7 +290,7 @@ pfo_server_lines <- function(input, output, session, tool) {
     })
     if (!is.null(cat_line)) {
       mean <- mean(cat_line$losses)
-      rows <- c(rows, list(list(cat_name(), cat_line$source, or_default(cat_line$layer, "Gross"), netsimr_amount(mean),
+      rows <- c(rows, list(list(cat_name(), paste0(cat_line$source, ", ", netsimr_count(cat_line$years), " years"), or_default(cat_line$layer, "Gross"), netsimr_amount(mean),
                                 if (is.finite(total)) netsimr_percent(mean / total) else netsimr_dash)))
     }
     netsimr_table(c("Line", "Claim count", "Claim size", "Expected loss", "Share"), rows,
@@ -455,7 +455,7 @@ pfo_server_capital <- function(input, output, session, tool) {
     list(lines = lines, correlation = correlation(), copula = cs$copula, df = cs$df, n = n, level = level,
          seed = netsimr_input_seed(input$seed), source = if (uploading()) input$upload_file$name else "Frequency and severity",
          described = if (uploading()) NULL else model_lines(),
-         catastrophe = if (tool$cat_table$used()) c(list(name = tool$cat_name()), tool$cat_losses()[c("source", "layer", "gross_mean")]))
+         catastrophe = if (tool$cat_table$used()) c(list(name = tool$cat_name()), tool$cat_losses()[c("source", "layer", "gross_mean", "years")]))
   })
 
   result <- eventReactive(input$run, {
@@ -466,6 +466,7 @@ pfo_server_capital <- function(input, output, session, tool) {
     unusable <- names(out$losses)[!vapply(out$losses, function(x) all(is.finite(x)), logical(1))]
     validate(need(length(unusable) == 0, paste0("The simulated losses of ", unusable[1], " are too large to be numbers: check its claim size parameters ",
                                                 "(the meanlog of a LogNormal is the logarithm of an amount).")))
+    out$table_years <- spec$catastrophe$years
     # (the settings and data of the run, for the report's sign-off)
     list(portfolio = out, spec = spec, made_with = tool$sign_off$now())
   })
@@ -650,6 +651,15 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
     )
   })
 
+  # The formula as a part of the report, the workbook and the sign-off: not while the volumes are still those the tab
+  # starts with, which are an example and not the portfolio's
+  sf_own <- reactive(any(vapply(1:12, function(s) !identical(as.numeric(sf_value("premium", s)), sf_defaults$premium[s]) || !identical(as.numeric(sf_value("reserve", s)), sf_defaults$reserve[s]) ||
+                                  isTRUE(sf_value("np", s)) || !isTRUE(all.equal(as.numeric(sf_value("div", s)), 1)), logical(1))))
+  sf_part <- reactive({
+    validate(need(sf_own(), "The volumes on the Standard formula tab are still those of its example: enter the portfolio's own to have its standard formula here."))
+    sf_result()
+  })
+
   sf_result <- reactive({
     rows <- lapply(1:12, function(s) {
       data.frame(segment = s, premium = number(sf_value("premium", s)), reserve = number(sf_value("reserve", s)),
@@ -690,7 +700,11 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
         netsimr_stat_tile("Simulated capital", if (is.null(simulated)) netsimr_dash else netsimr_amount(simulated$value), icon_name = "cubes",
                       note = if (is.null(simulated)) "Run the Capital tab to compare" else
                         paste0("VaR ", format(100 * simulated$level), "% less the mean, from the Capital tab",
-                               if (simulated$stale) ", run before the settings changed")))
+                               if (simulated$stale) ", run before the settings changed")),
+        div(class = "w-100", netsimr_help(
+          "The two measure different things. The formula is of the premium and reserve risk of the volumes above; the simulated capital is of the claims of the lines on the Portfolio tab, ",
+          "with no reserve risk or expenses, less their mean.",
+          if (!is.null(simulated) && abs(simulated$level - 0.995) > 1e-9) paste0(" The formula is meant as a 99.5% VaR, and the simulated capital is at ", format(100 * simulated$level), "%: choose 99.5% there to compare."))))
   })
 
   output$sf_table <- renderUI({
@@ -736,7 +750,7 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
       summary <- cbind(p$summary, pfo_run_settings(r))
       R <- p$correlation
       # (volumes that cannot be read are said to be, as in the report)
-      sf <- netsimr_report_part(sf_result())
+      sf <- netsimr_report_part(sf_part())
       no_sf <- inherits(sf, "error")
       netsimr_write_excel(list(
         Summary = summary,
@@ -766,13 +780,13 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
       current_values <- tool$sign_off$now()$settings
       now <- "^sf_|^allocation_measure$"
       with$settings <- c(with$settings[!grepl(now, names(with$settings))], current_values[grepl(now, names(current_values))])
-      write_portfolio_report(file, r$portfolio, r$spec, sf = netsimr_report_part(sf_result()), sign_off = tool$sign_off$report(with),
+      write_portfolio_report(file, r$portfolio, r$spec, sf = netsimr_report_part(sf_part()), sign_off = tool$sign_off$report(with),
                              copulas = quiet(tool$copulas_compared()), allocation = quiet(tool$allocation()))
     }
   )
 
   list(sf_defaults = sf_defaults, sf_id = sf_id, loaded_sf = loaded_sf, sf_value = sf_value,
-       sf_result = sf_result)
+       sf_result = sf_result, sf_part = sf_part)
 }
 
 # The Settings file tab of the portfolio tool: its outputs and observers. `tool` holds what the
@@ -841,7 +855,7 @@ pfo_server_settings <- function(input, output, session, tool) {
       at <- paste0(format(100 * or_default(r$level, 0)), "%")
       c(if (!is.null(r)) c(list(`Mean total loss` = total$mean), stats::setNames(list(total$var, total$tvar), paste(c("VaR", "TVaR"), at)),
                            list(Diversification = r$diversification[["benefit"]])),
-        list(`Standard formula capital` = quiet(tool$sf_result()$total[["capital"]])))
+        list(`Standard formula capital` = quiet(tool$sf_part()$total[["capital"]])))
     },
     page = portfolio_tool_UI, items = c(line_ = "line_name"),
     labels = list(line_name = "Lines", line_frequency = "Claim count distribution", line_severity = "Claim size distribution",

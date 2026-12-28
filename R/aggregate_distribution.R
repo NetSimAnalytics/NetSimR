@@ -119,7 +119,8 @@ aggregate_total <- function(frequency_id, fp, survival, severity_cap = NULL, ded
     # nothing). With a heavy tail or a very high limit that takes more points, or a shorter grid
     usual <- if (reach > 0) max(min(top, aggregate_far(excess, reach / 2)) / 50, min(top, aggregate_far(excess, reach / 10)) / 500) else top
     fine <- usual * max(1, moments[[1]] * reach)
-    fewest <- points
+    # (above 10,000 claims a year the rounding of each to the steps would show in the total's standard deviation)
+    fewest <- max(points, min(most_points, points * 2^ceiling(log2(max(1, moments[[1]] * reach / 1e4)))))
     for (chance in c(if (is.finite(top)) 0, 1e-6, 1e-5, 1e-4)) {
       upper <- long(chance)
       points <- max(fewest, min(most_points, 2^ceiling(log2(max(upper / fine, 1)))))
@@ -204,7 +205,7 @@ aggregate_pgf <- function(id, p, z) {
 }
 
 # The most claims a year for which the grid's steps are fine enough: the rounding of each claim to
-# them adds to the total's standard deviation, by about 1% at this many
+# them adds to the total's standard deviation, by about half a percent at this many
 aggregate_most_claims <- 50000
 
 # A number of claims (each reaching the layer with probability `reach`) that a year almost never passes

@@ -153,7 +153,12 @@ test_that("the capital is named for what it is, thin tails are noted, and the do
     expect_identical(unique(summary$copula), "t")
     expect_equal(unique(summary$df), 4)
     expect_equal(unique(summary$seed), 1)
+    #the volumes the tab starts with are an example, not this portfolio's
     html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
+    expect_match(html, "still those of its example")
+    session$setInputs(sf_premium_1 = 45e6)
+    html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
+    expect_no_match(html, "still those of its example")
     expect_match(html, "TVaR allocated by line")
     expect_match(html, "Standard formula")
     expect_match(html, "sum of the lines' VaR on their own less the VaR of their total", fixed = TRUE)
@@ -321,6 +326,17 @@ test_that("the capital at each return period agrees with the run, and its range 
   expect_equal(mean(vapply(runs, function(x) x$tvar_se[2], 0)), stats::sd(vapply(runs, function(x) x$tvar[2], 0)), tolerance = 0.3)
   # one year beyond the 1 in 1,000 VaR has no upper end and no standard error
   expect_true(is.na(runs[[1]]$var_high[8]) && is.na(runs[[1]]$tvar_se[8]))
+  # a catastrophe table of 1,000 years repeated in 20,000 simulations says no more than its 1,000 years
+  few <- lapply(1:100, function(s) {
+    x <- { set.seed(s); cat_years_spread(stats::rlnorm(1000, 8, 1), 20000) }
+    pfo_return_periods(list(n = 20000, table_years = 1000, losses = data.frame(cat = x, total = x)), c(20, 100, 1000))
+  })
+  truth <- stats::qlnorm(c(0.95, 0.99), 8, 1)
+  expect_gt(mean(vapply(few, function(r) r$var_low[1:2] <= truth & truth <= r$var_high[1:2], logical(2))), 0.9)
+  expect_equal(mean(vapply(few, function(r) r$tvar_se[1], 0)), stats::sd(vapply(few, function(r) r$tvar[1], 0)), tolerance = 0.3)
+  expect_true(is.na(few[[1]]$var_high[3]) && is.na(few[[1]]$tvar_se[3]))
+  p$table_years <- 1000
+  expect_match(as.character(do.call(netsimr_table, pfo_return_table(p))), "the 1,000 years of the catastrophe table, which the 5,000 simulations repeat", fixed = TRUE)
   expect_match(as.character(do.call(netsimr_table, pfo_return_table(make(1000, 3)))), "From", fixed = TRUE)
 })
 
@@ -524,7 +540,18 @@ test_that("the report names a standard formula it could not have, and its settin
     expect_match(html, "cannot read those of segment 1")
     expect_match(html, "allocation_measure[^\n]*var")
     expect_match(html, "Kendall's tau of this correlation|Kendall&#39;s tau of this correlation")
-    session$setInputs(sf_premium_1 = 4e7)
+    session$setInputs(sf_premium_1 = 4.5e7)
     expect_no_match(paste(readLines(output$download_report, warn = FALSE), collapse = "\n"), "Not in this report")
   })
+})
+
+test_that("a line of the simulator's download is its net claims", {
+  results <- data.frame(claim_counts = 1:2, total_claims = c(10, 20), gross_claims = c(15, 60), largest_claim = c(5, 6))
+  settings <- function(eel, al = "No Reinsurance Structure") list(reinsuranceStructureEEL = eel, reinsuranceStructureAL = al)
+  layer <- sim_download_rows(settings("Limited Layer"), results)
+  expect_identical(names(layer), c("claim_counts", "total_claims", "gross_claims", "net_claims", "largest_claim"))
+  expect_equal(layer$net_claims, c(5, 40))
+  expect_identical(pfo_guess_columns(names(layer)), "net_claims")
+  #an exclusion's total claims are the net ones already
+  for (s in list(settings("No Reinsurance Structure"), settings("Exclude Layer"), settings("Limited Layer", "Exclude Layer"))) expect_identical(sim_download_rows(s, results), results)
 })

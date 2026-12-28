@@ -26,3 +26,13 @@
 run_shiny_simulator <- function() {
   shinyApp(ui = shiny_simulator_ui, server = shiny_simulator_server)
 }
+
+# The rows of the data download: with layers, whose total claims are what they pay, also the net claims
+# that are left after them (a structure that excludes a layer has them as its total claims)
+sim_download_rows <- function(settings, data) {
+  kinds <- c(settings$reinsuranceStructureEEL, settings$reinsuranceStructureAL)
+  layers <- kinds %in% c("Unlimited Layer", "Limited Layer")
+  if (!any(layers) || "Exclude Layer" %in% kinds || is.null(data$gross_claims)) return(data)
+  at <- match("gross_claims", names(data))
+  data.frame(data[seq_len(at)], net_claims = data$gross_claims - data$total_claims, data[-seq_len(at)], check.names = FALSE)
+}

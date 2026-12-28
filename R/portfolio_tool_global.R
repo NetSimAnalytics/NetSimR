@@ -95,6 +95,8 @@ pfo_guess_columns <- function(numbers) {
   other <- paste0("^(sim|simulation|year|id|index|row)s?([^a-z]|id|no|num|number|index|year|$)|^total$|",
                   "(^|[^a-z]|claim|loss)counts?([^a-z]|$)|number_of|largest|reinstatement")
   losses <- numbers[!grepl(other, numbers, ignore.case = TRUE)]
+  # (a line is its net claims, where the file has them)
+  if ("net_claims" %in% losses) losses <- setdiff(losses, c("gross_claims", "total_claims"))
   if ("total_claims" %in% losses) losses <- setdiff(losses, "gross_claims")
   utils::head(losses, pfo_max_lines)
 }
@@ -201,19 +203,23 @@ pfo_copula_label <- function(copula, df = NULL) {
 # The capital of the total at each return period, in years, and how far it rests on the simulations: the
 # VaR and its 95% range (the ranks between which a quantile lies, by the binomial distribution of the
 # years above it), the TVaR and its standard error, and the lines' own VaR. The upper end is NA when there
-# are too few years to have one.
+# are too few years to have one. A catastrophe table of fewer years than the simulations (`p$table_years`) is
+# repeated in them, so the range and the error are those of its own years.
 pfo_return_periods <- function(p, periods = c(5, 10, 20, 50, 100, 200, 500, 1000)) {
   n <- p$n
+  own <- min(n, p$table_years)
   sorted <- lapply(p$losses, sort)
   do.call(rbind, lapply(periods, function(period) {
     level <- round(1 - 1 / period, 12)
     var <- vapply(sorted, stats::quantile, numeric(1), probs = level, names = FALSE)
     worst <- max(1, ceiling(n * (1 - level) - 1e-9))
     tail <- sorted$total[(n - worst + 1):n]
-    ends <- stats::qbinom(c(0.025, 0.975), n, level) + c(0, 1)
+    ends <- stats::qbinom(c(0.025, 0.975), own, level) + c(0, 1)
+    at <- if (own < n) c(floor((ends[1] - 1) / own * n) + 1, ceiling(ends[2] / own * n)) else ends
+    beyond <- own * (1 - level)
     alone <- sum(var[names(var) != "total"])
-    data.frame(return_period = period, var = var[["total"]], var_low = sorted$total[max(ends[1], 1)], var_high = sorted$total[ends[2]], tvar = mean(tail),
-               tvar_se = if (worst > 1) sqrt((stats::var(tail) + level * (mean(tail) - var[["total"]])^2) / worst) else NA_real_,
+    data.frame(return_period = period, var = var[["total"]], var_low = sorted$total[max(at[1], 1)], var_high = if (ends[2] > own) NA_real_ else sorted$total[at[2]], tvar = mean(tail),
+               tvar_se = if (worst > 1 && beyond > 1 + 1e-9) sqrt((stats::var(tail) + level * (mean(tail) - var[["total"]])^2) / min(worst, beyond)) else NA_real_,
                stand_alone_var = alone, diversification = if (alone > 0) 1 - var[["total"]] / alone else NA_real_)
   }))
 }
@@ -228,8 +234,11 @@ pfo_return_table <- function(p) {
               if (is.na(r$var_high[i])) paste("From", money(r$var_low[i])) else paste(money(r$var_low[i]), "to", money(r$var_high[i])),
               money(r$tvar[i]), money(r$tvar_se[i]), money(r$stand_alone_var[i]), netsimr_percent(r$diversification[i]))
        }),
-       note = paste0("The range and the standard error are those of the simulation alone, from ", netsimr_count(p$n), " years, taken as independent: not of the ",
-                     "lines' parameters or the choice of copula. More simulations narrow them. With a heavy tail the error of a TVaR of few years can be larger ",
+       note = paste0("The range and the standard error are those of the simulation alone, from ",
+                     if (isTRUE(p$table_years < p$n)) paste0("the ", netsimr_count(p$table_years), " years of the catastrophe table, which the ", netsimr_count(p$n), " simulations repeat") else
+                       paste(netsimr_count(p$n), "years"), ", taken as independent: not of the ",
+                     "lines' parameters or the choice of copula. ", if (isTRUE(p$table_years < p$n)) "A table of more years narrows them, more simulations do not." else
+                       "More simulations narrow them.", " With a heavy tail the error of a TVaR of few years can be larger ",
                      "than they show."))
 }
 

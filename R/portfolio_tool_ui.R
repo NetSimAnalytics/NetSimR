@@ -70,8 +70,9 @@ pfo_lines_panel <- function() {
             netsimr_file_options("upload_header", "upload_sep", "upload_dec"),
             selectizeInput("upload_columns", "A column per line", choices = NULL, multiple = TRUE,
                            options = list(placeholder = "Upload a data file first")),
-            netsimr_help("A row per simulated year and a column per line, such as the total_claims of the claims",
-                     "simulator's download for each line, put side by side. The copula reorders each column, so each",
+            netsimr_help("A row per simulated year and a column per line, such as those of the claims simulator's",
+                     "download for each line, put side by side: its net_claims for what you keep after the layers, as",
+                     "its total_claims are what the layers pay. The copula reorders each column, so each",
                      "line keeps its own distribution.")
           )
         ),

@@ -632,7 +632,9 @@ sim_server_run <- function(input, output, session, tool) {
       s$reinsuranceStructureLimitedReinstatements <- limited && isTRUE(s$reinsuranceStructureLimitedReinstatements)
       unused <- c("multiprocessing", if (!isTRUE(s$seedSetBinary)) "seedValue", if (!isTRUE(s$sevCapBinary)) "sev_cap_amount", layer("eel"), layer("al"),
                   if (!s$reinsuranceStructureLimitedReinstatements) c("reinsuranceStructureReinstatementLimit", "reinsurance_structure_eel_premium",
-                                                                     "reinsurance_structure_eel_reinstatement_rates"))
+                                                                     "reinsurance_structure_eel_reinstatement_rates"),
+                  #(the rates are of the upfront premium)
+                  if (all(is.na(s$reinsurance_structure_eel_premium))) "reinsurance_structure_eel_reinstatement_rates")
       #(a field not drawn yet is an empty one)
       Filter(function(x) !all(is.na(x)), s[setdiff(names(s), unused)])
     }
@@ -668,7 +670,7 @@ sim_server_downloads <- function(input, output, session, tool) {
         duration = 2
       )
       #the data are unrounded and write.csv keeps 15 significant digits; only the screen rounds
-      netsimr_write_csv(last_run()$data, file)
+      netsimr_write_csv(sim_download_rows(last_run()$settings, last_run()$data), file)
     }
   )
 
