@@ -80,7 +80,8 @@ annual_layer_loss <- function(rating, aggregate_deductible = 0, aggregate_limit 
 # How many losses a year pass each amount into the layer, `above`, and the most one pays, `top`
 annual_pareto_losses <- function(rating, premium) {
   count <- rating$frequency * premium
-  list(top = rating$limit, above = function(y) count * (rating$threshold / (rating$deductible + y))^rating$alpha)
+  n <- if (isTRUE(rating$estimated)) rating$n
+  list(top = rating$limit, above = function(y) count * pareto_share_above(rating$deductible + y, rating$threshold, rating$alpha, n))
 }
 
 annual_exposure_losses <- function(rating, premium) {

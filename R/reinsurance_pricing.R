@@ -497,6 +497,10 @@ pricing_experience <- function(losses, premium, inflation, rating_year, developm
   if (!is.null(exclude) && (!is.numeric(exclude) || anyNA(exclude))) stop("exclude must be years.", call. = FALSE)
   included <- !(years %in% exclude)
   if (!any(included)) stop("exclude leaves no years.", call. = FALSE)
+  with_losses <- intersect(losses$year, years[included])
+  if (length(with_losses) && max(with_losses) > rating_year) {
+    warning("The rating year, ", rating_year, ", is before the last losses, of ", max(with_losses), ": the losses after it are taken back to its money.", call. = FALSE)
+  }
   at <- match(losses$year, years)
   detail <- data.frame(year = losses$year, amount = losses$amount, index = index[at], indexed = losses$amount * index[at])
   extra <- setdiff(names(losses), c("year", "amount"))
@@ -660,13 +664,20 @@ print.netsimr_burning_cost <- function(x, ...) {
 #'   the largest loss seen.
 #'
 #' @details Alpha is estimated by maximum likelihood, corrected for its bias:
-#'   \eqn{\hat\alpha = (n - 1) / \sum \log(x_i / t)} for the \eqn{n} indexed losses
-#'   \eqn{x_i} above the threshold \eqn{t}. The number of large losses of each year is
+#'   \eqn{\hat\alpha = (n - 1) / S} with \eqn{S = \sum \log(x_i / t)} for the \eqn{n} indexed losses
+#'   \eqn{x_i} above the threshold \eqn{t}. The price of a layer at an alpha without bias would still
+#'   be too high on average, the more so for few losses and a high layer, as an alpha that is too low adds more to it
+#'   than one as much too high takes off. So the share of the large losses above an amount \eqn{y} is taken as
+#'   \eqn{(1 - \log(y / t) / S)^{n - 1}}, and 0 where that is below 0, whose average is right. It is close to the
+#'   Pareto's \eqn{(t / y)^{\hat\alpha}} with many losses. An \code{alpha} that is given is used as it is.
+#'   The number of large losses of each year is
 #'   multiplied by its \code{development} factor, for the losses not reported yet, and
 #'   their total divided by the total on-level premium. The expected part of a large
-#'   loss in the layer is \eqn{E[\min(X, d + l)] - E[\min(X, d)]} for a Pareto with
-#'   minimum \eqn{t} (\code{\link{ParetoCappedMean}}), which needs a deductible of at
-#'   least the threshold. Annual aggregate terms are not applied:
+#'   loss in the layer is \eqn{E[\min(X, d + l)] - E[\min(X, d)]}, the area under that share from
+#'   \eqn{d} to \eqn{d + l}, which needs a deductible of at least the threshold.
+#'
+#'   The interval of alpha is that of the losses' logs, and the interval of the rate allows for alpha and for the number of
+#'   large losses. Neither allows for the development, the inflation or losses that are not Pareto. Annual aggregate terms are not applied:
 #'   \code{\link{annual_layer_loss}} does.
 #' @inheritParams burning_cost
 #' @param threshold The threshold of the Pareto, in the money of the rating year: the
@@ -685,6 +696,7 @@ print.netsimr_burning_cost <- function(x, ...) {
 #'   \code{frequency} (large losses per unit of on-level premium),
 #'   \code{expected_count} (at the rating premium), \code{layer_severity} (the
 #'   expected part of a large loss in the layer), \code{rate}, \code{expected_loss},
+#'   \code{alpha_interval} and \code{rate_interval} (their 90\% intervals, NA for those of an \code{alpha} given),
 #'   \code{by_year} and \code{losses} (the indexed losses above the threshold).
 #' @references Schmutz, M. and Doerr, R. R. (1998). The Pareto model in property
 #'   reinsurance: formulas and applications. Swiss Re.
@@ -711,7 +723,8 @@ pareto_rating <- function(losses, premium, threshold, deductible, limit, inflati
   n <- sum(used_large)
   logs <- sum(log(detail$indexed[used_large] / threshold))
   alpha_estimated <- if (n >= 2 && logs > 0) (n - 1) / logs else NA_real_
-  if (is.null(alpha)) {
+  estimated <- is.null(alpha)
+  if (estimated) {
     if (!is.finite(alpha_estimated)) {
       stop("Estimating alpha needs at least two losses above the threshold in the years included.", call. = FALSE)
     }
@@ -732,7 +745,11 @@ pareto_rating <- function(losses, premium, threshold, deductible, limit, inflati
   }
   developed <- counts * ex$development
   frequency <- sum(developed[ex$included]) / sum(ex$onlevel[ex$included])
-  severity <- ParetoCappedMean(deductible + limit, threshold, alpha) - ParetoCappedMean(deductible, threshold, alpha)
+  severity <- if (estimated) pareto_estimated_severity(n, logs, threshold, deductible, limit) else
+    ParetoCappedMean(deductible + limit, threshold, alpha) - ParetoCappedMean(deductible, threshold, alpha)
+  if (estimated && severity <= 0) {
+    warning("The layer is so far above the ", n, " losses above the threshold that they give it no price. Give a market alpha.", call. = FALSE)
+  }
   rate <- frequency * severity
   by_year <- data.frame(year = ex$years, large_losses = counts, development = ex$development,
                         developed_count = developed, onlevel_premium = ex$onlevel,
@@ -743,8 +760,41 @@ pareto_rating <- function(losses, premium, threshold, deductible, limit, inflati
     layer_severity = severity, rate = rate,
     expected_loss = if (is.null(rating_premium)) NA_real_ else rate * rating_premium,
     rating_year = ex$rating_year, rating_premium = if (is.null(rating_premium)) NA_real_ else rating_premium,
-    by_year = by_year, losses = detail[large, , drop = FALSE], deductible = deductible, limit = limit
+    by_year = by_year, losses = detail[large, , drop = FALSE], deductible = deductible, limit = limit,
+    estimated = estimated, alpha_interval = if (estimated) stats::qgamma(c(0.05, 0.95), n) / logs else c(NA_real_, NA_real_),
+    rate_interval = if (estimated) frequency * pareto_severity_interval(n, logs, threshold, deductible, limit) else c(NA_real_, NA_real_)
   ), class = "netsimr_pareto_rating")
+}
+
+# The share of the losses above a threshold that are above `y`: that of a Pareto whose alpha is known, or for one estimated from `n`
+# losses with a sum of logs over the threshold of `logs`, the estimate of that share without bias.
+pareto_share_above <- function(y, threshold, alpha, n = NULL, logs = (n - 1) / alpha) {
+  if (is.null(n)) return((threshold / y)^alpha)
+  pmax(1 - log(y / threshold) / logs, 0)^(n - 1)
+}
+
+# The area under the estimated share from the deductible to the top of the layer. With v = logs - log(y / threshold) it is the
+# integral of threshold * exp(logs) * exp(-v) * (v / logs)^(n - 1), which is a difference of Gamma probabilities.
+pareto_estimated_severity <- function(n, logs, threshold, deductible, limit) {
+  # (an unlimited layer has no finite mean at an alpha of 1 or below)
+  if (is.infinite(limit) && (n - 1) / logs <= 1) return(Inf)
+  high <- logs - log(deductible / threshold)
+  if (high <= 0) return(0)
+  low <- max(logs - log((deductible + limit) / threshold), 0)
+  # (from the tail in which the probabilities are small, whose difference keeps its digits)
+  lower <- high < n
+  p <- stats::pgamma(c(low, high), n, lower.tail = lower, log.p = TRUE)
+  if (!lower) p <- rev(p)
+  exp(log(threshold) + logs - (n - 1) * log(logs) + lgamma(n) + p[2] + log(-expm1(p[1] - p[2])))
+}
+
+# The 5th and 95th percentile of the layer's part of a large loss with the uncertainty of alpha and, as a share, of the number of
+# losses: alpha times the sum of logs is a Gamma of `n`, and the count that `n` tells of one of n + 1/2.
+pareto_severity_interval <- function(n, logs, threshold, deductible, limit) {
+  at <- (seq_len(200) - 0.5) / 200
+  alphas <- stats::qgamma(at, n) / logs
+  part <- vapply(alphas, function(a) ParetoCappedMean(deductible + limit, threshold, a) - ParetoCappedMean(deductible, threshold, a), numeric(1))
+  unname(stats::quantile(outer(part, stats::qgamma(at, n + 0.5) / n), c(0.05, 0.95), type = 1))
 }
 
 #' @export
@@ -755,8 +805,9 @@ print.netsimr_pareto_rating <- function(x, ...) {
   cat("  Losses above it:    ", x$n, "\n", sep = "")
   cat("  Alpha:              ", formatC(x$alpha, format = "f", digits = 3),
       if (!isTRUE(all.equal(x$alpha, x$alpha_estimated))) paste0(" (estimated ", formatC(x$alpha_estimated, format = "f", digits = 3), ")"),
-      "\n", sep = "")
-  cat("  Rate:               ", formatC(100 * x$rate, format = "f", digits = 3), "% of subject premium\n", sep = "")
+      if (isTRUE(x$estimated)) paste0(" (90% interval ", paste(formatC(x$alpha_interval, format = "f", digits = 2), collapse = " to "), ")"), "\n", sep = "")
+  cat("  Rate:               ", formatC(100 * x$rate, format = "f", digits = 3), "% of subject premium",
+      if (isTRUE(x$estimated)) paste0(" (90% interval ", paste(formatC(100 * x$rate_interval, format = "f", digits = 3), collapse = " to "), "%)"), "\n", sep = "")
   if (is.finite(x$expected_loss)) {
     cat("  Expected count:     ", formatC(x$expected_count, format = "f", digits = 2), " losses above the threshold\n", sep = "")
     cat("  Expected layer loss:", formatC(round(x$expected_loss), format = "f", digits = 0, big.mark = ","), "\n")

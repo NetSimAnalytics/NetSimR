@@ -61,6 +61,10 @@ xlp_chart_colours <- function(dark = FALSE) {
   }
 }
 
+# Said where the programmes are compared on the claims the page opens with, beside data of the user's own
+xlp_example_claims_note <- paste("The programmes are compared on the example's claim count and claim size, not on your portfolio's:",
+                                 "enter yours in Gross portfolio on the Programmes tab, or load a fitted model.")
+
 # A layer as "4,000,000 xs 1,000,000", an unlimited one as "Unlimited xs ...".
 xlp_layer_label <- function(deductible, limit) {
   paste(if (is.finite(limit)) netsimr_amount(limit) else "Unlimited", "xs", netsimr_amount(deductible))
@@ -88,8 +92,9 @@ xlp_guess_profile <- function(numbers, ratio) {
   has <- function(pattern) grepl(pattern, numbers, ignore.case = TRUE)
   size <- "sum|insured|tsi|mpl|pml|limit|size|value|(^|[^a-z])si([^a-z]|$)"
   sizes <- has(size) & !has("prem|gnpi|epi")
-  of_band <- sizes & has("(^|[^a-z])(total|tot|lower|min|from|low)([^a-z]|$)")
-  counts <- has("(no|nr|num|number|count)[^a-z]*(of)?[^a-z]*(risk|polic)|^(risks|policies)$")
+  counts <- has("(no|nr|num|number|count)[^a-z]*(of)?[^a-z]*(risk|polic|locat|building)|^(risks|policies|locations|buildings)$|(risk|policy|location|building).?count")
+  # (a TSI is a risk's own total, unless the rows have numbers of risks)
+  of_band <- sizes & !has("average|avg|mean|per.?risk") & (has("(^|[^a-z])(total|tot|lower|min|from|low|agg|aggregate)([^a-z]|$)") | (any(counts) & has("(^|[^a-z])tsi([^a-z]|$)")))
   bands <- any(sizes & !of_band) || any(counts)
   xlp_guess_pair(numbers[order(!has("average|avg|mean|per.?risk"))], size, "prem|gnpi|epi", c(ratio, numbers[counts], if (bands) numbers[of_band]))
 }
@@ -99,11 +104,19 @@ xlp_guess_profile <- function(numbers, ratio) {
 xlp_guess_losses <- function(numbers, dates) {
   year <- "year|uwy|(^|[^a-z])[au]y([^a-z]|$)|accident|underwriting|period"
   # (the year of the loss before the one it was reported or paid in, and none of them for the amount)
+  numbers <- numbers[!grepl("claimant|(number|count|no|nr) of |year.{0,3}(built|construct)|(built|construct).{0,6}year", numbers, ignore.case = TRUE)]
   years <- numbers[grepl("year|uwy|(^|[^a-z])[au]y([^a-z]|$)", numbers, ignore.case = TRUE)]
   years <- years[order(grepl("report|notif|paid|pay|clos|settle", years, ignore.case = TRUE))]
-  guess <- xlp_guess_pair(numbers, year, "amount|loss|incurred|claim|value|cost|gross", years[-1])
+  # (what a loss comes to before the part of it that is paid or still to be paid)
+  whole <- grepl("incurred|ultimate|total", numbers, ignore.case = TRUE)
+  part <- grepl("paid|payment|outstanding|reserve|recover|deductible|excess", numbers, ignore.case = TRUE)
+  guess <- xlp_guess_pair(numbers[order(part & !whole, !whole)], year, "amount|loss|incurred|claim|value|cost|gross|paid", years[-1])
   if (length(dates) == 0 || grepl(year, guess[1], ignore.case = TRUE)) return(guess)
-  c(or_default(netsimr_guess_column(dates, "loss|accident|occur|incep|underwrit"), dates[1]),
+  # (the date of loss, before that of the policy, before those of what happened to the claim since)
+  later <- grepl("report|notif|advis|paid|pay|clos|settle|valu|extract|updat", dates, ignore.case = TRUE)
+  happened <- grepl("loss|accident|occur|event|incident", dates, ignore.case = TRUE)
+  written <- grepl("incep|underwrit|start|policy", dates, ignore.case = TRUE)
+  c(dates[order(later, !happened, !written)][1],
     if (!nzchar(guess[2]) && length(numbers) == 1) numbers else guess[2])
 }
 
@@ -212,7 +225,7 @@ xlp_losses_chart <- function(detail, years, deductible, limit, dark = FALSE, mos
 }
 
 # The share of the large losses above each size, observed and fitted by the Pareto.
-xlp_pareto_chart <- function(losses, threshold, alpha, dark = FALSE) {
+xlp_pareto_chart <- function(losses, threshold, alpha, dark = FALSE, estimated = FALSE) {
   x <- sort(losses)
   n <- length(x)
   grid <- exp(seq(log(threshold), log(max(x) * 1.5), length.out = 200))
@@ -220,7 +233,7 @@ xlp_pareto_chart <- function(losses, threshold, alpha, dark = FALSE) {
   at <- if (n > 3000) sort(unique(n + 1 - round(exp(seq(0, log(n), length.out = 3000))))) else seq_len(n)
   series <- list(
     list(name = "Losses (share above)", x = c(threshold, x[at]), y = c(1, (n - at) / n), colour = netsimr_palette[1], step = TRUE),
-    list(name = paste0("Pareto, alpha ", formatC(alpha, format = "f", digits = 2)), x = grid, y = (threshold / grid)^alpha,
+    list(name = paste0("Pareto, alpha ", formatC(alpha, format = "f", digits = 2)), x = grid, y = pareto_share_above(grid, threshold, alpha, if (estimated) n),
          colour = xlp_chart_colours(dark)$accent)
   )
   netsimr_line_chart(series, "Loss in the money of the rating year", "Share of large losses above", dark, x_log = TRUE,

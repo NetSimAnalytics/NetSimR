@@ -143,7 +143,8 @@ xlp_experience_panel <- function() {
           netsimr_amount_input("pareto_threshold", "Pareto threshold", value = 7.5e5, min = 0),
           numericInput("pareto_alpha", "Pareto alpha (empty to estimate)", value = NA, min = 0, step = 0.05),
           netsimr_help("The Pareto is fitted to the indexed losses above its threshold, which must be at most the",
-                   "deductible; enter an alpha to use a market one instead.")
+                   "deductible; enter an alpha to use a market one instead. An estimated alpha comes with the price",
+                   "that is right on average for so many losses, a little below that of the same alpha entered.")
         )
       ),
       uiOutput("experience_stats"),

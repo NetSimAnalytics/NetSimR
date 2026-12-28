@@ -928,6 +928,11 @@ test_that("the columns of a file are those of a risk's size and of the year of t
   expect_identical(xlp_guess_losses(c("Reported year", "Accident year", "Incurred"), character(0)), c("Accident year", "Incurred"))
   expect_identical(xlp_guess_losses(c("Loss year", "Incurred"), character(0)), c("Loss year", "Incurred"))
   expect_identical(xlp_guess_losses(c("Amount", "Notified"), "Date of loss"), c("Date of loss", "Amount"))
+  expect_identical(xlp_guess_losses(c("Paid loss", "Incurred loss"), c("Policy inception", "Loss reported", "Accident date")), c("Accident date", "Incurred loss"))
+  expect_identical(xlp_guess_losses(c("Number of claimants", "Year built", "Loss year", "Total paid", "Reserve"), character(0)), c("Loss year", "Total paid"))
+  expect_identical(profile("Number of locations", "TSI", "Average TSI", "Premium"), c("Average TSI", "Premium"))
+  expect_identical(profile("TSI", "Premium"), c("TSI", "Premium"))
+  expect_identical(profile("Aggregate sum insured", "Sum insured", "Premium"), c("Sum insured", "Premium"))
 })
 
 test_that("the first and last years typed stay when the losses are read again, or left for the example and back", {
@@ -964,9 +969,70 @@ test_that("the first and last years typed stay when the losses are read again, o
     session$setInputs(loss_source = "upload")
     settle()
     expect_equal(shown_years(), c(2015, 2024))
+    #a later file of the same losses adds its years
+    later <- tempfile(fileext = ".csv")
+    utils::write.csv(data.frame(uwy = c(2016, 2018, 2022, 2026), incurred = 2e6, paid = 1e6), later, row.names = FALSE)
+    upload(later)
+    settle()
+    expect_equal(shown_years(), c(2015, 2026))
     #losses of other years have their own
     upload(other)
     settle()
     expect_equal(shown_years(), c(1995, 1999))
+  })
+})
+
+test_that("last year's settings take the years of this year's file, and those left out on purpose stay out", {
+  skip_server_on_cran()
+  csv <- function(years) {
+    path <- tempfile(fileext = ".csv")
+    utils::write.csv(data.frame(uwy = years, incurred = 2e6), path, row.names = FALSE)
+    path
+  }
+  #settings of losses to `seen` with the last year 2022, and then a file of losses to 2024
+  last_after <- function(seen) {
+    out <- NULL
+    shiny::testServer(reinsurance_pricing_tool_Server, {
+      session$sendInputMessage <- function(inputId, message) if (identical(inputId, "last_year")) out <<- message$value
+      xlp_page_inputs(session, loss_source = "upload", loss_header = TRUE, loss_sep = ",", loss_dec = ".", loss_year_col = "uwy", loss_amount_col = "incurred")
+      loaded$years <- list(first = 2016, last = 2022, seen = seen)
+      session$setInputs(loss_file = list(datapath = csv(c(2016, 2022, 2024)), name = "losses.csv"))
+      losses()
+    })
+    as.numeric(out)
+  }
+  expect_equal(last_after(2022), 2024)
+  expect_equal(last_after(2024), 2022)
+  expect_equal(last_after(NULL), 2022)
+})
+
+test_that("an index of around 100 is not taken for the factor to the rating year", {
+  skip_server_on_cran()
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    years()
+    session$flushReact()
+    ids <- vapply(1:10, function(i) year_id("index", i), "")
+    do.call(session$setInputs, stats::setNames(as.list(seq(100, 118, by = 2)), ids))
+    expect_error(bc(), "look like an index of around 100")
+  })
+})
+
+test_that("the programmes say when their claims are the example's beside losses of one's own", {
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(uwy = c(2016, 2022), incurred = 2e6), path, row.names = FALSE)
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    d <- prog_models$severity[[1]]$defaults
+    f <- prog_models$frequency[[1]]$defaults
+    xlp_programme_inputs(session, prog_frequency = names(prog_models$frequency)[1], prog_severity = names(prog_models$severity)[1], prog_f1 = f[1], prog_f2 = f[2],
+                         prog_s1 = d[1], prog_s2 = d[2], run_programmes = 1)
+    expect_no_match(xlp_ui_text(output$programme_stats), "example's claim count")
+    session$setInputs(loss_source = "upload", loss_header = TRUE, loss_sep = ",", loss_dec = ".", loss_file = list(datapath = path, name = "losses.csv"))
+    expect_match(xlp_ui_text(output$programme_stats), "example's claim count")
+    expect_match(programme_table()$note, "example's claim count")
+    session$setInputs(prog_f1 = f[1] + 1)
+    expect_no_match(programme_table()$note, "example's claim count")
   })
 })

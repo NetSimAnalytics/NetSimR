@@ -187,19 +187,34 @@ xlp_server_experience <- function(input, output, session, tool) {
     if (is.null(before) || anyNA(typed) || identical(typed, before$years)) return()
     loaded$own_years[[before$source]] <- if (!identical(typed, before$range)) typed
   }
+  # Years kept from another file, `own`, for losses that go to `last`: the years since that file, whose losses went to `seen`, are
+  # added. Without what it went to, as in an older settings file, the years may be left out on purpose, which is asked.
+  with_new_years <- function(own, last, seen) {
+    if (last <= own[2]) return(own)
+    if (is.null(seen)) {
+      showNotification(paste0("The file has losses after ", own[2], ", the last year of the settings: they are left out. Change the last year on the Experience tab to use them."),
+                       type = "warning", duration = 15)
+    } else if (last > seen) {
+      showNotification(paste0("The file has losses to ", last, ", so the last year is now ", last, " instead of ", own[2],
+                              ". Enter the premiums and the factors of the new years on the Experience tab."), type = "warning", duration = 15)
+      own[2] <- last
+    }
+    own
+  }
   observeEvent(losses(), {
     range <- range(losses()$year)
     source <- if (identical(input$loss_source, "upload")) "upload" else "example"
     if (!is.null(loaded$years)) {
-      years <- c(or_default(loaded$years$first, range[1]), or_default(loaded$years$last, range[2]))
+      years <- with_new_years(as.numeric(c(or_default(loaded$years$first, range[1]), or_default(loaded$years$last, range[2]))), range[2], loaded$years$seen)
       loaded$years <- NULL
       loaded$own_years[[source]] <- if (!identical(as.numeric(years), as.numeric(range))) as.numeric(years)
     } else {
       keep_typed_years()
       own <- loaded$own_years[[source]]
       # (years that none of the losses are in are of other losses)
-      years <- if (!is.null(own) && own[1] <= range[2] && own[2] >= range[1]) own else range
+      years <- if (!is.null(own) && own[1] <= range[2] && own[2] >= range[1]) with_new_years(own, range[2], or_default(loaded$seen[[source]], range[2])) else range
     }
+    loaded$seen[[source]] <- as.numeric(range[2])
     show_years(source, years, range)
   })
 
@@ -351,6 +366,8 @@ xlp_server_experience_rates <- function(input, output, session, tool) {
              need(any(v$include), "Include at least one year."))
     inflation <- number(input$inflation)
     validate(need(is.finite(inflation) && inflation > -100, "Enter the claims inflation, above -100%."))
+    validate(need(!(stats::median(v$index) >= 50), paste0("The rate indices look like an index of around 100. Enter the factor that brings each year's premium to the rating year: ",
+                                                          "the index of the rating year over the index of the year, such as 1.05.")))
     inside <- l$year >= min(v$year) & l$year <= max(v$year)
     names_by_year <- function(x) stats::setNames(x, v$year)
     list(losses = l[inside, , drop = FALSE], outside = sum(!inside),
@@ -472,7 +489,7 @@ xlp_server_experience_rates <- function(input, output, session, tool) {
   add_chart("pareto_plot", function(in_dark) {
     p <- netsimr_checked(pareto())
     validate(need(p$n > 0, "No losses above the Pareto threshold in the years included."))
-    xlp_pareto_chart(p$losses$indexed[p$losses$year %in% p$by_year$year[p$by_year$included]], p$threshold, p$alpha, in_dark)
+    xlp_pareto_chart(p$losses$indexed[p$losses$year %in% p$by_year$year[p$by_year$included]], p$threshold, p$alpha, in_dark, isTRUE(p$estimated))
   }, alt = "Share of the large losses above each size, observed and fitted by the Pareto")
 
   # what the Pareto rating found, or NULL without one
@@ -483,9 +500,14 @@ xlp_server_experience_rates <- function(input, output, session, tool) {
            formatC(p$alpha, format = "f", digits = 3),
            if (!isTRUE(all.equal(p$alpha, p$alpha_estimated)) && is.finite(p$alpha_estimated)) {
              paste0(" (estimated ", formatC(p$alpha_estimated, format = "f", digits = 3), ")")
+           } else if (isTRUE(p$estimated)) {
+             paste0(" (90% interval ", paste(formatC(p$alpha_interval, format = "f", digits = 2), collapse = " to "), ")")
            },
            ". Expected ", formatC(p$expected_count, format = "f", digits = 2), " losses above the threshold in ", p$rating_year,
+           if (any(p$by_year$development[p$by_year$included] != 1)) ", with each year's development factor on its number of losses",
            ", each with ", netsimr_amount(p$layer_severity), " in the layer on average.",
+           if (isTRUE(p$estimated)) paste0(" With so many losses the rate of ", netsimr_percent(p$rate, 2), " could be from ", netsimr_percent(p$rate_interval[1], 2), " to ",
+                                           netsimr_percent(p$rate_interval[2], 2), " (90% interval)."),
            if (length(attr(p, "warnings"))) paste0(" ", paste(attr(p, "warnings"), collapse = " ")))
   }
 
@@ -1304,7 +1326,16 @@ xlp_server_portfolio <- function(input, output, session, tool) {
     )
   })
 
-  list(prog_models = prog_models, prog_param_id = prog_param_id, prog_slices = prog_slices,
+  # whether the claims are still those the page opens with, beside losses or risks of the user's own
+  prog_example <- reactive({
+    is.null(prog_slices()) && (identical(input$loss_source, "upload") || identical(input$profile_source, "upload")) &&
+      all(vapply(names(prog_models), function(what) {
+        model <- prog_model(what)
+        identical(model$name, names(prog_models[[what]])[1]) && isTRUE(all.equal(model$params, as.numeric(prog_models[[what]][[1]]$defaults)))
+      }, logical(1)))
+  })
+
+  list(prog_example = prog_example, prog_models = prog_models, prog_param_id = prog_param_id, prog_slices = prog_slices,
        set_prog_model = set_prog_model, prog_model = prog_model, prog_model_text = prog_model_text,
        prog_tail_text = prog_tail_text, portfolio_spec = portfolio_spec)
 }
@@ -1351,6 +1382,7 @@ xlp_server_comparison <- function(input, output, session, tool) {
     gross <- s[1, ]
     tagList(
       if (programmes_stale()) netsimr_help("The settings have changed since this comparison: click Compare to simulate them."),
+      if (tool$prog_example()) netsimr_help(xlp_example_claims_note),
       div(class = "dft-stats",
         netsimr_stat_tile("Capital without reinsurance", netsimr_amount(gross$capital), icon_name = "triangle-exclamation",
                       note = paste0("Mean result ", netsimr_amount(gross$mean_result), " less the result of its 1-in-",
@@ -1378,7 +1410,7 @@ xlp_server_comparison <- function(input, output, session, tool) {
                             "the 1-in-", format(round(1 / (1 - cmp$level))), " bad year (its ", format(100 * (1 - cmp$level)),
                             "% quantile). Value: ", netsimr_percent_typed(cmp$coc_rate),
                             " of the capital relief less the margin, positive when the capital saved is worth more than the",
-                            " reinsurance costs."))
+                            " reinsurance costs.", if (tool$prog_example()) paste0(" ", xlp_example_claims_note)))
   }
 
   output$programme_table <- renderUI(tagList(
@@ -1460,7 +1492,8 @@ xlp_server_report <- function(input, output, session, tool) {
         `Pareto rating` = if (!is.null(pr)) data.frame(
           threshold = pr$threshold, alpha = pr$alpha, alpha_estimated = pr$alpha_estimated, losses_above_threshold = pr$n,
           frequency = pr$frequency, expected_count = pr$expected_count, layer_severity = pr$layer_severity, rate = pr$rate,
-          expected_loss = pr$expected_loss, check.names = FALSE),
+          expected_loss = pr$expected_loss, alpha_from = pr$alpha_interval[1], alpha_to = pr$alpha_interval[2],
+          rate_from = pr$rate_interval[1], rate_to = pr$rate_interval[2], check.names = FALSE),
         `Pareto by year` = if (!is.null(pr)) pr$by_year,
         `Exposure rating` = quiet(xlp_exposure_download(exposure())),
         Programmes = if (!is.null(cmp)) cmp$summary,
@@ -1707,6 +1740,8 @@ xlp_server_settings <- function(input, output, session, tool) {
       saved <- loaded_by_year()
       if (identical(saved$source, input$loss_source)) v <- saved
     }
+    # (the last year of the losses, by which the losses of a later file are known)
+    values$loss_data_last <- or_default(quiet(as.numeric(max(tool$losses()$year))), loaded$years$seen)
     if (!is.null(v)) {
       values$year_labels <- v$year
       values$year_premium <- v$premium
@@ -1739,6 +1774,7 @@ xlp_server_settings <- function(input, output, session, tool) {
     xlp_settings_tool, xlp_settings_version, "reinsurance_pricing_settings.txt", settings_values,
     # (a work that uses neither the Catastrophe nor the Renewal tab is the work it was before them)
     compared = function(values) {
+      values$loss_data_last <- NULL
       values <- settings_without_part(values, "cat_", !identical(or_default(values$cat_source, "none"), "none"))
       # (a third parameter counts for the distributions that have one, and reinstatements by amount are as before)
       if (length(xlp_severities[[or_default(values$severity, "LogNormal")]]$params) < 3) values$severity_p3 <- NULL
@@ -1815,7 +1851,8 @@ xlp_server_settings <- function(input, output, session, tool) {
     new_losses <- (usable("loss_source") && !identical(v$loss_source, input$loss_source)) ||
       (identical(v$loss_source, "upload") && (is.null(input$loss_file) || any(read_again)))
     if (new_losses) {
-      loaded$years <- list(first = if (usable("first_year")) v$first_year, last = if (usable("last_year")) v$last_year)
+      loaded$years <- list(first = if (usable("first_year")) v$first_year, last = if (usable("last_year")) v$last_year,
+                           seen = if (is.numeric(v$loss_data_last) && length(v$loss_data_last) == 1 && is.finite(v$loss_data_last)) v$loss_data_last)
     } else if (usable("first_year") && usable("last_year") && !anyNA(c(v$first_year, v$last_year))) {
       # (the losses on the page may be read again, for the columns of the settings, before it reports these years)
       source <- if (identical(input$loss_source, "upload")) "upload" else "example"

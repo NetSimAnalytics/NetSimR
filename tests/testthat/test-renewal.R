@@ -162,6 +162,20 @@ test_that("a catastrophe year table needs no years to simulate, and the layer's 
   })
 })
 
+test_that("a layer whose price rests on few losses says so, and columns of the quotes print", {
+  skip_server_on_cran()
+  testServer(reinsurance_pricing_tool_Server, {
+    do.call(session$setInputs, treaty)
+    session$setInputs(rnw_deductible_1 = 1e6, rnw_limit_1 = 1e6, rnw_deductible_2 = 2e7, rnw_limit_2 = 5e6)
+    expect_match(paste(renewal()$notes, collapse = " "), "Second layer: the experience has 50% of its price, on no losses in the layer", fixed = TRUE)
+    expect_no_match(paste(renewal()$notes, collapse = " "), "First layer")
+    file <- tempfile(fileext = ".html")
+    write_renewal_pack(file, renewal()$quotes, renewal()$history, rating(), notes = renewal()$notes)
+    expect_match(paste(readLines(file, encoding = "UTF-8", warn = FALSE), collapse = " "), "50% of its price, on no losses", fixed = TRUE)
+    expect_output(print(renewal()$quotes[, c("layer", "quoted")]), "Second layer")
+  })
+})
+
 test_that("the past years of a renewal layer are at most its cover, and its capital states its level", {
   skip_server_on_cran()
   testServer(reinsurance_pricing_tool_Server, {
