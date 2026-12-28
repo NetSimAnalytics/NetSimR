@@ -18,7 +18,8 @@ claims_inflation(
   threshold_trend = 0,
   trend_periods = NULL,
   exclude = NULL,
-  level = 0.9
+  level = 0.9,
+  span = NULL
 )
 ```
 
@@ -72,6 +73,13 @@ claims_inflation(
 
   The level of the intervals of the trends.
 
+- span:
+
+  The first and the last period, such as `c("2016", "2025")`, when there
+  are periods without claims before the first claim or after the last
+  one: they count in the frequency, and the periods to come start after
+  the last of them. NULL for those of the claims.
+
 ## Value
 
 An object of class `netsimr_claims_inflation`, a list with `periods` (a
@@ -84,7 +92,8 @@ the period before in its three parts), `trends` (the trends a year with
 their intervals), `types` (the claims, costs and inflation of each
 type), `sizes` (the trends of the small and the large claims: the
 quantiles of the amounts), `windows` (the trends on fewer of the latest
-periods), `left_out` and the settings.
+periods), `left_out`, `unfinished` (the last period and the date of its
+last claim, when it seems to have only begun) and the settings.
 
 ## Details
 
@@ -109,7 +118,13 @@ is wide when there are few periods, or when they do not follow a line.
 
 The latest periods are not finished: more claims are reported and their
 costs change. Give their development factors, such as those of a
-triangle of numbers and of average costs, or leave them out.
+triangle of numbers and of average costs, or leave them out. A last
+period whose claims stop well before its end is pointed out:
+`unfinished` of the result has it.
+
+The factor of a period's costs is the same for all its types. Where one
+type develops more than the others, the trends of the types lean to the
+average, and that of all claims stands.
 
 ## See also
 
@@ -152,9 +167,9 @@ project_claims(x, periods = 3)
 #> Projected claims, with inflation of 6.2% a year and a frequency trend of -1.6%
 #> 
 #>  Period Claims Average cost Claims cost      From        To
-#>    2026    685        3,345   2,292,252 1,926,714 2,727,141
-#>    2027    674        3,553   2,395,010 1,997,437 2,871,716
-#>    2028    663        3,773   2,502,373 2,068,656 3,027,023
+#>    2026    685        3,350   2,295,478 1,926,732 2,727,116
+#>    2027    674        3,558   2,398,380 1,997,454 2,871,691
+#>    2028    663        3,778   2,505,895 2,068,673 3,026,999
 #> 
 #> From and To: the 80% interval of the claims cost
 ```

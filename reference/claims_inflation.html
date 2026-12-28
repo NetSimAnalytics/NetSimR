@@ -96,7 +96,8 @@
 <span>  threshold_trend <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  trend_periods <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  exclude <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  level <span class="op">=</span> <span class="fl">0.9</span></span>
+<span>  level <span class="op">=</span> <span class="fl">0.9</span>,</span>
+<span>  span <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -144,6 +145,12 @@ threshold that stays the same as the costs rise moves inflation to the large los
 <dt id="arg-level">level<a class="anchor" aria-label="anchor" href="#arg-level"></a></dt>
 <dd><p>The level of the intervals of the trends.</p></dd>
 
+
+<dt id="arg-span">span<a class="anchor" aria-label="anchor" href="#arg-span"></a></dt>
+<dd><p>The first and the last period, such as <code>c("2016", "2025")</code>, when there are periods without claims
+before the first claim or after the last one: they count in the frequency, and the periods to come start after the last of them. NULL
+for those of the claims.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -153,7 +160,8 @@ threshold that stays the same as the costs rise moves inflation to the large los
   the inflation on the period before, and whether the trends use it), <code>steps</code> (the change of the average cost from the period before in its three parts),
   <code>trends</code> (the trends a year with their intervals), <code>types</code> (the claims, costs and inflation of each type),
   <code>sizes</code> (the trends of the small and the large claims: the quantiles of the amounts), <code>windows</code> (the
-  trends on fewer of the latest periods), <code>left_out</code> and the settings.</p>
+  trends on fewer of the latest periods), <code>left_out</code>, <code>unfinished</code> (the last period and the date of its last claim, when it seems to
+  have only begun) and the settings.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -169,7 +177,10 @@ threshold that stays the same as the costs rise moves inflation to the large los
   that of the line, with Student's distribution: it is wide when there are few periods, or when they do not
   follow a line.</p>
 <p>The latest periods are not finished: more claims are reported and their costs change. Give their
-  development factors, such as those of a triangle of numbers and of average costs, or leave them out.</p>
+  development factors, such as those of a triangle of numbers and of average costs, or leave them out. A last period whose claims
+  stop well before its end is pointed out: <code>unfinished</code> of the result has it.</p>
+<p>The factor of a period's costs is the same for all its types. Where one type develops more than the others, the trends of the types
+  lean to the average, and that of all claims stands.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -209,9 +220,9 @@ threshold that stays the same as the costs rise moves inflation to the large los
 <span class="r-out co"><span class="r-pr">#&gt;</span> Projected claims, with inflation of 6.2% a year and a frequency trend of -1.6%</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  Period Claims Average cost Claims cost      From        To</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    2026    685        3,345   2,292,252 1,926,714 2,727,141</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    2027    674        3,553   2,395,010 1,997,437 2,871,716</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    2028    663        3,773   2,502,373 2,068,656 3,027,023</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    2026    685        3,350   2,295,478 1,926,732 2,727,116</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    2027    674        3,558   2,398,380 1,997,454 2,871,691</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    2028    663        3,778   2,505,895 2,068,673 3,026,999</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> From and To: the 80% interval of the claims cost</span>
 </code></pre></div>

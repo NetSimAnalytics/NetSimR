@@ -70,7 +70,12 @@ over the mean reserve needed), its error (the root mean squared error
 over the same), the share of the portfolios in which it was too low, and
 those it could not reserve (the bias and the error are `NA` when no
 portfolio needs a reserve); `reserves`, the reserves of each portfolio
-and the one needed; and `needed`, the mean reserve needed.
+and the one needed; and `needed`, the mean reserve needed; and `after`,
+the share of the first year's claims that is paid after its last
+development year. The chain ladders, Bornhuetter-Ferguson and Cape Cod
+have no tail factor here, so those of paid claims leave that share out
+of every year: with many years, or claims settled fast, it is next to
+nothing.
 
 ## See also
 

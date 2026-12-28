@@ -42,10 +42,11 @@ that large, so the tool fits the loss before the limits: eight
 distributions by maximum likelihood, compared with the Kaplan-Meier
 estimate of the claim sizes.
 
-The Burr is the closest by the Kolmogorov-Smirnov distance and the
-Log-Normal has the lowest AIC; the choice between them is the actuary's.
-The report has the table of fits, the cumulative distributions, the Q-Q
-and P-P plots, and the conditional tail expectation of each fit.
+The Log-Normal has the lowest AIC, which the report marks, and the Burr
+is the closest by the Kolmogorov-Smirnov distance; the choice between
+them is the actuary's. The next step uses the Burr. The report has the
+table of fits, the cumulative distributions, the Q-Q and P-P plots, and
+the conditional tail expectation of each fit.
 
 To repeat it: open the tool, click **Try an example**, then **Run
 analysis**. On the Export tab, save the report, and the fitted Burr as a
@@ -55,8 +56,8 @@ settings file for the next step.
 report](https://netsimr.netsimanalytics.com/reports/netdisfit-report.md)
 [Open NetDisFit](https://netsimr.netsimanalytics.com/apps/distribution/)
 
-[![The top of the distribution fitting report: the data, the closest fit
-and the
+[![The top of the distribution fitting report: the data, the suggested
+fit and the
 settings](../screenshots/report-netdisfit.png)](https://netsimr.netsimanalytics.com/reports/netdisfit-report.md)
 
 The distribution fitting report.

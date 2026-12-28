@@ -106,8 +106,8 @@
 
 
 <dt id="arg-frequency-trend-inflation">frequency_trend, inflation<a class="anchor" aria-label="anchor" href="#arg-frequency-trend-inflation"></a></dt>
-<dd><p>The change a year of the frequency and of the costs, as shares, such as 0.05;
-NULL for the trends measured.</p></dd>
+<dd><p>The change a year of the frequency and of the costs from the latest period on, as shares, such as 0.05;
+NULL for the trends measured. The level they start from is that of the trends measured.</p></dd>
 
 
 <dt id="arg-exposure-growth">exposure_growth<a class="anchor" aria-label="anchor" href="#arg-exposure-growth"></a></dt>
@@ -115,7 +115,7 @@ NULL for the trends measured.</p></dd>
 
 
 <dt id="arg-mix-trend">mix_trend<a class="anchor" aria-label="anchor" href="#arg-mix-trend"></a></dt>
-<dd><p>Whether the mix goes on changing as it did: with FALSE it stays that of the latest period, and with
+<dd><p>Whether the mix goes on changing as it did: with FALSE it stays that of the latest year, and with
 TRUE its cost at constant prices follows its own trend.</p></dd>
 
 
@@ -127,12 +127,14 @@ TRUE its cost at constant prices follows its own trend.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>netsimr_claims_projection</code>, a list with <code>projection</code> (a row per period: its
   exposure, frequency, claims, average cost and claims cost, with the lower and upper ends of the intervals),
-  the trends used and <code>level</code>. Without exposure, it has the average cost only.</p>
+  the trends used, those <code>measured</code> and <code>level</code>. Without exposure, it has the average cost only.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The frequency starts from the level of its line at the latest period, not from the latest figure,
-  which may be a good or a bad one; and so does the index of inflation, at the latest period's mix of claims. The large losses per claim are the average of the periods used,
+  which may be a good or a bad one; and so does the index of inflation, at the mix of claims of the latest year; with halves or
+  quarters each season keeps its own mix. The line is of logs, whose middle is below the average cost: the average is raised by what the
+  periods show of that. The large losses per claim are the average of the periods used,
   each brought to the latest prices with the inflation. The exposure is that of the same period of the latest
   year, of the periods the trends use, so a period left out as unfinished does not count.</p>
 <p>The intervals are of a period's figure: they allow for the uncertainty of the lines, for that of the
@@ -155,9 +157,9 @@ TRUE its cost at constant prices follows its own trend.</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Projected claims, with inflation of 6.2% a year and a frequency trend of -1.6%</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  Period Claims Average cost Claims cost      From        To</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    2026    685        3,345   2,292,252 1,926,714 2,727,141</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    2027    674        3,553   2,395,010 1,997,437 2,871,716</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    2028    663        3,773   2,502,373 2,068,656 3,027,023</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    2026    685        3,350   2,295,478 1,926,732 2,727,116</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    2027    674        3,558   2,398,380 1,997,454 2,871,691</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    2028    663        3,778   2,505,895 2,068,673 3,026,999</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> From and To: the 80% interval of the claims cost</span>
 <span class="r-in"><span><span class="co"># with an inflation of your own, and 2% more vehicles a year</span></span></span>
@@ -165,9 +167,9 @@ TRUE its cost at constant prices follows its own trend.</p></dd>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Projected claims, with inflation of 4.0% a year and a frequency trend of -1.6%</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  Period Claims Average cost Claims cost      From        To</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    2026    699        3,030   2,117,307 1,756,839 2,551,734</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    2027    701        3,151   2,209,813 1,825,822 2,674,562</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>    2028    704        3,277   2,306,362 1,896,172 2,805,286</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    2026    699        3,281   2,292,980 1,930,083 2,716,459</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    2027    701        3,412   2,393,162 2,005,103 2,848,302</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    2028    704        3,549   2,497,721 2,081,483 2,988,777</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> From and To: the 80% interval of the claims cost</span>
 </code></pre></div>

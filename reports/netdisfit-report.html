@@ -1617,7 +1617,7 @@ body {
           </div>
         </div>
         <h1>Distribution Fitting Report</h1>
-        <p class="report-date">Generated 28 December 2026, 11:17</p>
+        <p class="report-date">Generated 28 December 2026, 20:42</p>
       </header>
       <section id="key-results">
         <h2>Key results</h2>
@@ -1628,9 +1628,9 @@ body {
             <div class="kpi-note">Liability claims: amounts and policy limits</div>
           </div>
           <div class="kpi">
-            <div class="kpi-label">Closest severity</div>
-            <div class="kpi-value">Burr</div>
-            <div class="kpi-note">Smallest K-S distance</div>
+            <div class="kpi-label">Suggested severity</div>
+            <div class="kpi-value">LogNormal</div>
+            <div class="kpi-note">Lowest AIC</div>
           </div>
         </div>
       </section>
@@ -1698,9 +1698,9 @@ body {
                 <th class="num">Parameter 2</th>
                 <th class="num">Parameter 3</th>
                 <th class="num">Mean</th>
+                <th class="num">AIC</th>
                 <th class="num">K-S distance</th>
                 <th class="num">A-D statistic</th>
-                <th class="num">AIC</th>
               </tr>
             </thead>
             <tbody>
@@ -1710,9 +1710,9 @@ body {
                 <td class="num">Std. dev. 91,942</td>
                 <td class="num">—</td>
                 <td class="num">58,516</td>
+                <td class="num">59,457.6</td>
                 <td class="num">0.262</td>
                 <td class="num">—</td>
-                <td class="num">59,457.6</td>
               </tr>
               <tr>
                 <td>LogNormal</td>
@@ -1720,9 +1720,9 @@ body {
                 <td class="num">sigma 1.478</td>
                 <td class="num">—</td>
                 <td class="num">75,065</td>
+                <td class="num">54,301.9</td>
                 <td class="num">0.0142</td>
                 <td class="num">—</td>
-                <td class="num">54,301.9</td>
               </tr>
               <tr>
                 <td>Exponential</td>
@@ -1730,9 +1730,9 @@ body {
                 <td class="num">—</td>
                 <td class="num">—</td>
                 <td class="num">59,243</td>
+                <td class="num">55,057.3</td>
                 <td class="num">0.154</td>
                 <td class="num">—</td>
-                <td class="num">55,057.3</td>
               </tr>
               <tr>
                 <td>Gamma</td>
@@ -1740,9 +1740,9 @@ body {
                 <td class="num">Shape 0.667</td>
                 <td class="num">—</td>
                 <td class="num">61,123</td>
+                <td class="num">54,762</td>
                 <td class="num">0.0917</td>
                 <td class="num">—</td>
-                <td class="num">54,762</td>
               </tr>
               <tr>
                 <td>Pareto</td>
@@ -1750,9 +1750,9 @@ body {
                 <td class="num">alpha 0.1468</td>
                 <td class="num">—</td>
                 <td class="num">Infinite</td>
+                <td class="num">58,931</td>
                 <td class="num">0.386</td>
                 <td class="num">—</td>
-                <td class="num">58,931</td>
               </tr>
               <tr>
                 <td>Weibull</td>
@@ -1760,9 +1760,9 @@ body {
                 <td class="num">Shape 0.7346</td>
                 <td class="num">—</td>
                 <td class="num">60,721</td>
+                <td class="num">54,600.4</td>
                 <td class="num">0.0594</td>
                 <td class="num">—</td>
-                <td class="num">54,600.4</td>
               </tr>
               <tr>
                 <td>Burr</td>
@@ -1770,9 +1770,9 @@ body {
                 <td class="num">alpha 0.9314</td>
                 <td class="num">gamma 1.204</td>
                 <td class="num">196,416</td>
+                <td class="num">54,316.8</td>
                 <td class="num">0.0132</td>
                 <td class="num">—</td>
-                <td class="num">54,316.8</td>
               </tr>
               <tr>
                 <td>Generalised Pareto</td>
@@ -1780,13 +1780,13 @@ body {
                 <td class="num">Scale 29,463</td>
                 <td class="num">Shape 0.6745</td>
                 <td class="num">90,516</td>
+                <td class="num">54,344.8</td>
                 <td class="num">0.0218</td>
                 <td class="num">—</td>
-                <td class="num">54,344.8</td>
               </tr>
             </tbody>
           </table>
-          <p class="table-note">Closest: Burr. 204 claims are at or above the policy limit, so the loss was at least the claim: each counts as the probability of exceeding it (censored), not as a claim of that size. The parameters are of all claims, before the limits. The K-S distance is to the Kaplan-Meier estimate of the claim sizes, which allows for the limits; the A-D statistic needs every claim's size, so it is not given. The Pareto starts at the smallest claim, the generalised Pareto at zero.</p>
+          <p class="table-note">Lowest AIC: LogNormal. The lower the AIC, the better the fit for its number of parameters; compare the models near the lowest by the charts, the tail above all. 204 claims are at or above the policy limit, so the loss was at least the claim: each counts as the probability of exceeding it (censored), not as a claim of that size. The parameters are of all claims, before the limits. The K-S distance is to the Kaplan-Meier estimate of the claim sizes, which allows for the limits; the A-D statistic needs every claim's size, so it is not given. The Pareto starts at the smallest claim, the generalised Pareto at zero.</p>
         </div>
         <div class="chart-card">
           <h3>Cumulative distribution</h3>
@@ -1905,7 +1905,7 @@ body {
               A zero-inflated model adds periods without a claim to a Poisson or a Negative Binomial.
             </li>
             <li>
-              Severity: the K-S distance is the largest gap between a fitted and the empirical cumulative distribution; the 
+              Severity: the model marked has the lowest AIC, as for the frequency. The K-S distance is the largest gap between a fitted and the empirical cumulative distribution; the 
               Anderson-Darling statistic weighs the tails more. For both, lower is closer. The Q-Q plot shows how 
               the tail fits, the P-P plot the body.
             </li>
@@ -1977,7 +1977,7 @@ sign_results: c("Mean claim size" = 54408.705156)</pre>
       <footer class="report-footer">
         Generated with NetSimR 0.4.0.9000 · 
         <a href="https://netsimr.netsimanalytics.com/" target="_blank" rel="noopener noreferrer">netsimr.netsimanalytics.com</a>
-         · 28 December 2026, 11:17
+         · 28 December 2026, 20:42
       </footer>
     </main>
   </div>

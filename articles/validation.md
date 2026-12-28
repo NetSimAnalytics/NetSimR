@@ -466,14 +466,25 @@ likelihood.
 
 The expected loss of an excess of loss layer, from a Pareto model of the
 large losses and from exposure rating, is rebuilt with actuar’s capped
-means:
+means. The Pareto is priced twice: with a given alpha, and with its
+alpha estimated from the losses, whose price allows for the error of the
+estimate ([below](#differences), point 5) and is rebuilt by numerical
+integration:
 
 ``` r
 
-pareto <- pareto_rating(xl_large_losses, xl_premium[, c("year", "premium")], threshold = 7.5e5, deductible = 1e6,
-                        limit = 4e6, inflation = 0.04, rating_premium = 60e6)
-record("Reinsurance", "Pareto rating of 4m xs 1m", "actuar", pareto$expected_loss,
-       pareto$expected_count * (levpareto1(5e6, pareto$alpha, 7.5e5) - levpareto1(1e6, pareto$alpha, 7.5e5)))
+pareto_price <- function(...) pareto_rating(xl_large_losses, xl_premium[, c("year", "premium")], threshold = 7.5e5, deductible = 1e6,
+                                            limit = 4e6, inflation = 0.04, rating_premium = 60e6, ...)
+market <- pareto_price(alpha = 1.5)
+record("Reinsurance", "Pareto rating of 4m xs 1m, given alpha", "actuar", market$expected_loss,
+       market$expected_count * (levpareto1(5e6, 1.5, 7.5e5) - levpareto1(1e6, 1.5, 7.5e5)))
+
+pareto <- pareto_price()
+indexed <- xl_large_losses$amount * 1.04^(pareto$rating_year - xl_large_losses$year)
+large <- indexed[indexed > 7.5e5]
+above <- function(y) pmax(1 - log(y / 7.5e5) / sum(log(large / 7.5e5)), 0)^(length(large) - 1)
+record("Reinsurance", "Pareto rating of 4m xs 1m, estimated alpha", "Integration", pareto$expected_loss,
+       pareto$expected_count * integrate(above, 1e6, 5e6, rel.tol = 1e-10)$value)
 
 exposure <- casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6, severity = "LogNormal",
                                      severity_params = c(10, 2), loss_ratio = 0.65)
@@ -661,8 +672,6 @@ difference is noticeable:
 
 ``` r
 
-indexed <- xl_large_losses$amount * 1.04^(pareto$rating_year - xl_large_losses$year)
-large <- indexed[indexed > 7.5e5]
 c(losses = length(large), NetSimR = pareto$alpha, maximum_likelihood = length(large) / sum(log(large / 7.5e5)))
 ```
 
@@ -674,6 +683,23 @@ c(losses = length(large), NetSimR = pareto$alpha, maximum_likelihood = length(la
 record("Reinsurance", "Pareto alpha, as (n - 1) / n of the maximum likelihood", "Closed formula", pareto$alpha,
        (length(large) - 1) / sum(log(large / 7.5e5)))
 ```
+
+A price from the right alpha on average is still too high on average, as
+a layer gains more from an alpha that is too low than it loses from one
+that is too high. So with an estimated alpha
+[`pareto_rating()`](https://netsimr.netsimanalytics.com/reference/pareto_rating.md)
+takes the share of losses above an amount as (1 - log(amount /
+threshold) / sum(log(x / threshold)))^(n - 1), the estimate that is
+right on average whatever the true alpha. The price from the estimated
+alpha alone would be higher:
+
+``` r
+
+c(NetSimR = pareto$rate, from_the_alpha_alone = pareto_price(alpha = pareto$alpha)$rate)
+```
+
+    ##              NetSimR from_the_alpha_alone 
+    ##           0.04526718           0.04730471
 
 ## 8. What this page doesn’t cover
 
@@ -737,7 +763,8 @@ it](https://github.com/NetSimAnalytics/NetSimR/issues).
 | Reinsurance | MBBEFD exposure curves, five curves | mbbefd | 35 | 0 |
 | Reinsurance | Log-likelihood of a fitted curve, 2,000 losses | mbbefd | 1 | 2e-06 |
 | Reinsurance | The fitted exposure curve | mbbefd | 7 | 0.45% |
-| Reinsurance | Pareto rating of 4m xs 1m | actuar | 1 | 0 |
+| Reinsurance | Pareto rating of 4m xs 1m, given alpha | actuar | 1 | 2e-16 |
+| Reinsurance | Pareto rating of 4m xs 1m, estimated alpha | Integration | 1 | 8e-15 |
 | Reinsurance | Casualty exposure rating of 4m xs 1m | actuar | 1 | 1e-16 |
 | Reinsurance | Pareto alpha, as (n - 1) / n of the maximum likelihood | Closed formula | 1 | 0 |
 | Simulation | Share of Poisson-LogNormal years below each percentile | actuar | 6 | 0.17% |
@@ -749,7 +776,7 @@ it](https://github.com/NetSimAnalytics/NetSimR/issues).
 | Pricing | Tweedie coefficients | statmod | 7 | 1e-06 |
 | Pricing | Their standard errors | statmod | 7 | 6e-08 |
 
-That is 44 comparisons of 1,618 figures. 28 of them agree to better than
+That is 45 comparisons of 1,619 figures. 29 of them agree to better than
 one part in 100 million.
 
 ### Versions

@@ -221,13 +221,16 @@ low. So the threshold is 750,000:</p>
 <pre><code><span><span class="co">## Pareto rating of 4,000,000 xs 1,000,000 for 2025</span></span>
 <span><span class="co">##   Threshold:          750,000</span></span>
 <span><span class="co">##   Losses above it:    34</span></span>
-<span><span class="co">##   Alpha:              1.567</span></span>
-<span><span class="co">##   Rate:               5.115% of subject premium</span></span>
+<span><span class="co">##   Alpha:              1.567 (90% interval 1.19 to 2.09)</span></span>
+<span><span class="co">##   Rate:               4.894% of subject premium (90% interval 2.902 to 8.168%)</span></span>
 <span><span class="co">##   Expected count:     4.56 losses above the threshold</span></span>
-<span><span class="co">##   Expected layer loss: 3,068,752</span></span></code></pre>
-<p>A market alpha can replace the one estimated with
-<code>alpha =</code>, which is how a thin experience is often
-priced.</p>
+<span><span class="co">##   Expected layer loss: 2,936,573</span></span></code></pre>
+<p>The alpha rests on a few dozen losses, so the result gives it with a
+90% interval, and the rate too. The price allows for this too: priced at
+the estimated alpha as if it were known, a layer would be too expensive
+on average, the more so with fewer losses. A market alpha can replace
+the one estimated with <code>alpha =</code>, which is how a thin
+experience is often priced; it is then taken as it is.</p>
 </div>
 <div class="section level2">
 <h2 id="exposure-rating">5. Exposure rating<a class="anchor" aria-label="anchor" href="#exposure-rating"></a>

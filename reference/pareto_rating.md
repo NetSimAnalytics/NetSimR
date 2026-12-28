@@ -99,21 +99,32 @@ An object of class `netsimr_pareto_rating`, a list with `alpha`,
 losses above the threshold in the years included), `frequency` (large
 losses per unit of on-level premium), `expected_count` (at the rating
 premium), `layer_severity` (the expected part of a large loss in the
-layer), `rate`, `expected_loss`, `by_year` and `losses` (the indexed
-losses above the threshold).
+layer), `rate`, `expected_loss`, `alpha_interval` and `rate_interval`
+(their 90% intervals, NA for those of an `alpha` given), `by_year` and
+`losses` (the indexed losses above the threshold).
 
 ## Details
 
 Alpha is estimated by maximum likelihood, corrected for its bias:
-\\\hat\alpha = (n - 1) / \sum \log(x_i / t)\\ for the \\n\\ indexed
-losses \\x_i\\ above the threshold \\t\\. The number of large losses of
+\\\hat\alpha = (n - 1) / S\\ with \\S = \sum \log(x_i / t)\\ for the
+\\n\\ indexed losses \\x_i\\ above the threshold \\t\\. The price of a
+layer at an alpha without bias would still be too high on average, the
+more so for few losses and a high layer, as an alpha that is too low
+adds more to it than one as much too high takes off. So the share of the
+large losses above an amount \\y\\ is taken as \\(1 - \log(y / t) /
+S)^{n - 1}\\, and 0 where that is below 0, whose average is right. It is
+close to the Pareto's \\(t / y)^{\hat\alpha}\\ with many losses. An
+`alpha` that is given is used as it is. The number of large losses of
 each year is multiplied by its `development` factor, for the losses not
 reported yet, and their total divided by the total on-level premium. The
 expected part of a large loss in the layer is \\E\[\min(X, d + l)\] -
-E\[\min(X, d)\]\\ for a Pareto with minimum \\t\\
-([`ParetoCappedMean`](https://netsimr.netsimanalytics.com/reference/ParetoCappedMean.md)),
-which needs a deductible of at least the threshold. Annual aggregate
-terms are not applied:
+E\[\min(X, d)\]\\, the area under that share from \\d\\ to \\d + l\\,
+which needs a deductible of at least the threshold.
+
+The interval of alpha is that of the losses' logs, and the interval of
+the rate allows for alpha and for the number of large losses. Neither
+allows for the development, the inflation or losses that are not Pareto.
+Annual aggregate terms are not applied:
 [`annual_layer_loss`](https://netsimr.netsimanalytics.com/reference/annual_layer_loss.md)
 does.
 
@@ -148,8 +159,8 @@ pareto_rating(xl_large_losses, xl_premium[, c("year", "premium")], threshold = 7
 #> Pareto rating of 4,000,000 xs 1,000,000 for 2025
 #>   Threshold:          750,000
 #>   Losses above it:    34
-#>   Alpha:              1.567
-#>   Rate:               4.676% of subject premium
+#>   Alpha:              1.567 (90% interval 1.19 to 2.09)
+#>   Rate:               4.474% of subject premium (90% interval 2.654 to 7.467%)
 #>   Expected count:     4.17 losses above the threshold
-#>   Expected layer loss: 2,805,527 
+#>   Expected layer loss: 2,684,686 
 ```

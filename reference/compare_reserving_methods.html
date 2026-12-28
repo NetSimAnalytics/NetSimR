@@ -146,7 +146,10 @@ run them all in this session. The results are the same either way.</p></dd>
   the portfolios in which it was too low, and those it could not reserve (the bias and
   the error are <code>NA</code> when no portfolio needs a reserve);
   <code>reserves</code>, the reserves of each portfolio and the one needed; and
-  <code>needed</code>, the mean reserve needed.</p>
+  <code>needed</code>, the mean reserve needed; and <code>after</code>, the share of the first year's
+  claims that is paid after its last development year. The chain ladders,
+  Bornhuetter-Ferguson and Cape Cod have no tail factor here, so those of paid claims leave
+  that share out of every year: with many years, or claims settled fast, it is next to nothing.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

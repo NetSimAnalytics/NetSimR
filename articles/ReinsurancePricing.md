@@ -125,13 +125,17 @@ pr
     ## Pareto rating of 4,000,000 xs 1,000,000 for 2025
     ##   Threshold:          750,000
     ##   Losses above it:    34
-    ##   Alpha:              1.567
-    ##   Rate:               5.115% of subject premium
+    ##   Alpha:              1.567 (90% interval 1.19 to 2.09)
+    ##   Rate:               4.894% of subject premium (90% interval 2.902 to 8.168%)
     ##   Expected count:     4.56 losses above the threshold
-    ##   Expected layer loss: 3,068,752
+    ##   Expected layer loss: 2,936,573
 
-A market alpha can replace the one estimated with `alpha =`, which is
-how a thin experience is often priced.
+The alpha rests on a few dozen losses, so the result gives it with a 90%
+interval, and the rate too. The price allows for this too: priced at the
+estimated alpha as if it were known, a layer would be too expensive on
+average, the more so with fewer losses. A market alpha can replace the
+one estimated with `alpha =`, which is how a thin experience is often
+priced; it is then taken as it is.
 
 ## 5. Exposure rating
 

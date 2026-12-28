@@ -795,12 +795,23 @@ different pairs give nearly the same curve. NetSimR’s fit has the
 slightly higher likelihood.</p>
 <p>The expected loss of an excess of loss layer, from a Pareto model of
 the large losses and from exposure rating, is rebuilt with actuar’s
-capped means:</p>
+capped means. The Pareto is priced twice: with a given alpha, and with
+its alpha estimated from the losses, whose price allows for the error of
+the estimate (<a href="#differences">below</a>, point 5) and is rebuilt
+by numerical integration:</p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">pareto</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pareto_rating.html">pareto_rating</a></span><span class="op">(</span><span class="va">xl_large_losses</span>, <span class="va">xl_premium</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"year"</span>, <span class="st">"premium"</span><span class="op">)</span><span class="op">]</span>, threshold <span class="op">=</span> <span class="fl">7.5e5</span>, deductible <span class="op">=</span> <span class="fl">1e6</span>,</span>
-<span>                        limit <span class="op">=</span> <span class="fl">4e6</span>, inflation <span class="op">=</span> <span class="fl">0.04</span>, rating_premium <span class="op">=</span> <span class="fl">60e6</span><span class="op">)</span></span>
-<span><span class="fu">record</span><span class="op">(</span><span class="st">"Reinsurance"</span>, <span class="st">"Pareto rating of 4m xs 1m"</span>, <span class="st">"actuar"</span>, <span class="va">pareto</span><span class="op">$</span><span class="va">expected_loss</span>,</span>
-<span>       <span class="va">pareto</span><span class="op">$</span><span class="va">expected_count</span> <span class="op">*</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/actuar/man/SingleParameterPareto.html" class="external-link">levpareto1</a></span><span class="op">(</span><span class="fl">5e6</span>, <span class="va">pareto</span><span class="op">$</span><span class="va">alpha</span>, <span class="fl">7.5e5</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/pkg/actuar/man/SingleParameterPareto.html" class="external-link">levpareto1</a></span><span class="op">(</span><span class="fl">1e6</span>, <span class="va">pareto</span><span class="op">$</span><span class="va">alpha</span>, <span class="fl">7.5e5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">pareto_price</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">...</span><span class="op">)</span> <span class="fu"><a href="../reference/pareto_rating.html">pareto_rating</a></span><span class="op">(</span><span class="va">xl_large_losses</span>, <span class="va">xl_premium</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"year"</span>, <span class="st">"premium"</span><span class="op">)</span><span class="op">]</span>, threshold <span class="op">=</span> <span class="fl">7.5e5</span>, deductible <span class="op">=</span> <span class="fl">1e6</span>,</span>
+<span>                                            limit <span class="op">=</span> <span class="fl">4e6</span>, inflation <span class="op">=</span> <span class="fl">0.04</span>, rating_premium <span class="op">=</span> <span class="fl">60e6</span>, <span class="va">...</span><span class="op">)</span></span>
+<span><span class="va">market</span> <span class="op">&lt;-</span> <span class="fu">pareto_price</span><span class="op">(</span>alpha <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span></span>
+<span><span class="fu">record</span><span class="op">(</span><span class="st">"Reinsurance"</span>, <span class="st">"Pareto rating of 4m xs 1m, given alpha"</span>, <span class="st">"actuar"</span>, <span class="va">market</span><span class="op">$</span><span class="va">expected_loss</span>,</span>
+<span>       <span class="va">market</span><span class="op">$</span><span class="va">expected_count</span> <span class="op">*</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/pkg/actuar/man/SingleParameterPareto.html" class="external-link">levpareto1</a></span><span class="op">(</span><span class="fl">5e6</span>, <span class="fl">1.5</span>, <span class="fl">7.5e5</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/pkg/actuar/man/SingleParameterPareto.html" class="external-link">levpareto1</a></span><span class="op">(</span><span class="fl">1e6</span>, <span class="fl">1.5</span>, <span class="fl">7.5e5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">pareto</span> <span class="op">&lt;-</span> <span class="fu">pareto_price</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">indexed</span> <span class="op">&lt;-</span> <span class="va">xl_large_losses</span><span class="op">$</span><span class="va">amount</span> <span class="op">*</span> <span class="fl">1.04</span><span class="op">^</span><span class="op">(</span><span class="va">pareto</span><span class="op">$</span><span class="va">rating_year</span> <span class="op">-</span> <span class="va">xl_large_losses</span><span class="op">$</span><span class="va">year</span><span class="op">)</span></span>
+<span><span class="va">large</span> <span class="op">&lt;-</span> <span class="va">indexed</span><span class="op">[</span><span class="va">indexed</span> <span class="op">&gt;</span> <span class="fl">7.5e5</span><span class="op">]</span></span>
+<span><span class="va">above</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">pmax</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">y</span> <span class="op">/</span> <span class="fl">7.5e5</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">large</span> <span class="op">/</span> <span class="fl">7.5e5</span><span class="op">)</span><span class="op">)</span>, <span class="fl">0</span><span class="op">)</span><span class="op">^</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">large</span><span class="op">)</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="fu">record</span><span class="op">(</span><span class="st">"Reinsurance"</span>, <span class="st">"Pareto rating of 4m xs 1m, estimated alpha"</span>, <span class="st">"Integration"</span>, <span class="va">pareto</span><span class="op">$</span><span class="va">expected_loss</span>,</span>
+<span>       <span class="va">pareto</span><span class="op">$</span><span class="va">expected_count</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/integrate.html" class="external-link">integrate</a></span><span class="op">(</span><span class="va">above</span>, <span class="fl">1e6</span>, <span class="fl">5e6</span>, rel.tol <span class="op">=</span> <span class="fl">1e-10</span><span class="op">)</span><span class="op">$</span><span class="va">value</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">exposure</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/property_exposure_rating.html">casualty_exposure_rating</a></span><span class="op">(</span><span class="va">xl_casualty_profile</span>, deductible <span class="op">=</span> <span class="fl">1e6</span>, limit <span class="op">=</span> <span class="fl">4e6</span>, severity <span class="op">=</span> <span class="st">"LogNormal"</span>,</span>
 <span>                                     severity_params <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">2</span><span class="op">)</span>, loss_ratio <span class="op">=</span> <span class="fl">0.65</span><span class="op">)</span></span>
@@ -1010,14 +1021,23 @@ in a small sample. <code><a href="../reference/pareto_rating.html">pareto_rating
 n, which removes the bias. With few losses the difference is
 noticeable:</p>
 <div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">indexed</span> <span class="op">&lt;-</span> <span class="va">xl_large_losses</span><span class="op">$</span><span class="va">amount</span> <span class="op">*</span> <span class="fl">1.04</span><span class="op">^</span><span class="op">(</span><span class="va">pareto</span><span class="op">$</span><span class="va">rating_year</span> <span class="op">-</span> <span class="va">xl_large_losses</span><span class="op">$</span><span class="va">year</span><span class="op">)</span></span>
-<span><span class="va">large</span> <span class="op">&lt;-</span> <span class="va">indexed</span><span class="op">[</span><span class="va">indexed</span> <span class="op">&gt;</span> <span class="fl">7.5e5</span><span class="op">]</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>losses <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">large</span><span class="op">)</span>, NetSimR <span class="op">=</span> <span class="va">pareto</span><span class="op">$</span><span class="va">alpha</span>, maximum_likelihood <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">large</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">large</span> <span class="op">/</span> <span class="fl">7.5e5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>losses <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">large</span><span class="op">)</span>, NetSimR <span class="op">=</span> <span class="va">pareto</span><span class="op">$</span><span class="va">alpha</span>, maximum_likelihood <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">large</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">large</span> <span class="op">/</span> <span class="fl">7.5e5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##             losses            NetSimR maximum_likelihood </span></span>
 <span><span class="co">##          34.000000           1.566718           1.614195</span></span></code></pre>
 <div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">record</span><span class="op">(</span><span class="st">"Reinsurance"</span>, <span class="st">"Pareto alpha, as (n - 1) / n of the maximum likelihood"</span>, <span class="st">"Closed formula"</span>, <span class="va">pareto</span><span class="op">$</span><span class="va">alpha</span>,</span>
 <span>       <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">large</span><span class="op">)</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">large</span> <span class="op">/</span> <span class="fl">7.5e5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>A price from the right alpha on average is still too high on average,
+as a layer gains more from an alpha that is too low than it loses from
+one that is too high. So with an estimated alpha
+<code><a href="../reference/pareto_rating.html">pareto_rating()</a></code> takes the share of losses above an amount
+as (1 - log(amount / threshold) / sum(log(x / threshold)))^(n - 1), the
+estimate that is right on average whatever the true alpha. The price
+from the estimated alpha alone would be higher:</p>
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>NetSimR <span class="op">=</span> <span class="va">pareto</span><span class="op">$</span><span class="va">rate</span>, from_the_alpha_alone <span class="op">=</span> <span class="fu">pareto_price</span><span class="op">(</span>alpha <span class="op">=</span> <span class="va">pareto</span><span class="op">$</span><span class="va">alpha</span><span class="op">)</span><span class="op">$</span><span class="va">rate</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##              NetSimR from_the_alpha_alone </span></span>
+<span><span class="co">##           0.04526718           0.04730471</span></span></code></pre>
 </div>
 <div class="section level2">
 <h2 id="not-covered">8. What this page doesn’t cover<a class="anchor" aria-label="anchor" href="#not-covered"></a>
@@ -1300,19 +1320,26 @@ it</a>.</p>
 </tr>
 <tr class="even">
 <td align="left">Reinsurance</td>
-<td align="left">Pareto rating of 4m xs 1m</td>
+<td align="left">Pareto rating of 4m xs 1m, given alpha</td>
 <td align="left">actuar</td>
 <td align="right">1</td>
-<td align="right">0</td>
+<td align="right">2e-16</td>
 </tr>
 <tr class="odd">
+<td align="left">Reinsurance</td>
+<td align="left">Pareto rating of 4m xs 1m, estimated alpha</td>
+<td align="left">Integration</td>
+<td align="right">1</td>
+<td align="right">8e-15</td>
+</tr>
+<tr class="even">
 <td align="left">Reinsurance</td>
 <td align="left">Casualty exposure rating of 4m xs 1m</td>
 <td align="left">actuar</td>
 <td align="right">1</td>
 <td align="right">1e-16</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Reinsurance</td>
 <td align="left">Pareto alpha, as (n - 1) / n of the maximum
 likelihood</td>
@@ -1320,7 +1347,7 @@ likelihood</td>
 <td align="right">1</td>
 <td align="right">0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Simulation</td>
 <td align="left">Share of Poisson-LogNormal years below each
 percentile</td>
@@ -1328,7 +1355,7 @@ percentile</td>
 <td align="right">6</td>
 <td align="right">0.17%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Simulation</td>
 <td align="left">Share of Negative Binomial-Gamma years below each
 percentile</td>
@@ -1336,42 +1363,42 @@ percentile</td>
 <td align="right">6</td>
 <td align="right">0.15%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Simulation</td>
 <td align="left">Expected loss of a layer, 20,000 xs 10,000</td>
 <td align="left">actuar</td>
 <td align="right">1</td>
 <td align="right">0.04%</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Simulation</td>
 <td align="left">Percentiles of both models without simulation</td>
 <td align="left">actuar</td>
 <td align="right">12</td>
 <td align="right">0.05%</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Simulation</td>
 <td align="left">Expected loss of the layer without simulation</td>
 <td align="left">actuar</td>
 <td align="right">1</td>
 <td align="right">7e-10</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Pricing</td>
 <td align="left">Bühlmann-Straub premiums and credibilities</td>
 <td align="left">actuar</td>
 <td align="right">11</td>
 <td align="right">0</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Pricing</td>
 <td align="left">Tweedie coefficients</td>
 <td align="left">statmod</td>
 <td align="right">7</td>
 <td align="right">1e-06</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Pricing</td>
 <td align="left">Their standard errors</td>
 <td align="left">statmod</td>
@@ -1380,7 +1407,7 @@ percentile</td>
 </tr>
 </tbody>
 </table>
-<p>That is 44 comparisons of 1,618 figures. 28 of them agree to better
+<p>That is 45 comparisons of 1,619 figures. 29 of them agree to better
 than one part in 100 million.</p>
 <div class="section level3">
 <h3 id="versions">Versions<a class="anchor" aria-label="anchor" href="#versions"></a>

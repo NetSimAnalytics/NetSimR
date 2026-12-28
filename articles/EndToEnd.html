@@ -201,6 +201,11 @@ two:</p>
 <span><span class="co">##           646.283             0.989             1.197             0.771 </span></span>
 <span><span class="co">##        regionWest vehiclemotorcycle        vehiclevan </span></span>
 <span><span class="co">##             1.022             1.647             1.187</span></span></code></pre>
+<p>With the exposure as an offset, as here, the relativities are right
+on average but the model takes the wrong weight for policies of
+different exposures. Where the exposures differ much, fit the cost per
+unit of exposure instead, <code>cost / exposure</code>, with
+<code>weights = exposure</code> and no offset.</p>
 <p>On the policies held out, a good model ranks the risks: sorted by
 their predicted cost per unit of exposure and cut into five bands of the
 same exposure, the actual cost should rise from the first band to the

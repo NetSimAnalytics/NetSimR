@@ -178,19 +178,20 @@ a row's amounts are as at),
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The checks are, for the columns given:</p><ul><li><p><strong>Rows</strong>: empty rows, a row of totals, rows that repeat another in full, a claim number on several rows.</p></li>
+    <p>The checks are, for the columns given:</p><ul><li><p><strong>Rows</strong>: empty rows, rows of totals ("Total", "Subtotal GBP"), rows that repeat another in full, a claim number on several rows.</p></li>
 <li><p><strong>Reading</strong>: text that is not a date or a number; dates with the day and the month the other way round than in the rest of
       their column; Excel's day numbers; dates that stand for none, such as 1900-01-01.</p></li>
 <li><p><strong>Dates</strong>: after <code>as_at</code>; reported before the loss; closed before it was reported; a loss outside the policy's
       period; a policy that ends before it starts.</p></li>
-<li><p><strong>Amounts</strong>: thousands read as decimals, such as 1.245 of a European file; missing (but for the outstanding of a closed claim); below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
+<li><p><strong>Amounts</strong>: thousands read as decimals, such as 1.245 of a European file (and 30.000, when the amounts are text);
+      amounts written in another currency than the rest; missing (but for the outstanding of a closed claim); below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
       claims that cost nothing.</p></li>
 <li><p><strong>Status</strong>: closed claims with an outstanding amount or without a date closed; open claims with a date closed or
       with nothing outstanding; a status that is neither.</p></li>
 <li><p><strong>Groups</strong>: the same type, class or status written in several ways; a rare value one letter away from a common one;
       values with few rows; missing values.</p></li>
 </ul><p>With <code>several_rows</code>, a claim may have a row for each payment or, with the column <code>valued</code>, for each valuation. The totals are of
-  all the payments, or of the latest valuation of each claim. In both, its number is expected more than once, an
+  all the payments, or of the latest valuation of each claim, whose rows are added up if it has several of that date. In both, its number is expected more than once, an
   amount may be below 0, a row that repeats another may be a second payment, and the claims whose rows have different dates of loss, policies, types or classes are found instead.</p>
 <p>An amount is far above the others when its logarithm is more than <code>unusual</code> standard deviations over the middle one, the
   standard deviation taken from the quartiles so that the large ones do not hide themselves. It is compared with those of
