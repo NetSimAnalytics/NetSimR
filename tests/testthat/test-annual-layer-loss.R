@@ -26,6 +26,11 @@ test_that("the terms are those of a simulated year", {
   p <- pareto_rating(xl_large_losses, xl_premium[, c("year", "premium")], threshold = 7.5e5, deductible = 1e6, limit = 4e6, inflation = 0.04, rating_premium = 60e6)
   a <- annual_layer_loss(p, aggregate_deductible = 2e6, aggregate_limit = 8e6)
   expect_equal(a$rate_before, p$rate)
+  expect_lt(a$rate, a$rate_before)
+  #(the share above each amount that the price is the area of)
+  expect_equal(stats::integrate(annual_pareto_losses(p, 60e6)$above, 0, 4e6, rel.tol = 1e-8)$value, p$expected_loss, tolerance = 1e-6)
+  p <- pareto_rating(xl_large_losses, xl_premium[, c("year", "premium")], threshold = 7.5e5, deductible = 1e6, limit = 4e6, inflation = 0.04, rating_premium = 60e6, alpha = 1.6)
+  a <- annual_layer_loss(p, aggregate_deductible = 2e6, aggregate_limit = 8e6)
   #the same as aggregate_distribution() of the Pareto and its Poisson count
   d <- aggregate_distribution("Poisson", p$expected_count, "Pareto", c(p$alpha, p$threshold), deductible = 1e6, limit = 4e6, reinstatements = 1, aggregate_deductible = 2e6)
   expect_equal(a$expected_loss, d$mean, tolerance = 1e-4)

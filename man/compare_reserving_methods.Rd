@@ -43,7 +43,10 @@ A list of class \code{netsimr_method_comparison}: \code{summary}, a data frame
   the portfolios in which it was too low, and those it could not reserve (the bias and
   the error are \code{NA} when no portfolio needs a reserve);
   \code{reserves}, the reserves of each portfolio and the one needed; and
-  \code{needed}, the mean reserve needed.
+  \code{needed}, the mean reserve needed; and \code{after}, the share of the first year's
+  claims that is paid after its last development year. The chain ladders,
+  Bornhuetter-Ferguson and Cape Cod have no tail factor here, so those of paid claims leave
+  that share out of every year: with many years, or claims settled fast, it is next to nothing.
 }
 \description{
 Simulates a portfolio many times with

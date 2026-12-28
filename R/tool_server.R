@@ -52,13 +52,14 @@ netsimr_input_seed <- function(x) {
 # page (netsimr_file_options()): `ids` names their inputs, `header`, `sep`, `dec` and, on a page
 # that has it, `quote` (otherwise the double quote). Without a file, or when the file cannot be
 # read or has no rows (or fewer than `min_columns` columns), the outputs that use it show why.
-# `check_separator` says when the header shows that the file uses another separator.
-netsimr_read_upload <- function(input, file, ids, missing, min_columns = 1, check_separator = min_columns > 1) {
+# `check_separator` says when the header shows that the file uses another separator; `as_text` is that of
+# netsimr_read_data().
+netsimr_read_upload <- function(input, file, ids, missing, min_columns = 1, check_separator = min_columns > 1, as_text = character(0)) {
   validate(need(file, missing))
   quote <- if (is.null(ids$quote)) "\"" else or_default(input[[ids$quote]], "\"")
   df <- tryCatch(
     netsimr_read_data(file$datapath, header = isTRUE(input[[ids$header]]), sep = or_default(input[[ids$sep]], ","),
-                      quote = quote, dec = or_default(input[[ids$dec]], ".")),
+                      quote = quote, dec = or_default(input[[ids$dec]], "."), as_text = as_text),
     error = function(e) e
   )
   if (inherits(df, "error")) {
@@ -191,7 +192,8 @@ netsimr_replaced_inputs <- function(input) {
 # fills them with the file's columns, choosing the user's own choice, else the one asked for by want() (a
 # settings file's), else the one chosen before, else the likely one; chosen(df) gives the columns by name,
 # "" for none, and now(name) the choice of one, in the file or not. A select's own choice is used from the
-# moment the tool makes it: the browser reports it later.
+# moment the tool makes it: the browser reports it later. saved(df) is what a settings file keeps: the columns
+# chosen, or those that a settings file brought while there is no data yet.
 netsimr_column_selects <- function(input, session, table) {
   picked <- reactiveVal(list())
   # `wanted`: a settings file's columns, until a file has them all. `placed`: what choose() last put in the
@@ -218,7 +220,8 @@ netsimr_column_selects <- function(input, session, table) {
     for (name in by_user) memory$made[[name]] <- list(column = current[[name]], among = memory$names)
     memory$wanted <- memory$wanted[setdiff(names(memory$wanted), by_user)]
     for (name in names(memory$wanted)) memory$made[[name]] <- list(column = memory$wanted[[name]], among = names(df))
-    if (all(memory$wanted %in% c("", names(df)))) memory$wanted <- NULL
+    lost <- memory$wanted[!memory$wanted %in% c("", names(df))]
+    if (!length(lost)) memory$wanted <- NULL
     out <- vapply(table$name, function(name) {
       made <- memory$made[[name]]
       # (None stays None, unless the file has a likely column that was not there to choose)
@@ -226,6 +229,14 @@ netsimr_column_selects <- function(input, session, table) {
         likely[[name]] %in% c("", made$among)
       if (stands) made$column else if (current[[name]] %in% names(df)) current[[name]] else likely[[name]]
     }, character(1))
+    # (said once for a file: what the settings chose is not in it, and the checks that rest on it may be left out)
+    if (length(lost) && !identical(memory$told, list(lost, names(df)))) {
+      memory$told <- list(lost, names(df))
+      label <- table$label[match(names(lost), table$name)]
+      now_is <- ifelse(nzchar(out[names(lost)]), paste0("'", out[names(lost)], "' is taken"), "none is chosen")
+      showNotification(paste0("The file does not have these columns of the settings: ", paste0("'", lost, "' (", label, ", ", now_is, ")", collapse = "; "),
+                              ". Check the columns chosen."), type = "warning", duration = 20, session = session)
+    }
     memory$placed <- out
     memory$names <- names(df)
     picks <- stats::setNames(as.list(unname(out)), table$id)
@@ -238,8 +249,10 @@ netsimr_column_selects <- function(input, session, table) {
     memory$wanted <- columns
     memory$made <- list()
     memory$placed <- NULL
+    memory$told <- NULL
   }
-  list(chosen = chosen, choose = choose, want = want, now = now)
+  saved <- function(df) if (is.null(df)) memory$wanted else chosen(df)
+  list(chosen = chosen, choose = choose, want = want, now = now, saved = saved)
 }
 
 # The columns of a settings file, a character vector by name, given to the selects of a `table` of them (netsimr_column_selects()): now

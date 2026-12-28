@@ -227,7 +227,8 @@ dft_heavy_tail_models <- function(x, d = 0, censored = NULL) {
     scale <- fit$estimate[["scale"]]
     log_s_d <- if (truncated) burr_log_survival(d, alpha, gamma, scale) else 0
     if (truncated && (!is.finite(log_s_d) || log_s_d < log(1e-9))) {
-      stop("the claims above the threshold have a heavier tail than any Burr, and the fit runs to the edge of ",
+      # (heavier or lighter: it has both edges)
+      stop("the claims above the threshold have another tail than any Burr, and the fit runs to the edge of ",
            "its parameters, leaving almost no claims above the threshold", call. = FALSE)
     }
     list(name = "Burr", params = c(Scale = scale, alpha = alpha, gamma = gamma),

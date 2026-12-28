@@ -97,8 +97,16 @@ discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5,
     if (!is.numeric(reserves) || length(reserves) != m || any(!is.finite(reserves))) {
       stop("reserves must be ", m, " finite numbers, one per origin.", call. = FALSE)
     }
+    cancelling <- character(0)
     for (i in seq_len(m)) {
       own <- sum(payments[i, ])
+      # (payments and recoveries that all but cancel say little of when a reserve is paid, and scaled to it would be many
+      # times too large in both directions: the payments alone say it)
+      if (own != 0 && reserves[i] != 0 && abs(own) < 0.1 * sum(abs(payments[i, ]))) {
+        payments[i, ] <- pmax(payments[i, ], 0)
+        own <- sum(payments[i, ])
+        cancelling <- c(cancelling, rownames(cl$triangle)[i])
+      }
       if (own == 0) {
         # no claims yet, so no payments projected: those of an origin of this age with claims of 1
         claims <- cl$cdf[latest[i]] / cl$cdf[latest[i]:n]
@@ -111,6 +119,10 @@ discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5,
         payments[i, ] <- c(reserves[i], rep(0, horizon - 1))
       }
     }
+  }
+  if (!is.null(reserves) && length(cancelling)) {
+    warning("The payments and the recoveries that the chain ladder projects for ", paste(cancelling, collapse = ", "),
+            " almost cancel: the reserve is taken to be paid as the payments alone are.", call. = FALSE)
   }
   used <- which(colSums(abs(payments)) > 0)
   last <- if (length(used)) max(used) else 1

@@ -37,7 +37,7 @@ dck_server_data <- function(input, output, session, tool) {
   file_data <- reactive({
     if (using_example()) return(NetSimR::messy_claims)
     netsimr_read_upload(input, input$file, file_options,
-                        "Upload a file of claims on the Data tab, or choose the example.", min_columns = 2)
+                        "Upload a file of claims on the Data tab, or choose the example.", min_columns = 2, as_text = TRUE)
   })
   # a file uploaded is the data, also after the example
   observeEvent(input$file, updateRadioButtons(session, "source", selected = "upload"))
@@ -48,13 +48,15 @@ dck_server_data <- function(input, output, session, tool) {
 
   # (before the outputs of the same data, which use the columns chosen here)
   selects <- netsimr_column_selects(input, session, dck_columns)
-  choose_columns <- function(df) selects$choose(df, dck_guess_columns(names(df)))
+  choose_columns <- function(df) {
+    likely <- dck_guess_columns(names(df))
+    # (one date for the whole file is that of the extract, not of a row's valuation)
+    if (nzchar(likely[["valued"]]) && length(unique(stats::na.omit(df[[likely[["valued"]]]]))) < 2) likely[["valued"]] <- ""
+    selects$choose(df, likely)
+  }
   observeEvent(file_data(), choose_columns(file_data()), priority = 10)
   columns <- reactive(selects$chosen(file_data()))
-  claims_data <- reactive({
-    if (using_example()) return(file_data())
-    netsimr_claims_as_written(file_data(), columns()[["claim"]], input, input$file, file_options)
-  })
+  claims_data <- file_data
 
   # the date of the extract: that typed in, else today, or the end of the example's last year
   as_at <- reactive({
@@ -258,7 +260,7 @@ dck_server_clean <- function(input, output, session, tool) {
   })
 
   output$clean_stats <- renderUI(netsimr_figure_tiles(dck_clean_figures(clean())))
-  output$total_table <- renderUI(dck_table(dck_total_cells(clean()), "Difference: the clean total less the control total.", stack = FALSE))
+  output$total_table <- renderUI(dck_table(dck_total_cells(clean()), dck_total_note(clean()), stack = FALSE))
   output$moved_plot <- netsimr_chart(function(dark) dck_moved_chart(clean(), dark), alt = "What each fix added to the total or took away")
   output$log_table <- renderUI({
     cells <- dck_log_cells(clean())
@@ -310,7 +312,7 @@ dck_server_settings <- function(input, output, session, tool) {
   settings_values <- function() {
     values <- collect_setting_values(input, dck_settings_inputs)
     df <- quiet(tool$claims_data())
-    if (!is.null(df)) values$columns <- tool$selects$chosen(df)
+    values$columns <- tool$selects$saved(df)
     # (without a file, those that a settings file gave)
     fixes <- or_default(quiet(tool$kept("fix")), tool$given()$fix)
     reasons <- or_default(quiet(tool$kept("reason")), tool$given()$reason)

@@ -20,7 +20,7 @@ pfo_line_rows <- function(spec, lines) {
   }
   cat_line <- spec$catastrophe
   if (!is.null(cat_line)) {
-    text <- paste0(cat_line$source, ", ", or_default(cat_line$layer, "gross"), " (gross average annual loss ", netsimr_amount(cat_line$gross_mean), ")")
+    text <- paste0(cat_line$source, ", ", or_default(cat_line$layer, "gross"), if (!is.null(cat_line$years)) paste0(", ", netsimr_count(cat_line$years), " years"), " (gross average annual loss ", netsimr_amount(cat_line$gross_mean), ")")
     if (!is.null(described)) rows <- rbind(rows, netsimr_report_frame(Line = cat_line$name, `Claim count` = "Catastrophe table", `Claim size` = text)) else
       rows$Source[rows$Line == cat_line$name] <- text
   }
@@ -68,7 +68,7 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
                              note = if (!is.null(described)) "Each line simulated with simulate_claims(): its claim count and claim size distributions, with their parameters." else
                                paste0("Simulated losses uploaded from ", spec$source, ".")),
         netsimr_report_table(corr, title = "Correlations of the copula",
-                             note = if (p$copula %in% c("gumbel", "clayton")) {
+                             note = if (p$copula %in% c("gumbel", "survival clayton")) {
                                "The strength of the copula is that of the Kendall's tau of this correlation, the same for every pair of lines."
                              } else "The correlations of the copula's normal draws, which give the ranks of the lines' losses.")),
     netsimr_report_settings(list(Simulation = list(

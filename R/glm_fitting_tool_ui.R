@@ -167,6 +167,7 @@ glm_model_panel <- function() {
             numericInput("tweedie_power", "Variance power", value = 1.5, min = 1.05, max = 1.95, step = 0.05),
             netsimr_help("Between 1 and 2: a compound Poisson-Gamma model of the loss cost, zero for most rows. ",
                      "Near 1 it behaves like a model of the claim count, near 2 like a model of the amount. ",
+                     "For a claims cost over policies of different exposures, model the cost per unit of exposure with the exposure as its weights: as an offset, the weights are not right. ",
                      "Tweedie models have no AIC: compare those with the same variance power by their test deviance on the Validation tab (each power has a deviance on a scale of its own).")
           ),
           div(

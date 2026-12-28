@@ -151,3 +151,10 @@ test_that("a heavy tail or a very high limit does not leave the steps too coarse
   expect_equal(nrow(open$distribution), 2^16)
   expect_equal(nrow(aggregate_distribution("Poisson", 3, "Pareto", c(1.1, 1000), points = 2^12)$distribution), 2^12)
 })
+
+test_that("the standard deviation is right with many claims a year", {
+  for (n in c(20000, 49000)) {
+    exact <- sqrt(n * exp(2 * 8 + 2 * 1^2))
+    expect_equal(aggregate_distribution("Poisson", n, "LogNormal", c(8, 1))$sd / exact, 1, tolerance = 0.006)
+  }
+})

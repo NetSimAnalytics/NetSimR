@@ -41,11 +41,9 @@ testServer(internal("distribution_fitting_tool_Server"), {
                     quote = "\"", sev_limit_source = "column", sev_fit_log_scale = TRUE, severity_hist_bins = 20)
   session$setInputs(severity_var = "amount", sev_limit_col = "policy_limit", execute_sev_analysis = 1)
   keep(output$download_report, "netdisfit-report.html")
-  # the closest fit, sent on to the simulator
-  table <- sev_table()
-  closest <- table$rows[[table$best]][[1]]
-  cat("closest severity:", closest, "\n")
-  session$setInputs(export_frequency = "none", export_severity = closest)
+  # the Burr, sent on to the simulator: the article's choice, and its figures are of it (the tool marks the
+  # LogNormal, whose AIC is the lowest)
+  session$setInputs(export_frequency = "none", export_severity = "Burr")
   file.copy(output$export_settings, fit_file, overwrite = TRUE)
 })
 fit <- internal("read_settings_file")(fit_file, internal("sim_settings_tool"))$values

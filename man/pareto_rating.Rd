@@ -68,6 +68,7 @@ An object of class \code{netsimr_pareto_rating}, a list with
   \code{frequency} (large losses per unit of on-level premium),
   \code{expected_count} (at the rating premium), \code{layer_severity} (the
   expected part of a large loss in the layer), \code{rate}, \code{expected_loss},
+  \code{alpha_interval} and \code{rate_interval} (their 90\% intervals, NA for those of an \code{alpha} given),
   \code{by_year} and \code{losses} (the indexed losses above the threshold).
 }
 \description{
@@ -80,13 +81,20 @@ Experience rating of a layer with a Pareto distribution fitted to the
 }
 \details{
 Alpha is estimated by maximum likelihood, corrected for its bias:
-  \eqn{\hat\alpha = (n - 1) / \sum \log(x_i / t)} for the \eqn{n} indexed losses
-  \eqn{x_i} above the threshold \eqn{t}. The number of large losses of each year is
+  \eqn{\hat\alpha = (n - 1) / S} with \eqn{S = \sum \log(x_i / t)} for the \eqn{n} indexed losses
+  \eqn{x_i} above the threshold \eqn{t}. The price of a layer at an alpha without bias would still
+  be too high on average, the more so for few losses and a high layer, as an alpha that is too low adds more to it
+  than one as much too high takes off. So the share of the large losses above an amount \eqn{y} is taken as
+  \eqn{(1 - \log(y / t) / S)^{n - 1}}, and 0 where that is below 0, whose average is right. It is close to the
+  Pareto's \eqn{(t / y)^{\hat\alpha}} with many losses. An \code{alpha} that is given is used as it is.
+  The number of large losses of each year is
   multiplied by its \code{development} factor, for the losses not reported yet, and
   their total divided by the total on-level premium. The expected part of a large
-  loss in the layer is \eqn{E[\min(X, d + l)] - E[\min(X, d)]} for a Pareto with
-  minimum \eqn{t} (\code{\link{ParetoCappedMean}}), which needs a deductible of at
-  least the threshold. Annual aggregate terms are not applied:
+  loss in the layer is \eqn{E[\min(X, d + l)] - E[\min(X, d)]}, the area under that share from
+  \eqn{d} to \eqn{d + l}, which needs a deductible of at least the threshold.
+
+  The interval of alpha is that of the losses' logs, and the interval of the rate allows for alpha and for the number of
+  large losses. Neither allows for the development, the inflation or losses that are not Pareto. Annual aggregate terms are not applied:
   \code{\link{annual_layer_loss}} does.
 }
 \examples{

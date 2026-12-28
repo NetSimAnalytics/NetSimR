@@ -366,7 +366,8 @@ glm_rates_of_nothing <- function(rates) {
   if (is.na(rates$relativity)) return(NULL)
   found <- unlist(lapply(names(rates$factors), function(name) {
     f <- rates$factors[[name]]
-    i <- which(f$relativity < 1e-4)
+    # (against the largest: when it is the base level that has no claims, all the others are millions of times it)
+    i <- which(f$relativity < 1e-4 * max(1, f$relativity[is.finite(f$relativity)]))
     if (!length(i)) return(NULL)
     values <- do.call(paste, c(lapply(glm_factor_variables(f), function(v) glm_shown_values(f[[v]])[i]), sep = ", "))
     rows <- ifelse(is.na(f$rows[i]), "", paste0(" (", netsimr_count(f$rows[i]), ifelse(f$rows[i] == 1, " row)", " rows)")))

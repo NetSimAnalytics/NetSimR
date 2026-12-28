@@ -343,6 +343,8 @@ glm_leak_reason <- function(x, y) {
   if (identical(x, y)) return(NULL)
   if (is.character(y) || is.factor(y)) y <- if (length(unique(y[!is.na(y)])) == 2) glm_response_coded(factor(y))
   if (is.null(y)) return(NULL)
+  # (an average claim is blank, not 0, where there are no claims)
+  if (is.numeric(y) && anyNA(y) && !any(y == 0, na.rm = TRUE)) y[is.na(y)] <- 0
   zero <- !is.na(y) & y == 0
   other <- !is.na(y) & y != 0
   known <- !is.na(x)

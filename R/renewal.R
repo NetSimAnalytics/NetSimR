@@ -67,6 +67,11 @@ compare_quotes <- function(quotes, loading = 0, tolerance = 0.05) {
 #' @export
 #' @keywords internal
 print.netsimr_quotes <- function(x, ...) {
+  # (some of its columns alone are a table like any other)
+  if (!all(c("layer", "quoted", "technical", "difference_share", "rol_quoted", "loss_on_line", "margin", "change", "view") %in% names(x))) {
+    print(structure(x, class = "data.frame"), ...)
+    return(invisible(x))
+  }
   money <- function(v) print_amount(v, missing = "")
   percent <- function(v) ifelse(is.na(v), "", netsimr_percent(v))
   print(data.frame(Layer = x$layer, Quoted = money(x$quoted), Technical = money(x$technical), Difference = percent(x$difference_share), `Rate on line` = percent(x$rol_quoted),
@@ -77,6 +82,7 @@ print.netsimr_quotes <- function(x, ...) {
 # ---- The Renewal tab of NetTreaty
 
 # The layers of the grid: the tool's example programme, without quotes, as a quote is the user's to give
+rnw_few_losses <- 5
 rnw_defaults <- data.frame(name = c("First layer", "Second layer", "", "", ""), deductible = c(1e6, 5e6, NA, NA, NA), limit = c(4e6, 5e6, NA, NA, NA),
                            reinstatements = c(1, 1, NA, NA, NA), quoted = NA_real_, expiring = NA_real_, stringsAsFactors = FALSE)
 rnw_fields <- names(rnw_defaults)
@@ -200,7 +206,7 @@ xlp_server_renewal <- function(input, output, session, tool) {
       validate(need(is.finite(m$Blended$rate), paste0("Neither the experience nor the exposure can rate '", lay$name, "': check their tabs.")))
       burning <- quiet(tool$bc_for(lay))
       el <- m$Blended$rate * r$premium
-      list(expected_loss = el, used = m$Blended$used, note = m$Blended$note,
+      list(expected_loss = el, used = m$Blended$used, note = m$Blended$note, weight = m$weight, n = m$experience_n, pareto = identical(m$experience, "Pareto"),
            # (what the layer would have paid of each year's losses at the rating year's premium is at most its cover)
            history = if (!is.null(burning)) with(burning$by_year, data.frame(
              year = year, loss = pmin(developed_losses * r$premium / onlevel_premium, lay$aggregate_limit), included = included)))
@@ -216,6 +222,13 @@ xlp_server_renewal <- function(input, output, session, tool) {
     notes <- vapply(unique(notes[nzchar(notes)]), function(note) {
       if (all(notes == note)) note else paste0(paste(names(l)[notes == note], collapse = ", "), ": ", note)
     }, character(1), USE.NAMES = FALSE)
+    # (the weight of the experience is one for all layers, also for those it says little of)
+    few <- vapply(priced, function(p) p$weight > 0 && length(p$n) == 1 && is.finite(p$n) && p$n < rnw_few_losses, logical(1))
+    notes <- c(notes, vapply(names(l)[few], function(name) {
+      p <- priced[[name]]
+      paste0(name, ": the experience has ", netsimr_percent(p$weight, 0), " of its price, on ", if (p$n == 0) "no losses" else paste(p$n, if (p$n == 1) "loss" else "losses"),
+             if (p$pareto) " above the Pareto threshold" else " in the layer", ". A lower weight on the Pricing tab leaves more of it to the exposure rating.")
+    }, character(1), USE.NAMES = FALSE))
     list(quotes = netsimr_checked(compare_quotes(quotes, r$loading)),
          history = if (!any(vapply(history, is.null, logical(1)))) history, notes = notes)
   })
@@ -244,7 +257,7 @@ xlp_server_renewal <- function(input, output, session, tool) {
     filename = function() "reinsurance_renewal_pack.html",
     content = function(file) {
       r <- renewal()
-      write_renewal_pack(file, r$quotes, r$history, tool$rating(), trimws(or_default(input$rnw_text, "")), basis = rnw_basis(), sign_off = tool$sign_off$report())
+      write_renewal_pack(file, r$quotes, r$history, tool$rating(), trimws(or_default(input$rnw_text, "")), basis = rnw_basis(), sign_off = tool$sign_off$report(), notes = r$notes)
     }
   )
   output$download_renewal_csv <- downloadHandler(
@@ -273,7 +286,7 @@ rnw_weights_text <- function(weights) {
 }
 
 # The renewal pack: the recommendation, the quotes against the technical prices and the layers' history
-write_renewal_pack <- function(file, quotes, history, rating, text = "", basis = list(), generated = Sys.time(), sign_off = NULL) {
+write_renewal_pack <- function(file, quotes, history, rating, text = "", basis = list(), generated = Sys.time(), sign_off = NULL, notes = character(0)) {
   known <- !is.na(quotes$quoted)
   paragraphs <- trimws(strsplit(text, "\n", fixed = TRUE)[[1]])
   sections <- list(
@@ -285,12 +298,13 @@ write_renewal_pack <- function(file, quotes, history, rating, text = "", basis =
       tags$ul(lapply(rnw_sentence(quotes), tags$li)))),
     list(id = "quotes", title = "Quotes against technical prices", content = tagList(
       netsimr_report_html_table(rnw_quote_table(quotes), text_cols = 1:2),
+      lapply(notes, function(note) tags$p(class = "section-intro", note)),
       netsimr_report_chart(function(dark) rnw_chart(quotes, dark), "The technical and quoted premium of each layer", title = "Premium by layer"))),
     if (!is.null(history)) list(id = "history", title = "History of each layer", content = netsimr_report_html_table(rnw_history_table(history))),
     list(id = "basis", title = "Basis", content = netsimr_report_settings(basis)),
     list(id = "how-to-read", title = "How to read this pack", content = div(class = "callout", tags$ul(
       tags$li("The technical premium is what the losses and exposure say the layer costs, with the loading: a quote above it pays the reinsurer more than that, for its view of the risk, its capital or the market."),
-      tags$li("A high layer has few or no losses in its history, so its technical price rests on the exposure rating and is less certain than a low layer's."),
+      tags$li("A high layer has few or no losses in its history: its technical price is less certain than a low layer's. How much of each price is from the experience and how much from the exposure rating is under Basis."),
       tags$li("The figures say what a layer costs, not whether it is needed: compare that with the capital it saves."))))
   )
   netsimr_write_report(file, "Reinsurance Renewal Pack", "NetTreaty by NetSimR", Filter(Negate(is.null), sections),

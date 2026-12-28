@@ -13,6 +13,8 @@ refined_effect <- function(table, variable, x, bands = NULL, code = FALSE) {
     if (length(values) == 1) return(ifelse(is.na(x), NA_real_, table$effect))
     return(stats::approx(values, table$effect, xout = x, rule = 2)$y)
   }
+  # (a code read as text, "1e+05", is the number 100000)
+  if (is.numeric(values) && is.null(bands)) x <- suppressWarnings(as.numeric(as.character(x)))
   table$effect[match(glm_level_text(x), glm_level_text(values))]
 }
 

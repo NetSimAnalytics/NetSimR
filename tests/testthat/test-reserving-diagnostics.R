@@ -115,3 +115,14 @@ test_that("Berquist-Sherman keeps the latest diagonal and restates the past", {
   expect_error(berquist_sherman(paid, incurred, reported, settled, trend = -1), "trend must be a number above -1")
   expect_error(berquist_sherman(paid, incurred[, 1:3], reported, settled), "incurred triangle must have values")
 })
+
+test_that("diagonals more even than chance are not said to be mostly high or low", {
+  x <- mack_tests(raa_triangle)
+  x$calendar$z <- x$calendar$range[2] + 1
+  x$calendar$passed <- FALSE
+  expect_output(print(x), "more even than chance makes them (Z above the range)", fixed = TRUE)
+  expect_match(rsv_mack_test_rows(x)[[1]][[4]], "more evenly than chance")
+  x$calendar$z <- x$calendar$range[1] - 1
+  expect_output(print(x), "Z below the range")
+  expect_match(rsv_mack_test_rows(x)[[1]][[4]], "mostly high or mostly low")
+})

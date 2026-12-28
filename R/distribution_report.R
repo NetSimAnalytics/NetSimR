@@ -72,7 +72,7 @@ write_distribution_report <- function(file, r, generated = Sys.time(), sign_off 
     tags$li("Each analysis is the one last run on its tab of the tool, with the columns and options under Data and settings."),
     tags$li("Frequency: the AIC weighs the fit against the number of parameters, and the lowest is the best. ",
             "A zero-inflated model adds periods without a claim to a Poisson or a Negative Binomial."),
-    tags$li("Severity: the K-S distance is the largest gap between a fitted and the empirical cumulative distribution; the ",
+    tags$li("Severity: the model marked has the lowest AIC, as for the frequency. The K-S distance is the largest gap between a fitted and the empirical cumulative distribution; the ",
             "Anderson-Darling statistic weighs the tails more. For both, lower is closer. The Q-Q plot shows how ",
             "the tail fits, the P-P plot the body."),
     tags$li("The conditional tail expectation at a level is the mean claim above that percentile; a Hill plot that is ",

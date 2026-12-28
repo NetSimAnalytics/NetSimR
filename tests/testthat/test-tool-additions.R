@@ -113,7 +113,7 @@ test_that("the distribution tool saves and loads its settings, and writes a repo
     # the report: each analysis run, with its table and charts
     session$setInputs(slicing_point_left = 1e5, slicing_point_right = 5e5, execute_sev_analysis = 1)
     html <- paste(readLines(output$download_report, warn = FALSE), collapse = "\n")
-    for (text in c("Distribution Fitting Report", "Liability claims", "Closest severity", "Conditional tail expectations",
+    for (text in c("Distribution Fitting Report", "Liability claims", "Suggested severity", "Conditional tail expectations",
                    "Q-Q plot", "Sliced severity", "Mean excess function", "LogNormal - Pareto - Pareto")) {
       expect_match(html, text, fixed = TRUE)
     }

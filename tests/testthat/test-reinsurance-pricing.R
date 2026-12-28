@@ -176,8 +176,13 @@ test_that("the Pareto rating estimates alpha and the frequency above the thresho
   expect_equal(pr$n, 5)
   expect_equal(pr$by_year$large_losses, c(2, 2, 1))
   expect_equal(pr$frequency, (2 + 2 + 2) / 4e7)
-  severity <- ParetoCappedMean(5e6, 7e5, alpha) - ParetoCappedMean(1e6, 7e5, alpha)
-  expect_equal(pr$layer_severity, severity)
+  #the layer's part of a loss, without the bias of the price at the estimated alpha
+  logs <- sum(log(above / 7e5))
+  severity <- stats::integrate(function(y) pmax(1 - log(y / 7e5) / logs, 0)^(length(above) - 1), 1e6, 5e6, rel.tol = 1e-8)$value
+  expect_equal(pr$layer_severity, severity, tolerance = 1e-6)
+  expect_lt(severity, ParetoCappedMean(5e6, 7e5, alpha) - ParetoCappedMean(1e6, 7e5, alpha))
+  expect_equal(pr$alpha_interval, stats::qgamma(c(0.05, 0.95), 5) / logs)
+  expect_true(pr$rate_interval[1] < pr$rate && pr$rate < pr$rate_interval[2])
   expect_equal(pr$rate, 6 / 4e7 * severity)
   expect_equal(pr$expected_loss, pr$rate * 3e7)
   expect_equal(pr$expected_count, 6 / 4e7 * 3e7)
@@ -188,8 +193,9 @@ test_that("the Pareto rating estimates alpha and the frequency above the thresho
   expect_equal(given$frequency, 4 / 2e7)
   #the expected part of a Pareto loss in the layer, by simulation
   set.seed(1)
-  x <- 7e5 * stats::runif(4e5)^(-1 / alpha)
-  expect_equal(mean(pmin(pmax(x - 1e6, 0), 4e6)), severity, tolerance = 0.02)
+  x <- 7e5 * stats::runif(4e5)^(-1 / 2)
+  expect_equal(mean(pmin(pmax(x - 1e6, 0), 4e6)), given$layer_severity, tolerance = 0.02)
+  expect_equal(given$rate_interval, c(NA_real_, NA_real_))
   expect_error(pareto_rating(losses, premium, 7e5, 5e5, 4e6), "at least the threshold")
   expect_error(pareto_rating(losses, premium, 3e6, 3e6, 4e6), "at least two losses")
   expect_output(print(pr), "Alpha")
@@ -281,4 +287,30 @@ test_that("the burning cost's threshold warning is only of the years included", 
   rate <- function(...) burning_cost(losses, premium, 1e6, 4e6, inflation = 0.05, rating_year = 2025, threshold = 5e5, ...)
   expect_warning(rate(), "in 2005: losses below")
   expect_no_warning(rate(exclude = 2005))
+})
+
+test_that("the Pareto price is right on average with few losses, and its interval holds the truth", {
+  set.seed(4)
+  truth <- ParetoCappedMean(10, 1, 1.5) - ParetoCappedMean(5, 1, 1.5)
+  logs <- stats::rgamma(4000, 8, 1.5)
+  price <- vapply(logs, function(s) pareto_estimated_severity(8, s, 1, 5, 5), numeric(1))
+  plug_in <- vapply(7 / logs, function(a) ParetoCappedMean(10, 1, a) - ParetoCappedMean(5, 1, a), numeric(1))
+  expect_equal(mean(price), truth, tolerance = 0.04)
+  expect_gt(mean(plug_in), truth * 1.3)
+  #with many losses it is the price at the estimated alpha
+  expect_equal(pareto_estimated_severity(1e5, 6e4, 1, 5, 5), ParetoCappedMean(10, 1, 5 / 3) - ParetoCappedMean(5, 1, 5 / 3), tolerance = 1e-3)
+  #an unlimited layer, and one above all that the losses can tell of
+  expect_identical(pareto_estimated_severity(10, 9.5, 1, 5, Inf), Inf)
+  expect_equal(pareto_estimated_severity(20, 10, 1, 2, Inf), pareto_estimated_severity(20, 10, 1, 2, 1e12))
+  losses <- data.frame(year = 2020, amount = c(110, 120))
+  expect_warning(pr <- pareto_rating(losses, data.frame(year = 2020, premium = 1000), 100, 1000, 1000), "give it no price")
+  expect_equal(pr$rate, 0)
+})
+
+test_that("a rating year before the last losses is said", {
+  losses <- data.frame(year = c(2020, 2021, 2022), amount = c(150, 200, 400))
+  premium <- data.frame(year = 2020:2022, premium = 1000)
+  expect_warning(burning_cost(losses, premium, 100, 100, inflation = 0.05, rating_year = 2021), "is before the last losses, of 2022")
+  expect_silent(burning_cost(losses, premium, 100, 100, inflation = 0.05, rating_year = 2022))
+  expect_silent(burning_cost(losses, premium, 100, 100, inflation = 0.05, rating_year = 2021, exclude = 2022))
 })

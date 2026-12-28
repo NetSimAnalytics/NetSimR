@@ -23,6 +23,7 @@ test_that("a saved rate table reads back, and against its own rates nothing chan
   expect_identical(glm_compare_summary(same)$status, c("Unchanged", "Unchanged"))
   #a level without text, an empty cell of the workbook
   skip_if_not_installed("readxl")
+  skip_if_not_installed("writexl")
   d$region[d$region == "N"] <- ""
   blank <- glm_rate_table(stats::glm(claims ~ offset(log(exposure)) + age + region, stats::poisson(), d), d)
   book <- tempfile(fileext = ".xlsx")

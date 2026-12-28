@@ -62,12 +62,13 @@ Goes through a listing of claims, such as an extract of a claims system, and fin
 \details{
 The checks are, for the columns given:
   \itemize{
-    \item \strong{Rows}: empty rows, a row of totals, rows that repeat another in full, a claim number on several rows.
+    \item \strong{Rows}: empty rows, rows of totals ("Total", "Subtotal GBP"), rows that repeat another in full, a claim number on several rows.
     \item \strong{Reading}: text that is not a date or a number; dates with the day and the month the other way round than in the rest of
       their column; Excel's day numbers; dates that stand for none, such as 1900-01-01.
     \item \strong{Dates}: after \code{as_at}; reported before the loss; closed before it was reported; a loss outside the policy's
       period; a policy that ends before it starts.
-    \item \strong{Amounts}: thousands read as decimals, such as 1.245 of a European file; missing (but for the outstanding of a closed claim); below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
+    \item \strong{Amounts}: thousands read as decimals, such as 1.245 of a European file (and 30.000, when the amounts are text);
+      amounts written in another currency than the rest; missing (but for the outstanding of a closed claim); below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
       claims that cost nothing.
     \item \strong{Status}: closed claims with an outstanding amount or without a date closed; open claims with a date closed or
       with nothing outstanding; a status that is neither.
@@ -75,7 +76,7 @@ The checks are, for the columns given:
       values with few rows; missing values.
   }
   With \code{several_rows}, a claim may have a row for each payment or, with the column \code{valued}, for each valuation. The totals are of
-  all the payments, or of the latest valuation of each claim. In both, its number is expected more than once, an
+  all the payments, or of the latest valuation of each claim, whose rows are added up if it has several of that date. In both, its number is expected more than once, an
   amount may be below 0, a row that repeats another may be a second payment, and the claims whose rows have different dates of loss, policies, types or classes are found instead.
 
   An amount is far above the others when its logarithm is more than \code{unusual} standard deviations over the middle one, the

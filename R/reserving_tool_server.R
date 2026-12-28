@@ -319,15 +319,19 @@ rsv_server_development <- function(input, output, session, tool) {
     wanted <- if (tool$columns_settled()) loaded$pending
     if (identical(tri, last_triangle) && is.null(wanted)) return()
     claims <- claims_key()
+    same_claims <- FALSE
     if (is.null(wanted) && !is.null(claims) && !is.null(last_triangle)) {
       if (identical(claims, last_claims)) {
         wanted <- loaded$showing$development
         tool$loaded_origins(loaded$showing$origins)
+        same_claims <- TRUE
       } else if (identical(claims$file1, last_claims$file1) && rsv_has_choices(loaded$showing)) {
         showNotification("These are other claims of the file: the factors, link ratios, premiums, loss ratios and methods chosen before start again.",
                          type = "warning", duration = 12)
       }
     }
+    # (what was entered for origins of other claims is not theirs)
+    if (!same_claims) loaded$showing$origins <- NULL
     last_claims <<- claims
     last_triangle <<- tri
     generation(isolate(generation()) + 1)
@@ -880,14 +884,34 @@ rsv_server_ultimates <- function(input, output, session, tool) {
     v <- origin_values()
     defaults <- origin_defaults(triangle(), data_premium(), input$prior_loss_ratio, or_default(input$method_all, "cl"))
     prior <- 100 * v$prior
-    tool$loaded$showing$origins <- list(label = rownames(triangle()), premium = v$premium, prior = prior, method = v$method, showing = TRUE)
+    now <- list(label = rownames(triangle()), premium = v$premium, prior = prior, method = v$method, showing = TRUE)
+    # (an earlier valuation date has fewer origins: those it has not keep theirs for when they are back)
+    before <- tool$loaded$showing$origins
+    away <- !(before$label %in% now$label)
+    for (field in c("label", "premium", "prior", "method")) now[[field]] <- c(now[[field]], before[[field]][away])
+    tool$loaded$showing$origins <- now
     tool$loaded$showing$typed <- !is.null(loaded_origins()) || !isTRUE(all.equal(list(v$premium, prior, v$method), unname(defaults[c("premium", "prior", "method")])))
   }, priority = -10)
 
   results <- reactive({
     v <- origin_values()
     decay <- or_default(input$decay, 1)
-    rsv_method_results(cl(), v$premium, v$prior, decay, v$method)
+    rsv_method_results(cl(), v$premium, v$prior, decay, v$method, to_date_share())
+  })
+  # the part of the last origin that has passed, when it has only begun and only its claims so far are wanted
+  to_date_share <- reactive({
+    begun <- rsv_begun_origin(triangle())
+    if (isTRUE(input$claims_to_date) && !is.null(begun)) begun$run / begun$of else 1
+  })
+  # (beside every figure of the reserves)
+  part_notes <- reactive(rsv_part_notes(triangle(), to_date_share() < 1, tool$data_input()$valued))
+  for (id in c("part_ultimates", "part_uncertainty", "part_ifrs17")) local({
+    # (Mack's errors and the bootstrap are of the chain ladder, whose last origin is a whole one)
+    whole <- identical(id, "part_uncertainty")
+    output[[id]] <- renderUI({
+      notes <- if (whole) rsv_part_notes(triangle(), valued = tool$data_input()$valued) else part_notes()
+      if (length(notes)) div(class = "alert alert-warning", role = "status", icon("triangle-exclamation"), " ", paste(notes, collapse = " "))
+    })
   })
 
   output$ultimate_stats <- renderUI({
@@ -974,7 +998,7 @@ rsv_server_ultimates <- function(input, output, session, tool) {
   )
 
   list(use_loaded_origins = use_loaded_origins, origin_id = origin_id, shown_origins = shown_origins, origin_defaults = origin_defaults, origin_values = origin_values,
-       results = results, method_ultimates = method_ultimates)
+       results = results, method_ultimates = method_ultimates, to_date_share = to_date_share, part_notes = part_notes)
 }
 
 # The Roll-forward tab of the reserving tool: its outputs and observers. `tool` holds what the
@@ -990,6 +1014,7 @@ rsv_server_roll_forward <- function(input, output, session, tool) {
   # this valuation, with the choices of the Development and Ultimates tabs
   valuation <- reactive({
     r <- results()
+    validate(need(tool$to_date_share() == 1, "The roll-forward compares whole origins: turn off Only the claims so far on the Ultimates tab."))
     validate(need(all(is.finite(r$ultimate)), paste(c("The roll-forward needs an ultimate for every origin.", rsv_missing_ultimate_note(r)),
                                                     collapse = " ")))
     v <- origin_values()
@@ -1428,6 +1453,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     # every entry is a rate, in its place: one that is not a number (or is left empty between
     # commas) would move the later rates to the wrong terms, so it is refused; a % sign is fine
     entered <- netsimr_number_list(or_default(input$yield_curve, "0"))
+    validate(netsimr_need_clear(entered, "The spot rates"))
     rates <- entered$values
     bad <- entered$parts[is.na(rates)]
     validate(need(length(bad) == 0, paste0("Spot rate ", which(is.na(rates))[1], " (", if (length(bad) && nzchar(bad[1])) dQuote(bad[1], FALSE) else "empty",
@@ -1447,7 +1473,7 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
     d <- checked(discount_reserves(cl(), yield_curve = yield_curve(), period = period, timing = timing,
                                    tail_periods = tool$tail_payments(), reserves = if (use_selected) selected))
     d$basis <- if (use_selected) "selected" else "chain ladder"
-    d$notes <- c(rsv_period_note(triangle(), period, tool$data_period()), if (cl()$tail != 1) rsv_tail_payments_note(d$tail_payments))
+    d$notes <- c(tool$part_notes(), rsv_period_note(triangle(), period, tool$data_period()), if (cl()$tail != 1) rsv_tail_payments_note(d$tail_payments))
     d
   })
 
@@ -1783,7 +1809,9 @@ rsv_server_report <- function(input, output, session, tool) {
     counts <- table(factor(r$method, levels = names(rsv_methods)))
     counts <- counts[counts > 0]
     list(
-      Data = list(Source = data_input()$source, Origins = paste(rownames(tri)[1], "to", rownames(tri)[nrow(tri)]),
+      # (which rows and claims of a listing are used, as at which date)
+      Data = list(Source = data_input()$source, Claims = if (identical(input$data_source, "upload") && identical(input$layout, "listing")) data_input()$description,
+                  `Part of a period` = if (length(tool$part_notes())) paste(tool$part_notes(), collapse = " "), Origins = paste(rownames(tri)[1], "to", rownames(tri)[nrow(tri)]),
                   `Development periods` = format(ncol(tri)),
                   Premiums = if (all(is.na(r$premium))) "None" else netsimr_amount(sum(r$premium, na.rm = TRUE)),
                   `Incurred claims` = if (is.null(data_input()$incurred)) "No" else "Yes"),

@@ -19,12 +19,12 @@ project_claims(
 
 \item{periods}{The number of periods to project.}
 
-\item{frequency_trend, inflation}{The change a year of the frequency and of the costs, as shares, such as 0.05;
-NULL for the trends measured.}
+\item{frequency_trend, inflation}{The change a year of the frequency and of the costs from the latest period on, as shares, such as 0.05;
+NULL for the trends measured. The level they start from is that of the trends measured.}
 
 \item{exposure_growth}{The change of the exposure a year, as a share.}
 
-\item{mix_trend}{Whether the mix goes on changing as it did: with FALSE it stays that of the latest period, and with
+\item{mix_trend}{Whether the mix goes on changing as it did: with FALSE it stays that of the latest year, and with
 TRUE its cost at constant prices follows its own trend.}
 
 \item{level}{The level of the intervals.}
@@ -32,7 +32,7 @@ TRUE its cost at constant prices follows its own trend.}
 \value{
 An object of class \code{netsimr_claims_projection}, a list with \code{projection} (a row per period: its
   exposure, frequency, claims, average cost and claims cost, with the lower and upper ends of the intervals),
-  the trends used and \code{level}. Without exposure, it has the average cost only.
+  the trends used, those \code{measured} and \code{level}. Without exposure, it has the average cost only.
 }
 \description{
 Projects the number of claims, their average cost and their total cost with the trends of
@@ -40,7 +40,9 @@ Projects the number of claims, their average cost and their total cost with the 
 }
 \details{
 The frequency starts from the level of its line at the latest period, not from the latest figure,
-  which may be a good or a bad one; and so does the index of inflation, at the latest period's mix of claims. The large losses per claim are the average of the periods used,
+  which may be a good or a bad one; and so does the index of inflation, at the mix of claims of the latest year; with halves or
+  quarters each season keeps its own mix. The line is of logs, whose middle is below the average cost: the average is raised by what the
+  periods show of that. The large losses per claim are the average of the periods used,
   each brought to the latest prices with the inflation. The exposure is that of the same period of the latest
   year, of the periods the trends use, so a period left out as unfinished does not count.
 

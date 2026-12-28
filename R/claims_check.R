@@ -97,15 +97,45 @@ claims_check_is_total <- function(x) {
   netsimr_is_total(x) | (!is.na(x) & grepl("^\\s*((grand|sub|overall)[ -]?)?totals?\\s*(claims?|rows?|records?|paid|outstanding|incurred|amounts?)?\\s*:?\\s*[(]?[0-9., ]*[)]?\\s*$", x, ignore.case = TRUE, useBytes = TRUE))
 }
 
+# The same words in front of anything else, as "Total GBP", "Subtotal Motor" or "Net total 2024" ("Total loss" is a type of claim).
+claims_check_starts_total <- function(x) {
+  !is.na(x) & grepl("^\\s*((grand|sub|net|gross|overall)[ -]*)?totals?\\b(?!\\s*(loss|theft|write))", x, ignore.case = TRUE, perl = TRUE)
+}
+
 # Amounts that may have the mark of the thousands read as the decimal mark, as 1.245 of a European file: every amount with
-# decimals has up to three of them, most have the third (which cents never do), and none reaches 1,000.
-claims_check_thousands <- function(value) {
+# decimals has up to three of them, most have the third (which cents never do), and none reaches 1,000. As they are `written`
+# in the file, every one with a point has three digits after it, also the round ones: "30.000" is among them.
+claims_check_thousands <- function(value, written = NULL) {
+  none <- rep(FALSE, length(value))
+  if (any(abs(value) >= 1000, na.rm = TRUE)) return(none)
+  if (is.character(written)) {
+    pointed <- claims_check_yes(grepl(".", written, fixed = TRUE) & !is.na(value))
+    three <- pointed & grepl("^[^0-9]*[1-9][0-9]{0,2}[.][0-9]{3}[^0-9]*$", written, useBytes = TRUE)
+    if (sum(three) >= 5 && all(three[pointed])) return(three)
+  }
   broken <- claims_check_yes(value != round(value))
   x <- value[broken]
   third <- abs(x * 100 - round(x * 100)) > 1e-6
-  if (length(x) < 5 || mean(third) < 0.5 || any(abs(x * 1000 - round(x * 1000)) > 1e-6) || any(abs(value) >= 1000, na.rm = TRUE)) return(rep(FALSE, length(value)))
+  if (length(x) < 5 || mean(third) < 0.5 || any(abs(x * 1000 - round(x * 1000)) > 1e-6)) return(none)
   broken
 }
+
+# The currency that each amount of text is written with, NA without one.
+claims_check_currency <- function(x) {
+  if (!is.character(x)) return(rep(NA_character_, length(x)))
+  x[!validUTF8(x)] <- NA
+  distinct <- unique(x)
+  out <- rep(NA_character_, length(distinct))
+  code <- regexpr("(?<![A-Z])[A-Z]{3}(?![A-Za-z])", distinct, perl = TRUE)
+  found <- which(claims_check_yes(code > 0) & grepl("[0-9]", distinct))
+  out[found] <- substr(distinct[found], code[found], code[found] + 2)
+  signs <- c(USD = "$", GBP = intToUtf8(163), EUR = intToUtf8(8364), JPY = intToUtf8(165))
+  for (name in names(signs)) out[is.na(out) & claims_check_yes(grepl(signs[[name]], distinct, fixed = TRUE))] <- name
+  out[match(x, distinct)]
+}
+
+# How far two amounts may be apart: the tolerance, and what the computer's rounding of cents adds.
+claims_check_within <- function(difference, tolerance) abs(difference) <= tolerance + 1e-6
 
 # A listing as the checks work on it: `v` the values of its columns by field, read as dates, numbers and trimmed text, `marks` what was
 # found while reading them (as claims_check_dates() gives it), `rest` its other columns and `row` its rows' numbers in the file.
@@ -128,7 +158,10 @@ claims_check_state <- function(data, columns, settings) {
       value <- netsimr_as_numeric(x, settings$dec)
       value[!is.finite(value)] <- NA
       v[[field]] <- value
-      marks[[field]] <- list(unread = is.na(value) & !claims_check_blank(as.character(x)), thousands = claims_check_thousands(value))
+      currency <- claims_check_currency(x)
+      common <- names(which.max(table(currency)))
+      marks[[field]] <- list(unread = is.na(value) & !claims_check_blank(as.character(x)), thousands = claims_check_thousands(value, x),
+                             currency = if (length(common)) claims_check_yes(currency != common) else rep(FALSE, length(value)))
     } else {
       v[[field]] <- text(x)
     }
@@ -167,7 +200,7 @@ claims_check_set <- function(s, field, rows, value) {
 # with a change of either.
 claims_check_put <- function(s, field, rows, value) {
   adds <- if (field %in% c("paid", "outstanding") && all(claims_check_kind("amount") %in% names(s$v))) {
-    rows & claims_check_yes(abs(s$v$paid + s$v$outstanding - s$v$incurred) <= s$settings$tolerance)
+    rows & claims_check_yes(claims_check_within(s$v$paid + s$v$outstanding - s$v$incurred, s$settings$tolerance))
   }
   s <- claims_check_set(s, field, rows, value)
   if (!is.null(adds)) s$v$incurred[adds] <- (s$v$paid + s$v$outstanding)[adds]
@@ -184,12 +217,19 @@ claims_check_ids <- function(s) {
   ifelse(is.na(ids), paste0("\r", s$row), ids)
 }
 
-# The rows that a claim is counted by: all of them, or, when they are valuations of it, the latest of each claim among `rows`.
+# The rows that a claim is counted by: all of them, or, when they are valuations of it, those of the latest date of each claim among
+# `rows` (a claim can have several rows at one valuation: one for each cover, or the payments up to the date of the extract).
 claims_check_latest <- function(s, rows = seq_along(s$row)) {
-  if (!s$settings$several_rows || is.null(s$v$claim) || is.null(s$v$valued)) return(rows)
-  rows <- rows[order(s$v$valued[rows], na.last = FALSE)]
-  sort(rows[!duplicated(claims_check_ids(s)[rows], fromLast = TRUE)])
+  if (!claims_check_valued(s)) return(rows)
+  at <- as.numeric(s$v$valued[rows])
+  at[is.na(at)] <- -Inf
+  ids <- claims_check_ids(s)[rows]
+  o <- order(at)
+  last <- o[!duplicated(ids[o], fromLast = TRUE)]
+  rows[at == at[last][match(ids, ids[last])]]
 }
+# Whether the rows of a listing are valuations of its claims.
+claims_check_valued <- function(s) s$settings$several_rows && !is.null(s$v$claim) && !is.null(s$v$valued)
 
 # The cost of each row: the incurred, or the paid and outstanding together, or the one there is. NULL without amounts.
 claims_check_cost <- function(s) {
@@ -347,6 +387,9 @@ claims_check_rules <- function(s) {
     none <- rep(FALSE, length(s$row))
     text <- c(s$v[setdiff(names(s$v), c(dates, amounts))], as.list(s$rest))
     total <- Reduce(`|`, lapply(text, function(x) if (is.character(x)) claims_check_is_total(x) else none), none)
+    # ("Total GBP" in the place of the claim's number, or of a row without one)
+    unnumbered <- if (has("claim")) is.na(s$v$claim) | claims_check_starts_total(s$v$claim) else !none
+    total <- total | unnumbered & Reduce(`|`, lapply(text, function(x) if (is.character(x)) claims_check_starts_total(x) else none), none)
     # (a type of claim may be called Total: a row of totals has no date of loss)
     total <- total & if (has("loss_date")) is.na(s$v$loss_date) else claims_check_is_total(or_default(s$v$claim, rep("", length(s$row))))
     in_dates <- Reduce(`|`, lapply(s$marks[dates], function(m) or_default(m$total, none)), none)
@@ -365,6 +408,8 @@ claims_check_rules <- function(s) {
     add(paste0("thousands:", field), field, paste0(claims_check_label(field), ": the decimal mark may be the thousands' mark"), "error", function(s) or_default(s$marks[[field]]$thousands, rep(FALSE, length(s$row))),
         list(thousand = function(s, rows) claims_check_set(s, field, rows, round(s$v[[field]] * 1000))),
         note = function(s) paste0("Read as ", format(s$v[[field]], digits = 7, trim = TRUE)))
+    add(paste0("currency:", field), field, paste0(claims_check_label(field), ": in another currency than the rest"), "error", function(s) or_default(s$marks[[field]]$currency, rep(FALSE, length(s$row))),
+        list(clear = clear(field)))
   })
   for (field in dates) local({
     field <- field
@@ -415,6 +460,12 @@ claims_check_rules <- function(s) {
       paste("On", netsimr_count(as.numeric(table(ids)[ids])), "rows")
     })
   }
+  if (claims_check_valued(s)) {
+    add("same_valuation", c("claim", "valued"), "Claims with several rows at one valuation: they are added up", "note", function(s) {
+      same <- claims_check_same(list(claims_check_ids(s), s$v$valued))
+      !is.na(s$v$claim) & !is.na(s$v$valued) & same %in% same[duplicated(same)]
+    })
+  }
   if (has("claim") && several) for (field in intersect(c("loss_date", "policy", "type", "class"), names(s$v))) local({
     field <- field
     one <- function(best) function(s, rows) {
@@ -430,7 +481,7 @@ claims_check_rules <- function(s) {
   })
 
   # dates that cannot be right together
-  for (field in intersect(c("loss_date", "report_date", "close_date"), dates)) local({
+  for (field in intersect(c("loss_date", "report_date", "close_date", "valued"), dates)) local({
     field <- field
     add(paste0("future:", field), field, paste0(claims_check_label(field), ": after ", format(s$settings$as_at)), "error",
         function(s) claims_check_yes(s$v[[field]] > s$settings$as_at) & !claims_check_strange(s$v[[field]]), list(clear = clear(field)))
@@ -485,7 +536,7 @@ claims_check_rules <- function(s) {
     }
   })
   if (three) {
-    add("not_adding", amounts, "Paid and outstanding do not add up to the incurred", "error", function(s) claims_check_yes(abs(s$v$paid + s$v$outstanding - s$v$incurred) > s$settings$tolerance),
+    add("not_adding", amounts, "Paid and outstanding do not add up to the incurred", "error", function(s) claims_check_yes(!claims_check_within(s$v$paid + s$v$outstanding - s$v$incurred, s$settings$tolerance)),
         list(incurred = function(s, rows) claims_check_put(s, "incurred", rows, s$v$paid + s$v$outstanding),
              outstanding = work_out("outstanding")),
         note = function(s) paste("Out by", amount(s$v$paid + s$v$outstanding - s$v$incurred)))
@@ -496,7 +547,7 @@ claims_check_rules <- function(s) {
       ids <- claims_check_ids(s)
       latest <- claims_check_latest(s)
       total <- rowsum(ifelse(is.na(cost), 0, cost)[latest], ids[latest])
-      ids %in% rownames(total)[total < -s$settings$tolerance]
+      ids %in% rownames(total)[total < 0 & !claims_check_within(total, s$settings$tolerance)]
     })
   }
 
@@ -522,9 +573,10 @@ claims_check_rules <- function(s) {
   }
 
   # what is missing (the amounts are above; a claim may be open, and a policy's period not known)
-  for (field in intersect(c("claim", "loss_date", "report_date", "policy", groups), names(s$v))) local({
+  # (a row without the date of its valuation is not the latest of its claim)
+  for (field in intersect(c("claim", "loss_date", "report_date", "policy", if (claims_check_valued(s)) "valued", groups), names(s$v))) local({
     field <- field
-    add(paste0("missing:", field), field, paste0(claims_check_label(field), ": missing"), if (field %in% c("claim", "loss_date")) "error" else "warning",
+    add(paste0("missing:", field), field, paste0(claims_check_label(field), ": missing"), if (field %in% c("claim", "loss_date", "valued")) "error" else "warning",
         function(s) is.na(s$v[[field]]) & !claims_check_unread(s, field), if (field %in% groups) list(unknown = function(s, rows) claims_check_put(s, field, rows, "Unknown")))
   })
 
@@ -604,7 +656,7 @@ claims_check_sums <- function(s, others, amounts) {
   for (field in amounts) {
     x <- s$v[[field]]
     of_claims <- sum(x[claims], na.rm = TRUE)
-    if (of_claims != 0) out[bare] <- out[bare] | claims_check_yes(abs(x[bare] - of_claims) <= s$settings$tolerance)
+    if (of_claims != 0) out[bare] <- out[bare] | claims_check_yes(claims_check_within(x[bare] - of_claims, s$settings$tolerance))
   }
   out
 }
@@ -614,7 +666,14 @@ claims_check_profile <- function(data, columns, s) {
   rows <- lapply(names(data), function(name) {
     field <- names(columns)[match(name, columns)]
     x <- if (is.na(field)) data[[name]] else s$v[[field]]
-    if (is.na(field)) x[claims_check_blank(as.character(x))] <- NA
+    if (is.na(field)) {
+      x[claims_check_blank(as.character(x))] <- NA
+      # (a column of numbers kept as they are written has a range all the same)
+      if (is.character(x)) {
+        typed <- netsimr_typed_column(x, s$settings$dec)
+        if (is.numeric(typed)) x <- typed
+      }
+    }
     kind <- if (is.na(field)) "" else claims_check_fields$kind[match(field, claims_check_fields$name)]
     known <- x[!is.na(x)]
     ordered <- length(known) > 0 && (inherits(known, c("Date", "POSIXt")) || is.numeric(known))
@@ -640,12 +699,13 @@ claims_check_profile <- function(data, columns, s) {
 #'
 #' @details The checks are, for the columns given:
 #'   \itemize{
-#'     \item \strong{Rows}: empty rows, a row of totals, rows that repeat another in full, a claim number on several rows.
+#'     \item \strong{Rows}: empty rows, rows of totals ("Total", "Subtotal GBP"), rows that repeat another in full, a claim number on several rows.
 #'     \item \strong{Reading}: text that is not a date or a number; dates with the day and the month the other way round than in the rest of
 #'       their column; Excel's day numbers; dates that stand for none, such as 1900-01-01.
 #'     \item \strong{Dates}: after \code{as_at}; reported before the loss; closed before it was reported; a loss outside the policy's
 #'       period; a policy that ends before it starts.
-#'     \item \strong{Amounts}: thousands read as decimals, such as 1.245 of a European file; missing (but for the outstanding of a closed claim); below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
+#'     \item \strong{Amounts}: thousands read as decimals, such as 1.245 of a European file (and 30.000, when the amounts are text);
+#'       amounts written in another currency than the rest; missing (but for the outstanding of a closed claim); below 0; paid and outstanding that do not add up to the incurred; amounts far above the others;
 #'       claims that cost nothing.
 #'     \item \strong{Status}: closed claims with an outstanding amount or without a date closed; open claims with a date closed or
 #'       with nothing outstanding; a status that is neither.
@@ -653,7 +713,7 @@ claims_check_profile <- function(data, columns, s) {
 #'       values with few rows; missing values.
 #'   }
 #'   With \code{several_rows}, a claim may have a row for each payment or, with the column \code{valued}, for each valuation. The totals are of
-#'   all the payments, or of the latest valuation of each claim. In both, its number is expected more than once, an
+#'   all the payments, or of the latest valuation of each claim, whose rows are added up if it has several of that date. In both, its number is expected more than once, an
 #'   amount may be below 0, a row that repeats another may be a second payment, and the claims whose rows have different dates of loss, policies, types or classes are found instead.
 #'
 #'   An amount is far above the others when its logarithm is more than \code{unusual} standard deviations over the middle one, the

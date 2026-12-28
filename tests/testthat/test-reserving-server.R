@@ -1004,3 +1004,68 @@ test_that("the same claims with another cap or valuation date keep the choices m
     expect_match(paste(said, collapse = " "), "other claims of the file")
   })
 })
+
+test_that("a valuation within the year is said beside the reserves, and the last origin can count its claims so far only", {
+  skip_server_on_cran()
+  set.seed(2)
+  n <- 6000
+  loss <- as.Date("2018-01-01") + floor(stats::runif(n, 0, 365.25 * 8))
+  paid <- loss + ceiling(stats::rexp(n, 1 / 365))
+  tx <- data.frame(claim = seq_len(n), loss_date = loss, payment_date = paid, paid = 1000)
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(tx[tx$payment_date <= as.Date("2025-12-31"), ], path, row.names = FALSE)
+  still_to_pay <- 1000 * sum(loss <= as.Date("2025-06-30") & paid > as.Date("2025-06-30"))
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "upload", file1 = list(datapath = path, name = "listing.csv"), data_includes_header = TRUE,
+                      sep = ",", dec = ".", quote = "\"", layout = "listing", listing_origin_col = "loss_date",
+                      listing_date_col = "payment_date", value_col = "paid", incurred_col = "none", listing_origin_period = "year",
+                      listing_development_period = "quarter", listing_valuation = "31/12/2025", listing_values = "movements",
+                      listing_claim_col = "claim", listing_large_loss = NA, listing_large_losses = "cap", listing_filter_col = "none",
+                      average = "volume", periods = "all", tail_method = "none", method_all = "cl", prior_loss_ratio = 70, decay = 1, yield_curve = "3")
+    session$flushReact()
+    expect_length(part_notes(), 0)
+    premium <- stats::setNames(as.list(1e6 + 1:8), vapply(1:8, function(i) origin_id("premium", i), ""))
+    do.call(session$setInputs, premium)
+    expect_equal(origin_values()$premium, 1e6 + 1:8)
+
+    #back at an earlier date, and forward again with what was typed for the years between
+    session$setInputs(listing_valuation = "31/12/2023")
+    session$flushReact()
+    expect_equal(origin_values()$premium, 1e6 + 1:6)
+    session$setInputs(listing_valuation = "30/06/2025")
+    session$flushReact()
+    expect_equal(origin_values()$premium, 1e6 + 1:8)
+
+    expect_match(part_notes(), "2025 has run for 2 of its 4 development periods. Its ultimate is of the whole period", fixed = TRUE)
+    for (id in c("part_ultimates", "part_uncertainty", "part_ifrs17")) expect_match(output[[id]]$html, "claims that are still to happen")
+    expect_match(report_settings()$Data$`Part of a period`, "2025 has run for 2 of its 4")
+    expect_match(report_settings()$Data$Claims, "as at 2025-06-30")
+    expect_gt(sum(results()$ibnr), 1.35 * still_to_pay)
+    whole <- results()
+    session$setInputs(claims_to_date = TRUE)
+    expect_equal(sum(results()$ibnr), still_to_pay, tolerance = 0.12)
+    expect_equal(results()$ultimate[8], whole$ultimate[8] / 2)
+    expect_equal(results()$premium[8], (1e6 + 8) / 2)
+    expect_equal(results()[1:7, ], whole[1:7, ], ignore_attr = TRUE)
+    expect_equal(discounted()$total[["reserve"]], sum(results()$ibnr))
+    expect_error(valuation(), "compares whole origins")
+
+    #years by year at a date within one
+    session$setInputs(claims_to_date = FALSE, listing_development_period = "year")
+    session$flushReact()
+    expect_match(part_notes(), "the IBNR is too low. Choose development by half year on the Data tab", fixed = TRUE)
+
+    session$setInputs(yield_curve = "2,5")
+    expect_error(yield_curve(), "could be one number or two: enter 2.5, or 2, 5 with a space", fixed = TRUE)
+  })
+})
+
+test_that("payments and estimates on rows of their own are valued at one date", {
+  tx <- data.frame(claim = c(1, 1, 2, 2), loss = c("2023-02-01", "2023-02-01", "2024-03-01", "2024-03-01"), date = c("2023-06-30", "2025-02-01", "2024-06-30", "2024-09-30"),
+                   paid = c(100, NA, 50, 60), incurred = c(NA, 300, NA, 80))
+  listing <- list(origin = "loss", date = "date", claim = "claim", origin_period = "year", development_period = "year")
+  x <- rsv_listing_input(tx, "paid", "incurred", listing)
+  expect_null(x$incurred_problem)
+  expect_identical(dimnames(x$incurred), dimnames(x$triangle))
+  expect_equal(x$valued$valuation_date, as.Date("2025-02-01"))
+})

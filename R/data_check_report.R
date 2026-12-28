@@ -16,7 +16,7 @@ write_data_check_report <- function(file, check, clean, source = "", generated =
     list(id = "key-results", title = "Key results", content = tagList(
       tags$p(class = "section-intro", paste0(netsimr_count(check$totals$rows), " rows of ", source, ", as at ", format(settings$as_at), ".")),
       netsimr_report_figures(c(dck_check_figures(check)[1:3], dck_clean_figures(clean))),
-      table(dck_total_cells(clean), "The totals", "Difference: the clean total less the control total. Control totals are typed in by the user, such as the ledger's."))),
+      table(dck_total_cells(clean), "The totals", paste(dck_total_note(clean), "Control totals are typed in by the user, such as the ledger's.")))),
     list(id = "problems", title = "Problems found", content = tagList(
       if (nrow(issues)) table(dck_issue_cells(issues), "In the claims as read", dck_issue_note) else tags$p("The checks found nothing."),
       if (!is.null(either)) div(class = "callout", either))),

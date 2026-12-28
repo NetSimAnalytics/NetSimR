@@ -51,14 +51,14 @@ are now.
 <div class="netsimr-step">
   <div>
     <p>The example is 2,500 liability claims, of which 204 were paid at their policy limit. A claim at its limit says only that the loss was at least that large, so the tool fits the loss before the limits: eight distributions by maximum likelihood, compared with the Kaplan-Meier estimate of the claim sizes.</p>
-    <p>The Burr is the closest by the Kolmogorov-Smirnov distance and the Log-Normal has the lowest AIC; the choice between them is the actuary's. The report has the table of fits, the cumulative distributions, the Q-Q and P-P plots, and the conditional tail expectation of each fit.</p>
+    <p>The Log-Normal has the lowest AIC, which the report marks, and the Burr is the closest by the Kolmogorov-Smirnov distance; the choice between them is the actuary's. The next step uses the Burr. The report has the table of fits, the cumulative distributions, the Q-Q and P-P plots, and the conditional tail expectation of each fit.</p>
     <p class="netsimr-step-how">To repeat it: open the tool, click <strong>Try an example</strong>, then <strong>Run analysis</strong>. On the Export tab, save the report, and the fitted Burr as a settings file for the next step.</p>
     <div class="netsimr-step-links">
       <a class="btn btn-primary" href="../reports/netdisfit-report.html" target="_blank" rel="noopener">Open the report</a>
       <a class="btn btn-outline-primary" href="../apps/distribution/" target="_blank" rel="noopener">Open NetDisFit</a>
     </div>
   </div>
-  <figure><a href="../reports/netdisfit-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netdisfit.png" alt="The top of the distribution fitting report: the data, the closest fit and the settings" loading="lazy"></a>
+  <figure><a href="../reports/netdisfit-report.html" target="_blank" rel="noopener"><img src="../screenshots/report-netdisfit.png" alt="The top of the distribution fitting report: the data, the suggested fit and the settings" loading="lazy"></a>
     <figcaption>The distribution fitting report.</figcaption></figure>
 </div>
 ```

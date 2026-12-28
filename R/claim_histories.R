@@ -249,17 +249,45 @@ claim_history_triangles <- function(h, s, premium = claim_history_premium(s)) {
 # is averaged over evenly spread points of the loss date, the delays, the time of the payment and,
 # where large claims are slower, the claim size, as a single average date is short of it (by 16% with
 # one payment a claim, 3 years to settle and inflation of 10%)
-claim_history_premium <- function(s, points = 4096) {
+claim_history_premium <- function(s) {
   expected <- s$claims * claim_history_mean_size(s) / s$loss_ratio
   if (all(s$inflation == 0)) return(expected)
+  at <- claim_history_points(s)
+  level <- function(origin, delay) mean(claim_history_inflation(s$first_year + origin - 1 + delay, s))
+  growth <- vapply(seq_len(s$years), function(i) at$share * level(i, at$settled) + (1 - at$share) * level(i, at$before), numeric(1))
+  expected * growth
+}
+
+# The share of the first year's claims that is paid after its last development year, which a method of paid claims
+# without a tail factor leaves out
+claim_history_after <- function(s) {
+  at <- claim_history_points(s)
+  level <- function(delay) claim_history_inflation(s$first_year + delay, s)
+  paid <- function(from) at$share * mean(level(at$settled) * (at$settled > from)) + (1 - at$share) * mean(level(at$before) * (at$before > from))
+  paid(s$years) / paid(-1)
+}
+
+# When the claims of a year are paid, at evenly spread points of an amount paid: `settled`, the years from the start of
+# the year of loss to the settlement, when `share` of a claim is paid on average, and `before`, to a payment before it
+claim_history_points <- function(s, points = 4096) {
   # (the points of the R5 sequence: the powers of the root of g^6 = g + 1)
   at <- function(j) (0.5 + seq_len(points) * 1.13472413840152^-j) %% 1
-  slower <- weight <- 1
+  slower <- 1
   if (s$size_effect > 0) {
-    weight <- pmax(sev_dist_options[[s$severity]]@tail_quantile_func(at(5), s$severity_params), 0)
-    if (!is.null(s$severity_cap)) weight <- pmin(weight, s$severity_cap)
-    middle <- if (any(weight > 0)) stats::median(weight[weight > 0]) else 1
-    if (any(weight > 0)) slower <- pmin((weight / middle)^s$size_effect, 5) else weight <- 1
+    size <- function(p) {
+      x <- pmax(sev_dist_options[[s$severity]]@tail_quantile_func(p, s$severity_params), 0)
+      if (is.null(s$severity_cap)) x else pmin(x, s$severity_cap)
+    }
+    # (the size of the claim that an amount paid is of: large claims have more of the amounts than of the claims, and the
+    # few largest most of them where the tail is heavy, so the points are of the amounts)
+    chance <- exp(-300 * (0:60000 / 60000)^2)
+    x <- size(sqrt(chance[-1] * chance[-60001]))
+    amounts <- cumsum(ifelse(is.finite(x), x, 0) * -diff(chance))
+    whole <- size(seq(0.0005, 0.9995, by = 0.001))
+    if (amounts[60000] > 0 && any(whole > 0)) {
+      claim <- x[pmin(findInterval(at(5) * amounts[60000], amounts) + 1, 60000)]
+      slower <- pmin((claim / stats::median(whole[whole > 0]))^s$size_effect, 5)
+    }
   }
   report <- if (s$report_delay > 0) stats::qexp(at(1), 1 / s$report_delay) else 0
   settle <- if (s$settlement_delay > 0) stats::qgamma(at(2), 2, 2 / s$settlement_delay) * slower / s$settlement_speed[1] else 0
@@ -268,12 +296,7 @@ claim_history_premium <- function(s, points = 4096) {
   others <- s$payments - 1
   last <- if (others > 0) -expm1(-others) / others else 1
   delay <- at(3) + report
-  level <- function(origin, delay) {
-    x <- claim_history_inflation(s$first_year + origin - 1 + delay, s)
-    if (length(weight) == 1) mean(x) else sum(weight * x) / sum(weight)
-  }
-  growth <- vapply(seq_len(s$years), function(i) last * level(i, delay + settle) + (1 - last) * level(i, delay + at(4) * settle), numeric(1))
-  expected * growth
+  list(share = last, settled = delay + settle, before = delay + at(4) * settle)
 }
 
 # The mean claim size, with the cap: from the moments, or from the survival function up to the cap
@@ -333,7 +356,10 @@ print.netsimr_claim_histories <- function(x, ...) {
 #'   the portfolios in which it was too low, and those it could not reserve (the bias and
 #'   the error are \code{NA} when no portfolio needs a reserve);
 #'   \code{reserves}, the reserves of each portfolio and the one needed; and
-#'   \code{needed}, the mean reserve needed.
+#'   \code{needed}, the mean reserve needed; and \code{after}, the share of the first year's
+#'   claims that is paid after its last development year. The chain ladders,
+#'   Bornhuetter-Ferguson and Cape Cod have no tail factor here, so those of paid claims leave
+#'   that share out of every year: with many years, or claims settled fast, it is next to nothing.
 #' @seealso \code{\link{simulate_claim_histories}}, \code{\link{backtest_development}}.
 #' @export
 #' @examples
@@ -380,8 +406,16 @@ compare_reserving_methods <- function(n = 100, ..., methods = c("chain ladder pa
     data.frame(method = method, reserve = mean(out[ok, method]), bias = mean(error) / base, error = sqrt(mean(error^2)) / base,
                too_low = mean(error < 0), failed = sum(!ok), stringsAsFactors = FALSE)
   })
-  structure(list(summary = do.call(rbind, rows), needed = mean(needed), reserves = as.data.frame(out, check.names = FALSE), n = n, settings = s),
+  structure(list(summary = do.call(rbind, rows), needed = mean(needed), after = claim_history_after(s), reserves = as.data.frame(out, check.names = FALSE), n = n, settings = s),
             class = "netsimr_method_comparison")
+}
+
+# What to say of a comparison whose claims are still paid after the last development year, NULL when next to none are
+method_comparison_after <- function(x) {
+  if (isTRUE(x$after >= 0.002)) {
+    paste0("Of the first year's claims, ", netsimr_percent(x$after), " is paid after its last development year. The methods of paid claims have no tail factor here ",
+           "and leave that out, but the reserve needed has it: a part of their being too low is this. In a real reserve, use a tail factor.")
+  }
 }
 
 # A function of the number of a chunk of portfolios, each given by its stream of random numbers, that simulates them
@@ -420,5 +454,6 @@ print.netsimr_method_comparison <- function(x, ...) {
   cat(x$n, "simulated portfolios; the mean reserve needed is", print_amount(x$needed), "\n\n")
   print(data.frame(Method = s$method, Reserve = print_amount(s$reserve), Bias = netsimr_percent(s$bias), Error = netsimr_percent(s$error),
                    `Too low` = netsimr_percent(s$too_low), check.names = FALSE), row.names = FALSE)
+  if (!is.null(method_comparison_after(x))) cat("\n", paste0(strwrap(method_comparison_after(x), 80), collapse = "\n"), "\n", sep = "")
   invisible(x)
 }

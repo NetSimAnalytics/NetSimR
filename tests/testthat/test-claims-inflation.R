@@ -138,10 +138,14 @@ test_that("a projection continues the lines", {
   # the large losses are their average at the latest prices, inflated
   big <- rbind(claims, data.frame(date = c(2020, 2022), amount = c(2000, 3000)))
   z <- claims_inflation(big, large_loss = 1000)
-  q <- project_claims(z, 1, inflation = 0)$projection$average_cost
-  mean_large <- sum(z$periods$claims * z$periods$large_losses) / sum(z$periods$claims)
-  line <- stats::weighted.mean(log(z$periods$index), z$periods$claims)
-  expect_equal(q, z$periods$mix[5] * exp(line) + mean_large)
+  q <- project_claims(z, 1, inflation = 0)
+  # (an inflation of one's own starts from the level measured for the latest period, and leaves the past as it was)
+  s <- q$measured[["inflation"]]
+  expect_equal(s, z$trends$trend[z$trends$measure == "Inflation"])
+  mean_large <- sum(z$periods$claims * z$periods$large_losses * (1 + s)^(4:0)) / sum(z$periods$claims)
+  line <- lm(log(index) ~ time, data.frame(index = z$periods$index, time = -4:0), weights = z$periods$claims)
+  smear <- weighted.mean(exp(residuals(line) * sqrt(5 / 3)), z$periods$claims)
+  expect_equal(q$projection$average_cost, z$periods$mix[5] * exp(coef(line)[[1]]) * smear + mean_large)
   # the mix goes on changing only when asked
   mixed <- listing_of(list(2021, "a", rep(100, 8)), list(2021, "b", rep(1000, 2)), list(2022, "a", rep(100, 7)), list(2022, "b", rep(1000, 3)),
                       list(2023, "a", rep(100, 6)), list(2023, "b", rep(1000, 4)))
@@ -190,15 +194,63 @@ test_that("the report has a dash for the factor of a period without claims", {
   expect_false(any(grepl(">NaN<", readLines(file, encoding = "UTF-8", warn = FALSE), fixed = TRUE)))
 })
 
-test_that("a constant frequency projects its mean, also with few claims a period", {
+test_that("a frequency trend of one's own starts at the level of the counts, also with few claims a period", {
   counts <- c(1, 5, 1, 5, 0, 6)
   claims <- data.frame(date = rep(2019:2024, counts), amount = 100)
   x <- claims_inflation(claims, data.frame(period = 2019:2024, exposure = 1000))
   p <- project_claims(x, 2, frequency_trend = 0)
-  expect_equal(p$projection$frequency, rep(mean(counts) / 1000, 2), tolerance = 1e-6)
+  poisson <- stats::glm(counts ~ I(2019:2024 - 2024), family = stats::quasipoisson(), offset = rep(log(1000), 6))
+  expect_equal(p$projection$frequency, rep(exp(stats::coef(poisson)[[1]]), 2), tolerance = 1e-6)
   #the trend is that of the claims as counts
   fit <- inflation_count_fit(counts, rep(1000, 6), 2019:2024, rep(TRUE, 6))
   direct <- stats::glm(counts ~ I(2019:2024), family = stats::quasipoisson(), offset = rep(log(1000), 6))
   expect_equal(fit$slope, unname(stats::coef(direct)[2]), tolerance = 1e-6)
   expect_equal(fit$se, summary(direct)$coefficients[2, 2], tolerance = 1e-5)
+})
+
+test_that("quarters keep their own mix, and add up to the year", {
+  growth <- 1.05
+  share <- c(15, 20, 20, 30)
+  claims <- do.call(rbind, lapply(0:23, function(q) {
+    dear <- share[q %% 4 + 1]
+    data.frame(date = as.Date(sprintf("%d-%02d-15", 2019 + q %/% 4, q %% 4 * 3 + 1)), type = rep(c("a", "b"), c(100 - dear, dear)),
+               amount = rep(c(1000, 10000), c(100 - dear, dear)) * growth^((q - 23) / 4))
+  }))
+  x <- claims_inflation(claims, period = "quarter")
+  expect_equal(project_claims(x, 4)$projection$average_cost, (1000 * (100 - share) + 10000 * share) / 100 * growth^(1:4 / 4))
+})
+
+test_that("periods without claims count when they are given, and are named when they are not", {
+  claims <- data.frame(date = rep(2018:2021, each = 10), amount = 100)
+  exposure <- data.frame(period = 2016:2025, exposure = 1000)
+  expect_warning(x <- claims_inflation(claims, exposure), "no claims of 2016, 2017, 2022, 2023, 2024, 2025", fixed = TRUE)
+  expect_equal(x$periods$period, as.character(2018:2021))
+  x <- claims_inflation(claims, exposure, span = c("2016", "2025"))
+  expect_equal(x$periods$frequency, c(0, 0, rep(0.01, 4), rep(0, 4)))
+  expect_equal(project_claims(x, 1)$projection$period, "2026")
+  expect_equal(claims_inflation(claims, span = c(NA, "2022"))$periods$period, as.character(2018:2022))
+  expect_error(claims_inflation(claims, span = c("2019", "2025")), "There are claims before 2019")
+  expect_error(claims_inflation(claims, span = c("2016 Q1", "2025")), "is not written as the others are: 2018")
+})
+
+test_that("a last period that has only begun is pointed out", {
+  day <- function(from, to, n) seq(as.Date(from), as.Date(to), length.out = n)
+  whole <- c(day("2023-01-05", "2023-12-28", 40), day("2024-01-05", "2024-12-20", 40))
+  half <- c(whole, day("2025-01-05", "2025-06-28", 20))
+  expect_null(claims_inflation(data.frame(date = whole, amount = 100))$unfinished)
+  x <- claims_inflation(data.frame(date = half, amount = 100))
+  expect_identical(x$unfinished$period, "2025")
+  expect_output(print(x), "The last claim of 2025 is of 2025-06-28", fixed = TRUE)
+  expect_null(claims_inflation(data.frame(date = half, amount = 100), exclude = "2025")$unfinished)
+})
+
+test_that("the average of few uneven claims is not projected at its middle", {
+  set.seed(3)
+  ratio <- replicate(120, {
+    year <- rep(1:8, pmax(rpois(8, 20), 1))
+    x <- claims_inflation(data.frame(date = 2017 + year, amount = rlnorm(length(year), 8 - 1.5^2 / 2, 1.5)))
+    project_claims(x, 1, inflation = 0)$projection$average_cost / exp(8)
+  })
+  expect_gt(median(ratio), 0.93)
+  expect_lt(median(ratio), 1.12)
 })

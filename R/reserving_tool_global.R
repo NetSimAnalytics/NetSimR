@@ -235,6 +235,14 @@ rsv_listing_input <- function(df, value, incurred, listing, dec = ".") {
     kept <- paste0(" (only the rows where ", listing$filter, " is ", listing$filter_value, ")")
   }
   valuation <- if (!is.null(listing$valuation) && nzchar(trimws(listing$valuation))) trimws(listing$valuation)
+  # (without a date, that of the last amount of either column: payments and estimates on rows of their own end on dates of their own,
+  # and two triangles as at two dates could not be compared)
+  if (is.null(valuation) && has(incurred)) {
+    dates <- claims_listing_dates(df[[listing$date]], listing$date)
+    amounts <- tryCatch(!is.na(reserving_numbers(df[[value]], "value", dec)) | !is.na(reserving_numbers(df[[incurred]], "incurred", dec)), error = function(e) FALSE)
+    with_both <- amounts & !is.na(dates) & !is.na(claims_listing_dates(df[[listing$origin]], listing$origin))
+    if (any(with_both)) valuation <- max(dates[with_both])
+  }
   large <- listing$large_loss
   large <- if (is.numeric(large) && length(large) == 1 && is.finite(large) && large > 0) large
   whole <- df
@@ -304,7 +312,7 @@ rsv_listing_input <- function(df, value, incurred, listing, dec = ".") {
   }
   counts_triangle <- if (!is.null(claims)) tryCatch(plain(rsv_listing_counts(replace(claims, "data", list(df)))), error = function(e) NULL)
   if (!identical(dimnames(counts_triangle), dimnames(tri))) counts_triangle <- NULL
-  list(triangle = plain(tri), incurred = if (!is.null(incurred_triangle)) plain(incurred_triangle), premium = NULL, incurred_problem = incurred_problem,
+  list(triangle = plain(tri), valued = attributes(tri)[c("valuation_date", "development_period")], incurred = if (!is.null(incurred_triangle)) plain(incurred_triangle), premium = NULL, incurred_problem = incurred_problem,
        description = description, counts = counts_triangle, listing = claims,
        # (what the triangle does with large claims, for the Large losses tab, which has them all)
        large_text = if (!is.null(large)) paste0(", with claims above ", netsimr_amount(large), if (exclude) " left out" else " capped"),
@@ -520,7 +528,8 @@ rsv_mack_test_rows <- function(t) {
     list("Calendar period effects", formatC(cal$z, format = "f", digits = 0),
          paste0(formatC(cal$range[1], format = "f", digits = 2), " to ", formatC(cal$range[2], format = "f", digits = 2),
                 " (", 100 * cal$level, "%)"),
-         if (cal$passed) "None found" else "Found: some diagonals are mostly high or mostly low"),
+         if (cal$passed) "None found" else if (cal$z < cal$range[1]) "Found: some diagonals are mostly high or mostly low" else
+           "The diagonals mix high and low factors more evenly than chance does: look for claims smoothed or moved between periods"),
     list("Correlation of the factors", formatC(cor$t, format = "f", digits = 4),
          paste0(formatC(cor$range[1], format = "f", digits = 4), " to ", formatC(cor$range[2], format = "f", digits = 4),
                 " (", 100 * cor$level, "%)"),
@@ -657,8 +666,15 @@ rsv_residual_chart <- function(residuals, by = c("origin", "development", "calen
 # The ultimates of every method for each origin, and the selected one. `premium`
 # and `prior` have NA where they are not given; a method that needs a premium
 # gives NA for an origin without one, and the Cape Cod needs every origin's.
-rsv_method_results <- function(cl, premium, prior, decay, selected) {
+rsv_method_results <- function(cl, premium, prior, decay, selected, share = 1) {
   m <- nrow(cl$triangle)
+  # (`share` of the last origin has passed, and only its claims are wanted: the pattern and the premium are those of that part)
+  if (share < 1) {
+    cl$cdf[cl$latest_period[m]] <- cl$cdf[cl$latest_period[m]] * share
+    cl$by_origin$ultimate[m] <- cl$by_origin$ultimate[m] * share
+    cl$by_origin$se[m] <- cl$by_origin$se[m] * share
+    premium[m] <- premium[m] * share
+  }
   latest <- cl$by_origin$latest
   developed <- 1 / cl$cdf[cl$latest_period]
   has_premium <- is.finite(premium) & premium > 0
@@ -694,6 +710,37 @@ rsv_method_results <- function(cl, premium, prior, decay, selected) {
   results
 }
 
+# The last origin of a triangle when it has only begun: its name, the development periods it has `run` and those it is long (`of`).
+# NULL when it is complete, or its origins are as long as the development periods.
+rsv_begun_origin <- function(triangle) {
+  latest <- rowSums(!is.na(triangle))
+  step <- reserving_origin_step(latest, ncol(triangle))
+  run <- latest[length(latest)]
+  if (step == 1 || run >= step) return(NULL)
+  list(origin = or_default(rownames(triangle)[length(latest)], format(length(latest))), run = unname(run), of = step)
+}
+
+# What to say of figures at a valuation date within a period: the latest diagonal has part of a development period, which the factors
+# of whole ones bring to too little, and the last origin may have only begun. `to_date`: only its claims so far are counted. `valued`: the valuation date and the development
+# period of a claims listing's triangle.
+rsv_part_notes <- function(triangle, to_date = FALSE, valued = NULL) {
+  valuation <- valued$valuation_date
+  period <- valued$development_period
+  begun <- rsv_begun_origin(triangle)
+  months <- c(year = 12L, half = 6L, quarter = 3L, month = 1L)
+  c(if (inherits(valuation, "Date") && length(period) == 1 && period %in% names(months) &&
+        valuation != claims_period_end(claims_period_index(valuation, months[[period]]), months[[period]])) {
+      shorter <- names(months)[months < months[[period]] & vapply(months, function(m) valuation == claims_period_end(claims_period_index(valuation, m), m), logical(1))]
+      paste0("The valuation date, ", format(valuation), ", is within a development period, so the latest claims have part of one while the factors are of whole ones: ",
+             "the IBNR is too low", if (length(shorter)) paste0(". Choose development by ", if (shorter[1] == "half") "half year" else shorter[1], " on the Data tab"), ".")
+    },
+    if (!is.null(begun)) {
+      paste0(begun$origin, " has run for ", begun$run, " of its ", begun$of, " development periods. ",
+             if (to_date) "Its ultimate and its premium are those of this part, for claims that come evenly over the period." else
+               "Its ultimate is of the whole period: its IBNR has the claims that are still to happen, too.")
+    })
+}
+
 # The increments of a cumulative triangle.
 rsv_increments <- function(triangle) {
   out <- triangle
@@ -721,7 +768,7 @@ rsv_settings_inputs <- c(
   yield_curve = "text", period_length = "select", payment_timing = "radio", ra_method = "radio", ra_level = "numeric",
   coc_regime = "select", coc_rate = "numeric", coc_taper = "numeric", coc_taper_floor = "numeric", ra_capital = "radio",
   sii_segment = "select",
-  sigma = "radio", prior_loss_ratio = "numeric", decay = "slider", method_all = "select",
+  sigma = "radio", prior_loss_ratio = "numeric", claims_to_date = "switch", decay = "slider", method_all = "select",
   boot_n = "numeric", boot_process = "radio", boot_tail = "switch", boot_factors = "switch", boot_seed = "numeric",
   clark_curve = "select", clark_method = "radio", clark_origins = "radio", clark_truncation = "numeric",
   inflation_past = "numeric", inflation_future = "numeric", cost_method = "radio",

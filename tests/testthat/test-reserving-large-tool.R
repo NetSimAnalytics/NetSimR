@@ -167,3 +167,8 @@ test_that("the capped claims take the averages, periods and tail of the Developm
     expect_match(page_words(output$large_table), "is of the paid claims", fixed = TRUE)
   })
 })
+
+test_that("a point that could be between thousands is asked for again in the layers", {
+  expect_error(rsv_read_layers("750.000 xs 250.000"), "is not as")
+  expect_equal(rsv_read_layers("1.250m xs 250k")$limit, 1.25e6)
+})

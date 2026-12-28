@@ -227,7 +227,9 @@ glm_band_labels <- function(breaks, whole = FALSE) {
 # with thousands separators ("25,000" rather than "25000"); the values as they
 # are when two would look the same.
 glm_value_labels <- function(values) {
-  labels <- netsimr_fmt(values, 15)
+  # (years are not amounts: 2024, not 2,024)
+  years <- length(values) > 0 && all(values %in% 1900:2200)
+  labels <- if (years) as.character(values) else netsimr_fmt(values, 15)
   if (anyDuplicated(labels)) as.character(values) else labels
 }
 

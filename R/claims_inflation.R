@@ -24,7 +24,10 @@ inflation_claims <- function(claims, m) {
       stop("The dates of claims are numbers: give dates, such as 2024-03-31, or whole years, such as 2024, with periods of a year.", call. = FALSE)
     }
     index <- as.integer(date)
-  } else index <- claims_period_index(claims_listing_dates(date, "date"), m)
+  } else {
+    date <- claims_listing_dates(date, "date")
+    index <- claims_period_index(date, m)
+  }
   amount <- reserving_numbers(claims$amount, "amount")
   type <- if (is.null(claims$type)) rep("All claims", nrow(claims)) else trimws(as.character(claims$type))
   type[is.na(type) | !nzchar(type)] <- "(no type)"
@@ -33,8 +36,43 @@ inflation_claims <- function(claims, m) {
   nil <- !undated & !blank & amount <= 0
   keep <- !undated & !blank & !nil
   if (!any(keep)) stop("No claim has a date and an amount above 0.", call. = FALSE)
-  list(index = index[keep], amount = amount[keep], type = type[keep],
+  list(index = index[keep], amount = amount[keep], type = type[keep], latest = if (inherits(date, "Date")) max(date[keep]),
        left_out = c(`without a date` = sum(undated), `without an amount` = sum(blank), `of 0 or less` = sum(nil)))
+}
+
+# The number of a period, counted from year 0, from its label: 2024, 2024 H1 or 2024 Q1. NA for another text.
+inflation_label_index <- function(label, period) {
+  label <- toupper(trimws(as.character(label)))
+  a_year <- inflation_periods_a_year(period)
+  form <- c(year = "^([0-9]{4})()$", half = "^([0-9]{4}) *H([12])$", quarter = "^([0-9]{4}) *Q([1-4])$")[[period]]
+  known <- grepl(form, label)
+  out <- rep(NA_integer_, length(label))
+  part <- function(i) as.integer(sub(form, paste0("\\", i), label[known]))
+  out[known] <- part(1) * a_year + if (a_year > 1) part(2) - 1L else 0L
+  out
+}
+
+# The first and the last period of an analysis: those of the claims, or those of `span`, which may have periods without claims
+# before and after them.
+inflation_span <- function(index, span, period) {
+  claims <- range(index)
+  if (is.null(span)) return(claims)
+  if (length(span) != 2) stop("span must be the first and the last period, such as c(\"2016\", \"2025\").", call. = FALSE)
+  given <- inflation_label_index(span, period)
+  bad <- which(is.na(given) & !is.na(span))
+  if (length(bad)) stop("The period ", span[bad[1]], " is not written as the others are: ", claims_period_labels(claims[1], period), ".", call. = FALSE)
+  given <- ifelse(is.na(given), claims, given)
+  if (given[1] > claims[1]) stop("There are claims before ", span[1], ", the first period given: the first is of ", claims_period_labels(claims[1], period), ".", call. = FALSE)
+  if (given[2] < claims[2]) stop("There are claims after ", span[2], ", the last period given: the last is of ", claims_period_labels(claims[2], period), ".", call. = FALSE)
+  as.integer(given)
+}
+
+# Whether the last period, `index`, has only begun: its `n` claims stop so long before its end, at `latest`, that this would hardly be
+# chance if they came evenly over it.
+inflation_unfinished <- function(index, latest, n, m) {
+  day <- function(i) as.Date(sprintf("%04d-%02d-01", (i * m) %/% 12, (i * m) %% 12 + 1))
+  gone <- (as.numeric(latest - day(index)) + 1) / as.numeric(day(index + 1) - day(index))
+  gone < 0.92 && gone^n < 0.01
 }
 
 # The columns of `periods` for the labels of the periods: the exposure and the development factors.
@@ -48,6 +86,12 @@ inflation_periods <- function(periods, labels) {
   if (anyDuplicated(given)) stop("periods has ", given[duplicated(given)][1], " twice.", call. = FALSE)
   at <- match(labels, given)
   if (all(is.na(at))) stop("periods has none of the periods of the claims, which are written ", labels[1], ".", call. = FALSE)
+  # (whether there were no claims then, or the listing does not go so far, only the user knows)
+  beyond <- given[!given %in% labels & if (is.null(periods$exposure)) FALSE else !is.na(periods$exposure)]
+  if (length(beyond)) {
+    warning("There are no claims of ", paste(beyond, collapse = ", "), ", which periods has an exposure for, so ", if (length(beyond) == 1) "it is" else "they are",
+            " not used. If there were none, give the first and the last period as span: they count in the frequency.", call. = FALSE)
+  }
   for (name in intersect(names(out), names(periods))) {
     x <- reserving_numbers(periods[[name]], name)[at]
     bad <- which(!is.na(x) & (!is.finite(x) | x <= 0))
@@ -152,6 +196,14 @@ inflation_count_fit <- function(claims, exposure, time, keep, season = NULL, slo
 inflation_frequency_fit <- function(p, time, keep, season = NULL, slope = NULL) {
   inflation_count_fit(p$claims, p$exposure * ifelse(p$claims > 0, p$claims / p$ultimate_claims, 1 / p$count_factor), time, keep, season, slope)
 }
+# The average of a period's figures over the middle of them, which a line through their logs gives: the average of what the line leaves
+# (Duan's smearing estimator), widened for the parameters the line took. 1 when too few periods tell.
+inflation_average_over_middle <- function(fit, y, time, weight, season = NULL) {
+  use <- is.finite(y) & weight > 0
+  if (fit$df <= 0) return(1)
+  left <- log(y[use]) - inflation_at(fit, time[use], season[use])$log
+  stats::weighted.mean(exp(left * sqrt(fit$n / fit$df)), weight[use])
+}
 # The periods the trends may use: not those left out, and only the latest `trend_periods`.
 inflation_kept <- function(labels, exclude, trend_periods) {
   !labels %in% exclude & seq_along(labels) > length(labels) - or_default(trend_periods, length(labels))
@@ -196,6 +248,9 @@ inflation_row <- function(measure, fit, level) {
 #' @param trend_periods The number of the latest periods the trends are measured on; NULL for all.
 #' @param exclude The periods the trends leave out, such as a year of lockdowns or an unfinished one.
 #' @param level The level of the intervals of the trends.
+#' @param span The first and the last period, such as \code{c("2016", "2025")}, when there are periods without claims
+#'   before the first claim or after the last one: they count in the frequency, and the periods to come start after the last of them. NULL
+#'   for those of the claims.
 #' @details The index of inflation is that of Geary and Khamis for prices. Each type of claim has a price, its average cost
 #'   below the threshold over all periods, each period at its index; and each period's index is its cost over what
 #'   its claims would cost at those prices. It is 1 in the latest period. It does not change with the mix, and,
@@ -211,14 +266,19 @@ inflation_row <- function(measure, fit, level) {
 #'   follow a line.
 #'
 #'   The latest periods are not finished: more claims are reported and their costs change. Give their
-#'   development factors, such as those of a triangle of numbers and of average costs, or leave them out.
+#'   development factors, such as those of a triangle of numbers and of average costs, or leave them out. A last period whose claims
+#'   stop well before its end is pointed out: \code{unfinished} of the result has it.
+#'
+#'   The factor of a period's costs is the same for all its types. Where one type develops more than the others, the trends of the types
+#'   lean to the average, and that of all claims stands.
 #' @return An object of class \code{netsimr_claims_inflation}, a list with \code{periods} (a row per period: its
 #'   claims, reported and ultimate, exposure, frequency, average cost, the part below the threshold and the large
 #'   losses per claim, the cost per unit of exposure, the index of inflation, the cost of the mix at constant prices,
 #'   the inflation on the period before, and whether the trends use it), \code{steps} (the change of the average cost from the period before in its three parts),
 #'   \code{trends} (the trends a year with their intervals), \code{types} (the claims, costs and inflation of each type),
 #'   \code{sizes} (the trends of the small and the large claims: the quantiles of the amounts), \code{windows} (the
-#'   trends on fewer of the latest periods), \code{left_out} and the settings.
+#'   trends on fewer of the latest periods), \code{left_out}, \code{unfinished} (the last period and the date of its last claim, when it seems to
+#'   have only begun) and the settings.
 #' @seealso \code{\link{project_claims}} for the cost of the periods to come, \code{\link{claims_triangle}} for a
 #'   triangle from a listing, and \code{\link{run_shiny_claims_inflation_tool}}.
 #' @export
@@ -232,7 +292,7 @@ inflation_row <- function(measure, fit, level) {
 #' x$steps
 #' project_claims(x, periods = 3)
 claims_inflation <- function(claims, periods = NULL, period = c("year", "half", "quarter"), large_loss = NULL, threshold_trend = 0,
-                             trend_periods = NULL, exclude = NULL, level = 0.9) {
+                             trend_periods = NULL, exclude = NULL, level = 0.9, span = NULL) {
   period <- match.arg(period)
   a_year <- inflation_periods_a_year(period)
   m <- 12L / a_year
@@ -244,10 +304,10 @@ claims_inflation <- function(claims, periods = NULL, period = c("year", "half", 
     stop("trend_periods must be a whole number.", call. = FALSE)
   }
   listing <- inflation_claims(claims, m)
-  span <- diff(range(listing$index)) + 1
-  if (span > 200) stop("The claims span ", netsimr_count(span), " periods: check their dates, or use longer periods. At most 200 are used.", call. = FALSE)
-  if (span < 2) stop("The claims are all of one period: the change of the cost needs at least two.", call. = FALSE)
-  index <- seq(min(listing$index), max(listing$index))
+  ends <- inflation_span(listing$index, span, period)
+  if (diff(ends) >= 200) stop("The claims span ", netsimr_count(diff(ends) + 1), " periods: check their dates, or use longer periods. At most 200 are used.", call. = FALSE)
+  if (diff(range(listing$index)) < 1) stop("The claims are all of one period: the change of the cost needs at least two.", call. = FALSE)
+  index <- seq(ends[1], ends[2])
   labels <- claims_period_labels(index, period)
   time <- (index - max(index)) / a_year
   season <- if (a_year > 1) index %% a_year
@@ -338,7 +398,10 @@ claims_inflation <- function(claims, periods = NULL, period = c("year", "half", 
 
   structure(list(periods = p, steps = steps, trends = trends, types = types, sizes = sizes, windows = windows, left_out = listing$left_out,
                  period = period, large_loss = large_loss, threshold_trend = threshold_trend, trend_periods = trend_periods,
-                 exclude = exclude, level = level, last_index = max(index)), class = "netsimr_claims_inflation")
+                 exclude = exclude, level = level, last_index = max(index),
+                 unfinished = if (p$used[nrow(p)] && !is.null(listing$latest) && inflation_unfinished(max(index), listing$latest, count[length(count)], m)) {
+                   list(period = labels[length(labels)], latest = listing$latest)
+                 }), class = "netsimr_claims_inflation")
 }
 
 # The line of the trend of a column of the periods, in its own units; NA where there is none.
@@ -364,6 +427,12 @@ inflation_total <- function(x) {
   c(list(from = a$average_cost), inflation_step(a$index, b$index, a$mix, b$mix, a$large_losses, b$large_losses), list(to = b$average_cost))
 }
 
+# What to say of a last period that seems to have only begun.
+inflation_unfinished_words <- function(x) {
+  u <- x$unfinished
+  paste0("The last claim of ", u$period, " is of ", format(u$latest), ": the period seems unfinished. Its claims and exposure count as a whole period's unless it is left out.")
+}
+
 #' @export
 print.netsimr_claims_inflation <- function(x, ...) {
   p <- x$periods
@@ -373,6 +442,7 @@ print.netsimr_claims_inflation <- function(x, ...) {
   cat("\nAverage cost from ", netsimr_amount(total$from), " to ", netsimr_amount(total$to), ": inflation ", netsimr_amount(total$inflation),
       ", mix ", netsimr_amount(total$mix), ", large losses ", netsimr_amount(total$large), "\n", sep = "")
   cat("\nTrends a year, with their ", netsimr_percent_typed(x$level), " intervals\n", sep = "")
+  if (!is.null(x$unfinished)) cat("\n", inflation_unfinished_words(x), "\n", sep = "")
   t <- x$trends[is.finite(x$trends$trend), ]
   print(data.frame(Trend = netsimr_signed_percent(t$trend), From = netsimr_signed_percent(t$lower), To = netsimr_signed_percent(t$upper), row.names = t$measure))
   invisible(x)
@@ -384,14 +454,16 @@ print.netsimr_claims_inflation <- function(x, ...) {
 #'   \code{\link{claims_inflation}}, or with your own.
 #' @param x The result of \code{\link{claims_inflation}}. The number of claims needs the exposure of its periods.
 #' @param periods The number of periods to project.
-#' @param frequency_trend,inflation The change a year of the frequency and of the costs, as shares, such as 0.05;
-#'   NULL for the trends measured.
+#' @param frequency_trend,inflation The change a year of the frequency and of the costs from the latest period on, as shares, such as 0.05;
+#'   NULL for the trends measured. The level they start from is that of the trends measured.
 #' @param exposure_growth The change of the exposure a year, as a share.
-#' @param mix_trend Whether the mix goes on changing as it did: with FALSE it stays that of the latest period, and with
+#' @param mix_trend Whether the mix goes on changing as it did: with FALSE it stays that of the latest year, and with
 #'   TRUE its cost at constant prices follows its own trend.
 #' @param level The level of the intervals.
 #' @details The frequency starts from the level of its line at the latest period, not from the latest figure,
-#'   which may be a good or a bad one; and so does the index of inflation, at the latest period's mix of claims. The large losses per claim are the average of the periods used,
+#'   which may be a good or a bad one; and so does the index of inflation, at the mix of claims of the latest year; with halves or
+#'   quarters each season keeps its own mix. The line is of logs, whose middle is below the average cost: the average is raised by what the
+#'   periods show of that. The large losses per claim are the average of the periods used,
 #'   each brought to the latest prices with the inflation. The exposure is that of the same period of the latest
 #'   year, of the periods the trends use, so a period left out as unfinished does not count.
 #'
@@ -400,7 +472,7 @@ print.netsimr_claims_inflation <- function(x, ...) {
 #'   trend that changes, for your own trends being wrong, or for errors in the development factors.
 #' @return An object of class \code{netsimr_claims_projection}, a list with \code{projection} (a row per period: its
 #'   exposure, frequency, claims, average cost and claims cost, with the lower and upper ends of the intervals),
-#'   the trends used and \code{level}. Without exposure, it has the average cost only.
+#'   the trends used, those \code{measured} and \code{level}. Without exposure, it has the average cost only.
 #' @seealso \code{\link{claims_inflation}}.
 #' @export
 #' @examples
@@ -430,27 +502,43 @@ project_claims <- function(x, periods = 3, frequency_trend = NULL, inflation = N
   h <- (ahead - x$last_index) / a_year
   weight <- ifelse(p$used, p$claims, 0)
   last <- max(which(p$used))
-  slope <- function(trend) if (!is.null(trend)) log1p(trend)
-  at <- function(fit) inflation_at(fit, h, if (a_year > 1) ahead %% a_year, p$claims[last])
+  seasons <- if (a_year > 1) ahead %% a_year
+  # the figures to come of a fit: along its line, or with a trend of the user's from its level at the latest period
+  at <- function(fit, own = NULL) {
+    if (is.null(own)) return(inflation_at(fit, h, seasons, p$claims[last]))
+    out <- inflation_at(fit, 0 * h, seasons, p$claims[last])
+    out$log <- out$log + log1p(own) * h
+    out
+  }
   freedom <- function(fit) if (fit$df > 0) fit$df else NA_real_
 
-  fit <- inflation_fit(p$index, time, weight, season, slope(inflation))
-  s <- expm1(fit$slope)
-  cost <- at(fit)
+  fit <- inflation_fit(p$index, time, weight, season)
+  measured <- expm1(fit$slope)
+  s <- or_default(inflation, measured)
+  cost <- at(fit, inflation)
   mix <- inflation_fit(p$mix, time, weight, season)
   mixed <- at(mix)
-  # (the mix of the latest period varies as that of the period to come does)
-  if (!mix_trend) mixed <- list(log = log(p$mix[last]), line = mixed$period, period = mixed$period)
-  below <- exp(mixed$log + cost$log)
+  # (the mix of the latest year varies as that of the period to come does)
+  if (!mix_trend) {
+    flat <- inflation_fit(p$mix, time, weight, season, slope = 0)
+    of_season <- function(i) if (is.null(flat$seasons)) 0 * i else inflation_at(flat, 0 * i, i %% a_year)$log
+    recent <- which(p$used & index > index[last] - a_year)
+    level_now <- stats::weighted.mean(p$mix[recent] / exp(of_season(index[recent])), weight[recent])
+    mixed <- list(log = log(level_now) + of_season(ahead), line = mixed$period, period = mixed$period)
+  }
+  # (the middle of what a period may cost, and its average, which is above it when few claims make it uneven)
+  middle <- exp(mixed$log + cost$log)
+  below <- middle * inflation_average_over_middle(fit, p$index, time, weight, season)
   # the large losses per claim at the latest prices: their average, and how the periods vary around it
   w <- weight / sum(weight)
-  latest <- p$large_losses * (1 + s)^(-time)
+  latest <- p$large_losses * (1 + measured)^(-time)
   latest[weight == 0] <- 0
   large <- sum(w * latest)
   effective <- 1 / sum(w^2)
   spread <- if (effective > 1) sum(w * (latest - large)^2) / (1 - sum(w^2)) else NA_real_
   growth <- (1 + s)^h
   average <- below + large * growth
+  centre <- middle + large * growth
   average_variance <- (below^2 * (cost$line + cost$period + mixed$line + mixed$period) + spread * (1 + 1 / effective) * growth^2) / average^2
 
   out <- data.frame(period = claims_period_labels(ahead, x$period), average_cost = average, stringsAsFactors = FALSE)
@@ -459,10 +547,13 @@ project_claims <- function(x, periods = 3, frequency_trend = NULL, inflation = N
     data.frame(lower = value * exp(-half), upper = value * exp(half))
   }
   df <- freedom(fit)
-  b <- band(average, average_variance, df)
+  b <- band(centre, average_variance, df)
   out$average_cost_lower <- b$lower
   out$average_cost_upper <- b$upper
-  frequency <- inflation_frequency_fit(p, time, inflation_kept(p$period, x$exclude, x$trend_periods), season, slope(frequency_trend))
+  frequency <- inflation_frequency_fit(p, time, inflation_kept(p$period, x$exclude, x$trend_periods), season)
+  # (one period with claims has a level but no trend: that is the user's)
+  own_only <- is.null(frequency) && !is.null(frequency_trend)
+  if (own_only) frequency <- inflation_frequency_fit(p, time, inflation_kept(p$period, x$exclude, x$trend_periods), season, log1p(frequency_trend))
   if (!is.null(frequency)) {
     # the exposure of the same period of the latest year there is one for, of the periods the trends use: one
     # that has only begun has a part of its exposure
@@ -473,7 +564,7 @@ project_claims <- function(x, periods = 3, frequency_trend = NULL, inflation = N
       p$exposure[from] * (1 + exposure_growth)^((i - index[from]) / a_year)
     }, numeric(1))
     out$exposure <- exposure
-    f <- at(frequency)
+    f <- at(frequency, if (!own_only) frequency_trend)
     # (a period's own claims vary around the number expected of its exposure)
     f$period <- frequency$sigma2 / (exposure * exp(f$log))
     out$frequency <- exp(f$log)
@@ -482,14 +573,15 @@ project_claims <- function(x, periods = 3, frequency_trend = NULL, inflation = N
     out$frequency_upper <- b$upper
     out$claims <- exposure * out$frequency
     out$claims_cost <- out$claims * average
-    b <- band(out$claims_cost, f$line + f$period + average_variance, min(df, freedom(frequency)))
+    b <- band(out$claims * centre, f$line + f$period + average_variance, min(df, freedom(frequency)))
     out$claims_cost_lower <- b$lower
     out$claims_cost_upper <- b$upper
     out$cost_per_exposure <- out$claims_cost / exposure
     out <- out[c("period", "exposure", "frequency", "frequency_lower", "frequency_upper", "claims", "average_cost", "average_cost_lower",
                  "average_cost_upper", "claims_cost", "claims_cost_lower", "claims_cost_upper", "cost_per_exposure")]
   }
-  structure(list(projection = out, frequency_trend = if (!is.null(frequency)) expm1(frequency$slope) else or_default(frequency_trend, NA_real_), inflation = s,
+  measured <- c(frequency = if (is.null(frequency) || own_only) NA_real_ else expm1(frequency$slope), inflation = measured)
+  structure(list(projection = out, frequency_trend = or_default(frequency_trend, measured[["frequency"]]), inflation = s, measured = measured,
                  own = c(frequency = !is.null(frequency_trend), inflation = !is.null(inflation)), exposure_growth = exposure_growth,
                  mix_trend = if (mix_trend) expm1(mix$slope) else 0, level = level),
             class = "netsimr_claims_projection")

@@ -47,7 +47,9 @@ xlp_server_search <- function(input, output, session, tool) {
     }
     retentions <- amounts("srch_retentions", "retentions")
     limits <- amounts("srch_limits", "limits")
-    shares <- netsimr_number_list(input$srch_shares)$values
+    shares <- netsimr_number_list(input$srch_shares)
+    validate(netsimr_need_clear(shares, "The quota shares to try"))
+    shares <- shares$values
     if (length(shares) == 0) shares <- 0
     validate(need(!anyNA(shares) && all(shares >= 0 & shares < 100), "The quota shares to try must be percentages from 0 to below 100, such as 0, 10, 20."))
     reinstatements <- netsimr_number_list(input$srch_reinstatements)$values

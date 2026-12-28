@@ -72,7 +72,7 @@ claims_clean_reconciliation <- function(controls, totals, tolerance) {
   if (anyNA(clean)) stop("The listing has no column for the control total of the ", names(controls)[is.na(clean)][1], ".", call. = FALSE)
   difference <- clean - controls
   data.frame(figure = names(controls), as_read = unname(read), clean = unname(clean), control = unname(controls), difference = unname(difference),
-             agrees = unname(abs(difference) <= ifelse(names(controls) == "claims", 0, tolerance)), stringsAsFactors = FALSE)
+             agrees = unname(claims_check_within(difference, ifelse(names(controls) == "claims", 0, tolerance))), stringsAsFactors = FALSE)
 }
 
 #' Fix the errors of a claims listing, with a record of every change
@@ -157,17 +157,37 @@ clean_claims <- function(check, fixes = "suggested", reasons = NULL, controls = 
   ids <- intersect(names(rules), union(names(fixes), issues$id))
   fix_of <- function(id) if (id %in% names(fixes)) fixes[[id]] else "leave"
   # (a value judged against the others would be judged against fewer of them each time)
+  # (looked for again only after a change, as it takes most of the time of a large file)
+  none <- NULL
+  no_claim <- function() {
+    if (is.null(none)) none <<- claims_check_none(rules, s)
+    none
+  }
+  cell <- function(changes, value) paste(changes$row, changes$field, changes[[value]], sep = "\r")
   again <- Filter(function(id) !fix_of(id) %in% c("leave", "accept") && !grepl("^(large|rare|typo)", id), ids)
   for (pass in 1:5) {
     moved <- FALSE
     for (id in if (pass == 1) ids else again) {
       fix <- fix_of(id)
-      found <- claims_check_rows(rules, id, s)
+      found <- claims_check_rows(rules, id, s, no_claim())
       old <- s
-      if (any(found)) {
-        if (fix == "remove") s <- claims_check_keep(s, !found) else if (!fix %in% c("leave", "accept")) s <- rules[[id]]$fixes[[fix]](s, found)
+      make <- function(found) if (fix == "remove") claims_check_keep(old, !found) else rules[[id]]$fixes[[fix]](old, found)
+      done <- list(removed = integer(0))
+      if (any(found) && !fix %in% c("leave", "accept")) {
+        s <- make(found)
+        done <- claims_clean_difference(old, s)
+        # (two fixes that undo each other would change a cell to and fro: the later one stands)
+        if (pass > 1 && !is.null(done$changed)) {
+          known <- do.call(rbind, changes)
+          back <- done$changed$row[cell(done$changed, "to") %in% c(cell(known, "from"), cell(known, "to"))]
+          if (length(back)) {
+            found <- found & !old$row %in% back
+            s <- if (any(found)) make(found) else old
+            done <- claims_clean_difference(old, s)
+          }
+        }
+        none <- NULL
       }
-      done <- if (fix %in% c("leave", "accept")) list(removed = integer(0)) else claims_clean_difference(old, s)
       after <- claims_check_totals(s)
       if (length(done$removed)) removed[[length(removed) + 1]] <- data.frame(row = done$removed, id = id, stringsAsFactors = FALSE)
       if (!is.null(done$changed)) changes[[length(changes) + 1]] <- cbind(done$changed, id = id, stringsAsFactors = FALSE)

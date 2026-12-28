@@ -144,3 +144,15 @@ test_that("the methods are compared the same way in the session and on worker pr
   expect_false(identical(compare_reserving_methods(2, years = 4, claims = 30)$reserves, first))
   expect_error(test(parallel = NA), 'TRUE or FALSE, or "auto"')
 })
+
+test_that("the premium foresees the inflation of slower large claims, and the payments after the last year are counted", {
+  arguments <- list(years = 4, claims = 60000, severity_params = c(8, 1.8), settlement_delay = 2, size_effect = 0.3, inflation = 0.08)
+  h <- do.call(simulate_claim_histories, c(arguments, seed = 1))
+  s <- do.call(claim_history_settings, utils::modifyList(lapply(formals(simulate_claim_histories)[names(formals(simulate_claim_histories)) != "seed"], eval), arguments))
+  expect_equal(sum(h$by_origin$ultimate) / sum(claim_history_premium(s) * s$loss_ratio), 1, tolerance = 0.05)
+  expect_equal(claim_history_after(s), 1 - h$by_origin$paid[1] / h$by_origin$ultimate[1], tolerance = 0.12)
+  r <- compare_reserving_methods(4, years = 4, claims = 50, settlement_delay = 2, methods = "chain ladder paid", seed = 1)
+  expect_output(print(r), "is paid after its last")
+  expect_match(method_comparison_after(r), "no tail factor")
+  expect_null(method_comparison_after(compare_reserving_methods(2, years = 6, claims = 20, report_delay = 0, settlement_delay = 0.1, methods = "cape cod", seed = 1)))
+})

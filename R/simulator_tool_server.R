@@ -475,7 +475,11 @@ sim_server_run <- function(input, output, session, tool) {
                                                netsimr_amount_unread(input, "reinsurance_structure_eel_premium")) {
         "unreadable"
       } else input$reinsurance_structure_eel_premium
-      ,reinsurance_structure_eel_reinstatement_rates = netsimr_number_list(input$reinsurance_structure_eel_reinstatement_rate_pct)$values / 100
+      # ("62,5" could be one rate or two: it is asked for again as text that is not a number is)
+      ,reinsurance_structure_eel_reinstatement_rates = {
+        rates <- netsimr_number_list(input$reinsurance_structure_eel_reinstatement_rate_pct)
+        if (is.null(rates$unclear)) rates$values / 100 else NA_real_
+      }
       #the largest claim of each period, for the report's occurrence exceedance (OEP); left out of
       #runs of more than 20 million claims, where drawing every claim would take many seconds
       ,largest_claims = sim_wants_largest_claims(tryCatch(freq_moments()[["mean"]], error = function(e) NA),
@@ -628,7 +632,9 @@ sim_server_run <- function(input, output, session, tool) {
       s$reinsuranceStructureLimitedReinstatements <- limited && isTRUE(s$reinsuranceStructureLimitedReinstatements)
       unused <- c("multiprocessing", if (!isTRUE(s$seedSetBinary)) "seedValue", if (!isTRUE(s$sevCapBinary)) "sev_cap_amount", layer("eel"), layer("al"),
                   if (!s$reinsuranceStructureLimitedReinstatements) c("reinsuranceStructureReinstatementLimit", "reinsurance_structure_eel_premium",
-                                                                     "reinsurance_structure_eel_reinstatement_rates"))
+                                                                     "reinsurance_structure_eel_reinstatement_rates"),
+                  #(the rates are of the upfront premium)
+                  if (all(is.na(s$reinsurance_structure_eel_premium))) "reinsurance_structure_eel_reinstatement_rates")
       #(a field not drawn yet is an empty one)
       Filter(function(x) !all(is.na(x)), s[setdiff(names(s), unused)])
     }
@@ -664,7 +670,7 @@ sim_server_downloads <- function(input, output, session, tool) {
         duration = 2
       )
       #the data are unrounded and write.csv keeps 15 significant digits; only the screen rounds
-      netsimr_write_csv(last_run()$data, file)
+      netsimr_write_csv(sim_download_rows(last_run()$settings, last_run()$data), file)
     }
   )
 

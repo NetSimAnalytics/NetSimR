@@ -199,8 +199,7 @@ claims_triangle <- function(data, origin_date, transaction_date, value, origin_p
   }
 
   # a valuation date within a development period leaves the latest diagonal part of one
-  period_end <- seq(as.Date(sprintf("%04d-%02d-01", (valuation_index * m_dev) %/% 12L, (valuation_index * m_dev) %% 12L + 1L)),
-                    by = paste(m_dev, "months"), length.out = 2)[2] - 1
+  period_end <- claims_period_end(valuation_index, m_dev)
   if (valuation != period_end) {
     warning("The valuation date ", format(valuation), " is not the last day of a development period (", format(period_end),
             "): the latest diagonal holds part of a period.", call. = FALSE)
@@ -300,4 +299,9 @@ claims_period_labels <- function(index, period) {
          half = paste0(index %/% 2L, " H", index %% 2L + 1L),
          quarter = paste0(index %/% 4L, " Q", index %% 4L + 1L),
          month = paste(month.abb[index %% 12L + 1L], index %/% 12L))
+}
+
+# The last day of period `index`, counted in periods of `m` months from year 0 as claims_period_index() does.
+claims_period_end <- function(index, m) {
+  seq(as.Date(sprintf("%04d-%02d-01", (index * m) %/% 12L, (index * m) %% 12L + 1L)), by = paste(m, "months"), length.out = 2)[2] - 1
 }

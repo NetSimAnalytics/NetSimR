@@ -75,10 +75,11 @@ cit_server_claims <- function(input, output, session, tool) {
     netsimr_checked(cit_claims(df, cols, dec()))
   })
   period <- reactive(or_default(input$period, "year"))
-  # the labels of the periods, from the first claim to the last
+  # the labels of the periods, from the first claim to the last, or between the two typed in
   labels <- reactive({
     netsimr_checked({
-      index <- range(inflation_claims(claims(), 12L / inflation_periods_a_year(period()))$index)
+      typed <- vapply(c("first_period", "last_period"), function(id) trimws(or_default(input[[id]], "")), character(1), USE.NAMES = FALSE)
+      index <- inflation_span(inflation_claims(claims(), 12L / inflation_periods_a_year(period()))$index, ifelse(nzchar(typed), typed, NA), period())
       if (diff(index) >= cit_max_periods) {
         stop("The claims span ", netsimr_count(diff(index) + 1), " periods, more than the ", cit_max_periods, " the tool takes: check their dates, or use longer periods.", call. = FALSE)
       }
@@ -140,13 +141,22 @@ cit_server_claims <- function(input, output, session, tool) {
     added <- attr(x, "added")
     netsimr_figure_tiles(list(
       list(label = "Claims", value = netsimr_count(nrow(x) - sum(left)), icon = "file-lines",
-           note = paste0("From ", names[1], " to ", names[length(names)], if (!is.null(added)) paste0("; ", netsimr_count(added), " more rows added to their claims"))),
+           note = paste0("From ", names[1], " to ", names[length(names)], if (!is.null(added)) paste0("; ", netsimr_count(added), " more rows added to their claims, as payments"))),
       list(label = "Types", value = if (is.null(x$type)) "None" else netsimr_count(length(unique(used$type))), icon = "layer-group",
            note = if (is.null(x$type)) "Choose a column of types to tell the mix from the inflation" else "The mix of claims is by these"),
       list(label = "Left out", value = netsimr_count(sum(left)), icon = "filter",
            note = if (length(out)) paste(netsimr_count(out), names(out), collapse = ", ") else "Every claim has a date and a cost above 0")))
   })
   output$preview <- renderUI(netsimr_data_preview(claims_data()))
+  # (the valuations of a claim are not its payments: added up they count it several times)
+  output$valuations_note <- renderUI({
+    if (is.null(attr(claims(), "added"))) return(NULL)
+    df <- claims_data()
+    valued <- dck_guess_columns(names(df))[["valued"]]
+    if (!nzchar(valued) || length(unique(stats::na.omit(df[[valued]]))) < 2) return(NULL)
+    netsimr_help(paste0("The column '", valued, "' looks like the date of a valuation. The rows of a claim are added up, which is right for its payments only: ",
+                        "if they are valuations of it, upload a file with the latest of each claim."))
+  })
 
   list(using_example = using_example, source_name = source_name, claims_data = claims_data, selects = selects, choose_columns = choose_columns,
        columns = columns, claims = claims, period = period, labels = labels, loaded_periods = loaded_periods, period_value = period_value, periods = periods)
@@ -174,7 +184,12 @@ cit_server_trends <- function(input, output, session, tool) {
     unknown <- setdiff(exclude, tool$labels())
     validate(need(length(unknown) == 0, paste0("There are no claims of ", unknown[1], ", among the periods left out on the Trends tab: the periods are written ", tool$labels()[1], ".")))
     netsimr_checked(claims_inflation(claims, periods, tool$period(), if (is.finite(large)) large, if (is.finite(large)) trend / 100 else 0,
-                                     if (is.finite(latest)) latest, exclude, level / 100))
+                                     if (is.finite(latest)) latest, exclude, level / 100, span = tool$labels()[c(1, length(tool$labels()))]))
+  })
+  # a last period that has only begun is said where its figures are used
+  for (id in c("unfinished_trends", "unfinished_projection")) output[[id]] <- renderUI({
+    x <- result()
+    if (!is.null(x$unfinished)) div(class = "alert alert-warning", role = "status", cit_unfinished_note(x))
   })
   published <- reactive(number(input$published) / 100)
 
@@ -238,7 +253,7 @@ cit_server_projection <- function(input, output, session, tool) {
     treaty = list(name = "inflation_nettreaty.txt", tool = xlp_settings_tool, version = xlp_settings_version,
                   values = function(p) list(inflation = percent(p$inflation))),
     reserve = list(name = "inflation_netreserve.txt", tool = rsv_settings_tool, version = rsv_settings_version,
-                   values = function(p) list(inflation_past = percent(p$inflation), inflation_future = percent(p$inflation))),
+                   values = function(p) list(inflation_past = percent(p$measured[["inflation"]]), inflation_future = percent(p$inflation))),
     rates = list(name = "trend_netratechange.txt", tool = rch_settings_tool, version = rch_settings_version,
                  values = function(p) list(plan_trend = percent(cit_claims_trend(p)))))
   lapply(names(files), function(id) {
@@ -253,7 +268,8 @@ cit_server_projection <- function(input, output, session, tool) {
     tagList(
       div(class = "netsimr-downloads", button("treaty", "Inflation for NetTreaty"), button("reserve", "Inflation for NetReserve"), button("rates", "Trend for NetRateChange")),
       netsimr_help(paste0("Load each with Load settings, before or after that tool's own data. NetTreaty and NetReserve get the inflation of ", netsimr_signed_percent(p$inflation),
-                          " a year, NetReserve as that of the past and of the future, for triangles by year. NetRateChange gets the claims trend, ",
+                          " a year, NetReserve as that of the future, with the measured ", netsimr_signed_percent(p$measured[["inflation"]]),
+                          " as that of the past, for triangles by year. NetRateChange gets the claims trend, ",
                           netsimr_signed_percent(cit_claims_trend(p)), if (is.finite(p$frequency_trend)) ": the inflation and the frequency" else ": the inflation",
                           if (p$mix_trend != 0) ", with the mix",
                           if (!is.finite(p$frequency_trend)) ", as the frequency is not known without the exposure of the periods", ".")))
@@ -299,7 +315,7 @@ cit_server_settings <- function(input, output, session, tool) {
   settings_values <- function() {
     values <- collect_setting_values(input, cit_settings_inputs)
     df <- quiet(tool$claims_data())
-    if (!is.null(df)) values$columns <- tool$selects$chosen(df)
+    values$columns <- tool$selects$saved(df)
     labels <- quiet(tool$labels())
     if (length(labels)) {
       values$period_label <- labels
@@ -366,7 +382,7 @@ cit_server_settings <- function(input, output, session, tool) {
 
   # the summary tiles and these parts are hidden while empty, and shiny does not render hidden
   # outputs, so they must render even when hidden or they would never appear
-  for (id in c("claims_stats", "change_stats", "trend_stats", "projection_stats", "downloads", "tool_files")) outputOptions(output, id, suspendWhenHidden = FALSE)
+  for (id in c("claims_stats", "valuations_note", "unfinished_trends", "unfinished_projection", "change_stats", "trend_stats", "projection_stats", "downloads", "tool_files")) outputOptions(output, id, suspendWhenHidden = FALSE)
 
   list(settings_values = settings_values)
 }

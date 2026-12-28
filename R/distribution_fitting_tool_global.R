@@ -518,10 +518,11 @@ dft_cte_levels <- c(0.9, 0.95, 0.99, 0.995)
 dft_failed_fits_note <- function(failed) {
   if (length(failed) == 0) return("")
   names <- sub(" fit( above the threshold| with the policy limits)? failed: .*$", "", failed)
-  edge <- grepl("heavier tail than any", failed, fixed = TRUE)
+  edge <- grepl("the edge of its parameters", failed, fixed = TRUE)
+  heavier <- grepl("heavier tail than any", failed[edge], fixed = TRUE)
   either <- function(x) if (length(x) == 1) x else paste(paste(x[-length(x)], collapse = ", "), "or", x[length(x)])
   paste0(
-    if (any(edge)) paste0(" No ", either(names[edge]), " fits: the claims above the threshold have a heavier tail than any ",
+    if (any(edge)) paste0(" No ", either(names[edge]), " fits: the claims above the threshold have ", if (all(heavier)) "a heavier tail" else "another tail", " than any ",
                           either(names[edge]), ", whose fit runs to the edge of its parameters."),
     if (any(!edge)) paste0(" ", paste0(failed[!edge], ".", collapse = " "))
   )
@@ -568,4 +569,19 @@ dft_round_limits <- function(claims) {
   from <- findInterval(ends[1], round)
   to <- min(length(round), findInterval(ends[2], round) + 1)
   utils::tail(round[max(from, 1):max(to, from + 1, 2)], 8)
+}
+
+# What to say of fits whose figures are not to be taken as they are, "" when there are none: those of claims from zero with
+# almost none above the threshold (their parameters are of claims that the data does not have, thousands for each one it
+# has), and a generalised Pareto at the lowest shape that the fit allows
+dft_doubtful_fits_note <- function(models) {
+  share <- vapply(models, function(m) if (is.null(m$cdf)) NA_real_ else or_default(m$survival_at_threshold, 1), numeric(1))
+  far <- which(share < 1e-3)
+  shape <- Find(function(m) m$name == "Generalised Pareto", models)$params[["Shape"]]
+  paste(c(
+    if (length(far)) paste0(" Only ", paste(vapply(far, function(i) paste0(netsimr_fmt(100 * share[i], 2), "% of the claims of the ", models[[i]]$name), ""), collapse = ", "),
+                            if (length(far) == 1) " is" else " are", " above the threshold: such a fit can be used above it, but not for the number or the size of all claims."),
+    if (isTRUE(shape < -0.4999)) paste0(" The shape of the generalised Pareto is at -0.5, the lowest that the fit allows: the claims end sooner than it can follow, ",
+                                        "so its largest claims are too large.")
+  ), collapse = "")
 }

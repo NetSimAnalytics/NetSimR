@@ -369,13 +369,21 @@ stopifnot(fit$loglik >= reference$loglik)
 
 The two fitted curves differ by up to 0.5%, although their likelihoods are almost the same: b and g offset each other, so quite different pairs give nearly the same curve. NetSimR's fit has the slightly higher likelihood.
 
-The expected loss of an excess of loss layer, from a Pareto model of the large losses and from exposure rating, is rebuilt with actuar's capped means:
+The expected loss of an excess of loss layer, from a Pareto model of the large losses and from exposure rating, is rebuilt with actuar's capped means. The Pareto is priced twice: with a given alpha, and with its alpha estimated from the losses, whose price allows for the error of the estimate ([below](#differences), point 5) and is rebuilt by numerical integration:
 
 ```{r layers}
-pareto <- pareto_rating(xl_large_losses, xl_premium[, c("year", "premium")], threshold = 7.5e5, deductible = 1e6,
-                        limit = 4e6, inflation = 0.04, rating_premium = 60e6)
-record("Reinsurance", "Pareto rating of 4m xs 1m", "actuar", pareto$expected_loss,
-       pareto$expected_count * (levpareto1(5e6, pareto$alpha, 7.5e5) - levpareto1(1e6, pareto$alpha, 7.5e5)))
+pareto_price <- function(...) pareto_rating(xl_large_losses, xl_premium[, c("year", "premium")], threshold = 7.5e5, deductible = 1e6,
+                                            limit = 4e6, inflation = 0.04, rating_premium = 60e6, ...)
+market <- pareto_price(alpha = 1.5)
+record("Reinsurance", "Pareto rating of 4m xs 1m, given alpha", "actuar", market$expected_loss,
+       market$expected_count * (levpareto1(5e6, 1.5, 7.5e5) - levpareto1(1e6, 1.5, 7.5e5)))
+
+pareto <- pareto_price()
+indexed <- xl_large_losses$amount * 1.04^(pareto$rating_year - xl_large_losses$year)
+large <- indexed[indexed > 7.5e5]
+above <- function(y) pmax(1 - log(y / 7.5e5) / sum(log(large / 7.5e5)), 0)^(length(large) - 1)
+record("Reinsurance", "Pareto rating of 4m xs 1m, estimated alpha", "Integration", pareto$expected_loss,
+       pareto$expected_count * integrate(above, 1e6, 5e6, rel.tol = 1e-10)$value)
 
 exposure <- casualty_exposure_rating(xl_casualty_profile, deductible = 1e6, limit = 4e6, severity = "LogNormal",
                                      severity_params = c(10, 2), loss_ratio = 0.65)
@@ -496,11 +504,15 @@ c(NetSimR = pareto_capped_mean(500, 1000, 1.5), actuar = levpareto1(500, 1.5, mi
 **5. The Pareto alpha of the large losses.** The maximum likelihood estimate, n / sum(log(x / threshold)), is too high on average in a small sample. `pareto_rating()` uses n - 1 in place of n, which removes the bias. With few losses the difference is noticeable:
 
 ```{r alpha difference}
-indexed <- xl_large_losses$amount * 1.04^(pareto$rating_year - xl_large_losses$year)
-large <- indexed[indexed > 7.5e5]
 c(losses = length(large), NetSimR = pareto$alpha, maximum_likelihood = length(large) / sum(log(large / 7.5e5)))
 record("Reinsurance", "Pareto alpha, as (n - 1) / n of the maximum likelihood", "Closed formula", pareto$alpha,
        (length(large) - 1) / sum(log(large / 7.5e5)))
+```
+
+A price from the right alpha on average is still too high on average, as a layer gains more from an alpha that is too low than it loses from one that is too high. So with an estimated alpha `pareto_rating()` takes the share of losses above an amount as (1 - log(amount / threshold) / sum(log(x / threshold)))^(n - 1), the estimate that is right on average whatever the true alpha. The price from the estimated alpha alone would be higher:
+
+```{r pareto price difference}
+c(NetSimR = pareto$rate, from_the_alpha_alone = pareto_price(alpha = pareto$alpha)$rate)
 ```
 
 ## 8. What this page doesn't cover {#not-covered}

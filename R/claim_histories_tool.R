@@ -133,7 +133,8 @@ sim_history_sheets <- function(run, tested = NULL, max_rows = 1048575) {
   a$seed <- or_default(run$seed, "none")
   a$severity_cap <- or_default(a$severity_cap, "none")
   # (what the bias and the error of the methods are measured by)
-  if (same) a <- c(a, list(portfolios_tested = tested$result$n, mean_reserve_needed = tested$result$needed))
+  if (same) a <- c(a, list(portfolios_tested = tested$result$n, mean_reserve_needed = tested$result$needed,
+                                 share_paid_after_the_last_development_year = tested$result$after))
   settings <- data.frame(setting = names(a), value = vapply(a, function(x) paste(x, collapse = ", "), character(1)), stringsAsFactors = FALSE)
   list(Notes = if (length(notes)) data.frame(note = notes, stringsAsFactors = FALSE),
        Listing = listing, Paid = triangle(h$paid), Incurred = triangle(h$incurred), `Claims reported` = triangle(h$counts), Answer = h$by_origin,
@@ -255,6 +256,7 @@ sim_histories_tab_server <- function(id) {
                       lapply(seq_len(nrow(s)), function(i) list(sim_history_methods[[s$method[i]]], netsimr_amount(s$reserve[i], scale = s$reserve), netsimr_signed_percent(s$bias[i]), netsimr_percent(s$error[i]), netsimr_percent(s$too_low[i], 0))),
                       note = c(paste0(x$n, " portfolios, whose reserve needed is ", netsimr_amount(x$needed), " on average. Bias: how far the method is from it on average. Error: how far in a typical portfolio (the root mean squared error). ",
                                       "Too low: the share of the portfolios in which the method's reserve was not enough."),
+                               method_comparison_after(x),
                                if (any(s$failed > 0)) paste0("Portfolios that a method could not reserve, which are not in its figures: ",
                                                              paste(paste0(sim_history_methods[s$method], " ", s$failed, " of ", x$n)[s$failed > 0], collapse = "; "), ".")))
       )

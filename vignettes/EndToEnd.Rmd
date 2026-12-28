@@ -67,6 +67,8 @@ tweedie_model <- glm(cost ~ offset(log(exposure)) + age + region + vehicle, fami
 round(exp(coef(tweedie_model)), 3)
 ```
 
+With the exposure as an offset, as here, the relativities are right on average but the model takes the wrong weight for policies of different exposures. Where the exposures differ much, fit the cost per unit of exposure instead, `cost / exposure`, with `weights = exposure` and no offset.
+
 On the policies held out, a good model ranks the risks: sorted by their predicted cost per unit of exposure and cut into five bands of the same exposure, the actual cost should rise from the first band to the last, and the predictions should follow it:
 
 ```{r lift}

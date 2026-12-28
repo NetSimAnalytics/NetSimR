@@ -149,6 +149,8 @@ test_that("the tool keeps a rate table, multiplies the next by it and saves the 
       session$setInputs(link_function = "log", offset = spec$offset, offset_log = TRUE, weights = spec$weights, formula = spec$formula, holdout_share = "0",
                         fit_model = click)
     }
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) if (!is.null(message$value)) sent[[inputId]] <<- message$value
     choose(combined_spec(), 1)
     expect_match(output$term_tests_table$html, "dispersion allowed for")
     expect_null(output$combine_result)
@@ -160,6 +162,9 @@ test_that("the tool keeps a rate table, multiplies the next by it and saves the 
     session$setInputs(refinements = "region: East = 1.25", refine_refit = TRUE)
     session$setInputs(combine_keep = 1)
     expect_match(output$combine_kept$html, "as refined")
+    #(the list goes with the table: the box is emptied for the other model, and the list can still be read)
+    expect_match(output$combine_kept$html, "region: East = 1.25", fixed = TRUE)
+    expect_identical(sent$refinements, "")
     session$setInputs(refinements = "")
     #the kept model itself is not multiplied by itself
     expect_null(combined())
@@ -197,6 +202,8 @@ test_that("the tool keeps a rate table, multiplies the next by it and saves the 
 test_that("two models of the same response are not multiplied", {
   expect_error(glm_combined_spec(combined_spec(), combined_spec()), "both models predict claim_count")
   expect_no_error(glm_combined_spec(combined_spec(), severity_spec("age")))
+  expect_error(glm_combined_spec(combined_spec(), combined_spec(response = "claim_cost", offset = "None"), c(TRUE, TRUE)), "the claims count twice")
+  expect_no_error(glm_combined_spec(combined_spec(), severity_spec("age"), c(TRUE, FALSE)))
 })
 
 test_that("levels rated at next to nothing are named", {
@@ -205,4 +212,11 @@ test_that("levels rated at next to nothing are named", {
   expect_match(glm_rates_of_nothing(fit$rates), "area = d (20 rows)", fixed = TRUE)
   fit <- combined_fit(list(response = "n", family = "poisson", link = "log", offset = "None", offset_log = TRUE, weights = "None", formula = "area"), droplevels(d[1:60, ]))
   expect_null(glm_rates_of_nothing(fit$rates))
+})
+
+test_that("levels are named also when the one with no claims is the base", {
+  rates <- list(relativity = "relativity", factors = list(area = data.frame(area = c("a", "b"), effect = c(0, 18), relativity = c(1, exp(18)), base = c(TRUE, FALSE), rows = c(9, 90))))
+  expect_match(glm_rates_of_nothing(rates), "area = a (9 rows)", fixed = TRUE)
+  rates$factors$area$relativity <- c(1, 1.5)
+  expect_null(glm_rates_of_nothing(rates))
 })
