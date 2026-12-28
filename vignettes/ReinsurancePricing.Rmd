@@ -57,7 +57,7 @@ pr <- pareto_rating(xl_large_losses, premium, threshold = 7.5e5, deductible = 1e
 pr
 ```
 
-A market alpha can replace the one estimated with `alpha =`, which is how a thin experience is often priced.
+The alpha rests on a few dozen losses, so the result gives it with a 90% interval, and the rate too. The price allows for this too: priced at the estimated alpha as if it were known, a layer would be too expensive on average, the more so with fewer losses. A market alpha can replace the one estimated with `alpha =`, which is how a thin experience is often priced; it is then taken as it is.
 
 ## 5. Exposure rating
 

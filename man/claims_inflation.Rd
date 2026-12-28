@@ -12,7 +12,8 @@ claims_inflation(
   threshold_trend = 0,
   trend_periods = NULL,
   exclude = NULL,
-  level = 0.9
+  level = 0.9,
+  span = NULL
 )
 }
 \arguments{
@@ -40,6 +41,10 @@ threshold that stays the same as the costs rise moves inflation to the large los
 \item{exclude}{The periods the trends leave out, such as a year of lockdowns or an unfinished one.}
 
 \item{level}{The level of the intervals of the trends.}
+
+\item{span}{The first and the last period, such as \code{c("2016", "2025")}, when there are periods without claims
+before the first claim or after the last one: they count in the frequency, and the periods to come start after the last of them. NULL
+for those of the claims.}
 }
 \value{
 An object of class \code{netsimr_claims_inflation}, a list with \code{periods} (a row per period: its
@@ -48,7 +53,8 @@ An object of class \code{netsimr_claims_inflation}, a list with \code{periods} (
   the inflation on the period before, and whether the trends use it), \code{steps} (the change of the average cost from the period before in its three parts),
   \code{trends} (the trends a year with their intervals), \code{types} (the claims, costs and inflation of each type),
   \code{sizes} (the trends of the small and the large claims: the quantiles of the amounts), \code{windows} (the
-  trends on fewer of the latest periods), \code{left_out} and the settings.
+  trends on fewer of the latest periods), \code{left_out}, \code{unfinished} (the last period and the date of its last claim, when it seems to
+  have only begun) and the settings.
 }
 \description{
 Splits the change in the average cost of claims from period to period into inflation, the
@@ -72,7 +78,11 @@ The index of inflation is that of Geary and Khamis for prices. Each type of clai
   follow a line.
 
   The latest periods are not finished: more claims are reported and their costs change. Give their
-  development factors, such as those of a triangle of numbers and of average costs, or leave them out.
+  development factors, such as those of a triangle of numbers and of average costs, or leave them out. A last period whose claims
+  stop well before its end is pointed out: \code{unfinished} of the result has it.
+
+  The factor of a period's costs is the same for all its types. Where one type develops more than the others, the trends of the types
+  lean to the average, and that of all claims stands.
 }
 \examples{
 claims <- data.frame(date = motor_claims_history$accident_date,

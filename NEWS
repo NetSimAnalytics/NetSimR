@@ -30,6 +30,25 @@ Changes in Version 0.4.1
     reinstatement and reinstatements paid pro rata to the time left. Its
     result has the loss ratio and the commissions of each treaty. NetTreaty
     has them on its Programmes tab, under Further terms.
+  o pareto_rating() prices a layer without the bias of an estimated alpha: the
+    price was too high on average, on the package's example by 4%, and several
+    times for a high layer and few losses. The result has 90% intervals for the
+    alpha and the rate. A price with a given alpha is as before. The function
+    and burning_cost() warn when the rating year is before the last losses.
+    NetTreaty does the same.
+  o discount_reserves() pays reserves given to it in the pattern of the
+    payments alone where the triangle's payments and recoveries almost cancel,
+    with a warning: the cash flows could be many times the reserve.
+  o The tools ask again for a list of numbers such as 2,5, which could be one
+    number or two. It was read as 2 and 5, also as a yield curve.
+  o NetDisFit marks the severity with the lowest AIC, as it does for the
+    frequency, and not the one with the smallest K-S distance, which finds the
+    right one less often. It says which fits have next to none of their claims
+    above the threshold, and no longer suggests a loss year or a claim number
+    as a claim size or count.
+  o NetCapital's report, workbook and sign-off have the standard formula only
+    once its volumes are the portfolio's own, and not those of the example.
+  o NetSimulator's data download has the net claims after the layers.
   o New function annual_layer_loss() applies a layer's annual aggregate
     deductible and the limit of its reinstatements to its Pareto or exposure
     rating. NetTreaty now does so: those two rates were before the annual
@@ -247,8 +266,10 @@ Changes in Version 0.4.1
     periods as long or shorter (accident years by quarter), the triangle is as
     at a valuation date, large losses can be capped or left out, and by gives
     a triangle per class. NetReserve has it as the layout "A claims listing",
-    with a choice of rows to keep. as_triangle() of a listing's dates says to
-    use it.
+    with a choice of rows to keep. It says when the valuation date is inside
+    the last origin, whose claims still to happen are then in the reserve, and
+    can count its claims so far only. as_triangle() of a listing's dates says
+    to use claims_triangle().
   o The sliced distributions have r functions, rSlicedLNormPareto() and
     rSlicedGammaPareto() (snake case rsliced_lnorm_pareto() and
     rsliced_gamma_pareto()), and their p, q and d functions take lower.tail
