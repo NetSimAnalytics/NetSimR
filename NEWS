@@ -815,6 +815,12 @@ Changes in Version 0.4.1
   o NetCapital's report names a standard formula that it could not have.
   o A list of numbers in one box can have decimal commas, such as "2,5; 3,0".
   o The tables of eight columns or more in the reports fit a printed page.
+  o chain_ladder() and NetReserve say in a note which origins a factor leaves
+    out because they had no claims at its start, and what the volume-weighted
+    factor would be with their claims in the sums. The factors are unchanged.
+  o An amount such as 30.000, which could be 30 or 30,000, is asked for again
+    in the tools' amount boxes, and not taken for 30.
+  o NetCapital's workbook says why it has no standard formula.
 
 Changes in Version 0.4.0
 

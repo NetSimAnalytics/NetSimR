@@ -291,6 +291,9 @@ If you used one of these versions for the case described, work the figure out ag
 | Every tool that reads files | A column of an Excel file was blank for its first 1,000 rows: its later amounts were read as 1. Also a number such as 0,653 was read as 653 with a decimal point chosen |
 | Every tool that reads files | A text file had a quote mark that is never closed: rows were left out |
 | Every tool that reads files | Claim or policy numbers had 16 digits or more: different ones could become the same. Also when a text file had two unclosed quote marks, such as 5" and 6": the rows between them were read as one value |
+| Every tool with a box for an amount | The amount was typed with a point between the thousands, such as 30.000 for 30,000: it was read as 30. It is now asked for again |
+| NetReserve, a claims listing with large losses capped or left out | On the website or in a development version before 30 December 2026: the claim numbers had a point and differed in the zeros at their end only, such as 2024.01 and 2024.010, in a text file: they were taken as one claim |
+| NetDataCheck | On the website or in a development version before 30 December 2026: the claim numbers were such numbers, which were taken as one claim, and the clean file had them without the zeros |
 | Every tool with a list of numbers in one box | The list had decimal commas, such as "2,5; 3,0": it was read as four numbers |
 | Every tool | An amount such as 0,653 was typed or pasted: it was read as 653 |
 | Every tool | An optional amount was typed in a form that can't be read, such as "50k": it was taken as none, or as 0 for a volume on NetCapital's Standard formula tab |

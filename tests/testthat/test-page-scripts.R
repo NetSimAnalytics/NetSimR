@@ -13,13 +13,16 @@ run_script <- function(lines) {
 
 test_that("an amount field reads thousands separators, and not a decimal comma as one", {
   skip_if_not_installed("jsonlite")
-  typed <- c("1,000,000", "1 000 000", "1'250", "0,653", "2,50", "-1,200.5", "0.653", "1e6", "50k", "", "0,000", "12,345")
+  typed <- c("1,000,000", "1 000 000", "1'250", "0,653", "2,50", "-1,200.5", "0.653", "1e6", "50k", "", "0,000", "12,345",
+             #a point before three digits that end in 0 marks thousands in much of Europe: asked for again
+             "30.000", "-1.500", "1.245", "30.00", "1,030.000", "1030.000", "0.500")
   shown <- run_script(c(
     "var binding; var window = {}; var Shiny = { InputBinding: function () {}, inputBindings: { register: function (b) { binding = b; } } };",
     "window.Shiny = Shiny; var $ = { extend: Object.assign };", netsimr_amount_input_js,
     paste0("var typed = ", netsimr_json(typed), ";"),
     "console.log(JSON.stringify(typed.map(function (x) { var n = binding.getValue({ value: x }); return n === null ? 'none' : String(n); })));"))
-  expect_identical(shown, c("1000000", "1000000", "1250", "none", "none", "-1200.5", "0.653", "1000000", "none", "none", "none", "12345"))
+  expect_identical(shown, c("1000000", "1000000", "1250", "none", "none", "-1200.5", "0.653", "1000000", "none", "none", "none", "12345",
+                            "none", "none", "1.245", "30", "1030", "1030", "0.5"))
 })
 
 test_that("an amount field drawn again is not still marked as unread", {

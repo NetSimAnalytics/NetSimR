@@ -535,6 +535,17 @@ test_that("a claims listing is turned into a triangle at the chosen periods, row
     session$setInputs(listing_large_loss = 5000)
     expect_lte(max(rsv_increments(triangle()), na.rm = TRUE), 5000 * nrow(motor))
     expect_match(data_input()$description, "Claims above 5,000 capped", fixed = TRUE)
+    # claim numbers with a point are two claims, not one of twice the size
+    points <- tempfile(fileext = ".csv")
+    two <- data.frame(claim = c("2024.010", "2024.01"), loss_date = "2024-02-01", payment_date = "2024-05-01", paid = 3000)
+    utils::write.csv(rbind(two, data.frame(claim = "2023.500", loss_date = "2023-02-01", payment_date = c("2023-05-01", "2024-05-01"), paid = 1000)), points,
+                     row.names = FALSE, quote = FALSE)
+    before <- list(input$file1, input$listing_claim_col, input$incurred_col, input$listing_filter_col)
+    session$setInputs(file1 = list(datapath = points, name = "points.csv"), listing_claim_col = "claim", incurred_col = "none", listing_filter_col = "none",
+                      listing_development_period = "year", listing_valuation = "31/12/2024")
+    expect_equal(triangle()[["2024", 1]], 6000)
+    session$setInputs(file1 = before[[1]], listing_claim_col = before[[2]], incurred_col = before[[3]], listing_filter_col = before[[4]],
+                      listing_development_period = "quarter", listing_valuation = "31/12/2025", listing_filter_value = "Motor")
     # the settings file keeps the listing's choices
     saved <- read_settings_file(output$save_settings, rsv_settings_tool)$values
     expect_identical(saved$layout, "listing")

@@ -75,8 +75,9 @@ rsv_server_data <- function(input, output, session, tool) {
   column_ids <- names(rsv_settings_inputs)[rsv_settings_inputs == "column"]
   columns_settled <- reactive(all(vapply(column_ids, function(id) is.null(input[[id]]) || !is.null(coming$value(id)), logical(1))))
 
+  file_options <- list(header = "data_includes_header", sep = "sep", dec = "dec", quote = "quote")
   upload_data <- reactive({
-    netsimr_read_upload(input, input$file1, list(header = "data_includes_header", sep = "sep", dec = "dec", quote = "quote"),
+    netsimr_read_upload(input, input$file1, file_options,
                         "Upload a data file, or choose an example.", min_columns = 2)
   })
 
@@ -184,7 +185,10 @@ rsv_server_data <- function(input, output, session, tool) {
   data_input <- reactive({
     if (identical(input$data_source, "upload")) {
       df <- upload_data()
-      if (identical(input$layout, "listing")) validate(netsimr_need_amount(input, "listing_large_loss", "the large loss"))
+      if (identical(input$layout, "listing")) {
+        validate(netsimr_need_amount(input, "listing_large_loss", "the large loss"))
+        df <- netsimr_claims_as_written(df, input$listing_claim_col, input, input$file1, file_options)
+      }
       premium <- input$premium_col
       incurred <- input$incurred_col
       loss_ratio <- input$loss_ratio_col

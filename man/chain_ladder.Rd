@@ -96,7 +96,11 @@ The development factor from period \eqn{j} to \eqn{j + 1} is the weighted
   average (the usual chain ladder), 0 for the simple average and 2 for the
   regression through the origin. Link ratios can be left out with
   \code{exclude}, or by using only the latest \code{periods} calendar periods.
-  Link ratios from claims that are zero or negative are always left out.
+  Link ratios from claims that are zero or negative are always left out. An origin with no
+  claims at period \eqn{j} and some at \eqn{j + 1} then counts in neither sum, so with many of
+  them, as in the first periods of quarterly triangles, the factor is lower than the sum of all
+  the claims at \eqn{j + 1} over the sum of those at \eqn{j}, as some other software has it:
+  \code{notes} gives both.
 
   A factor can also be entered by judgement, in \code{factors}, in place of its
   average: the projection, the tail curve and the methods that build on the chain

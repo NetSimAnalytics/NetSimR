@@ -111,6 +111,9 @@ netsimr_amount_input_js <- "
     /* the minus sign that Word and web pages write */
     if (t.charAt(0) === String.fromCharCode(8722)) t = '-' + t.slice(1);
     if (t === '') return null;
+    /* 30.000 is thirty thousand in much of Europe, and nobody writes thirty like that: it is asked for
+       again and not taken for 30. The tools never write a number so, as they leave out zeros at the end */
+    if (/^[+-]?[1-9][0-9]{0,2}[.][0-9]{2}0$/.test(t)) return null;
     if (t.indexOf(',') >= 0) {
       var sign = /^[+-]/.test(t) ? t.charAt(0) : '';
       var parts = t.slice(sign.length).split('.');

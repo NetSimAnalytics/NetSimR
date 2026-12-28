@@ -71,6 +71,9 @@ test_that("a list of limits is read with its thousands separators", {
   expect_equal(netsimr_amount_list("1e6\n2000000.5")$values, c(1e6, 2000000.5))
   expect_identical(netsimr_amount_list("250,000; lots; -5")$bad, c("lots", "-5"))
   expect_length(netsimr_amount_list("")$values, 0)
+  #250.000 could be 250 or 250,000
+  expect_identical(netsimr_amount_list("250.000; 500000; 1.25")$bad, "250.000")
+  expect_equal(netsimr_amount_list("250,000.000; 0.500")$values, c(0.5, 250000))
 })
 
 test_that("the claims' limited expected value allows for those at their policy limits", {
