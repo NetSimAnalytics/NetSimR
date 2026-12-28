@@ -140,6 +140,28 @@ test_that("a listing with little in it still gives a page and a report", {
   expect_match(paste(readLines(report, warn = FALSE), collapse = ""), "The checks found nothing", fixed = TRUE)
 })
 
+test_that("claim numbers with a point are those written in the file", {
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  writeLines(c("claim;paid", "2024.010;1,50", "2024.01;2,50", ";3,00", "2024.100;4,00", "", ""), path)
+  shiny::testServer(data_check_tool_Server, {
+    dck_page_inputs(session, source = "upload", file = list(name = "small.csv", datapath = path, size = 1, type = "text/csv"))
+    session$setInputs(sep = ";", dec = ",")
+    expect_identical(claims_data()$claim, c("2024.010", "2024.01", NA, "2024.100"))
+    expect_equal(claims_data()$paid, c(1.5, 2.5, 3, 4))
+    expect_false(any(grepl("copy|repeated", check()$issues$id)))
+  })
+  #with a decimal point they were numbers, and the first two one claim
+  writeLines(c("claim,paid", "2024.010,1.50", "2024.01,2.50", ",3.00", "2024.100,4.00"), path)
+  shiny::testServer(data_check_tool_Server, {
+    dck_page_inputs(session, source = "upload", file = list(name = "small.csv", datapath = path, size = 1, type = "text/csv"))
+    expect_identical(claims_data()$claim, c("2024.010", "2024.01", NA, "2024.100"))
+    expect_equal(claims_data()$paid, c(1.5, 2.5, 3, 4))
+    expect_false(any(grepl("copy|repeated", check()$issues$id)))
+  })
+})
+
 test_that("amounts to date, their parts and what only looks like an amount are told apart", {
   guess <- function(...) {
     x <- dck_guess_columns(c(...))

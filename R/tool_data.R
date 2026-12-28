@@ -275,7 +275,8 @@ netsimr_leading_blank_lines <- function(path, after = 0L) {
 # field then keeps it in its own column, where its surplus started a new row
 # in the first column, a claim that was never in the file.
 # `missing` is the text that stands for a missing value, character(0) for none.
-netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec = ".", missing = "NA") {
+# The columns named in `as_text` stay text, as they are written in the file.
+netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec = ".", missing = "NA", as_text = character(0)) {
   # an Excel workbook (an .xlsx file is a zip file; an .xls file an OLE2 compound file)
   magic <- readBin(path, "raw", 4L)
   if (identical(magic, as.raw(c(0x50, 0x4b, 0x03, 0x04))) || identical(magic, as.raw(c(0xd0, 0xcf, 0x11, 0xe0)))) {
@@ -384,7 +385,7 @@ netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec 
   names(df) <- netsimr_column_names(column_names)
   notes <- NULL
   for (i in seq_along(df)) if (is.character(df[[i]])) {
-    typed <- netsimr_typed_column(df[[i]], dec, missing)
+    typed <- if (names(df)[i] %in% as_text) replace(df[[i]], df[[i]] %in% c("", missing), NA) else netsimr_typed_column(df[[i]], dec, missing)
     # (among text NA may be a name: North America, Namibia)
     taken <- if (is.character(typed)) sum(df[[i]] %in% missing) else 0
     if (taken > 0) notes <- c(notes, paste0("'NA' in the column '", names(df)[i], "' was read as a missing value, in ", format(taken, big.mark = ","),
@@ -538,14 +539,14 @@ netsimr_number_list <- function(text) {
 
 # The amounts of a text field that takes several, in increasing order: "250,000, 500,000, 1,000,000",
 # "250000; 500000" or one a line. A comma between groups of three digits is a thousands separator.
-# `bad` has the parts that are not amounts above 0.
+# `bad` has the parts that are not amounts above 0, or could be two: 250.000 is 250,000 in much of Europe.
 netsimr_amount_list <- function(text) {
   parts <- strsplit(paste(or_default(text, ""), collapse = ";"), ";|,\\s+|\\s+")[[1]]
   grouped <- grepl("^[0-9]{1,3}(,[0-9]{3})+([.][0-9]+)?,?$", parts)
   parts <- unlist(ifelse(grouped, gsub(",", "", parts), strsplit(parts, ",", fixed = TRUE)))
   parts <- parts[!is.na(parts) & nzchar(parts)]
   values <- suppressWarnings(as.numeric(parts))
-  ok <- is.finite(values) & values > 0
+  ok <- is.finite(values) & values > 0 & !grepl("^[1-9][0-9]{0,2}[.][0-9]{2}0$", parts)
   list(values = sort(unique(values[ok])), bad = parts[!ok])
 }
 

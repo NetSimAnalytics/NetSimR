@@ -56,6 +56,29 @@ reserving_link_ratios <- function(triangle) {
   ratios
 }
 
+# The note on the origins whose claims are 0 or less at a period and above 0 at the next: they have no link
+# ratio, so an average leaves them out. With the volume-weighted average, the factor with their claims in the
+# sums is given for the first such period. NULL without any.
+reserving_zero_note <- function(C, used, exclude, recent, average) {
+  n <- ncol(C)
+  from <- C[, -n, drop = FALSE]
+  to <- C[, -1, drop = FALSE]
+  zero <- !is.na(from) & !is.na(to) & from <= 0 & to > 0
+  if (!is.null(exclude)) zero <- zero & !(exclude %in% TRUE)
+  if (!is.null(recent)) zero <- zero & recent
+  at <- which(colSums(zero) > 0)
+  if (!length(at)) return(NULL)
+  j <- at[1]
+  counted <- used[, j] | zero[, j]
+  sums <- c(sum(to[counted, j]), sum(from[counted, j]), sum(to[used[, j], j]), sum(from[used[, j], j]))
+  origins <- rownames(C)[zero[, j]]
+  paste0("The factor ", colnames(used)[j], " leaves out ", paste(utils::head(origins, 3), collapse = ", "),
+         if (length(origins) > 3) paste(" and", length(origins) - 3, "more"), ", with no claims above 0 at its start and so no link ratio",
+         if (average == "volume" && sums[2] > 0 && sums[4] > 0) paste0(": with their claims in the sums it would be ", format(round(sums[1] / sums[2], 3), nsmall = 3),
+                                                      " and not ", format(round(sums[3] / sums[4], 3), nsmall = 3)),
+         ".", if (length(at) > 1) paste0(" ", length(at) - 1, if (length(at) > 2) " later factors leave" else " later factor leaves", " origins out too."))
+}
+
 # The deviation of ratios from their average, 0 where it is only rounding: amounts that were added up
 # in another order differ in their last digits, and a spread estimated from that is no spread.
 reserving_deviation <- function(ratios, average) {
@@ -255,7 +278,11 @@ reserving_tail_curve <- function(factors, curve = c("exponential", "inverse powe
 #'   average (the usual chain ladder), 0 for the simple average and 2 for the
 #'   regression through the origin. Link ratios can be left out with
 #'   \code{exclude}, or by using only the latest \code{periods} calendar periods.
-#'   Link ratios from claims that are zero or negative are always left out.
+#'   Link ratios from claims that are zero or negative are always left out. An origin with no
+#'   claims at period \eqn{j} and some at \eqn{j + 1} then counts in neither sum, so with many of
+#'   them, as in the first periods of quarterly triangles, the factor is lower than the sum of all
+#'   the claims at \eqn{j + 1} over the sum of those at \eqn{j}, as some other software has it:
+#'   \code{notes} gives both.
 #'
 #'   A factor can also be entered by judgement, in \code{factors}, in place of its
 #'   average: the projection, the tail curve and the methods that build on the chain
@@ -395,6 +422,7 @@ chain_ladder <- function(triangle, average = c("volume", "simple", "regression")
     used <- used & !(exclude %in% TRUE)
   }
   dimnames(used) <- dimnames(ratios)
+  notes <- c(notes, reserving_zero_note(C, used, exclude, if (!is.null(periods)) reserving_recent_ratios(ratios, latest, periods), average))
   count <- colSums(used)
   if (any(count == 0)) {
     j <- which(count == 0)[1]

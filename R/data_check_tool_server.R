@@ -33,9 +33,10 @@ dck_server_data <- function(input, output, session, tool) {
   using_example <- reactive(identical(input$source, "example"))
   source_name <- reactive(if (using_example()) "the example, simulated motor claims" else input$file$name)
 
-  claims_data <- reactive({
+  file_options <- list(header = "header", sep = "sep", dec = "dec")
+  file_data <- reactive({
     if (using_example()) return(NetSimR::messy_claims)
-    netsimr_read_upload(input, input$file, list(header = "header", sep = "sep", dec = "dec"),
+    netsimr_read_upload(input, input$file, file_options,
                         "Upload a file of claims on the Data tab, or choose the example.", min_columns = 2)
   })
   # a file uploaded is the data, also after the example
@@ -48,8 +49,12 @@ dck_server_data <- function(input, output, session, tool) {
   # (before the outputs of the same data, which use the columns chosen here)
   selects <- netsimr_column_selects(input, session, dck_columns)
   choose_columns <- function(df) selects$choose(df, dck_guess_columns(names(df)))
-  observeEvent(claims_data(), choose_columns(claims_data()), priority = 10)
-  columns <- reactive(selects$chosen(claims_data()))
+  observeEvent(file_data(), choose_columns(file_data()), priority = 10)
+  columns <- reactive(selects$chosen(file_data()))
+  claims_data <- reactive({
+    if (using_example()) return(file_data())
+    netsimr_claims_as_written(file_data(), columns()[["claim"]], input, input$file, file_options)
+  })
 
   # the date of the extract: that typed in, else today, or the end of the example's last year
   as_at <- reactive({

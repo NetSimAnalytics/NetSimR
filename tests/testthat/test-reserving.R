@@ -134,6 +134,19 @@ test_that("the chain ladder refuses triangles and settings it cannot use", {
   fit <- chain_ladder(zero)
   expect_true(is.na(fit$link_ratios[2, 1]))
   expect_true(all(is.finite(fit$factors)))
+  #and the note says so, with the factor that has the origin's claims in both sums
+  whole <- sum(zero[1:9, 2]) / sum(zero[1:9, 1])
+  expect_match(fit$notes[1], paste0("1-2 leaves out ", rownames(zero)[2], ", with no claims above 0"), fixed = TRUE)
+  expect_match(fit$notes[1], paste0("it would be ", format(round(whole, 3), nsmall = 3), " and not ", format(round(fit$factors[[1]], 3), nsmall = 3)), fixed = TRUE)
+  expect_no_match(paste(chain_ladder(zero, average = "simple")$notes, collapse = " "), "it would be")
+  more <- zero
+  more[3, 1:2] <- 0
+  expect_match(chain_ladder(more)$notes[1], "1 later factor leaves origins out too.", fixed = TRUE)
+  expect_no_match(paste(chain_ladder(raa_triangle)$notes, collapse = " "), "leaves out")
+  #nothing is said of an origin that the user left out, or that is older than the periods used
+  out <- matrix(FALSE, 10, 9)
+  out[2, 1] <- TRUE
+  expect_no_match(paste(chain_ladder(zero, exclude = out)$notes, chain_ladder(zero, periods = 5)$notes, collapse = " "), "leaves out")
 })
 
 test_that("Bornhuetter-Ferguson, Benktander and Cape Cod follow their formulas", {

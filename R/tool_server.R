@@ -95,6 +95,21 @@ netsimr_read_upload <- function(input, file, ids, missing, min_columns = 1, chec
   df
 }
 
+# The data `df` of an uploaded file with the numbers of its claims, in `column`, as they are written in the
+# file: read as numbers, the claims 2024.01 and 2024.010 are one. The file is read again only when the
+# column has numbers that are not whole. In a workbook they are numbers already.
+netsimr_claims_as_written <- function(df, column, input, file, ids) {
+  if (length(column) != 1 || !isTRUE(column %in% names(df)) || !is.double(df[[column]])) return(df)
+  if (all(df[[column]] == round(df[[column]]), na.rm = TRUE)) return(df)
+  written <- tryCatch(
+    netsimr_read_data(file$datapath, header = isTRUE(input[[ids$header]]), sep = or_default(input[[ids$sep]], ","),
+                      quote = if (is.null(ids$quote)) "\"" else or_default(input[[ids$quote]], "\""),
+                      dec = or_default(input[[ids$dec]], "."), as_text = column)[[column]],
+    error = function(e) NULL)
+  if (length(written) == nrow(df)) df[[column]] <- written
+  df
+}
+
 # Shows what the user should know of how a file was read (netsimr_read_result()): a title over the
 # table, a row of totals under it, or the other sheets of the workbook.
 netsimr_show_read_notes <- function(df) {
@@ -145,7 +160,7 @@ netsimr_amount_unread <- function(input, id) isTRUE(input[[paste0(id, "_unread")
 # a number, so that it is not taken for an empty field.
 netsimr_need_amount <- function(input, id, what) {
   need(!netsimr_amount_unread(input, id), paste0("Enter ", what, " as a number, such as 500,000, or leave it empty: ",
-                                                 "the tool cannot read what is typed."))
+                                                 "the tool cannot read what is typed. A point is a decimal mark, so 500.000 could be 500 or 500,000."))
 }
 
 # The values of inputs that the server draws, after a settings file was loaded: an input whose box is

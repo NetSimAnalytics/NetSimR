@@ -735,7 +735,9 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
       p <- r$portfolio
       summary <- cbind(p$summary, pfo_run_settings(r))
       R <- p$correlation
-      sf <- quiet(sf_result())
+      # (volumes that cannot be read are said to be, as in the report)
+      sf <- netsimr_report_part(sf_result())
+      no_sf <- inherits(sf, "error")
       netsimr_write_excel(list(
         Summary = summary,
         Lines = pfo_line_rows(r$spec, setdiff(p$summary$line, "total")),
@@ -749,8 +751,8 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
         Dependence = p$dependence,
         `Copulas compared` = quiet(tool$copulas_compared()$summary),
         `Allocation by copula` = quiet(tool$copulas_compared()$allocation),
-        `Standard formula` = if (!is.null(sf)) pfo_sf_download(sf),
-        `Standard formula total` = if (!is.null(sf)) pfo_sf_totals(sf),
+        `Standard formula` = if (no_sf) data.frame(`Not in this workbook` = trimws(conditionMessage(sf)), check.names = FALSE) else pfo_sf_download(sf),
+        `Standard formula total` = if (!no_sf) pfo_sf_totals(sf),
         `Simulated losses` = data.frame(simulation = seq_len(nrow(p$losses)), p$losses, check.names = FALSE)
       ), file)
     }
