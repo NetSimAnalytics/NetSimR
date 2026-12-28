@@ -30,8 +30,9 @@ pfo_line_rows <- function(spec, lines) {
 # Writes the portfolio tool's report: the capital of the portfolio, its lines and their
 # dependence, each line's figures and capital, and the charts. `portfolio` is the result of
 # simulate_portfolio(), `spec` the run's settings (the lines described, the source, the
-# seed), `sf` the Standard formula tab's sii_premium_reserve_risk() result, the error that says why there is none, or NULL.
-write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated = Sys.time(), sign_off = NULL, copulas = NULL, allocation = NULL) {
+# seed), `sf` the Standard formula tab's sii_premium_reserve_risk() result, the error that says why there is none, or NULL,
+# and `returns` the return_on_capital() of the lines, or NULL.
+write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated = Sys.time(), sign_off = NULL, copulas = NULL, allocation = NULL, returns = NULL) {
   omitted <- netsimr_report_omitted(list(`Standard formula` = sf))
   if (inherits(sf, "error")) sf <- NULL
   p <- portfolio
@@ -95,6 +96,12 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
     netsimr_report_html_table(pfo_return_table(p), "Capital by return period, with its simulation error")
   ))
 
+  earned <- if (!is.null(returns)) list(id = "return-on-capital", title = "Return on capital by line", content = tagList(
+    netsimr_report_html_table(pfo_return_on_capital_table(returns)),
+    netsimr_report_chart(function(dark) pfo_return_chart(returns, dark), "Each line's return on capital and the target", title = "Return on capital by line"),
+    if (length(returns$methods) > 1) netsimr_report_html_table(pfo_return_methods_table(returns), "The return under each method of sharing the capital")
+  ))
+
   dependence <- list(id = "dependence", title = "Dependence in the bad years", content = tagList(
     netsimr_report_html_table(pfo_dependence_table(p), "How often the lines' worst years come together"),
     if (!is.null(copulas)) netsimr_report_html_table(pfo_copula_table(copulas), "The capital under each copula")
@@ -140,7 +147,7 @@ write_portfolio_report <- function(file, portfolio, spec, sf = NULL, generated =
     tags$li("The figures are those of the simulations: with more simulations, the tail figures move less from one run to another.")
   )))
 
-  netsimr_write_report(file, "Portfolio Capital Report", "NetCapital by NetSimR", Filter(Negate(is.null), list(key, model, capital, dependence, standard, charts, omitted, guide)),
+  netsimr_write_report(file, "Portfolio Capital Report", "NetCapital by NetSimR", Filter(Negate(is.null), list(key, model, capital, earned, dependence, standard, charts, omitted, guide)),
                        accent = c(glow = "rgba(74, 222, 128, 0.30)", dark = "#052e16", middle = "#14532d", bright = "#15803d",
                                   eyebrow = "#86efac"),
                        generated = generated, sign_off = sign_off)

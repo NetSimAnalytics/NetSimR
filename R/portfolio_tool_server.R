@@ -29,6 +29,7 @@ portfolio_tool_Server <- function(input, output, session) {
   tool <- c(tool, pfo_server_lines(input, output, session, tool))
   tool <- c(tool, pfo_server_dependence(input, output, session, tool))
   tool <- c(tool, pfo_server_capital(input, output, session, tool))
+  tool <- c(tool, pfo_server_return(input, output, session, tool))
   tool <- c(tool, pfo_server_standard_formula(input, output, session, tool))
   tool <- c(tool, pfo_server_settings(input, output, session, tool))
   # every reactive of the tabs under its own name here too, where tests of the server find it
@@ -233,6 +234,22 @@ pfo_server_lines <- function(input, output, session, tool) {
                                                if (is.na(reinstatements)) ", unlimited reinstatements" else paste0(", ", reinstatements, " reinstatement", if (reinstatements != 1) "s")))
   })
 
+  # an uploaded column's inputs go by its name, each name with a number of its own: a column left out, added or
+  # moved doesn't give its values to another one
+  column_numbers <- new.env(parent = emptyenv())
+  column_number <- function(name) {
+    if (is.null(column_numbers[[name]])) assign(name, length(column_numbers) + 1, envir = column_numbers)
+    column_numbers[[name]]
+  }
+  # what each line's inputs of the other tabs go by, named by the lines: its place, its column's number or "cat". Also
+  # for lines that cannot be run yet, and for the columns of a settings file whose losses are not uploaded again
+  line_keys <- function() {
+    columns <- if (uploading()) if (is.null(input$upload_file)) loaded$columns else input$upload_columns
+    c(if (uploading()) vapply(columns, function(name) paste0("u", column_number(name)), "") else
+        stats::setNames(as.character(seq_len(n_lines())), vapply(seq_len(n_lines()), function(i) trimws(as.character(line_value(i, "name"))), "")),
+      if (cat_table$used()) stats::setNames("cat", trimws(or_default(input$cat_name, "Catastrophe"))))
+  }
+
   # the lines' names, and their number
   line_names <- reactive(c(if (uploading()) names(upload_lines()) else names(model_lines()), cat_name()))
   # (known without their names and parameters, one of which may be blank)
@@ -302,7 +319,7 @@ pfo_server_lines <- function(input, output, session, tool) {
        line_value = line_value, shown_distribution = shown_distribution, model_lines = model_lines,
        line_means = line_means, upload_data = upload_data, upload_lines = upload_lines,
        uploading = uploading, line_names = line_names, line_count = line_count, line_names_slow = line_names_slow, cat_table = cat_table,
-       cat_name = cat_name, cat_losses = cat_losses)
+       cat_name = cat_name, cat_losses = cat_losses, column_number = column_number, line_keys = line_keys)
 }
 
 # The Dependence tab of the portfolio tool: its outputs and observers. `tool` holds what the
@@ -314,16 +331,10 @@ pfo_server_dependence <- function(input, output, session, tool) {
 
   # the correlation of lines i and j. The catastrophe line is always the last one, whatever the number
   # of the others, so its boxes have a name of their own: a line added before it doesn't take them. An
-  # uploaded column's boxes go by its name (`columns`, those of the lines), each name with a number of its
-  # own: a column left out, added or moved doesn't give its correlations to another pair
-  column_numbers <- new.env(parent = emptyenv())
-  column_number <- function(name) {
-    if (is.null(column_numbers[[name]])) assign(name, length(column_numbers) + 1, envir = column_numbers)
-    column_numbers[[name]]
-  }
+  # uploaded column's boxes go by the number of its name (`columns`, those of the lines)
   corr_id <- function(i, j, cat = FALSE, columns = if (tool$uploading()) line_names()) {
     if (is.null(columns)) return(paste0("corr_", i, "_", if (cat) "cat" else j))
-    at <- vapply(columns[c(i, if (!cat) j)], column_number, numeric(1))
+    at <- vapply(columns[c(i, if (!cat) j)], tool$column_number, numeric(1))
     paste0("corr_u", min(at), "_", if (cat) "cat" else max(at))
   }
   is_cat <- function(j) tool$cat_table$used() && j == tool$line_count()
@@ -454,7 +465,7 @@ pfo_server_capital <- function(input, output, session, tool) {
     cs <- copula_settings()
     list(lines = lines, correlation = correlation(), copula = cs$copula, df = cs$df, n = n, level = level,
          seed = netsimr_input_seed(input$seed), source = if (uploading()) input$upload_file$name else "Frequency and severity",
-         described = if (uploading()) NULL else model_lines(),
+         described = if (uploading()) NULL else model_lines(), keys = tool$line_keys()[names],
          catastrophe = if (tool$cat_table$used()) c(list(name = tool$cat_name()), tool$cat_losses()[c("source", "layer", "gross_mean", "years")]))
   })
 
@@ -760,6 +771,8 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
           a <- tool$allocation()
           cbind(a$amounts, measure = if (a$measure == "tvar") "TVaR" else "VaR", level = a$level)
         }),
+        `Return on capital` = pfo_return_download(tool$return_part()),
+        `Return by method` = tool$return_part()$returns,
         `Return periods` = pfo_return_periods(p),
         Correlation = data.frame(line = rownames(R), R, check.names = FALSE),
         Dependence = p$dependence,
@@ -775,13 +788,13 @@ pfo_server_standard_formula <- function(input, output, session, tool) {
     filename = function() "portfolio_report.html",
     content = function(file) {
       r <- current()
-      # (the report is of the run, with the standard formula and the measure of the allocation as they are now)
+      # (the report is of the run, with the standard formula, the premiums and the measure of the allocation as they are now)
       with <- r$made_with
       current_values <- tool$sign_off$now()$settings
-      now <- "^sf_|^allocation_measure$"
+      now <- "^sf_|^roc_|^allocation_measure$"
       with$settings <- c(with$settings[!grepl(now, names(with$settings))], current_values[grepl(now, names(current_values))])
       write_portfolio_report(file, r$portfolio, r$spec, sf = netsimr_report_part(sf_part()), sign_off = tool$sign_off$report(with),
-                             copulas = quiet(tool$copulas_compared()), allocation = quiet(tool$allocation()))
+                             copulas = quiet(tool$copulas_compared()), allocation = quiet(tool$allocation()), returns = tool$return_part())
     }
   )
 
@@ -832,6 +845,7 @@ pfo_server_settings <- function(input, output, session, tool) {
       if (!is.null(saved$columns) && saved$cat == tool$cat_table$used()) values$corr_matrix <- saved$matrix[lower.tri(saved$matrix)]
     }
     values$cat_years <- NULL
+    values <- c(values, tool$return_settings())
     # the standard formula's volumes of the 12 segments
     values$sf_premium <- vapply(1:12, function(s) number(sf_value("premium", s)), numeric(1))
     values$sf_reserve <- vapply(1:12, function(s) number(sf_value("reserve", s)), numeric(1))
@@ -845,6 +859,8 @@ pfo_server_settings <- function(input, output, session, tool) {
     compared = function(values) {
       # (nor does the measure of the methods of allocation count while it is the TVaR they start with)
       values <- settings_without_part(values, "allocation_", !identical(or_default(values$allocation_measure, "tvar"), "tvar"))
+      # (nor does the return on capital without a premium)
+      values <- settings_without_part(values, "roc_", any(is.finite(suppressWarnings(as.numeric(values$roc_premium)))))
       settings_without_part(values, "cat_", !identical(or_default(values$cat_source, "none"), "none"))
     },
     files = function() c(if (identical(input$line_source, "upload")) list(upload_file = input$upload_file),
@@ -854,13 +870,14 @@ pfo_server_settings <- function(input, output, session, tool) {
       total <- r$summary[r$summary$line == "total", ]
       at <- paste0(format(100 * or_default(r$level, 0)), "%")
       c(if (!is.null(r)) c(list(`Mean total loss` = total$mean), stats::setNames(list(total$var, total$tvar), paste(c("VaR", "TVaR"), at)),
-                           list(Diversification = r$diversification[["benefit"]])),
+                           list(Diversification = r$diversification[["benefit"]], `Return on capital %` = pfo_return_total(tool$return_part()))),
         list(`Standard formula capital` = quiet(tool$sf_part()$total[["capital"]])))
     },
-    page = portfolio_tool_UI, items = c(line_ = "line_name"),
+    page = portfolio_tool_UI, items = c(line_ = "line_name", roc_ = "roc_lines"),
     labels = list(line_name = "Lines", line_frequency = "Claim count distribution", line_severity = "Claim size distribution",
                   line_f1 = "Claim count, first parameter", line_f2 = "Claim count, second parameter", line_s1 = "Claim size, first parameter",
                   line_s2 = "Claim size, second parameter", corr_matrix = "Correlation of pair", upload_columns = "Columns of the lines",
+                  roc_lines = "Lines of the return on capital", roc_premium = "Premium", roc_expenses = "Expenses, % of premium",
                   sf_premium = "Standard formula premium, segment", sf_reserve = "Standard formula reserve, segment",
                   sf_div = "Geographical diversification, segment", sf_np = "Non-proportional factor, segment")
   )
@@ -923,6 +940,7 @@ pfo_server_settings <- function(input, output, session, tool) {
     for (id in names(pfo_settings_inputs)) {
       if (usable(id) && id != "n_lines") update_setting_input(session, id, pfo_settings_inputs[[id]], v[[id]])
     }
+    tool$load_return(v)
     upper <- suppressWarnings(as.numeric(v$corr_matrix))
     k <- (1 + sqrt(1 + 8 * length(upper))) / 2
     # (a box left blank is blank again: it does not lose the others)

@@ -19,8 +19,8 @@ Opens NetCapital, a shiny application for the capital of a
   of their own, and they are joined by a Gaussian, t, Gumbel or survival Clayton
   copula with a correlation for every pair of lines or a matrix. It gives the value at
   risk and tail value at risk of each line and of the total, the
-  diversification benefit, each line's share of the capital (co-TVaR), charts
-  and a report.
+  diversification benefit, each line's share of the capital (co-TVaR) and its
+  return on it, charts and a report.
 }
 \examples{
 if (interactive()) {
@@ -29,6 +29,6 @@ if (interactive()) {
 }
 \seealso{
 \code{\link{simulate_portfolio}}, the function behind the
-  application; \code{\link{run_shiny_simulator}}, whose simulated losses it can
+  application; \code{\link{return_on_capital}}; \code{\link{run_shiny_simulator}}, whose simulated losses it can
   take, and the package's other applications.
 }

@@ -36,7 +36,7 @@ pfo_welcome_panel <- function() {
     covers = list(
       list("layer-group", "Lines", c("Poisson", "Negative Binomial", "LogNormal", "Gamma", "Pareto", "Uploads", "Catastrophe tables")),
       list("link", "Dependence", c("Gaussian", "t", "Gumbel", "Survival Clayton", "Tail dependence")),
-      list("scale-balanced", "Capital", c("VaR", "TVaR", "Diversification", "Co-TVaR allocation"))),
+      list("scale-balanced", "Capital", c("VaR", "TVaR", "Diversification", "Co-TVaR allocation", "Return on capital"))),
     about = "Portfolio capital tool",
     note = tagList("The function behind the tool, ", tags$code("simulate_portfolio()"), ", can also be used from R.")
   )
@@ -209,6 +209,7 @@ pfo_capital_panel <- function() {
       netsimr_result_tabs(
         id = "capital_tabs",
         bslib::nav_panel("Capital by line", netsimr_plot_output("capital_plot")),
+        pfo_return_panel(),
         bslib::nav_panel("Methods of allocation",
                          p(class = "mt-2", "How much of each line's share rests on the method: the same capital, shared in other ways."),
                          div(class = "pill-radio", netsimr_hidden_label(radioButtons("allocation_measure", "Capital", c("TVaR" = "tvar", "VaR" = "var"), "tvar", inline = TRUE))),
@@ -230,6 +231,21 @@ pfo_capital_panel <- function() {
                          div(class = "mt-3", uiOutput("copula_table")))
       )
     )
+  )
+}
+
+# The return on capital by line, among the results of the Capital tab
+pfo_return_panel <- function() {
+  bslib::nav_panel(
+    "Return on capital",
+    p(class = "mt-2", "What each line is expected to earn on the capital it needs, and the premium it needs for a target return."),
+    div(class = "param-grid-2",
+        numericInput("roc_target", "Target return on capital, %", value = 10, min = 0, step = 0.5),
+        selectInput("roc_method", "Capital shared by", stats::setNames(names(capital_allocation_methods), capital_allocation_methods), "euler", selectize = FALSE)),
+    div(class = "pill-radio", netsimr_hidden_label(radioButtons("roc_measure", "Capital of the return", c("TVaR" = "tvar", "VaR" = "var"), "tvar", inline = TRUE))),
+    uiOutput("roc_inputs"),
+    div(class = "mt-3", uiOutput("roc_table")),
+    conditionalPanel("output.roc_given", netsimr_plot_output("roc_plot", height = 360), uiOutput("roc_methods_table"))
   )
 }
 

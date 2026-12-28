@@ -82,6 +82,12 @@
   font-size: 0.88rem;
 }
 
+.pfo-return-grid {
+  grid-template-columns: minmax(4.5rem, 1fr) minmax(6.5rem, 1fr) minmax(4.5rem, 1fr);
+  align-items: center;
+  max-width: 640px;
+}
+
 .pfo-corr-name {
   font-weight: 700;
   color: var(--sim-heading);

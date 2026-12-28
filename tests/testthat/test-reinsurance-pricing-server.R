@@ -1036,3 +1036,27 @@ test_that("the programmes say when their claims are the example's beside losses 
     expect_no_match(programme_table()$note, "example's claim count")
   })
 })
+
+test_that("a settings file whose first or last year is empty has all the years of the losses", {
+  skip_server_on_cran()
+  file <- tempfile(fileext = ".csv")
+  settings <- tempfile(fileext = ".txt")
+  on.exit(unlink(c(file, settings)), add = TRUE)
+  utils::write.csv(data.frame(year = 2015:2024, amount = 2e6), file, row.names = FALSE)
+  upload <- list(loss_file = list(datapath = file, name = "losses.csv"), loss_header = TRUE, loss_sep = ",", loss_dec = ".",
+                 loss_year_col = "year", loss_amount_col = "amount", loss_source = "upload")
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    do.call(session$setInputs, upload)
+    session$setInputs(first_year = 2017, last_year = NA)
+    expect_equal(range(years()), c(2017, 2024))
+    file.copy(output$save_settings, settings)
+  })
+  #(an error in an observer, a warning here, would close the page)
+  expect_no_warning(shiny::testServer(reinsurance_pricing_tool_Server, {
+    xlp_page_inputs(session)
+    session$setInputs(load_settings = list(datapath = settings, name = "s.txt"))
+    do.call(session$setInputs, upload)
+    expect_equal(loaded$own_years$upload, c(2017, 2024))
+  }))
+})

@@ -42,7 +42,7 @@ capital_allocation_methods <- c(euler = "Euler", covariance = "Covariance", prop
 #'   principle. In Resti, A. (ed.) Pillar II in the New Basel Accord. Risk Books.
 #'
 #'   Denault, M. (2001) Coherent allocation of risk capital. Journal of Risk 4(1), 1--34.
-#' @seealso \code{\link{simulate_portfolio}}.
+#' @seealso \code{\link{simulate_portfolio}}; \code{\link{return_on_capital}} for what each line earns on its share.
 #' @export
 #' @examples
 #' lines <- list(
@@ -153,12 +153,18 @@ print.netsimr_allocation <- function(x, ...) {
 # The tool's allocations of a run: without the Shapley method where its combinations of the lines would take
 # long, which `left_out` says.
 pfo_allocation <- function(portfolio, measure = "tvar") {
-  k <- ncol(portfolio$losses) - 1
-  long <- k > 12 || 2^k * portfolio$n > 1.5e8
-  out <- allocate_capital(portfolio, measure, setdiff(names(capital_allocation_methods), if (long) "shapley"))
-  out$left_out <- if (long) paste0("The Shapley method is left out: ", k, " lines have ", format(2^k, big.mark = ",", scientific = FALSE),
-                                   " combinations, too many for this number of simulations.")
+  long <- pfo_shapley_long(portfolio)
+  out <- allocate_capital(portfolio, measure, setdiff(names(capital_allocation_methods), if (!is.null(long)) "shapley"))
+  out$left_out <- long
   out
+}
+
+# Why the Shapley method would take long for a run, NULL where it would not
+pfo_shapley_long <- function(portfolio) {
+  k <- ncol(portfolio$losses) - 1
+  if (k > 12 || 2^k * portfolio$n > 1.5e8) {
+    paste0("The Shapley method is left out: ", k, " lines have ", format(2^k, big.mark = ",", scientific = FALSE), " combinations, too many for this number of simulations.")
+  }
 }
 
 # The allocations as the page and the report show them (the arguments of netsimr_table())
