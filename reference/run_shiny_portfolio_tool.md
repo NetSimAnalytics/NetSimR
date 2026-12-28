@@ -8,7 +8,7 @@ of their own, and they are joined by a Gaussian, t, Gumbel or survival
 Clayton copula with a correlation for every pair of lines or a matrix.
 It gives the value at risk and tail value at risk of each line and of
 the total, the diversification benefit, each line's share of the capital
-(co-TVaR), charts and a report.
+(co-TVaR) and its return on it, charts and a report.
 
 ## Usage
 
@@ -26,6 +26,7 @@ at the console, opens the application; it can also be passed to
 
 [`simulate_portfolio`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md),
 the function behind the application;
+[`return_on_capital`](https://netsimr.netsimanalytics.com/reference/return_on_capital.md);
 [`run_shiny_simulator`](https://netsimr.netsimanalytics.com/reference/run_shiny_simulator.md),
 whose simulated losses it can take, and the package's other
 applications.

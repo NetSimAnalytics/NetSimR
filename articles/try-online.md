@@ -78,8 +78,8 @@ set the quotes of a renewal against their technical premiums.
 ### NetCapital Portfolio capital
 
 Join lines of business with a Gaussian, t, Gumbel or survival Clayton
-copula: VaR, TVaR, diversification and each line's capital, beside the
-Solvency II standard formula.
+copula: VaR, TVaR, diversification, each line's capital and its return
+on it, beside the Solvency II standard formula.
 
 [Open NetCapital](https://netsimr.netsimanalytics.com/apps/portfolio/)
 

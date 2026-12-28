@@ -98,6 +98,7 @@ The NetSimR package provides these categories of functions:
 [`aggregate_distribution`](https://netsimr.netsimanalytics.com/reference/aggregate_distribution.md)
 [`aggregate_tvar`](https://netsimr.netsimanalytics.com/reference/aggregate_tvar.md)
 [`allocate_capital`](https://netsimr.netsimanalytics.com/reference/allocate_capital.md)
+[`return_on_capital`](https://netsimr.netsimanalytics.com/reference/return_on_capital.md)
 [`apply_deductible_limit`](https://netsimr.netsimanalytics.com/reference/apply_deductible_limit.md)
 
 ## NetSimR reserving functions

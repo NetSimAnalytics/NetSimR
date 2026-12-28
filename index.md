@@ -115,13 +115,13 @@ remotes::install_github("NetSimAnalytics/NetSimR")
   double lift), a rate table, scoring of new data and the impact of new
   rates on the policies in force; NetReserve, a reserving tool with a
   report; NetTreaty, a reinsurance pricing tool; NetCapital, a portfolio
-  capital tool with copulas and capital allocation; NetRateChange, a
-  rate monitoring tool; NetInflation, a claims inflation tool that tells
-  the inflation from the mix of claims and the large losses; and
-  NetDataCheck, which checks and cleans a listing of claims before any
-  of them. Each records who prepared and reviewed the work, and its
-  report holds the settings and the data’s fingerprint, to give it
-  again.
+  capital tool with copulas, capital allocation and the return on
+  capital by line; NetRateChange, a rate monitoring tool; NetInflation,
+  a claims inflation tool that tells the inflation from the mix of
+  claims and the large losses; and NetDataCheck, which checks and cleans
+  a listing of claims before any of them. Each records who prepared and
+  reviewed the work, and its report holds the settings and the data’s
+  fingerprint, to give it again.
 
 ## Examples
 

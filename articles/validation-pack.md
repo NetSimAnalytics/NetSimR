@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 45 comparisons of 1,619 figures, all within tolerance; 29 agree to better than one part in 100 million |
-| **Automated tests** | 1,219 tests with 7,892 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,227 tests with 7,941 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -108,13 +108,13 @@ their code, and explains the five cases where the packages differ.
 
 | Area | Compared | Against | Figures | Largest difference | Allowed |
 |:---|:---|:---|---:|---:|---:|
-| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 2e-15 | 1e-08 |
+| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 1e-15 | 1e-08 |
 | Reserving | Mack standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | One-year standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | Mack’s two tests, 17 triangles | ChainLadder | 68 | 0 | 1e-08 |
 | Reserving | Simple averages of the link ratios | ChainLadder | 21 | 1e-14 | 1e-08 |
 | Reserving | Regression through the origin | ChainLadder | 21 | 3e-15 | 1e-08 |
-| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 4e-15 | 1e-08 |
+| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 1e-15 | 1e-08 |
 | Reserving | A fitted exponential tail | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Two link ratios left out | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Munich chain ladder ultimates | ChainLadder | 14 | 8e-16 | 1e-08 |
@@ -187,6 +187,7 @@ properties that must hold.
 | Quotes | [`compare_quotes()`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md) | The technical premium’s formula |
 | Portfolio capital | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md) | Each line keeps its distribution; the ranks follow the copula; allocations add up |
 | Allocation of capital | [`allocate_capital()`](https://netsimr.netsimanalytics.com/reference/allocate_capital.md) | Every method adds up to the capital; the Shapley value over every order of the lines; lines that move together share by size |
+| Return on capital | [`return_on_capital()`](https://netsimr.netsimanalytics.com/reference/return_on_capital.md) | The return by hand; at the premium for the target the return is the target; a line above the total’s return raises it when it grows; the standard error of the capital against its spread over repeated runs |
 | Copulas compared | [`compare_copulas()`](https://netsimr.netsimanalytics.com/reference/compare_copulas.md), [`copula_tail_dependence()`](https://netsimr.netsimanalytics.com/reference/copula_tail_dependence.md) | The textbook formulas; the draws have the strength asked for |
 | Rate change, rate index, plan against actual, rate impact | [`rate_change()`](https://netsimr.netsimanalytics.com/reference/rate_change.md), [`rate_index()`](https://netsimr.netsimanalytics.com/reference/rate_index.md), [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md), [`rate_impact()`](https://netsimr.netsimanalytics.com/reference/rate_impact.md) | An independent calculation; the parts add up |
 | Claims inflation, trends, projection | [`claims_inflation()`](https://netsimr.netsimanalytics.com/reference/claims_inflation.md), [`project_claims()`](https://netsimr.netsimanalytics.com/reference/project_claims.md) | The two equations of the Geary-Khamis index; the lines and their standard errors against [`lm()`](https://rdrr.io/r/stats/lm.html); simulated claims with a known inflation, of which the 90% intervals held 90% and the 80% intervals of the next year’s cost 78% |
@@ -202,10 +203,10 @@ properties that must hold.
 | Claim sizes and distribution fitting |   200 |                  1,414 |
 | Simulation and capital               |   243 |                  1,416 |
 | Pricing and rate monitoring          |   195 |                  1,280 |
-| Reinsurance                          |    92 |                    705 |
-| The tools in a browser               |    65 |                    345 |
-| Reports, charts, settings and other  |   228 |                  1,314 |
-| **In all**                           | 1,219 |                  7,892 |
+| Reinsurance                          |    93 |                    708 |
+| The tools in a browser               |    66 |                    348 |
+| Reports, charts, settings and other  |   234 |                  1,357 |
+| **In all**                           | 1,227 |                  7,941 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -316,6 +317,7 @@ it is released):
 | NetTreaty | A settings file was loaded with its losses or profile already on the page: the columns and first year on the page stayed. Also when an amount in the programmes could not be read, such as 4m: it was taken as empty |
 | NetTreaty | The first or last year of the experience was typed, such as one without a large loss, and the losses were then read again, with another column or option: the range of the losses replaced it, so the years without losses were left out and the burning cost was too high |
 | NetTreaty | A profile’s column of the total sum insured, or of the lower end, of a band was suggested as the size of its risks when it came before the average; and the year a loss was reported in before that of the accident |
+| NetTreaty | On the website or in a development version before 29 December 2026: settings saved with the first or last year of the experience left empty were loaded, and their losses uploaded after them: the page stopped |
 | NetTreaty’s Renewal tab | On the website or in a development version before 26 December 2026: the history of a layer could show more than its cover |
 | NetTreaty | The past years had different weights, such as their premiums: the reinstatement premium gave them equal weights, unlike the burning cost |
 | NetTreaty | The layer had limited reinstatements or an annual aggregate deductible: the Pareto and exposure rates did not allow for them, as the page said. Those rates and the blended price were too high: on the example by 8% for the upfront premium |
@@ -402,7 +404,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
      Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
      Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
      Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
-     Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
+     Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
 
     All 10 checks passed.
 

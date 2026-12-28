@@ -55,6 +55,8 @@ and the exact distribution of the annual loss to a layer.
   : The tail value at risk of the total claims of a year
 - [`allocate_capital()`](https://netsimr.netsimanalytics.com/reference/allocate_capital.md)
   : Share a portfolio's capital between its lines
+- [`return_on_capital()`](https://netsimr.netsimanalytics.com/reference/return_on_capital.md)
+  : Return on capital by line of business
 
 ## Claims reserving
 

@@ -93,7 +93,9 @@ Denault, M. (2001) Coherent allocation of risk capital. Journal of Risk
 
 ## See also
 
-[`simulate_portfolio`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md).
+[`simulate_portfolio`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md);
+[`return_on_capital`](https://netsimr.netsimanalytics.com/reference/return_on_capital.md)
+for what each line earns on its share.
 
 ## Examples
 
