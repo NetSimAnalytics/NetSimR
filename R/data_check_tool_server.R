@@ -157,6 +157,13 @@ dck_server_fixes <- function(input, output, session, tool) {
     unique(c(x$issues$id, intersect(brought(), names(x$fixes))))
   })
   chosen <- function(part, id, default) or_default(input[[dck_input_id(part, id, start())]], if (id %in% names(given()[[part]])) given()[[part]][[id]] else default)
+  # every fix and reason chosen, also of a problem that is not found at the moment: the checks may find it again
+  kept <- function(part) {
+    default <- c(fix = "leave", reason = "")[[part]]
+    ids <- union(names(check()$fixes), names(given()[[part]]))
+    out <- vapply(ids, function(id) trimws(chosen(part, id, default)), character(1))
+    out[out != default]
+  }
   fixes <- reactive({
     x <- check()
     out <- vapply(shown(), function(id) {
@@ -178,10 +185,17 @@ dck_server_fixes <- function(input, output, session, tool) {
   # the suggested fix of every problem without a fix
   observeEvent(input$suggested, {
     issues <- rbind(check()$issues, cleaned()$remaining[names(check()$issues)])
-    issues <- issues[issues$suggested != "leave" & !issues$id %in% names(fixes()) & !duplicated(issues$id), ]
-    give(c(fixes(), stats::setNames(issues$suggested, issues$id)), reasons())
+    fixes <- kept("fix")
+    issues <- issues[issues$suggested != "leave" & !issues$id %in% names(fixes) & !duplicated(issues$id), ]
+    give(c(fixes, stats::setNames(issues$suggested, issues$id)), kept("reason"))
   })
-  observeEvent(input$leave_all, give(character(0), reasons()))
+  observeEvent(input$leave_all, give(character(0), kept("reason")))
+  # the rows of a problem that a fix brought about go with the fixes: those left, or those its own fix was made to
+  rows_brought <- function(id) {
+    x <- cleaned()
+    rows <- max(0, x$remaining$rows[x$remaining$id == id], x$log$rows[x$log$id == id])
+    paste0(netsimr_count(rows), if (rows == 1) " row" else " rows")
+  }
 
   output$fix_grid <- renderUI({
     x <- check()
@@ -197,10 +211,13 @@ dck_server_fixes <- function(input, output, session, tool) {
       choices <- x$fixes[[id]]
       now <- chosen("fix", id, "leave")
       kind <- if (id %in% x$issues$id) dck_severities[[issue$severity]] else "Brought about by a fix"
+      own <- id %in% x$issues$id
+      if (!own) output[[dck_input_id("rows", id, s)]] <- renderText(rows_brought(id))
       suggested <- if (issue$suggested != "leave") paste0(netsimr_dot, "suggested: ", tolower(claims_check_fix_names[[issue$suggested]]))
       tagList(
         div(class = "netsimr-input-name", issue$problem, tags$span(class = "dck-kind", kind, suggested)),
-        div(class = "dck-fix-rows", netsimr_count(issue$rows), tags$span(class = "d-md-none", if (issue$rows == 1) " row" else " rows")),
+        div(class = "dck-fix-rows", if (own) tagList(netsimr_count(issue$rows), tags$span(class = "d-md-none", if (issue$rows == 1) " row" else " rows")) else
+          textOutput(dck_input_id("rows", id, s), inline = TRUE)),
         netsimr_hidden_label(selectInput(dck_input_id("fix", id, s), paste("Fix of", issue$problem), stats::setNames(choices, claims_check_fix_names[choices]),
                                          if (now %in% choices) now else "leave", selectize = FALSE, width = "100%")),
         netsimr_hidden_label(textInput(dck_input_id("reason", id, s), paste("Reason for", issue$problem), chosen("reason", id, ""), width = "100%", placeholder = "Reason (optional)")))
@@ -216,7 +233,7 @@ dck_server_fixes <- function(input, output, session, tool) {
       if (open) paste(open, if (open == 1) "problem is" else "problems are", "still open") else "no problem is open", ". The Clean data tab has them.",
       if (length(accepted)) paste0(" Give a reason for what is accepted: ", length(accepted), if (length(accepted) == 1) " has" else " have", " none.")))
   })
-  list(give = give, keep_for_next = keep_for_next, fixes = fixes, reasons = reasons, cleaned = cleaned, given = given)
+  list(give = give, keep_for_next = keep_for_next, kept = kept, fixes = fixes, reasons = reasons, cleaned = cleaned, given = given)
 }
 
 # The Clean data tab of the data check tool: its outputs. `tool` holds what the earlier tabs
@@ -290,8 +307,8 @@ dck_server_settings <- function(input, output, session, tool) {
     df <- quiet(tool$claims_data())
     if (!is.null(df)) values$columns <- tool$selects$chosen(df)
     # (without a file, those that a settings file gave)
-    fixes <- or_default(quiet(tool$fixes()), tool$given()$fix)
-    reasons <- or_default(quiet(tool$reasons()), tool$given()$reason)
+    fixes <- or_default(quiet(tool$kept("fix")), tool$given()$fix)
+    reasons <- or_default(quiet(tool$kept("reason")), tool$given()$reason)
     if (length(fixes)) values$fix <- fixes
     if (length(reasons)) values$reason <- reasons
     values
@@ -334,6 +351,10 @@ dck_server_settings <- function(input, output, session, tool) {
     tool$give(text(v$fix), text(v$reason))
     showNotification(paste0("Loaded the settings of ", input$load_settings$name, if (waiting) ". Upload the claims to apply their columns and fixes", "."),
                      type = "message", duration = 6)
+    # (the settings are often those of the last extract)
+    dated <- c(if (is.character(v$as_at) && isTRUE(nzchar(trimws(v$as_at)))) paste("the date of the extract,", v$as_at),
+               if (any(is.finite(suppressWarnings(as.numeric(unlist(v[paste0("control_", claims_clean_figures)])))))) "the control totals")
+    if (length(dated)) showNotification(paste0("The settings brought ", paste(dated, collapse = ", and "), ". Change them if these claims are of a newer extract."), type = "warning", duration = 15)
   })
 
   # the summary tiles and these parts are hidden while empty, and shiny does not render hidden

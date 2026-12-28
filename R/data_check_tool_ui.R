@@ -74,14 +74,14 @@ dck_data_panel <- function() {
         ),
         netsimr_settings_card(
           "table-columns", "Columns", "What each column of the file holds. The checks are of the ones chosen.",
-          pairs("claim", "policy", "loss_date", "report_date", "close_date", "status", "policy_start", "policy_end", "type", "class", "paid", "outstanding", "incurred"),
+          pairs("claim", "policy", "loss_date", "report_date", "close_date", "status", "policy_start", "policy_end", "type", "class", "valued", "paid", "outstanding", "incurred"),
           netsimr_help("The other columns stay in the clean file as they are.")
         ),
         netsimr_settings_card(
           "sliders", "Checks", "What counts as an error.",
           div(class = "sim-section-label", "Rows of the file"),
           netsimr_pill_radio("layout", "Rows of the file", c("One per claim" = "claim", "Several per claim" = "several"), "claim"),
-          netsimr_help("Several: a row for each payment or valuation. A claim number is then expected more than once, and an amount may be below 0."),
+          netsimr_help("Several: a row for each payment, or for each valuation of a claim. With valuations choose the column Valued at: the totals are then of each claim's latest, and else of all its rows."),
           textInput("as_at", "Date of the extract", placeholder = "Today"),
           netsimr_help("A claim cannot have happened, been reported or been closed after it."),
           selectInput("day_order", "Dates such as 03/04/2024", dck_day_orders, "auto", selectize = FALSE),

@@ -36,25 +36,32 @@ dck_guess_columns <- function(names) {
       free[which(fits)[1]] <<- FALSE
     }
   }
-  day <- is("(^|_)(date|day|dt)(_|$)|date$|^date")
+  # ("paid to date" is an amount)
+  to_date <- is("to_?date|(^|_)[iy]?td(_|$)") & !is("policy|(^|_)pol(_|$)|cover|valid")
+  day <- is("(^|_)(date|day|dt)(_|$)|date$|^date") & !to_date
   policy <- is("policy|(^|_)pol(_|$)|contract|cover")
   start <- is("incept|start|(^|_)from(_|$)|effective|commence")
-  end <- is("expir|(^|_)end(_|$)|(^|_)to(_|$)|renewal|terminat")
+  end <- is("expir|(^|_)end(_|$)|(^|_)to(_|$)|renewal|terminat") & !to_date
   number <- is("(^|_)(id|no|nr|num|number|ref|reference|code)(_|$)|number$|^(claim|policy)(no|id|ref)$")
   take("policy_start", policy & start, start & !is("claim|loss"))
   take("policy_end", policy & end, end & !is("claim|loss"))
   take("close_date", is("clos(e|ed|ing|ure)|settle(d|ment)?|finali[sz]ed") & day, is("^(date_)?(closed|settled|closure)$"))
   take("report_date", is("report|notif|advis|register|opened") & day, is("^(date_)?(reported|notified|notification|opened)$"))
+  valued <- is("valu(ed|ation)|as_?at|extract|snapshot|evaluat")
+  take("valued", valued & (day | is("^(as_?at|valued(_at)?|valuation)$")))
   happened <- is("accident|occurr|incident|loss|event")
   take("loss_date", happened & day, (day & !is("update|birth|paid|payment|valu|extract|model")) | is("^(accident|occurrence)$"))
   take("status", is("(^|_)(status|state)(_|$)|status$") & !is("policy"), is("status"))
   take("type", is("peril|cause|claim_?type|loss_?type"), is("(^|_)type(_|$)|category") & !is("policy|vehicle|body|fuel|report"))
   take("class", is("(^|_)(lob|class|line)(_|$)|line_of_business|class_of"), is("(^|_)(product|segment)(_|$)"))
-  money <- !day & !number & !is("recover|limit|deduct|excess|premium|sum_insured|currency|count|ratio")
-  take("incurred", is("incurred") & money, is("(^|_)(gross|total|ultimate)(_|$)|(loss|claim)_?(amount|cost)") & money & !is("paid|outstanding|reserve"))
-  take("outstanding", is("outstanding|(^|_)os(_|$)|o_s(_|$)") & money, is("reserve|estimate") & money)
-  take("paid", is("paid|payment") & money)
-  if (!any(nzchar(out[c("paid", "outstanding", "incurred")]))) take("incurred", is("amount|cost|severity|(^|_)(loss|claim)(_|$)") & money)
+  money <- !day & !number & !is("recover|limit|deduct|excess|premium|sum_insured|currency|count|ratio|year|month|time|handler|adjuster|status|desc")
+  # (the whole of an amount before its parts, as the indemnity paid)
+  whole <- function(x) if (any(x & free & (to_date | is("total")))) x & (to_date | is("total")) else x
+  unpaid <- is("outstanding|(^|_)os(_|$)|o_s(_|$)")
+  take("incurred", whole(is("incurred") & money), is("(^|_)(gross|total|ultimate)(_|$)|(loss|claim)_?(amount|cost)") & money & !unpaid & !is("paid|payment|reserve"))
+  take("outstanding", whole(unpaid & money), whole(is("reserve|estimate") & money))
+  take("paid", whole(is("paid|payment") & money))
+  if (!any(nzchar(out[c("paid", "outstanding", "incurred")]))) take("incurred", is("amount|cost|severity|(^|_)(loss|claim)(_|$)") & money & !is("type|cause|peril"))
   take("policy", policy & number, policy & !start & !end & !day & !is("type|class|status|limit|premium"))
   take("claim", is("claim|loss") & number, is("(^|_)(claim|reference|ref)$") | (is("^(id|number|no)$")))
   out
@@ -106,7 +113,7 @@ dck_moved_chart <- function(clean, dark = FALSE) {
 dck_moved_title <- function(clean) if (any(clean$log$id == "total_row" & clean$log$removed > 0)) "How the fixes of claims moved the total, without the rows of totals" else "How the fixes moved the total"
 # (a problem in a word or two, for the axis of the chart)
 dck_short_names <- c(
-  empty_row = "Empty rows", total_row = "Totals", unread = "Not read", order = "Date order", serial = "Day numbers", strange = "No date", spelling = "Spelling", typo = "Typing",
+  empty_row = "Empty rows", total_row = "Totals", unread = "Not read", thousands = "Thousands", order = "Date order", serial = "Day numbers", strange = "No date", spelling = "Spelling", typo = "Typing",
   copy = "Copies", repeated = "Repeated", differs = "Differ", future = "Future", policy_dates = "Policy dates", report_first = "Reported first", closed_first = "Closed first",
   outside_policy = "Not covered", missing = "Missing", negative = "Below 0", not_adding = "Not adding", negative_claim = "Below 0", closed_reserve = "Closed", open_nothing = "Open, nil",
   open_closed = "Open, closed", closed_undated = "No date closed", status_unknown = "Status", large = "Large", nil = "Nil", rare = "Rare")

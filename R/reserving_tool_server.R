@@ -107,7 +107,7 @@ rsv_server_data <- function(input, output, session, tool) {
     origin <- keep("origin_col", guess[["origin"]])
     # columns without a telling name before the incurred claims and the premium, which are guessed below: a premium
     # taken for the development period or the amounts would be read as a period of a table with a row per origin
-    premium_pattern <- "prem|exposure|epi"
+    premium_pattern <- rsv_premium_pattern
     incurred_pattern <- "incurred|reported"
     plain_first <- function(x) x[order(grepl(premium_pattern, x, ignore.case = TRUE), grepl(incurred_pattern, x, ignore.case = TRUE))]
     # the amount is guessed before a development column without a telling name, which then is
@@ -207,6 +207,12 @@ rsv_server_data <- function(input, output, session, tool) {
       c(rsv_example_input(example), list(source = names(rsv_examples)[match(example, rsv_examples)]))
     }
   })
+  observeEvent(data_input()$unnamed, {
+    unnamed <- data_input()$unnamed
+    showNotification(paste0(if (length(unnamed) == 1) "The column " else "The columns ", paste(utils::head(unnamed, 5), collapse = ", "), if (length(unnamed) == 1) " is" else " are",
+                            " read as claims of a development period, though the name has no number as the others' have. If it is the premium or the loss ratio, choose it as that."),
+                     type = "warning", duration = 15)
+  })
   triangle <- reactive(data_input()$triangle)
   data_premium <- reactive({
     p <- data_input()$premium
@@ -283,11 +289,42 @@ rsv_server_development <- function(input, output, session, tool) {
   }
   factor_id <- function(kind, j) paste0("entered_", kind, "_", entered_start()$id, "_", j)
   last_triangle <- NULL
+  # the same claims with another cap on the large ones or another valuation date are the work in hand, whose choices stay with
+  # their origins and factors, as those of a settings file do. Other columns, periods or rows give other claims
+  claims_key <- function() {
+    if (!identical(input$data_source, "upload") || !identical(input$layout, "listing")) return(NULL)
+    ids <- setdiff(names(rsv_settings_inputs)[grepl("^listing_", names(rsv_settings_inputs))], c("listing_valuation", "listing_large_loss", "listing_large_losses"))
+    lapply(stats::setNames(nm = c(ids, "value_col", "incurred_col", "data_includes_header", "sep", "dec", "quote", "file1")),
+           function(id) if (id == "file1") input$file1$datapath else input[[id]])
+  }
+  last_claims <- NULL
+  # the choices of the triangle showing, kept as they are made: when another comes, its own are in their place
+  loaded$showing <- list()
+  observe({
+    ex <- excluded()
+    ratios <- reserving_link_ratios(triangle())
+    req(identical(dim(ex), dim(ratios)))
+    typed <- entered()
+    loaded$showing$development <- list(
+      periods = input$periods, tail_from = input$tail_from, exclusions = rsv_exclusion_labels(`dimnames<-`(ex, dimnames(ratios))),
+      entered = typed$factors[!is.na(typed$factors)], reasons = typed$reasons[nzchar(typed$reasons)])
+  }, priority = -10)
   generation <- reactiveVal(0)
   observeEvent(list(triangle(), tool$columns_settled()), {
     tri <- triangle()
     wanted <- if (tool$columns_settled()) loaded$pending
     if (identical(tri, last_triangle) && is.null(wanted)) return()
+    claims <- claims_key()
+    if (is.null(wanted) && !is.null(claims) && !is.null(last_triangle)) {
+      if (identical(claims, last_claims)) {
+        wanted <- loaded$showing$development
+        tool$loaded_origins(loaded$showing$origins)
+      } else if (identical(claims$file1, last_claims$file1) && rsv_has_choices(loaded$showing)) {
+        showNotification("These are other claims of the file: the factors, link ratios, premiums, loss ratios and methods chosen before start again.",
+                         type = "warning", duration = 12)
+      }
+    }
+    last_claims <<- claims
     last_triangle <<- tri
     generation(isolate(generation()) + 1)
     ratios <- reserving_link_ratios(tri)
@@ -685,6 +722,7 @@ rsv_server_ultimates <- function(input, output, session, tool) {
   origin_data <- function() list(triangle = triangle(), premium = data_premium(), prior = data_prior())
   # whether the data showing is what the loaded settings were saved with: the same example or file
   same_data <- function(saved) {
+    if (isTRUE(saved$showing)) return(TRUE)
     if (!identical(input$data_source, "upload")) return(!identical(saved$source, "upload") && identical(saved$example, or_default(input$example, "raa")))
     isTRUE(unname(saved$fingerprint) == unname(tool$sign_off$data()$fingerprints["file1"]))
   }
@@ -832,6 +870,15 @@ rsv_server_ultimates <- function(input, output, session, tool) {
       method = vapply(seq_len(m), function(i) as.character(value("method", i)), character(1))
     )
   })
+
+  # (the origins' choices as they are made, for the same claims with another cap or valuation date)
+  observe({
+    v <- origin_values()
+    defaults <- origin_defaults(triangle(), data_premium(), input$prior_loss_ratio, or_default(input$method_all, "cl"))
+    prior <- 100 * v$prior
+    tool$loaded$showing$origins <- list(label = rownames(triangle()), premium = v$premium, prior = prior, method = v$method, showing = TRUE)
+    tool$loaded$showing$typed <- !is.null(loaded_origins()) || !isTRUE(all.equal(list(v$premium, prior, v$method), unname(defaults[c("premium", "prior", "method")])))
+  }, priority = -10)
 
   results <- reactive({
     v <- origin_values()
@@ -1518,8 +1565,8 @@ rsv_server_ifrs17 <- function(input, output, session, tool) {
                             if (tapered) paste0(", reduced by a taper of ", format(r$taper), " a year to no less than ",
                                                 netsimr_percent(r$taper_floor, 0)),
                             ", discounted.",
-                            if (is.finite(r$confidence_level)) paste0(" The best estimate plus this risk adjustment is the ",
-                                                                       netsimr_percent(r$confidence_level), " quantile of the bootstrap.")))
+                            if (is.finite(r$confidence_level)) paste0(" The bootstrap's mean plus this risk adjustment is its ", netsimr_percent(r$confidence_level),
+                                                                       " quantile: the confidence level, if the reserves selected vary as the bootstrap's do.")))
   })
 
   # the confidence level of the risk adjustment over one year and until ultimate

@@ -199,8 +199,10 @@ test_that("a Sliced or Piecewise fit made with other policy limits asks to be ru
     expect_error(output$fitted_sliced_pareto, "policy limits")
     session$setInputs(export_severity = "Piecewise Pareto")
     expect_error(export_values(), "policy limits on the Severity tab have changed since the Piecewise Pareto tab was run")
-    expect_equal(intersect(names(report_data()), c("severity", "sliced", "piecewise")), "severity")
-    expect_match(output$report_download$html, "Analyses run before the policy limits changed are left out", fixed = TRUE)
+    #the Severity tab's fit too: its report had the figures without limits beside settings with them
+    expect_error(output$sev_param_summary, "policy limits on the Severity tab have changed")
+    expect_length(intersect(names(report_data()), c("severity", "sliced", "piecewise")), 0)
+    expect_match(output$report_download$html, "The policy limits have changed since the analyses were run", fixed = TRUE)
     #run again on the same claims, the points stay where they were put (they went back to the percentiles)
     moved <- character()
     session$sendInputMessage <- function(inputId, message) moved <<- c(moved, inputId)

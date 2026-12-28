@@ -94,7 +94,7 @@ glm_formula_with_bands <- function(formula, column, term) {
   if (is.null(parsed)) return(if (nzchar(trimws(formula))) paste(trimws(formula), "+", term) else term)
   added <- function(x) if (is.call(x) && identical(x[[1]], as.name("+")) && length(x) == 3) c(added(x[[2]]), added(x[[3]])) else list(x)
   kept <- Filter(function(x) !identical(all.vars(x), column) && !identical(x, 1), added(parsed))
-  paste(c(vapply(kept, function(x) paste(deparse(x, width.cutoff = 500), collapse = " "), character(1)), term), collapse = " + ")
+  paste(c(vapply(kept, function(x) paste(deparse(x, width.cutoff = 500, backtick = TRUE), collapse = " "), character(1)), term), collapse = " + ")
 }
 
 # The refining part of the Rates tab: `tool` holds what the earlier tabs define; it returns the

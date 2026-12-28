@@ -196,7 +196,9 @@ sim_tab_return_periods <- c(2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000
 sim_tab_compare_sheets <- function(entries, names) {
   names <- make.unique(names, sep = " ")
   labels <- c(n = "Simulations", undefined = "Undefined (NaN) totals", mean = "Mean", sd = "Standard deviation", median = "Median",
-              var99 = "VaR 99%", var995 = "VaR 99.5%", tvar995 = "TVaR 99.5%", hit_prob = "Chance the layers are hit", loss_on_line = "Loss on line")
+              var99 = "VaR 99%", var995 = "VaR 99.5%", tvar995 = "TVaR 99.5%", hit_prob = "Chance the layers are hit", loss_on_line = "Loss on line",
+              upfront_premium = "Premium", reinstatement_premium = "Expected reinstatement premium", total_premium = "Expected total premium",
+              loss_ratio = "Expected loss ratio")
   metrics <- lapply(entries, function(e) unname(vapply(e$metrics[names(labels)], as.numeric, numeric(1))))
   known <- Reduce(`|`, lapply(metrics, function(x) !is.na(x)))
   #each run stops at its own longest return period (at most a tenth of its simulations)
@@ -252,7 +254,12 @@ sim_tab_compare_entry <- function(run) {
       var995 = pick(stats, "var995"),
       tvar995 = pick(stats, "tvar995"),
       hit_prob = pick(layer, "hit_prob"),
-      loss_on_line = pick(layer, "loss_on_line")
+      loss_on_line = pick(layer, "loss_on_line"),
+      #of a layer with a premium
+      upfront_premium = pick(layer, "upfront_premium"),
+      reinstatement_premium = pick(layer, "expected_reinstatement_premium"),
+      total_premium = pick(layer, "expected_total_premium"),
+      loss_ratio = pick(layer, "expected_loss_ratio")
     ),
     curve = sim_tab_return_period_curve(totals),
     points = sim_tab_return_period_curve(totals, sim_tab_return_periods),
@@ -319,6 +326,12 @@ sim_tab_metrics_table <- function(entries, names) {
       if (has_value("loss_on_line")) tags$tr(
         tags$td("Loss on line"),
         lapply(entries, function(e) tags$td(sim_tab_fmt_pct(e$metrics$loss_on_line, 2)))
+      ),
+      if (has_value("upfront_premium")) tagList(
+        amount_row("Premium", "upfront_premium"),
+        amount_row("Expected reinstatement premium", "reinstatement_premium"),
+        amount_row("Expected total premium", "total_premium"),
+        tags$tr(tags$td("Expected loss ratio"), lapply(entries, function(e) tags$td(sim_tab_fmt_pct(e$metrics$loss_ratio))))
       )
     )
   )
@@ -798,7 +811,8 @@ sim_compare_tab_ui <- function(id) {
             icon("circle-info"),
             tags$span(
               "Results differ between runs partly because of simulation noise, ",
-              "unless the runs use the same custom seed. Differences at long return periods are the noisiest."
+              "unless the runs have the same custom seed, claim count distribution and number of simulations, as when layers are ",
+              "compared: with another claim count, the same seed draws other claims. Differences at long return periods are the noisiest."
             )
           )
         )

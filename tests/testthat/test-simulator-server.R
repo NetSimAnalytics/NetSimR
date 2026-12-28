@@ -330,3 +330,31 @@ test_that("the page says when its settings are no longer those of the run", {
     expect_false(run_outdated())
   })
 })
+
+test_that("fields that the choices do not use leave the run as it is", {
+  skip_server_on_cran()
+  shiny::testServer(shiny_simulator_server, {
+    set_run_inputs(session, RunSimulations = 1)
+    session$setInputs(sev_cap_amount = 5000, reinsurance_structure_eel_deductible_amount = 100, reinsurance_structure_al_limit_amount = 900, reinsurance_structure_eel_premium = 7)
+    expect_false(run_outdated())
+    session$setInputs(sevCapBinary = TRUE)
+    expect_true(run_outdated())
+    session$setInputs(sevCapBinary = FALSE, reinsuranceStructureEEL = "Unlimited Layer")
+    expect_true(run_outdated())
+    session$setInputs(RunSimulations = 2)
+    session$setInputs(reinsurance_structure_eel_limit_amount = 77)
+    expect_false(run_outdated())
+    session$setInputs(reinsurance_structure_eel_deductible_amount = 200)
+    expect_true(run_outdated())
+  })
+})
+
+test_that("the runs compared show the premium of a layer", {
+  entry <- list(name = "A", metrics = list(n = 10, undefined = 0, mean = 5, sd = 1, median = 5, var99 = 7, var995 = 8, tvar995 = 9, hit_prob = 0.1, loss_on_line = 0.2,
+                                           upfront_premium = 1234, reinstatement_premium = 56, total_premium = 1290, loss_ratio = 0.4),
+                points = data.frame(return_period = 2, loss = 5))
+  html <- as.character(sim_tab_metrics_table(list(entry), "A"))
+  for (shown in c("Expected reinstatement premium", "1,290", "Expected loss ratio")) expect_match(html, shown, fixed = TRUE)
+  entry$metrics[c("upfront_premium", "reinstatement_premium", "total_premium", "loss_ratio")] <- NA_real_
+  expect_no_match(as.character(sim_tab_metrics_table(list(entry), "A")), "premium")
+})

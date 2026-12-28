@@ -458,6 +458,13 @@ test_that("GLM fitting tool applies column choices from a settings file once the
     session$setInputs(data_source = "CSV File", csv_file = list(datapath = csv$path, name = "glm.csv"), submit = 1)
     session$flushReact()
     expect_equal(pending_columns(), list())
+    #data without the offset or the weights of the model says so, as the model would be another without them
+    session$setInputs(response_variable = "y", weights = "w", offset = "None")
+    other <- write_csv(data.frame(y = 1:20, x1 = 20:1))
+    said <- character(0)
+    testthat::with_mocked_bindings(session$setInputs(csv_file = list(datapath = other, name = "other.csv"), submit = 2),
+                                   showNotification = function(ui, ...) said <<- c(said, as.character(ui)))
+    expect_match(paste(said, collapse = " "), "The data has no column 'w' for the weights (now None)", fixed = TRUE)
   })
 })
 
@@ -532,4 +539,35 @@ test_that("the alpha of the layer between the points is found when the first sea
     best <- stats::optimize(squares, c(0, 20), w = w, z = z, tol = 1e-9)$minimum
     expect_equal(dft_fit_sliced_layer(x, 12000, 50000), best, tolerance = 1e-4)
   }
+})
+
+test_that("a fit is of the columns and options of its run", {
+  skip_server_on_cran()
+  csv <- write_claims_csv()
+  shiny::testServer(distribution_fitting_tool_Server, {
+    upload(session, csv$path)
+    session$setInputs(severity_var = "sev", severity_hist_bins = 20, sev_fit_log_scale = FALSE, sev_threshold = NA, execute_sev_analysis = 1)
+    expect_true(is.list(report_data()$severity))
+    session$setInputs(sev_threshold = 500)
+    expect_error(output$sev_param_summary, "columns or options have changed since the analysis was run")
+    expect_match(output$report_download$html, "columns or options have")
+    expect_null(report_data()$severity)
+    session$setInputs(sev_threshold = NA)
+    expect_true(is.list(report_data()$severity))
+    #an analysis that cannot be shown is named in the report, not left out without a word
+    session$setInputs(sliced_sev_var = "sev", execute_sliced_sev_analysis = 1)
+    session$setInputs(slicing_point_left = 8000, slicing_point_right = 2000)
+    file <- tempfile(fileext = ".html")
+    write_distribution_report(file, report_data())
+    html <- paste(readLines(file, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+    expect_match(html, "Not in this report")
+    expect_match(html, "above the first")
+  })
+})
+
+test_that("the summary of weighted counts is that of the counts repeated", {
+  counts <- c(3, 0, 2, 7, 2)
+  weights <- c(2, 5, 1, 1, 4)
+  expect_equal(unclass(dft_weighted_summary(counts, weights)), unclass(summary(rep(counts, weights))), ignore_attr = TRUE)
+  expect_equal(dft_weighted_summary(counts, weights / 10)[["Mean"]], sum(counts * weights) / 13)
 })

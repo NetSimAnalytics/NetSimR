@@ -105,7 +105,7 @@ rnw_quote_table <- function(q) {
   or_dash <- function(shown, x) ifelse(is.na(x), netsimr_dash, shown)
   rows <- lapply(seq_len(nrow(q)), function(i) {
     x <- q[i, ]
-    list(x$layer, paste(netsimr_amount(x$limit), "xs", netsimr_amount(x$deductible)), or_dash(netsimr_amount(x$quoted), x$quoted), netsimr_amount(x$technical),
+    list(x$layer, paste0(netsimr_amount(x$limit), " xs ", netsimr_amount(x$deductible), ", ", xlp_reinstatement_text(x$reinstatements, x$reinstatement_rate)), or_dash(netsimr_amount(x$quoted), x$quoted), netsimr_amount(x$technical),
          or_dash(netsimr_percent(x$difference_share), x$quoted), or_dash(netsimr_percent(x$rol_quoted, 2), x$quoted), netsimr_percent(x$rol_technical, 2),
          netsimr_percent(x$loss_on_line, 2), or_dash(paste(netsimr_fmt(x$payback, 3), "years"), x$quoted), or_dash(netsimr_percent(x$margin), x$quoted),
          or_dash(netsimr_percent(x$change), x$change))
@@ -211,9 +211,13 @@ xlp_server_renewal <- function(input, output, session, tool) {
                          reinstatement_rate = field("reinstatement_rate"), expected_loss = vapply(priced, function(p) p$expected_loss, numeric(1)),
                          used = vapply(priced, function(p) p$used, numeric(1)), quoted = field("quoted"), expiring = field("expiring"))
     history <- lapply(priced, function(p) p$history)
+    # (the layers a note is of are named, when it is not of all of them)
     notes <- vapply(priced, function(p) or_default(p$note, ""), character(1))
+    notes <- vapply(unique(notes[nzchar(notes)]), function(note) {
+      if (all(notes == note)) note else paste0(paste(names(l)[notes == note], collapse = ", "), ": ", note)
+    }, character(1), USE.NAMES = FALSE)
     list(quotes = netsimr_checked(compare_quotes(quotes, r$loading)),
-         history = if (!any(vapply(history, is.null, logical(1)))) history, notes = unique(notes[nzchar(notes)]))
+         history = if (!any(vapply(history, is.null, logical(1)))) history, notes = notes)
   })
   rnw_quoted <- reactive(any(!is.na(renewal()$quotes$quoted)))
 
@@ -254,7 +258,8 @@ xlp_server_renewal <- function(input, output, session, tool) {
     list(Pricing = list(`Rating year` = format(r$year), `Subject premium` = netsimr_amount(r$premium), Loading = netsimr_percent_typed(r$loading),
                         `Experience rate` = m[[1]]$experience,
                         `Weight of the experience` = rnw_weights_text(vapply(m, function(x) x$weight, numeric(1))),
-                        `Claims inflation` = paste0(format(number(input$inflation)), "% a year")))
+                        `Claims inflation` = paste0(format(number(input$inflation)), "% a year"),
+                        `Exposure rate` = or_default(quiet(tool$exposure_basis()), "Not available")))
   }
 
   list(rnw_id = rnw_id, rnw_value = rnw_value, loaded_renewal = loaded_renewal, layers = layers, renewal = renewal, rnw_quoted = rnw_quoted)

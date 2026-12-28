@@ -203,6 +203,9 @@ glm_combined_rates <- function(first, second, labels = c("first", "second")) {
 # What the product of two models is of, in the form of a model's choices: for its JSON, its workbook and
 # the words on its exposure. Only one of the two can have an offset, which the product would take twice.
 glm_combined_spec <- function(first, second) {
+  if (identical(first$response, second$response)) {
+    stop("both models predict ", first$response, ": one must be of the number of claims and the other of their average cost. Remove the kept table to start again", call. = FALSE)
+  }
   has_offset <- function(spec) !is.null(glm_offset_words(spec)) || length(glm_typed_offsets(spec$formula)) > 0
   if (has_offset(first) && has_offset(second)) {
     stop("both models have an offset, and their product would take the exposure twice: fit the average claim without one", call. = FALSE)
@@ -285,8 +288,10 @@ glm_server_combined <- function(input, output, session, tool) {
   output$combine_kept <- renderUI({
     k <- kept()
     if (is.null(k)) return(tags$span(class = "sim-muted", "None kept yet."))
-    tags$span(class = "sim-muted", paste0("Kept: ", k$spec$response, " (", glm_family_label(k$spec), "), of '", k$import$source, "'", if (k$refined) ", as refined", "."))
+    tagList(tags$span(class = "sim-muted", paste0("Kept: ", k$spec$response, " (", glm_family_label(k$spec), "), of '", k$import$source, "'", if (k$refined) ", as refined", ".")),
+            actionButton("combine_remove", "Remove it", icon = icon("xmark"), class = "btn-sm btn-outline-dft"))
   })
+  observeEvent(input$combine_remove, kept(NULL))
 
   # the product, NULL without a kept table or before another model is fitted
   combined <- reactive({
@@ -298,7 +303,7 @@ glm_server_combined <- function(input, output, session, tool) {
     labels <- make.unique(c(k$spec$response, result$spec$response), sep = " ")
     netsimr_checked({
       spec <- glm_combined_spec(k$spec, result$spec)
-      c(glm_combined_rates(k$rates, rates, labels), list(spec = spec))
+      c(glm_combined_rates(k$rates, rates, labels), list(spec = spec, kept_source = k$import$source))
     }, "The two rate tables do not multiply: ", ".")
   })
   output$combine_result <- renderUI({
@@ -369,7 +374,7 @@ glm_combined_section <- function(rates) {
   if (is.null(rates)) return(NULL)
   list(id = "combined", title = "Frequency and severity together", content = tagList(
     tags$p(class = "section-intro", paste0(
-      "The rate table of ", rates$labels[1], ", kept, times that of ", rates$labels[2], ", the model of this report. Base rate ", netsimr_fmt(rates$base_rate, 5), " (",
+      "The rate table of ", rates$labels[1], ", kept", if (!is.null(rates$kept_source)) paste0(" from a model of '", rates$kept_source, "'"), ", times that of ", rates$labels[2], ", the model of this report. Base rate ", netsimr_fmt(rates$base_rate, 5), " (",
       netsimr_fmt(rates$base_rates[1], 4), " \u00d7 ", netsimr_fmt(rates$base_rates[2], 5), "): a policy's claims cost is the base rate times its relativity in every rating factor",
       glm_times_exposure(rates$spec), ". ", glm_combined_missing(rates))),
     lapply(names(rates$factors), function(name) {

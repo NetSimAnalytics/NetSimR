@@ -43,13 +43,19 @@ cit_server_claims <- function(input, output, session, tool) {
                         "Upload a file of claims on the Claims tab, or choose the example.", min_columns = 2)
   })
   dec <- function() if (using_example()) "." else or_default(input$dec, ".")
-  # a file uploaded is the data, also after the example
-  observeEvent(input$file, updateRadioButtons(session, "source", selected = "upload"))
+  # a file uploaded is the data, also after the example, whose large loss and period left out are not for it
+  observeEvent(input$file, {
+    if (using_example()) {
+      if (identical(number(input$large_loss), cit_example_choices$large_loss)) updateNumericInput(session, "large_loss", value = NA)
+      if (identical(input$exclude, cit_example_choices$exclude)) updateTextInput(session, "exclude", value = "")
+    }
+    updateRadioButtons(session, "source", selected = "upload")
+  })
   observeEvent(input$try_example, {
     updateRadioButtons(session, "source", selected = "example")
     updateRadioButtons(session, "period", selected = "year")
-    updateNumericInput(session, "large_loss", value = 50000)
-    updateTextInput(session, "exclude", value = "2020")
+    updateNumericInput(session, "large_loss", value = cit_example_choices$large_loss)
+    updateTextInput(session, "exclude", value = cit_example_choices$exclude)
     bslib::nav_select("cit_navbar", "change", session = session)
   })
 
@@ -80,12 +86,13 @@ cit_server_claims <- function(input, output, session, tool) {
     })
   })
 
-  # the figures of the periods: what is in the boxes, else what a settings file gave, else the example's
-  loaded_periods <- reactiveVal(list())
+  # the figures of the periods: what is in the boxes, else what a settings file of these claims gave, else the example's
+  # (a year's exposure in the example is not that of a file, nor the other way round)
+  loaded_periods <- reactiveVal(list(example = FALSE, values = list()))
   period_value <- function(field, label) {
     example <- using_example()
     x <- tool$drawn$value(cit_period_id(field, label, example))
-    if (is.null(x)) x <- loaded_periods()[[field]][label]
+    if (is.null(x) && loaded_periods()$example == example) x <- loaded_periods()$values[[field]][label]
     if (length(x) == 1 && !is.null(names(x)) && is.na(names(x))) x <- NULL
     if (is.null(x)) x <- if (example) cit_example_periods(label, period())[[field]] else NA_real_
     number(unname(x))
@@ -344,9 +351,10 @@ cit_server_settings <- function(input, output, session, tool) {
         if ((is.numeric(x) || is.logical(x)) && length(x) == length(labels)) stats::setNames(as.numeric(x), labels)
       })
       given <- Filter(Negate(is.null), given)
-      tool$loaded_periods(given)
+      example <- identical(v$source, "example")
+      tool$loaded_periods(list(example = example, values = given))
       for (field in names(given)) for (label in labels) {
-        id <- cit_period_id(field, label, identical(v$source, "example"))
+        id <- cit_period_id(field, label, example)
         tool$drawn$replace(id)
         updateNumericInput(session, id, value = given[[field]][[label]])
       }

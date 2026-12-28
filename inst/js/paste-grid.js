@@ -59,19 +59,32 @@
   }
 
   /* the numbers of a column's cells: read with a decimal point, or with a decimal comma where only
-     that reads all of them. A ratio (a factor, an index, a correlation) has no thousands, so a
-     single comma in it is always a decimal one */
-  function readNumbers(cells, kind) {
+     that reads all of them, or where the rest of the block (`comma`) can only be read so. A ratio (a
+     factor, an index, a correlation) has no thousands, so a single comma in it is always a decimal one */
+  function readNumbers(cells, kind, comma) {
     var read = function (comma) { return cells.map(function (x) { return readNumber(x, comma); }); };
     var all = function (values) { return values.every(function (v) { return v !== null; }); };
     var commas = kind !== 'amount' && cells.some(function (x) { return /,/.test(x); }) &&
       !cells.some(function (x) { return /\./.test(x); });
+    if (comma && kind === 'amount') commas = true;
     var values = read(commas);
     if (!all(values)) {
       var other = read(!commas);
       if (all(other)) values = other;
     }
     return values;
+  }
+
+  /* whether a block writes decimals with a comma: a cell such as 1.234,56 or 1,02 can only be read so, and none only with a point */
+  function decimalComma(texts) {
+    var only = function (comma) { return texts.some(function (x) { return readNumber(x, comma) && !readNumber(x, !comma); }); };
+    return only(true) && !only(false);
+  }
+  /* 1.020 is a thousand and twenty in much of Europe: the first such cell of a column of whole amounts, where nothing tells */
+  function perhapsThousands(cells) {
+    var whole = cells.every(function (x) { return x === '' || /^\d+$|^\d{1,3}(\.\d{3})+$/.test(x); });
+    var found = whole ? cells.filter(function (x) { return /^[1-9]\d{0,2}\.\d{3}$/.test(x); }) : [];
+    return found.length ? found[0] : null;
   }
 
   function choiceValue(select, text) {
@@ -213,6 +226,7 @@
   /* the values of the placed cells, column by column: { values, notes } or { error } */
   function readCells(cells, g) {
     var notes = [], columns = {}, error = null;
+    var comma = decimalComma(cells.filter(function (cell) { return isNumeric(g.kinds[cell.col]); }).map(function (cell) { return cell.text; }));
     cells.forEach(function (cell) { (columns[cell.col] = columns[cell.col] || []).push(cell); });
     Object.keys(columns).forEach(function (key) {
       var column = columns[key], kind = g.kinds[key];
@@ -225,7 +239,11 @@
         if (cell.value === null) bad(cell, 'one of the ' + g.names[key]);
       });
       else {
-        var numbers = readNumbers(column.map(function (cell) { return cell.text; }), kind);
+        var texts = column.map(function (cell) { return cell.text; });
+        var numbers = readNumbers(texts, kind, comma);
+        var doubt = kind === 'amount' && !comma ? perhapsThousands(texts) : null;
+        if (doubt && numbers.every(function (n) { return n !== null; })) notes.push(doubt + ' was read as ' + Number(doubt) + ', with a decimal point: if it is ' + doubt.replace('.', '') +
+          ', copy the cells without the marks of the thousands.');
         var given = numbers.filter(function (n) { return n && !n.blank; });
         /* loss ratios as shares: Excel holds 70% as 0.7. A file's column has the same rule (rsv_percentages()) */
         var shares = kind === 'percent' && given.length > 0 && given.every(function (n) { return !n.percent && Math.abs(n.value) <= 5; }) &&

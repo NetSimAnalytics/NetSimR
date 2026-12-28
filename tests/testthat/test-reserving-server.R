@@ -953,3 +953,43 @@ test_that("the notes beside the figures of the page are in the report and the wo
     expect_true(any(notes$sheet == "Clark" & grepl("cannot be used", notes$note)))
   }))
 })
+
+test_that("the same claims with another cap or valuation date keep the choices made", {
+  skip_server_on_cran()
+  set.seed(1)
+  n <- 600
+  loss <- as.Date("2019-01-01") + sample(0:2190, n, replace = TRUE)
+  tx <- data.frame(loss_date = format(loss), payment_date = format(loss + round(stats::rexp(n, 1 / 400))), paid = round(stats::rlnorm(n, 8, 1.2)), claim = seq_len(n),
+                   class = rep(c("A", "B"), n / 2))
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(tx, path, row.names = FALSE)
+  said <- character(0)
+  local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, as.character(ui)))
+  shiny::testServer(reserving_tool_Server, {
+    session$setInputs(data_source = "upload", file1 = list(datapath = path, name = "listing.csv"), data_includes_header = TRUE, sep = ",", dec = ".", quote = "\"", layout = "listing",
+                      listing_origin_col = "loss_date", listing_date_col = "payment_date", value_col = "paid", listing_origin_period = "year", listing_development_period = "year",
+                      listing_valuation = "2024-12-31", listing_values = "movements", listing_claim_col = "claim", listing_large_loss = NA, listing_large_losses = "cap",
+                      listing_filter_col = "none", prior_loss_ratio = 70, method_all = "cl", periods = "all", average = "volume", tail_method = "none")
+    cl()
+    session$setInputs(ratio_toggle = list(row = 2, col = 1))
+    expect_true(excluded()[2, 1])
+    id <- regmatches(output$factor_inputs$html, regexpr("entered_factor_[0-9]+_2", output$factor_inputs$html))
+    do.call(session$setInputs, stats::setNames(list(1.9), id))
+    expect_equal(unname(entered()$factors[2]), 1.9)
+    uncapped <- sum(triangle(), na.rm = TRUE)
+    session$setInputs(listing_large_loss = 5000)
+    expect_lt(sum(triangle(), na.rm = TRUE), uncapped)
+    expect_true(excluded()[2, 1])
+    expect_equal(sum(excluded()), 1)
+    expect_equal(unname(entered()$factors[2]), 1.9)
+    #a year later the choices are with their origins and factors
+    session$setInputs(listing_valuation = "2023-12-31")
+    expect_true(excluded()[2, 1])
+    expect_no_match(paste(said, collapse = " "), "other claims of the file")
+    #other claims start again, and the tool says so
+    session$setInputs(listing_filter_col = "class", listing_filter_value = "A")
+    triangle()
+    expect_equal(sum(excluded()), 0)
+    expect_match(paste(said, collapse = " "), "other claims of the file")
+  })
+})

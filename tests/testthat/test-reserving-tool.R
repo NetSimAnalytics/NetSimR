@@ -164,3 +164,21 @@ test_that("Clark's notes say what underwriting origins include", {
   expect_match(rsv_clark_notes(list(origins = "underwriting", notes = "A"))[1], "claims still to happen on the policies written")
   expect_null(rsv_clark_notes(list(origins = "accident", notes = NULL)))
 })
+
+test_that("GWP and the like are premiums, and a column of a wide table without a number is named", {
+  is_premium <- function(x) grepl(rsv_premium_pattern, x, ignore.case = TRUE)
+  expect_true(all(is_premium(c("GWP", "NEP", "GNPI", "EGNPI", "Earned premium", "gwp_2024", "Exposure"))))
+  expect_false(any(is_premium(c("Paid", "Newport", "Incurred", "Dev 12", "wp"))))
+  wide <- data.frame(year = 2021:2023, Volume = c(1, 2, 3), `12` = c(10, 11, 12), `24` = c(20, 22, NA), `36` = c(25, NA, NA), check.names = FALSE)
+  expect_identical(rsv_upload_input(wide, "wide", "year")$unnamed, "Volume")
+  expect_null(rsv_upload_input(wide[-2], "wide", "year")$unnamed)
+})
+
+test_that("numbers separated by semicolons may have decimal commas", {
+  values <- function(x) netsimr_number_list(x)$values
+  expect_equal(values("2,5; 3,0"), c(2.5, 3))
+  expect_equal(values("12,5%; 20"), c(12.5, 20))
+  expect_equal(values("2.5, 3, 4"), c(2.5, 3, 4))
+  expect_equal(values("2.5; 3; 4"), c(2.5, 3, 4))
+  expect_equal(values("1, 2; 3"), c(1, 2, 3))
+})

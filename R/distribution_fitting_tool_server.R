@@ -36,21 +36,35 @@ distribution_fitting_tool_Server <- function(input, output, session) {
     source <- or_default(input$sev_limit_source, "none")
     list(source, switch(source, value = input$sev_limit, column = input$sev_limit_col))
   }
+  # the columns and options an analysis takes when it runs, and nothing until then
+  choices_key <- function(button) {
+    ids <- switch(button,
+      execute_freq_analysis = c("counts_var", "counts_weighted_var", if (isTRUE(input$counts_weighted_var)) "counts_weights_var"),
+      execute_sev_analysis = c("severity_var", "sev_threshold"),
+      execute_sliced_sev_analysis = "sliced_sev_var", execute_piecewise_sev_analysis = "piecewise_pareto_var",
+      execute_exposure_analysis = c("ec_loss_var", "ec_si_var", "ec_deductible_var", "ec_limit_var", "ec_boot"))
+    # (a box not drawn yet is an empty one)
+    lapply(stats::setNames(nm = ids), function(id) if (is.null(input[[id]]) || is.na(input[[id]][1])) "" else input[[id]])
+  }
   run_keys <- reactiveValues()
+  run_choices <- reactiveValues()
   run_limits <- reactiveValues()
   for (button in c("execute_freq_analysis", "execute_sev_analysis", "execute_sliced_sev_analysis",
                    "execute_piecewise_sev_analysis", "execute_exposure_analysis")) local({
     id <- button
     observeEvent(input[[id]], {
       run_keys[[id]] <- data_key()
-      if (id %in% c("execute_sliced_sev_analysis", "execute_piecewise_sev_analysis")) run_limits[[id]] <- limits_key()
+      run_choices[[id]] <- choices_key(id)
+      if (id %in% c("execute_sev_analysis", "execute_sliced_sev_analysis", "execute_piecewise_sev_analysis")) run_limits[[id]] <- limits_key()
     }, priority = 10)
   })
-  # what has changed since an analysis was run, in words; NULL when it is as it was
+  # what has changed since an analysis was run, in words; NULL when it is as it was. Its figures are then not those of the page's
+  # choices, which the report and the settings file in it give
   changed_since <- function(button) {
     if (!identical(run_keys[[button]], data_key())) return("The data has changed")
     limits <- run_limits[[button]]
-    if (!is.null(limits) && !identical(limits, limits_key())) "The policy limits on the Severity tab have changed"
+    if (!is.null(limits) && !identical(limits, limits_key())) return("The policy limits on the Severity tab have changed")
+    if (!identical(run_choices[[button]], choices_key(button))) "The columns or options have changed"
   }
   current_run <- function(button) isTruthy(input[[button]]) && is.null(changed_since(button))
 
@@ -211,7 +225,6 @@ dft_server_data <- function(input, output, session, tool) {
       }
       updateSelectizeInput(session, id, choices = columns, selected = selected[[id]])
     }
-    column_choices(list(layout = layout, guesses = guesses, selected = selected))
     # the policy limit column: the one chosen while the file has it, else one named like a limit. Without
     # one none is chosen, and the limits are switched off (the example of the Welcome tab switches them on):
     # any other column, such as a claim number, would be taken for limits
@@ -232,8 +245,8 @@ dft_server_data <- function(input, output, session, tool) {
     }
     updateSelectizeInput(session, "sev_limit_col", choices = c("Choose a column" = "", columns), selected = limit)
     # the exposure curve tab: the loss, and the optional sum insured, deductible and limit
-    # columns, each the one chosen while the file has it, else one named like it
-    optional <- list(ec_loss_var = list(pattern = "loss|amount|claim|paid|incurred|damage", default = severity_default),
+    # columns, each the one chosen while the file has it, else one named like it (a guess is made again, as those above are)
+    optional <- list(ec_loss_var = list(pattern = "loss|amount|paid|incurred|damage", default = severity_default),
                      ec_si_var = list(pattern = "sum_?insured|insured|tsi|mpl|pml|^si$|value", default = "none"),
                      ec_deductible_var = list(pattern = "deductible|excess|retention|threshold", default = "none"),
                      ec_limit_var = list(pattern = "limit", default = "none"))
@@ -244,13 +257,15 @@ dft_server_data <- function(input, output, session, tool) {
       chosen <- if (!is.null(loaded) && loaded %in% choices) {
         pending$columns[[id]] <- NULL
         loaded
-      } else if (!is.null(current) && current %in% choices && !(changed && id != "ec_loss_var" && identical(current, "none"))) {
+      } else if (!is.null(current) && current %in% choices && !(changed && current %in% c(guesses[[id]], if (id != "ec_loss_var") "none"))) {
         current
       } else {
-        or_default(by_name(optional[[id]]$pattern), optional[[id]]$default)
+        guesses[[id]] <- or_default(by_name(optional[[id]]$pattern), optional[[id]]$default)
+        guesses[[id]]
       }
       updateSelectizeInput(session, id, choices = choices, selected = chosen)
     }
+    column_choices(list(layout = layout, guesses = guesses, selected = selected))
   })
 
   # the preview shows the first rows; the analyses use every row
@@ -470,7 +485,7 @@ dft_server_frequency <- function(input, output, session, tool) {
   output$freq_summary <- renderPrint({
     need_run("execute_freq_analysis", "claim counts")
     x <- freq_input()
-    print(summary(x$counts))
+    print(if (x$weighted) dft_weighted_summary(x$counts, x$weights) else summary(x$counts))
     if (x$weighted) cat("\nTotal weight:", netsimr_fmt_count(sum(x$weights)), "\n")
   })
 
@@ -1486,12 +1501,11 @@ dft_server_export <- function(input, output, session, tool) {
 
   # the run of a model's tab, with a message naming the tab when it has not been run
   need_tab_run <- function(button, tab, model, use = "send") {
-    validate(
-      need(has_data(), "Upload a data file on the Data tab first, or choose an example."),
-      need(isTruthy(input[[button]]), paste0("Run the analysis on the ", tab, " tab to ", use, " its ", model, " fit.")),
-      need(current_run(button), paste0(tool$changed_since(button), " since the ", tab, " tab was run: run it again to ", use, " its ",
-                                       model, " fit."))
-    )
+    # (one at a time: validate() shows every message that fails)
+    validate(need(has_data(), "Upload a data file on the Data tab first, or choose an example."))
+    validate(need(isTruthy(input[[button]]), paste0("Run the analysis on the ", tab, " tab to ", use, " its ", model, " fit.")))
+    validate(need(current_run(button), paste0(tool$changed_since(button), " since the ", tab, " tab was run: run it again to ", use, " its ",
+                                              model, " fit.")))
   }
 
   # the frequency chosen on the tab, as dft_simulator_settings() takes it; NULL to leave the simulator's
@@ -1653,7 +1667,9 @@ dft_server_limits <- function(input, output, session, tool) {
     s <- switch(dft_export_severity_models[[model]], severity = tool$sev_input(), sliced = tool$sliced_input(), piecewise = tool$piecewise_input())
     above_only <- model %in% c("Pareto", "Generalised Pareto")
     list(claims = s$claims, censored = s$censored, column = s$column, threshold = or_default(s$threshold, 0),
-         comparable = or_default(s$threshold, 0) == 0 || above_only)
+         comparable = or_default(s$threshold, 0) == 0 || above_only,
+         # (the sliced and piecewise models take the claims as they are, whatever the threshold)
+         ignored = if (is.null(s$threshold)) tool$typed_threshold() else 0)
   }
   ilf <- reactive({
     model <- or_default(input$ilf_model, "LogNormal")
@@ -1707,6 +1723,8 @@ dft_server_limits <- function(input, output, session, tool) {
                                         "Without a limit the mean claim is infinite, so there is no factor for unlimited cover.",
         if (r$data$threshold > 0 && !r$data$comparable) paste0("The claims are only known above ", netsimr_amount(r$data$threshold), ", so they have no figures of their own beside a fit from zero."),
         if (r$data$threshold > 0 && r$data$comparable) paste0("Of the claims above ", netsimr_amount(r$data$threshold), " only: price the cover in excess of it, not the whole."),
+        if (r$data$ignored > 0) paste0("The model does not allow for the reporting threshold of ", netsimr_amount(r$data$ignored),
+                                       " on the Severity tab: the factors are of the claims in the data, not of all claims from zero."),
         if (any(r$data$censored) && r$data$comparable) "The claims' figures allow for those at their policy limits (Kaplan-Meier), and stop at the largest.",
         if (beyond > 0) paste0(if (beyond == 1) "One limit is" else paste(beyond, "limits are"), " above the largest claim: there the factor rests on the fitted tail alone.")
       ), collapse = " "))
@@ -1862,8 +1880,10 @@ dft_server_report <- function(input, output, session, tool) {
   stale <- function() has_data() && any(vapply(analyses, function(b) isTruthy(input[[b]]) && !current_run(b), logical(1)))
 
   # (the data comes first: with it changed, every analysis has to run again)
-  what_changed <- function() if (any(vapply(analyses, function(b) identical(tool$changed_since(b), "The data has changed") &&
-                                              isTruthy(input[[b]]), logical(1)))) "data has" else "policy limits have"
+  what_changed <- function() {
+    changes <- unlist(lapply(analyses, function(b) if (isTruthy(input[[b]])) tool$changed_since(b)))
+    if ("The data has changed" %in% changes) "data has" else if (any(grepl("^The policy limits", changes))) "policy limits have" else "columns or options have"
+  }
 
   output$report_download <- renderUI({
     if (!any(vapply(names(analyses), ran, logical(1)))) {
@@ -1876,8 +1896,8 @@ dft_server_report <- function(input, output, session, tool) {
     )
   })
 
-  # what the report shows: each analysis run, as on its tab; an analysis that cannot be shown
-  # (its fit failed, or its points are not usable) is left out
+  # what the report shows: each analysis run, as on its tab; one that cannot be shown (its fit failed, or its points are not
+  # usable) is the error that says why, which the report lists
   report_data <- function() {
     figure <- function(id, title, note = NULL) c(charts[[id]], list(title = title, note = note))
     count <- function(n) format(n, big.mark = ",", scientific = FALSE)
@@ -1885,7 +1905,7 @@ dft_server_report <- function(input, output, session, tool) {
     df <- quiet(data())
     r <- list(source = quiet(data_name()), rows = if (!is.null(df)) nrow(df), columns = if (!is.null(df)) ncol(df))
 
-    if (ran("frequency")) r$frequency <- quiet({
+    if (ran("frequency")) r$frequency <- netsimr_report_part({
       x <- freq_input()
       m <- freq_moments()
       suggested <- freq_suggested()
@@ -1901,7 +1921,7 @@ dft_server_report <- function(input, output, session, tool) {
       )
     })
 
-    if (ran("severity")) r$severity <- quiet({
+    if (ran("severity")) r$severity <- netsimr_report_part({
       s <- sev_input()
       x <- s$claims
       table <- sev_table()
@@ -1924,7 +1944,7 @@ dft_server_report <- function(input, output, session, tool) {
       )
     })
 
-    if (ran("sliced")) r$sliced <- quiet({
+    if (ran("sliced")) r$sliced <- netsimr_report_part({
       s <- sliced_input()
       x <- s$claims
       points <- slicing_points()
@@ -1942,7 +1962,7 @@ dft_server_report <- function(input, output, session, tool) {
       )
     })
 
-    if (ran("piecewise")) r$piecewise <- quiet({
+    if (ran("piecewise")) r$piecewise <- netsimr_report_part({
       piecewise_ready()
       s <- piecewise_input()
       x <- piecewise_sev_data()
@@ -1959,7 +1979,7 @@ dft_server_report <- function(input, output, session, tool) {
       )
     })
 
-    if (ran("exposure")) r$exposure <- quiet({
+    if (ran("exposure")) r$exposure <- netsimr_report_part({
       fit <- exposure_fit()
       rates <- exposure_input()
       column <- function(id) if (is.null(rates$columns[[id]]) || identical(rates$columns[[id]], "none")) "None" else rates$columns[[id]]
@@ -1978,7 +1998,7 @@ dft_server_report <- function(input, output, session, tool) {
     })
 
     # (the factors of the limits asked for; those the tab starts with are only an example)
-    if (length(netsimr_amount_list(input$ilf_limits)$values) || is.finite(netsimr_input_number(input$ilf_basic))) r$limits <- quiet({
+    if (length(netsimr_amount_list(input$ilf_limits)$values) || is.finite(netsimr_input_number(input$ilf_basic))) r$limits <- netsimr_report_part({
       f <- tool$ilf()
       top <- f$table[nrow(f$table), ]
       list(

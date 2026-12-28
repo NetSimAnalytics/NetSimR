@@ -152,6 +152,10 @@ test_that("the exposure curve's report names the columns of its run, and its cur
                       ec_limit_var = "limit", ec_boot = 0, execute_exposure_analysis = 1)
     #other columns chosen since, without a run
     session$setInputs(ec_loss_var = "limit", ec_deductible_var = "none", ec_limit_var = "none")
+    expect_null(report_data()$exposure)
+    expect_error(output$exposure_table, "columns or options have changed")
+    #and back again: the run is of these columns
+    session$setInputs(ec_loss_var = "loss", ec_deductible_var = "deductible", ec_limit_var = "limit")
     settings <- report_data()$exposure$settings
     expect_equal(unlist(settings[c("Losses", "Sum insured", "Deductible", "Limit")], use.names = FALSE),
                  c("loss", "sum_insured", "deductible", "limit"))

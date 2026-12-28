@@ -124,6 +124,39 @@ inflation_fit <- function(y, time, weight, season = NULL, slope = NULL) {
        se = if ("time" %in% colnames(x)) sqrt(sigma2 * unscaled[2, 2]) else 0, seasons = if (!is.null(season)) levels(factor(season)))
 }
 
+# The trend of a frequency: the line of the log of the expected claims by the time in years, with the claims as counts (a
+# quasi-Poisson model). A line through the logs of the frequencies, weighted by the claims, would lean to the good or the bad periods, and
+# leave out those without claims: with few claims a period, both are too high. `keep` are the periods to use and `exposure`
+# the exposure the claims so far are of. As inflation_fit() otherwise.
+inflation_count_fit <- function(claims, exposure, time, keep, season = NULL, slope = NULL) {
+  use <- keep & is.finite(exposure) & exposure > 0
+  some <- use & claims > 0
+  if (length(unique(time[some])) < if (is.null(slope)) 2 else 1) return(NULL)
+  if (!is.null(season) && (length(unique(season[some])) < 2 || !all(season %in% season[some]) || sum(use) < length(unique(season)) + 3)) season <- NULL
+  x <- cbind(level = rep(1, length(time)), if (is.null(slope)) cbind(time = time),
+             if (!is.null(season)) stats::model.matrix(~ factor(season))[, -1, drop = FALSE])
+  fit <- tryCatch(suppressWarnings(stats::glm.fit(x[use, , drop = FALSE], claims[use], offset = log(exposure[use]) + if (is.null(slope)) 0 else slope * time[use],
+                                                  family = stats::quasipoisson(), control = list(epsilon = 1e-12, maxit = 100))), error = function(e) NULL)
+  if (is.null(fit) || !fit$converged || fit$rank < ncol(x)) return(NULL)
+  b <- fit$coefficients
+  mu <- fit$fitted.values
+  df <- sum(use) - ncol(x)
+  sigma2 <- if (df > 0) sum((claims[use] - mu)^2 / mu) / df else NA_real_
+  unscaled <- chol2inv(chol(crossprod(x[use, , drop = FALSE] * sqrt(mu))))
+  if (is.null(slope)) slope <- b[["time"]]
+  list(b = b, slope = slope, fixed = !"time" %in% colnames(x), df = df, sigma2 = sigma2, unscaled = unscaled, weight = 1, n = sum(use),
+       se = if ("time" %in% colnames(x)) sqrt(sigma2 * unscaled[2, 2]) else 0, seasons = if (!is.null(season)) levels(factor(season)))
+}
+# The same for the `periods` of a claims_inflation(), of which it is asked to `keep` some. The claims so far are of the exposure over the factor
+# of those still to be reported.
+inflation_frequency_fit <- function(p, time, keep, season = NULL, slope = NULL) {
+  inflation_count_fit(p$claims, p$exposure * ifelse(p$claims > 0, p$claims / p$ultimate_claims, 1 / p$count_factor), time, keep, season, slope)
+}
+# The periods the trends may use: not those left out, and only the latest `trend_periods`.
+inflation_kept <- function(labels, exclude, trend_periods) {
+  !labels %in% exclude & seq_along(labels) > length(labels) - or_default(trend_periods, length(labels))
+}
+
 # The log of the value of a fit at `time` (and `season`), with the variance of the line and of a period with
 # `weight` claims.
 inflation_at <- function(fit, time, season = NULL, weight = fit$weight) {
@@ -172,7 +205,8 @@ inflation_row <- function(measure, fit, level) {
 #'   threshold per claim. The change between two periods is the change of each, at the average of the two periods'
 #'   other one: the inflation, the mix and the large losses add up to it.
 #'
-#'   The trends are straight lines through the logs, weighted by the number of claims. The interval of a trend is
+#'   The trends of the costs are straight lines through the logs, weighted by the number of claims. That of the frequency is of the
+#'   numbers of claims (a quasi-Poisson model), so that a period without claims counts too. The interval of a trend is
 #'   that of the line, with Student's distribution: it is wide when there are few periods, or when they do not
 #'   follow a line.
 #'
@@ -240,6 +274,7 @@ claims_inflation <- function(claims, periods = NULL, period = c("year", "half", 
   cost <- capped / n
   large <- unname(rowSums(sums(amount)) - rowSums(capped)) / count
   p <- data.frame(period = labels, claims = count, ultimate_claims = count * extra$count_factor, exposure = extra$exposure, stringsAsFactors = FALSE, row.names = NULL)
+  p$count_factor <- extra$count_factor
   p$amount_factor <- extra$amount_factor
   p$frequency <- p$ultimate_claims / p$exposure
   p$average_cost <- rowSums(capped) / count + large
@@ -261,13 +296,16 @@ claims_inflation <- function(claims, periods = NULL, period = c("year", "half", 
   change <- inflation_step(p$index[a], p$index[b], p$mix[a], p$mix[b], large[a], large[b])
   steps <- data.frame(period = labels[b], from = p$average_cost[a], inflation = change$inflation, mix = change$mix, large_losses = change$large,
                       to = p$average_cost[b], stringsAsFactors = FALSE)
-  p$used <- count > 0 & !labels %in% exclude
-  if (!is.null(trend_periods)) p$used <- p$used & seq_along(index) > length(index) - trend_periods
+  kept <- inflation_kept(labels, exclude, trend_periods)
+  p$used <- count > 0 & kept
   if (sum(p$used) < 2) stop("The trends need at least two periods with claims: leave out fewer.", call. = FALSE)
 
   trend_of <- function(y, use = p$used, weight = p$claims) inflation_fit(y, time, ifelse(use, weight, 0), season)
   measures <- list(Frequency = p$frequency, Inflation = p$index, `Average cost` = p$average_cost, `Claims cost` = p$claims_cost)
-  trends <- do.call(rbind, lapply(names(measures), function(name) inflation_row(name, trend_of(measures[[name]]), level)))
+  measure_fit <- function(name, keep) {
+    if (name == "Frequency") inflation_frequency_fit(p, time, keep, season) else trend_of(measures[[name]], keep & count > 0)
+  }
+  trends <- do.call(rbind, lapply(names(measures), function(name) inflation_row(name, measure_fit(name, kept), level)))
 
   first <- which(p$used)[1]
   last <- max(which(p$used))
@@ -291,9 +329,9 @@ claims_inflation <- function(claims, periods = NULL, period = c("year", "half", 
   }))
   spans <- unique(pmin(c(length(index), 10 * a_year, 5 * a_year, 3 * a_year), length(index)))
   windows <- do.call(rbind, lapply(spans, function(s) {
-    use <- count > 0 & !labels %in% exclude & seq_along(index) > length(index) - s
-    if (sum(use) < 3) return(NULL)
-    get <- function(name) inflation_row(name, trend_of(measures[[name]], use), level)$trend
+    use <- inflation_kept(labels, exclude, s)
+    if (sum(use & count > 0) < 3) return(NULL)
+    get <- function(name) inflation_row(name, measure_fit(name, use), level)$trend
     data.frame(periods = s, from = labels[length(index) - s + 1], frequency = get("Frequency"), inflation = get("Inflation"),
                average_cost = get("Average cost"), claims_cost = get("Claims cost"), stringsAsFactors = FALSE)
   }))
@@ -310,7 +348,8 @@ inflation_line <- function(x, column) {
   index <- x$last_index + seq_len(nrow(p)) - nrow(p)
   season <- if (a_year > 1) index %% a_year
   time <- (index - x$last_index) / a_year
-  fit <- inflation_fit(p[[column]], time, ifelse(p$used, p$claims, 0), season)
+  fit <- if (column == "frequency") inflation_frequency_fit(p, time, inflation_kept(p$period, x$exclude, x$trend_periods), season) else
+    inflation_fit(p[[column]], time, ifelse(p$used, p$claims, 0), season)
   if (is.null(fit)) return(rep(NA_real_, nrow(p)))
   out <- exp(inflation_at(fit, time, season)$log)
   out[seq_len(nrow(p)) < min(which(p$used))] <- NA
@@ -423,9 +462,8 @@ project_claims <- function(x, periods = 3, frequency_trend = NULL, inflation = N
   b <- band(average, average_variance, df)
   out$average_cost_lower <- b$lower
   out$average_cost_upper <- b$upper
-  frequency <- inflation_fit(p$frequency, time, weight, season, slope(frequency_trend))
+  frequency <- inflation_frequency_fit(p, time, inflation_kept(p$period, x$exclude, x$trend_periods), season, slope(frequency_trend))
   if (!is.null(frequency)) {
-    f <- at(frequency)
     # the exposure of the same period of the latest year there is one for, of the periods the trends use: one
     # that has only begun has a part of its exposure
     known <- which(is.finite(p$exposure) & p$used)
@@ -435,6 +473,9 @@ project_claims <- function(x, periods = 3, frequency_trend = NULL, inflation = N
       p$exposure[from] * (1 + exposure_growth)^((i - index[from]) / a_year)
     }, numeric(1))
     out$exposure <- exposure
+    f <- at(frequency)
+    # (a period's own claims vary around the number expected of its exposure)
+    f$period <- frequency$sigma2 / (exposure * exp(f$log))
     out$frequency <- exp(f$log)
     b <- band(out$frequency, f$line + f$period, freedom(frequency))
     out$frequency_lower <- b$lower

@@ -361,6 +361,22 @@ glm_rate_table <- function(model, data, max_values = 100, points = character(0),
 glm_table_columns <- c("effect", "relativity", "base", "rows")
 glm_factor_variables <- function(f) setdiff(names(f), glm_table_columns)
 
+# What to say of the values that a table rates at next to nothing, as the model has no claims for them: NULL without any.
+glm_rates_of_nothing <- function(rates) {
+  if (is.na(rates$relativity)) return(NULL)
+  found <- unlist(lapply(names(rates$factors), function(name) {
+    f <- rates$factors[[name]]
+    i <- which(f$relativity < 1e-4)
+    if (!length(i)) return(NULL)
+    values <- do.call(paste, c(lapply(glm_factor_variables(f), function(v) glm_shown_values(f[[v]])[i]), sep = ", "))
+    rows <- ifelse(is.na(f$rows[i]), "", paste0(" (", netsimr_count(f$rows[i]), ifelse(f$rows[i] == 1, " row)", " rows)")))
+    paste0(name, " = ", paste(utils::head(paste0(values, rows), 5), collapse = "; "), if (length(i) > 5) paste(" and", length(i) - 5, "more"))
+  }))
+  if (is.null(found)) return(NULL)
+  paste0("Rated at next to nothing, as the model has no claims for them: ", paste(found, collapse = "; "),
+         ". Group them with other values, or give them a relativity of your own in the refinements, before you price with these rates.")
+}
+
 # The values of a rating factor as text, a number written out in full (100000, never 1e+05),
 # each on its own so that a rating engine can join on them
 glm_level_text <- function(x) {

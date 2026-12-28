@@ -917,3 +917,56 @@ test_that("a blend of uploaded and made-up figures says so, and the annual terms
     expect_no_match(text(output$pricing_stats), "made-up")
   })
 })
+
+test_that("the columns of a file are those of a risk's size and of the year of the loss", {
+  profile <- function(...) xlp_guess_profile(c(...), "none")
+  expect_identical(profile("Total SI", "Average SI", "Premium"), c("Average SI", "Premium"))
+  expect_identical(profile("Lower limit", "Upper limit", "GNPI"), c("Upper limit", "GNPI"))
+  #the total of a band says nothing of its risks, while a policy's is its own
+  expect_identical(profile("Number of risks", "Total sum insured", "Premium"), c("", "Premium"))
+  expect_identical(profile("Total sum insured", "Premium"), c("Total sum insured", "Premium"))
+  expect_identical(xlp_guess_losses(c("Reported year", "Accident year", "Incurred"), character(0)), c("Accident year", "Incurred"))
+  expect_identical(xlp_guess_losses(c("Loss year", "Incurred"), character(0)), c("Loss year", "Incurred"))
+  expect_identical(xlp_guess_losses(c("Amount", "Notified"), "Date of loss"), c("Date of loss", "Amount"))
+})
+
+test_that("the first and last years typed stay when the losses are read again, or left for the example and back", {
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(uwy = c(2016, 2018, 2022), incurred = c(2e6, 3e6, 4e6), paid = c(1e6, 2e6, 3e6)), path, row.names = FALSE)
+  other <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(uwy = c(1995, 1999), incurred = c(2e6, 3e6), paid = 1e6), other, row.names = FALSE)
+  shiny::testServer(reinsurance_pricing_tool_Server, {
+    sent <- list()
+    session$sendInputMessage <- function(inputId, message) if (!is.null(message$value)) sent[[inputId]] <<- message$value
+    #the page's boxes take what the server sends
+    settle <- function() {
+      boxes <- lapply(sent[c("first_year", "last_year")], as.numeric)
+      sent <<- list()
+      do.call(session$setInputs, boxes[lengths(boxes) > 0])
+    }
+    shown_years <- function() c(input$first_year, input$last_year)
+    upload <- function(path) session$setInputs(loss_file = list(datapath = path, name = "losses.csv"))
+    xlp_page_inputs(session, loss_source = "upload", loss_header = TRUE, loss_sep = ",", loss_dec = ".", loss_year_col = "uwy", loss_amount_col = "incurred")
+    upload(path)
+    losses()
+    settle()
+    expect_equal(shown_years(), c(2016, 2022))
+    #a first and a last year without a large loss
+    session$setInputs(first_year = 2015)
+    session$setInputs(last_year = 2024)
+    session$setInputs(loss_amount_col = "paid")
+    settle()
+    expect_equal(shown_years(), c(2015, 2024))
+    session$setInputs(loss_source = "example")
+    settle()
+    expect_equal(shown_years(), range(xl_large_losses$year))
+    session$setInputs(loss_source = "upload")
+    settle()
+    expect_equal(shown_years(), c(2015, 2024))
+    #losses of other years have their own
+    upload(other)
+    settle()
+    expect_equal(shown_years(), c(1995, 1999))
+  })
+})

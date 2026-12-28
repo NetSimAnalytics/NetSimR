@@ -179,7 +179,8 @@ pfo_allocation_table <- function(x) {
                        if (x$measure == "tvar") "beyond the VaR (co-TVaR)" else "around the VaR", ". Covariance: its mean, and its share of the total's variance. In proportion: its ",
                        name, " on its own, scaled. Last in: what the total falls by without it, scaled (they add up to ", netsimr_amount(x$marginal_sum), " before that). ",
                        if ("shapley" %in% x$methods) "Shapley: what it adds, over every order in which the lines could join."),
-                if (is.finite(spread[widest])) paste0("The method matters most for ", a$line[widest], ", whose share runs from ",
+                # (no method has shares of a total of 0)
+                if (length(widest) && is.finite(spread[widest])) paste0("The method matters most for ", a$line[widest], ", whose share runs from ",
                                                       netsimr_percent(min(unlist(s[widest, x$methods]), na.rm = TRUE), 0), " to ",
                                                       netsimr_percent(max(unlist(s[widest, x$methods]), na.rm = TRUE), 0), "."),
                 x$left_out))

@@ -588,7 +588,11 @@ test_that("shares, terms and currencies are read, converted, saved and loaded ba
     expect_equal(result()$total, direct$total)
     expect_match(output$steps_table$html, "Share and term")
     expect_true("currency" %in% segments())
-    expect_named(utils::read.csv(output$download_policies)[1, c("share_effect", "exchange_rate")], c("share_effect", "exchange_rate"))
+    #each policy's amounts give its rate change: those worked out are in the currency of the results, and so named
+    policies <- utils::read.csv(output$download_policies)
+    expect_equal(policies$renewing_premium_converted, book$renewing_premium * ifelse(book$currency == "EUR", 0.85, 1))
+    expect_equal(policies$renewing_premium_converted / policies$as_if_premium_converted - 1, policies$rate_change)
+    expect_false(any(c("as_if_premium", "share_effect") %in% names(policies)))
     report <- paste(readLines(output$download_report, warn = FALSE, encoding = "UTF-8"), collapse = " ")
     expect_match(report, "Exchange rates")
     saved <<- settings_values()
@@ -702,4 +706,61 @@ test_that("the shares of the two years written in two ways are refused, not take
   expect_equal(rate_change(same)$total$rate_change, rate_change(rch_renewals(book(c(50, 40, 10), c(50, 45, 10)), columns))$total$rate_change)
   #one policy that starts from a line of almost nothing is no such mistake
   expect_no_error(rch_renewals(book(c(0.01, 0.4, 0.1), c(0.5, 0.45, 0.1)), columns))
+})
+
+test_that("a column of currencies named after the premium is found, and one not chosen is told", {
+  premiums <- c("Expiring GWP", "Renewing GWP")
+  expect_identical(rch_guess_columns(c(premiums, "Premium CCY"))[["currency"]], "Premium CCY")
+  expect_identical(rch_guess_columns(c(premiums, "Premium currency", "Currency"))[["currency"]], "Currency")
+  df <- data.frame(a = 1:3, money = c("GBP", "eur ", NA), region = c("UK", "FR", "DE"))
+  none <- c(expiring_premium = "a", currency = "")
+  expect_match(rch_currency_note(df, none), "The column 'money' has 2 currencies", fixed = TRUE)
+  expect_null(rch_currency_note(df, c(currency = "money")))
+  expect_null(rch_currency_note(transform(df, money = "GBP"), none))
+})
+
+test_that("the methods of a settings file are for its own renewals, not for the example or the other way round", {
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".txt")
+  on.exit(unlink(path))
+  values <- list(source = "upload", term_class = c("Cyber", "Property"), term_method = c("none", "doubling"), term_doubling = c(20, 33))
+  write_settings_file(values, path, rch_settings_tool, rch_settings_version)
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, rch_csv(renewal_book, na = ""))
+    session$setInputs(load_settings = list(datapath = path, name = "s.txt"))
+    expect_equal(terms(), list(Property = list(doubling = 0.33)))
+    session$setInputs(source = "example")
+    expect_named(terms(), c("Property", "Liability", "Cyber"), ignore.order = TRUE)
+    expect_identical(terms()$Property, list(curve = "Y3"))
+    session$setInputs(source = "upload")
+    expect_equal(terms(), list(Property = list(doubling = 0.33)))
+  })
+})
+
+test_that("an MBBEFD curve fitted to a company's own losses values the cover", {
+  skip_server_on_cran()
+  expect_equal(rch_term_entry(list(method = "mbbefd", b = 12, g = 60), "Property"), list(curve = c(b = 12, g = 60)))
+  expect_error(rch_term_entry(list(method = "mbbefd", b = -1, g = 60), "Property"), "b of Property must be 0 or more")
+  expect_error(rch_term_entry(list(method = "mbbefd", b = 1, g = 1), "Property"), "the g, above 1, of Property")
+  shiny::testServer(rate_change_tool_Server, {
+    session$setInputs(source = "example")
+    do.call(session$setInputs, stats::setNames(list("mbbefd", 12, 60), vapply(c("method", "b", "g"), term_id, character(1), class = "Property")))
+    others <- list(Liability = list(doubling = 0.2), Cyber = list(severity = "LogNormal", severity_params = c(11, 2)))
+    expect_equal(result()$total, rate_change(renewal_book, terms = c(list(Property = list(curve = c(b = 12, g = 60))), others))$total)
+  })
+})
+
+test_that("the example's plan is not in the report of the user's own renewals, and the page says so", {
+  skip_server_on_cran()
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, rch_csv(renewal_book, na = ""))
+    #(a value typed before the example was chosen does not make it the user's)
+    do.call(session$setInputs, stats::setNames(list(1000), year_id("premium", 1)))
+    session$setInputs(plan_source = "example", plan_trend = 4, plan_next = 0, sign_status = "draft")
+    expect_false(has_plan())
+    expect_match(output$plan_downloads$html, "leaves out the example", fixed = TRUE)
+    session$setInputs(source = "example")
+    expect_true(has_plan())
+    expect_no_match(output$plan_downloads$html, "leaves out the example", fixed = TRUE)
+  })
 })

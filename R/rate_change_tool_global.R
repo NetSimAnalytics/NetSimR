@@ -93,7 +93,9 @@ rch_guess_columns <- function(names) {
     expiring_limit = pick(limit & old), renewing_limit = pick(limit & new), expiring_deductible = pick(deductible & old),
     renewing_deductible = pick(deductible & new), other_change = is("other_change|terms_and_cond|coverage_change|breadth|(^|_)t_cs?(_|$)"),
     expiring_share = pick(share & old), renewing_share = pick(share & new), expiring_term = pick(term & old), renewing_term = pick(term & new),
-    currency = is("(^|_)(currency|ccy|curr)(_|$)") & !premium & !limit & !exposure & !deductible & !is("rate"))
+    # ("Premium currency" when there is no plainer name)
+    currency = netsimr_best_fits(is("(^|_)(currency|ccy|curr)(_|$)") & !premium & !limit & !exposure & !deductible & !is("rate"),
+                                 is("(premium|gwp|price|limit|insured|deductible)_(currency|ccy|curr)$")))
   out <- rch_first_fits(rch_columns$name, names, fits)
   # (premiums of the whole policy, "GWP (100%)", do not change with the share)
   if (any(out[c("expiring_premium", "renewing_premium")] %in% names[is("(^|_)100(_|$)")])) out[c("expiring_share", "renewing_share")] <- ""
@@ -200,12 +202,13 @@ rch_renewals <- function(df, columns, dec = ".", unit = "share") {
 }
 
 # The ways a class's changes of limit and deductible can be valued.
-rch_methods <- c("Not valued" = "none", "Exposure curve (property)" = "curve", "% per doubling of the limit" = "doubling",
+rch_methods <- c("Not valued" = "none", "Exposure curve (property)" = "curve", "MBBEFD curve (b, g)" = "mbbefd", "% per doubling of the limit" = "doubling",
                  "LogNormal claim sizes" = "lognormal", "Pareto claim sizes" = "pareto")
 rch_curves <- c("Swiss Re Y1" = "Y1", "Swiss Re Y2" = "Y2", "Swiss Re Y3" = "Y3", "Swiss Re Y4" = "Y4", "Lloyd's" = "Lloyds")
 rch_max_classes <- 20L
 # the fields of a class's method, with their defaults
-rch_term_fields <- list(method = "none", curve = "Y3", doubling = 20, meanlog = 10, sdlog = 2, alpha = 1.5, minimum = 10000)
+# (b and g start as those of Swiss Re's Y3)
+rch_term_fields <- list(method = "none", curve = "Y3", b = 3.67, g = 30.57, doubling = 20, meanlog = 10, sdlog = 2, alpha = 1.5, minimum = 10000)
 rch_example_terms <- list(Property = list(method = "curve", curve = "Y3"), Liability = list(method = "doubling", doubling = 20),
                           Cyber = list(method = "lognormal", meanlog = 11, sdlog = 2))
 
@@ -221,6 +224,12 @@ rch_term_entry <- function(v, class) {
   }
   switch(v$method,
          curve = list(curve = v$curve),
+         # (as NetDisFit fits one to a company's own losses)
+         mbbefd = {
+           b <- number("b", "the b, 0 or more,", -Inf)
+           if (b < 0) stop("The b of ", class, " must be 0 or more.", call. = FALSE)
+           list(curve = c(b = b, g = number("g", "the g, above 1,", 1)))
+         },
          doubling = {
            z <- number("doubling", "the % per doubling")
            if (z >= 100) stop("The % per doubling of ", class, " must be below 100.", call. = FALSE)
@@ -238,6 +247,22 @@ rch_currencies <- function(currency) {
   if (length(used) > 1) used
 }
 rch_max_currencies <- 40L
+
+# What to say of a file with amounts in several currencies whose column is not chosen, NULL otherwise.
+rch_currency_note <- function(df, columns) {
+  if (nzchar(columns[["currency"]])) return(NULL)
+  codes <- c("USD", "EUR", "GBP", "CHF", "JPY", "CAD", "AUD", "NZD", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "RON", "BGN", "TRY", "ZAR", "INR", "CNY", "HKD", "SGD", "BRL",
+             "MXN", "AED", "SAR", "ILS", "KRW", "THB", "MYR", "IDR", "PHP", "KES", "NGN", "EGP")
+  for (name in setdiff(names(df), columns)) {
+    x <- df[[name]]
+    if (!is.character(x) && !is.factor(x)) next
+    x <- unique(toupper(trimws(as.character(x))))
+    x <- x[!is.na(x) & nzchar(x)]
+    if (length(x) > 1 && all(x %in% codes)) {
+      return(paste0("The column '", name, "' has ", length(x), " currencies, and their amounts are added as they are: choose it as the column of the currency to convert them."))
+    }
+  }
+}
 rch_exchange_id <- function(currency) paste0("exchange_", substr(digest::digest(enc2utf8(currency), algo = "md5", serialize = FALSE), 1, 10))
 
 # The columns a file can be summed up by: not the numbers the tool reads, a policy number or text of
@@ -522,10 +547,17 @@ rch_figures <- function(result) {
 }
 
 # The policies with their figures: the columns of the file, then what the tool worked out, named so
-# that no column of the file is lost.
+# that no column of the file is lost. With several currencies the file's amounts are each in their own: those worked out are in
+# the currency of the results, their names say so, and the premiums are there in it too.
 rch_export <- function(data, result) {
   added <- result$policies[c("status", if (rate_change_shared(result$total)) "share_effect", "exposure_effect", "limit_effect", "deductible_effect", "other_effect", "as_if_premium",
                              "premium_change", "rate_change", "adequacy", "problem", intersect("exchange_rate", names(result$policies)))]
+  if (!is.null(added$exchange_rate)) {
+    amounts <- grepl("_effect$|_premium$", names(added))
+    names(added)[amounts] <- paste0(names(added)[amounts], "_converted")
+    premiums <- result$policies[intersect(c("expiring_premium", "renewing_premium", "technical_premium"), names(result$policies))]
+    added <- cbind(added["status"], stats::setNames(premiums, paste0(names(premiums), "_converted")), added[-1])
+  }
   netsimr_add_columns(data, added)
 }
 

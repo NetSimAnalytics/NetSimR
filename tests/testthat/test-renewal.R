@@ -23,6 +23,11 @@ treaty <- list(deductible = 1e6, limit = 4e6, reinstatements = 1, reinstatement_
                loss_source = "example", inflation = 4, threshold = 5e5, weights = "premium", pareto_threshold = 1e6, experience_method = "burning_cost", experience_weight = 50,
                profile_source = "example", profile_example = "property", loss_ratio = 60, curve = "Y3")
 
+test_that("the quotes' table has the reinstatements, and a note the layers it is of", {
+  q <- compare_quotes(data.frame(layer = c("A", "B"), deductible = 1e6, limit = 4e6, reinstatements = c(1, Inf), reinstatement_rate = c(1, 0.5), expected_loss = 1e6, used = 0.2, quoted = 2e6))
+  expect_identical(vapply(rnw_quote_table(q)$rows, `[[`, "", 2), c("4,000,000 xs 1,000,000, 1 reinstatement at 100%", "4,000,000 xs 1,000,000, unlimited reinstatements at 50%"))
+})
+
 test_that("the Renewal tab prices each layer as the Pricing tab does, and writes the pack", {
   skip_server_on_cran()
   testServer(reinsurance_pricing_tool_Server, {
