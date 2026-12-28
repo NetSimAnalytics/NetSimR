@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 44 comparisons of 1,618 figures, all within tolerance; 28 agree to better than one part in 100 million |
-| **Automated tests** | 1,188 tests with 7,722 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,189 tests with 7,740 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -108,13 +108,13 @@ their code, and explains the five cases where the packages differ.
 
 | Area | Compared | Against | Figures | Largest difference | Allowed |
 |:---|:---|:---|---:|---:|---:|
-| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 1e-15 | 1e-08 |
+| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 2e-15 | 1e-08 |
 | Reserving | Mack standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | One-year standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | Mack’s two tests, 17 triangles | ChainLadder | 68 | 0 | 1e-08 |
 | Reserving | Simple averages of the link ratios | ChainLadder | 21 | 1e-14 | 1e-08 |
 | Reserving | Regression through the origin | ChainLadder | 21 | 3e-15 | 1e-08 |
-| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 1e-15 | 1e-08 |
+| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 4e-15 | 1e-08 |
 | Reserving | A fitted exponential tail | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Two link ratios left out | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Munich chain ladder ultimates | ChainLadder | 14 | 8e-16 | 1e-08 |
@@ -197,14 +197,14 @@ properties that must hold.
 
 | Area                                 | Tests | Checks written in them |
 |:-------------------------------------|------:|-----------------------:|
-| Reserving, IFRS 17 and Solvency II   |   190 |                  1,376 |
-| Claim sizes and distribution fitting |   198 |                  1,398 |
-| Simulation and capital               |   241 |                  1,402 |
+| Reserving, IFRS 17 and Solvency II   |   190 |                  1,383 |
+| Claim sizes and distribution fitting |   198 |                  1,400 |
+| Simulation and capital               |   241 |                  1,405 |
 | Pricing and rate monitoring          |   190 |                  1,259 |
 | Reinsurance                          |    86 |                    669 |
 | The tools in a browser               |    65 |                    345 |
-| Reports, charts, settings and other  |   218 |                  1,273 |
-| **In all**                           | 1,188 |                  7,722 |
+| Reports, charts, settings and other  |   219 |                  1,279 |
+| **In all**                           | 1,189 |                  7,740 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -328,6 +328,9 @@ it is released):
 | Every tool that reads files | A column of an Excel file was blank for its first 1,000 rows: its later amounts were read as 1. Also a number such as 0,653 was read as 653 with a decimal point chosen |
 | Every tool that reads files | A text file had a quote mark that is never closed: rows were left out |
 | Every tool that reads files | Claim or policy numbers had 16 digits or more: different ones could become the same. Also when a text file had two unclosed quote marks, such as 5” and 6”: the rows between them were read as one value |
+| Every tool with a box for an amount | The amount was typed with a point between the thousands, such as 30.000 for 30,000: it was read as 30. It is now asked for again |
+| NetReserve, a claims listing with large losses capped or left out | On the website or in a development version before 30 December 2026: the claim numbers had a point and differed in the zeros at their end only, such as 2024.01 and 2024.010, in a text file: they were taken as one claim |
+| NetDataCheck | On the website or in a development version before 30 December 2026: the claim numbers were such numbers, which were taken as one claim, and the clean file had them without the zeros |
 | Every tool with a list of numbers in one box | The list had decimal commas, such as “2,5; 3,0”: it was read as four numbers |
 | Every tool | An amount such as 0,653 was typed or pasted: it was read as 653 |
 | Every tool | An optional amount was typed in a form that can’t be read, such as “50k”: it was taken as none, or as 0 for a volume on NetCapital’s Standard formula tab |
@@ -383,7 +386,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
      Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
      Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
      Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
-     Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
+     Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
 
     All 10 checks passed.
 

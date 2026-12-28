@@ -144,7 +144,11 @@ volume-weighted average (the usual chain ladder), 0 for the simple
 average and 2 for the regression through the origin. Link ratios can be
 left out with `exclude`, or by using only the latest `periods` calendar
 periods. Link ratios from claims that are zero or negative are always
-left out.
+left out. An origin with no claims at period \\j\\ and some at \\j + 1\\
+then counts in neither sum, so with many of them, as in the first
+periods of quarterly triangles, the factor is lower than the sum of all
+the claims at \\j + 1\\ over the sum of those at \\j\\, as some other
+software has it: `notes` gives both.
 
 A factor can also be entered by judgement, in `factors`, in place of its
 average: the projection, the tail curve and the methods that build on

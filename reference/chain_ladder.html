@@ -214,7 +214,11 @@ for none.</p></dd>
   average (the usual chain ladder), 0 for the simple average and 2 for the
   regression through the origin. Link ratios can be left out with
   <code>exclude</code>, or by using only the latest <code>periods</code> calendar periods.
-  Link ratios from claims that are zero or negative are always left out.</p>
+  Link ratios from claims that are zero or negative are always left out. An origin with no
+  claims at period \(j\) and some at \(j + 1\) then counts in neither sum, so with many of
+  them, as in the first periods of quarterly triangles, the factor is lower than the sum of all
+  the claims at \(j + 1\) over the sum of those at \(j\), as some other software has it:
+  <code>notes</code> gives both.</p>
 <p>A factor can also be entered by judgement, in <code>factors</code>, in place of its
   average: the projection, the tail curve and the methods that build on the chain
   ladder then use it. Its \(\sigma\) and standard error remain those of the link
