@@ -87,6 +87,7 @@ The NetSimR package provides these categories of functions:
 \code{\link{aggregate_distribution}}
 \code{\link{aggregate_tvar}}
 \code{\link{allocate_capital}}
+\code{\link{return_on_capital}}
 \code{\link{apply_deductible_limit}}
 }
 

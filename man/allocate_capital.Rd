@@ -69,5 +69,5 @@ Tasche, D. (2008) Capital allocation to business units and sub-portfolios: the E
   Denault, M. (2001) Coherent allocation of risk capital. Journal of Risk 4(1), 1--34.
 }
 \seealso{
-\code{\link{simulate_portfolio}}.
+\code{\link{simulate_portfolio}}; \code{\link{return_on_capital}} for what each line earns on its share.
 }

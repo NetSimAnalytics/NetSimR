@@ -161,6 +161,7 @@ No other package or published table is compared for these. The tests check them 
 | Quotes | `compare_quotes()` | The technical premium's formula |
 | Portfolio capital | `simulate_portfolio()` | Each line keeps its distribution; the ranks follow the copula; allocations add up |
 | Allocation of capital | `allocate_capital()` | Every method adds up to the capital; the Shapley value over every order of the lines; lines that move together share by size |
+| Return on capital | `return_on_capital()` | The return by hand; at the premium for the target the return is the target; a line above the total's return raises it when it grows; the standard error of the capital against its spread over repeated runs |
 | Copulas compared | `compare_copulas()`, `copula_tail_dependence()` | The textbook formulas; the draws have the strength asked for |
 | Rate change, rate index, plan against actual, rate impact | `rate_change()`, `rate_index()`, `plan_against_actual()`, `rate_impact()` | An independent calculation; the parts add up |
 | Claims inflation, trends, projection | `claims_inflation()`, `project_claims()` | The two equations of the Geary-Khamis index; the lines and their standard errors against `lm()`; simulated claims with a known inflation, of which the 90% intervals held 90% and the 80% intervals of the next year's cost 78% |

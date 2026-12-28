@@ -7,13 +7,13 @@
 #'   of their own, and they are joined by a Gaussian, t, Gumbel or survival Clayton
 #'   copula with a correlation for every pair of lines or a matrix. It gives the value at
 #'   risk and tail value at risk of each line and of the total, the
-#'   diversification benefit, each line's share of the capital (co-TVaR), charts
-#'   and a report.
+#'   diversification benefit, each line's share of the capital (co-TVaR) and its
+#'   return on it, charts and a report.
 #' @return A shiny app object. Printing it, as happens when the function is
 #'   called at the console, opens the application; it can also be passed to
 #'   \code{shiny::runApp()}.
 #' @seealso \code{\link{simulate_portfolio}}, the function behind the
-#'   application; \code{\link{run_shiny_simulator}}, whose simulated losses it can
+#'   application; \code{\link{return_on_capital}}; \code{\link{run_shiny_simulator}}, whose simulated losses it can
 #'   take, and the package's other applications.
 #' @export
 #' @examples
@@ -191,7 +191,7 @@ pfo_settings_version <- 1L
 pfo_settings_inputs <- c(
   line_source = "radio", n_lines = "numeric", upload_header = "switch", upload_sep = "radio", upload_dec = "radio",
   copula = "radio", copula_df = "numeric", corr_mode = "radio", corr_all = "numeric", n_sims = "numeric",
-  level = "select", seed = "numeric", allocation_measure = "radio", cat_name = "text", cat_settings_inputs
+  level = "select", seed = "numeric", allocation_measure = "radio", roc_measure = "radio", roc_method = "select", roc_target = "numeric", cat_name = "text", cat_settings_inputs
 )
 
 # The copulas the tool offers, and the name of one in a sentence or a tile

@@ -115,6 +115,7 @@ reference:
   - quantile.netsimr_aggregate
   - aggregate_tvar
   - allocate_capital
+  - return_on_capital
 - title: Claims reserving
   desc: Chain ladder with Mack's standard errors and tests, back-tests of the factor choices, methods with premiums, the bootstrap, the one-year view, the Munich chain ladder, case outstanding development, Berquist-Sherman adjustments, Clark's growth curves, inflation, actual vs expected, the roll-forward from the previous valuation, average costs, large losses net of reinsurance, and simulated claim histories whose true reserve is known.
   contents:
