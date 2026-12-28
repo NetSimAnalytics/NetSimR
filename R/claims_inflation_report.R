@@ -13,6 +13,7 @@ write_claims_inflation_report <- function(file, x, projection = NULL, source = "
   sections <- list(
     list(id = "key-results", title = "Key results", content = tagList(
       tags$p(class = "section-intro", paste0(netsimr_count(sum(p$claims)), " claims of ", source, ", ", p$period[1], " to ", p$period[nrow(p)], ".")),
+      if (!is.null(x$unfinished)) tags$p(inflation_unfinished_words(x)),
       netsimr_report_figures(c(cit_trend_figures(x, published), if (!is.null(projection)) cit_projection_figures(projection)[1])))),
     list(id = "what-changed", title = "What changed the average cost", content = tagList(
       netsimr_report_figures(cit_change_figures(x)),

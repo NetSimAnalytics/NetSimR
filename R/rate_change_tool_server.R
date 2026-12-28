@@ -671,8 +671,8 @@ rch_server_settings <- function(input, output, session, tool) {
   settings_values <- function() {
     values <- collect_setting_values(input, rch_settings_inputs)
     df <- quiet(tool$renewals_data())
+    values$columns <- tool$selects$saved(df)
     if (!is.null(df)) {
-      values$columns <- tool$selects$chosen(df)
       for (id in c("segment", "adequacy_segment")) if (nzchar(or_default(input[[id]], ""))) values[[id]] <- input[[id]]
       money <- quiet(tool$currencies())
       if (length(money) > 0 && length(money) <= rch_max_currencies) {

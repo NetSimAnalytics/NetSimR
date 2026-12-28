@@ -149,7 +149,7 @@ test_that("claim numbers with a point are those written in the file", {
     dck_page_inputs(session, source = "upload", file = list(name = "small.csv", datapath = path, size = 1, type = "text/csv"))
     session$setInputs(sep = ";", dec = ",")
     expect_identical(claims_data()$claim, c("2024.010", "2024.01", NA, "2024.100"))
-    expect_equal(claims_data()$paid, c(1.5, 2.5, 3, 4))
+    expect_equal(check()$totals$paid, 11)
     expect_false(any(grepl("copy|repeated", check()$issues$id)))
   })
   #with a decimal point they were numbers, and the first two one claim
@@ -157,7 +157,7 @@ test_that("claim numbers with a point are those written in the file", {
   shiny::testServer(data_check_tool_Server, {
     dck_page_inputs(session, source = "upload", file = list(name = "small.csv", datapath = path, size = 1, type = "text/csv"))
     expect_identical(claims_data()$claim, c("2024.010", "2024.01", NA, "2024.100"))
-    expect_equal(claims_data()$paid, c(1.5, 2.5, 3, 4))
+    expect_equal(check()$totals$paid, 11)
     expect_false(any(grepl("copy|repeated", check()$issues$id)))
   })
 })
@@ -228,4 +228,35 @@ test_that("the claims are not checked again for each column that the browser rep
     check()
     expect_lte(runs, 1)
   })
+})
+
+test_that("a file's text stays as it is written, and one date for all rows is no valuation", {
+  skip_server_on_cran()
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  writeLines(c("Claim No,Policy,Type,Date of loss,Payment amount,ExtractDate", "A,2024.10,F,2024-01-05,100,2025-12-31",
+                            "A,2024.1,T,2024-01-05,50,2025-12-31", "B,2024.10,F,2024-02-05,30,2025-12-31"), path)
+  shiny::testServer(data_check_tool_Server, {
+    session$setInputs(source = "upload", header = TRUE, sep = ",", dec = ".", layout = "several", as_at = "2025-12-31", tolerance = 1, unusual = "4.5", rare = 5,
+                      file = list(name = "a.csv", datapath = path))
+    expect_equal(claims_data()$Policy, c("2024.10", "2024.1", "2024.10"))
+    expect_equal(claims_data()$Type, c("F", "T", "F"))
+    expect_equal(columns()[["valued"]], "")
+    expect_equal(check()$totals$paid, 180)
+  })
+})
+
+test_that("the columns of a settings file are kept until there is a file, and those it does not have are named", {
+  said <- character(0)
+  local_mocked_bindings(showNotification = function(ui, ...) said <<- c(said, paste(as.character(ui), collapse = "")))
+  shiny::testServer(function(input, output, session) selects <- netsimr_column_selects(input, session, dck_columns), {
+    netsimr_load_columns(c(claim = "Claim Ref", paid = "Paid"), dck_columns, selects, NULL)
+    expect_equal(selects$saved(NULL)[["claim"]], "Claim Ref")
+    df <- data.frame(UCR = 1, Paid = 2)
+    selects$choose(df, dck_guess_columns(names(df)))
+    selects$choose(df, dck_guess_columns(names(df)))
+    expect_equal(selects$saved(df)[["claim"]], "UCR")
+  })
+  expect_length(said, 1)
+  expect_match(said, "'Claim Ref' (Claim number, 'UCR' is taken)", fixed = TRUE)
 })

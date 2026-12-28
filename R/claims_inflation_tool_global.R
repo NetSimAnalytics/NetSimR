@@ -235,7 +235,7 @@ cit_period_cells <- function(x) {
 }
 cit_period_note <- function(x) {
   paste0("Inflation, mix", if (!is.null(x$large_loss)) " and large losses", ": what each adds to the average cost of the period before, and Inflation % its rate. ",
-         "The figures allow for the claims and cost factors.")
+         "The figures allow for the claims and cost factors. The parts from first to last compare those two periods alone, so they are not the sums of these.")
 }
 
 cit_trend_cells <- function(x) {
@@ -261,8 +261,11 @@ cit_type_cells <- function(x) {
   out
 }
 cit_type_note <- function(x) {
-  paste0(if (!is.null(x$large_loss)) "The averages leave out what claims cost above the large loss amount. ", "A type with few claims has a wide interval: its trend may be chance.")
+  paste0(if (!is.null(x$large_loss)) "The averages leave out what claims cost above the large loss amount. ", "A type with few claims has a wide interval: its trend may be chance.",
+         if (any(x$periods$amount_factor[x$periods$used] != 1)) " The cost factor of a period is the same for every type: a type that develops less than the others has a trend too high here.")
 }
+
+cit_unfinished_note <- function(x) paste(inflation_unfinished_words(x), "Enter it in Periods left out on the Trends tab.")
 
 cit_size_cells <- function(x) {
   t <- x$sizes
@@ -315,6 +318,7 @@ cit_projection_note <- function(projection) {
          if (is.finite(projection$frequency_trend)) paste0(" and a frequency trend of ", netsimr_signed_percent(projection$frequency_trend), " (", if (own[["frequency"]]) "your own" else "measured", ")"),
          if (projection$mix_trend != 0) paste0(", a mix that adds ", netsimr_signed_percent(projection$mix_trend)),
          if (projection$exposure_growth != 0) paste0(", with exposure growing by ", netsimr_signed_percent(projection$exposure_growth)),
+         if (own[["inflation"]] || own[["frequency"]]) ", from the level measured for the latest period",
          ". The interval is the ", netsimr_percent_typed(projection$level), " one of a period's figure. It does not allow for a trend that changes.")
 }
 
@@ -363,7 +367,7 @@ cit_claims_trend <- function(projection) {
 cit_settings_tool <- "Claims inflation tool"
 cit_settings_version <- 1L
 cit_settings_inputs <- c(
-  source = "radio", header = "switch", sep = "radio", dec = "radio", period = "radio", large_loss = "numeric", threshold_trend = "numeric",
+  source = "radio", header = "switch", sep = "radio", dec = "radio", period = "radio", first_period = "text", last_period = "text", large_loss = "numeric", threshold_trend = "numeric",
   trend_periods = "numeric", exclude = "text", level = "numeric", published = "numeric", ahead = "numeric", own_inflation = "numeric",
   own_frequency = "numeric", exposure_growth = "numeric", mix_trend = "switch", projection_level = "numeric"
 )

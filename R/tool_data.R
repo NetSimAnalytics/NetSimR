@@ -212,6 +212,14 @@ netsimr_typed_column <- function(x, dec, missing = "NA") {
   if ((any(zeros) && any(grepl("^0[0-9]+$", x[zeros]))) || (any(long) && any(grepl("^[0-9]{16,}$", x[long])))) x else out
 }
 
+# Whether a column of text says the same once typed: each number or logical is written as the text was.
+netsimr_typed_whole <- function(typed, text, missing) {
+  if (is.character(typed)) return(TRUE)
+  one <- !duplicated(text)
+  text <- text[one]
+  all(text %in% missing | as.character(typed[one]) == text, na.rm = TRUE)
+}
+
 # Whether a file is UTF-8 text, judged on its bytes: reading its lines to judge them took longer,
 # on a file of a million rows, than reading the data. A file with nul bytes (UTF-16, as Excel's
 # "Unicode text") is judged on its lines, as before.
@@ -275,7 +283,8 @@ netsimr_leading_blank_lines <- function(path, after = 0L) {
 # field then keeps it in its own column, where its surplus started a new row
 # in the first column, a claim that was never in the file.
 # `missing` is the text that stands for a missing value, character(0) for none.
-# The columns named in `as_text` stay text, as they are written in the file.
+# The columns named in `as_text` stay text, as they are written in the file; with TRUE, every column of which
+# something would be lost as numbers or as TRUE and FALSE: 2024.10 is not 2024.1, nor the type F FALSE.
 netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec = ".", missing = "NA", as_text = character(0)) {
   # an Excel workbook (an .xlsx file is a zip file; an .xls file an OLE2 compound file)
   magic <- readBin(path, "raw", 4L)
@@ -385,7 +394,8 @@ netsimr_read_data <- function(path, header = TRUE, sep = ",", quote = "\"", dec 
   names(df) <- netsimr_column_names(column_names)
   notes <- NULL
   for (i in seq_along(df)) if (is.character(df[[i]])) {
-    typed <- if (names(df)[i] %in% as_text) replace(df[[i]], df[[i]] %in% c("", missing), NA) else netsimr_typed_column(df[[i]], dec, missing)
+    typed <- if (!names(df)[i] %in% as_text) netsimr_typed_column(df[[i]], dec, missing)
+    if (is.null(typed) || (isTRUE(as_text) && !netsimr_typed_whole(typed, df[[i]], c("", missing)))) typed <- replace(df[[i]], df[[i]] %in% c("", missing), NA)
     # (among text NA may be a name: North America, Namibia)
     taken <- if (is.character(typed)) sum(df[[i]] %in% missing) else 0
     if (taken > 0) notes <- c(notes, paste0("'NA' in the column '", names(df)[i], "' was read as a missing value, in ", format(taken, big.mark = ","),

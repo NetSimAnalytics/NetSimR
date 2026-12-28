@@ -39,14 +39,14 @@ dck_guess_columns <- function(names) {
   # ("paid to date" is an amount)
   to_date <- is("to_?date|(^|_)[iy]?td(_|$)") & !is("policy|(^|_)pol(_|$)|cover|valid")
   day <- is("(^|_)(date|day|dt)(_|$)|date$|^date") & !to_date
-  policy <- is("policy|(^|_)pol(_|$)|contract|cover")
+  policy <- is("policy|(^|_)pol(_|$)|contract|cover|certificate|(^|_)cert(_|$)")
   start <- is("incept|start|(^|_)from(_|$)|effective|commence")
   end <- is("expir|(^|_)end(_|$)|(^|_)to(_|$)|renewal|terminat") & !to_date
   number <- is("(^|_)(id|no|nr|num|number|ref|reference|code)(_|$)|number$|^(claim|policy)(no|id|ref)$")
   take("policy_start", policy & start, start & !is("claim|loss"))
   take("policy_end", policy & end, end & !is("claim|loss"))
   take("close_date", is("clos(e|ed|ing|ure)|settle(d|ment)?|finali[sz]ed") & day, is("^(date_)?(closed|settled|closure)$"))
-  take("report_date", is("report|notif|advis|register|opened") & day, is("^(date_)?(reported|notified|notification|opened)$"))
+  take("report_date", is("report|notif|advis|register|opened") & day, is("^(date_)?(reported|notified|notification|advised|opened)$"))
   valued <- is("valu(ed|ation)|as_?at|extract|snapshot|evaluat")
   take("valued", valued & (day | is("^(as_?at|valued(_at)?|valuation)$")))
   happened <- is("accident|occurr|incident|loss|event")
@@ -63,7 +63,7 @@ dck_guess_columns <- function(names) {
   take("paid", whole(is("paid|payment") & money))
   if (!any(nzchar(out[c("paid", "outstanding", "incurred")]))) take("incurred", is("amount|cost|severity|(^|_)(loss|claim)(_|$)") & money & !is("type|cause|peril"))
   take("policy", policy & number, policy & !start & !end & !day & !is("type|class|status|limit|premium"))
-  take("claim", is("claim|loss") & number, is("(^|_)(claim|reference|ref)$") | (is("^(id|number|no)$")))
+  take("claim", (is("claim|loss") & number) | is("^ucr$"), is("(^|_)(claim|reference|ref)$") | (is("^(id|number|no)$")))
   out
 }
 
@@ -114,7 +114,7 @@ dck_moved_title <- function(clean) if (any(clean$log$id == "total_row" & clean$l
 # (a problem in a word or two, for the axis of the chart)
 dck_short_names <- c(
   empty_row = "Empty rows", total_row = "Totals", unread = "Not read", thousands = "Thousands", order = "Date order", serial = "Day numbers", strange = "No date", spelling = "Spelling", typo = "Typing",
-  copy = "Copies", repeated = "Repeated", differs = "Differ", future = "Future", policy_dates = "Policy dates", report_first = "Reported first", closed_first = "Closed first",
+  copy = "Copies", repeated = "Repeated", differs = "Differ", future = "Future", currency = "Currency", same_valuation = "One valuation", policy_dates = "Policy dates", report_first = "Reported first", closed_first = "Closed first",
   outside_policy = "Not covered", missing = "Missing", negative = "Below 0", not_adding = "Not adding", negative_claim = "Below 0", closed_reserve = "Closed", open_nothing = "Open, nil",
   open_closed = "Open, closed", closed_undated = "No date closed", status_unknown = "Status", large = "Large", nil = "Nil", rare = "Rare")
 
@@ -141,7 +141,7 @@ dck_issue_cells <- function(issues) {
   data.frame(Problem = issues$problem, Kind = unname(dck_severities[issues$severity]), Rows = netsimr_count(issues$rows), `Of all` = netsimr_percent(issues$share),
              `Their cost` = netsimr_amount(issues$amount), check.names = FALSE, stringsAsFactors = FALSE)
 }
-dck_issue_note <- "A row can have several problems. Their cost is what the claims of those rows cost, not how much is wrong."
+dck_issue_note <- "Row 1 is the first row of data, below the column names. A row can have several problems. Their cost is what the claims of those rows cost, not how much is wrong."
 
 dck_profile_cells <- function(p) {
   data.frame(Column = p$column, `Read as` = ifelse(nzchar(p$holds), p$holds, netsimr_dash), Filled = netsimr_percent(p$filled), Missing = netsimr_count(p$missing), Values = netsimr_count(p$values),
@@ -186,6 +186,12 @@ dck_total_cells <- function(clean) {
   out
 }
 
+# (which rows of a claim the totals are of)
+dck_total_note <- function(clean) {
+  valued <- isTRUE(clean$settings$several_rows) && all(c("claim", "valued") %in% names(clean$columns))
+  paste(c("Difference: the clean total less the control total.", if (valued) "The amounts are those of each claim's latest valuation, not of all its rows."), collapse = " ")
+}
+
 dck_year_cells <- function(clean) {
   y <- clean$years
   out <- data.frame(Year = y$year, `Claims read` = netsimr_count(y$claims_read), `Claims clean` = netsimr_count(y$claims_clean), check.names = FALSE, stringsAsFactors = FALSE)
@@ -204,7 +210,7 @@ dck_change_cells <- function(changes) {
 dck_shown <- 100L
 dck_shown_note <- function(n) if (n > dck_shown) paste0("The first ", dck_shown, " of ", netsimr_count(n), ": the workbook has them all.")
 
-dck_written_note <- "In the clean file every date is written as year-month-day and every amount as a plain number, without the spaces around text. That is not counted as a change."
+dck_written_note <- "Rows are counted from the first row of data. In the clean file every date is written as year-month-day and every amount as a plain number, without the spaces around text. That is not counted as a change."
 
 # Headline figures, for the page and the report.
 dck_check_figures <- function(check) {

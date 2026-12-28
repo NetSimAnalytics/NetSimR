@@ -361,3 +361,41 @@ test_that("text for nothing stays in the clean file, and the values called Other
   expect_identical(clean$data$type[34:40], c("None", "None", "N/A", rep("Other", 4)))
   expect_false("rare:type" %in% clean$remaining$id)
 })
+
+test_that("several rows of a claim at one valuation are added up, and the date of the valuation is checked", {
+  d <- data.frame(claim = c("A", "A", "A", "B", "B", "C"), valued = c("2024-12-31", "2025-12-31", "2025-12-31", "2025-12-31", "2052-12-31", NA), paid = c(80, 100, 50, 30, 40, 5))
+  x <- check_claims(d, c(claim = "claim", valued = "valued", paid = "paid"), several_rows = TRUE, as_at = "2025-12-31")
+  expect_equal(x$totals$paid, 100 + 50 + 40 + 5)
+  expect_equal(x$rows$same_valuation, 2:3)
+  expect_equal(x$rows$`future:valued`, 5)
+  expect_equal(x$rows$`missing:valued`, 6)
+})
+
+test_that("round thousands, currencies and totals by currency are found", {
+  written <- c("1.245", "30.000", "2.500", "7.125", "3.333", "9.876", "12", "5.000")
+  d <- data.frame(claim = c(1:8, "Total GBP", "Subtotal EUR"), loss = c(rep("2024-01-05", 8), NA, NA), paid = c(written, "59.091", "12"))
+  x <- check_claims(d, c(claim = "claim", loss_date = "loss", paid = "paid"), as_at = "2025-12-31")
+  expect_equal(x$rows$total_row, 9:10)
+  expect_equal(x$rows$`thousands:paid`, c(1:6, 8))
+  clean <- clean_claims(x, c(total_row = "remove", `thousands:paid` = "thousand"))
+  expect_equal(clean$data$paid, c(1245, 30000, 2500, 7125, 3333, 9876, 12, 5000))
+  # a type of claim that begins with the word, and a policyholder with a claim number, are no totals
+  d <- data.frame(claim = 1:3, loss = c(NA, NA, "2024-01-01"), type = c("Total loss", "Theft", "Theft"), holder = c("A", "Total Energy Ltd", "B"), paid = 1:3)
+  expect_null(check_claims(d, c(claim = "claim", loss_date = "loss", type = "type", paid = "paid"))$rows$total_row)
+  d <- data.frame(claim = 1:4, paid = c("$1,000", "USD 500", paste0(intToUtf8(8364), "2,000"), "300"))
+  expect_equal(check_claims(d, c(claim = "claim", paid = "paid"))$rows$`currency:paid`, 3)
+})
+
+test_that("a tolerance of 0 allows for the rounding of cents, and two fixes do not undo each other for ever", {
+  set.seed(1)
+  paid <- round(runif(500, 1, 1e4), 2)
+  outstanding <- round(runif(500, 1, 1e4), 2)
+  d <- data.frame(claim = 1:500, paid = paid, outstanding = outstanding, incurred = round(paid + outstanding, 2))
+  d$incurred[7] <- d$incurred[7] + 0.01
+  columns <- c(claim = "claim", paid = "paid", outstanding = "outstanding", incurred = "incurred")
+  expect_equal(check_claims(d, columns, tolerance = 0)$rows$not_adding, 7)
+  d <- data.frame(claim = 1:2, paid = c(-100, 1), outstanding = c(0, 1), incurred = c(-100, 2))
+  clean <- clean_claims(check_claims(d, columns), c(`negative:incurred` = "zero", not_adding = "incurred"))
+  expect_equal(nrow(clean$changes), 2)
+  expect_equal(clean$data$incurred, c(-100, 2))
+})

@@ -82,11 +82,15 @@ cit_claims_panel <- function() {
           netsimr_help("The type tells the mix of claims from the inflation: the peril, the cause or the cover. Without one, a change of the",
                        "mix passes for inflation."),
           cit_column_input("claim"),
-          netsimr_help("With a claim number, the rows of a claim are added up, such as its payments.")
+          netsimr_help("With a claim number, the rows of a claim are added up: they must be its payments, not valuations of it.")
         ),
         netsimr_settings_card(
           "sliders", "Periods and large losses", "How the claims are grouped.",
           netsimr_pill_radio("period", "Length of a period", c("Year" = "year", "Half" = "half", "Quarter" = "quarter"), "year"),
+          bslib::layout_columns(col_widths = c(6, 6), gap = "0.75rem",
+                                textInput("first_period", "First period (optional)", placeholder = "Of the claims"),
+                                textInput("last_period", "Last period (optional)", placeholder = "Of the claims")),
+          netsimr_help("When the listing covers periods without a claim before the first or after the last one, such as 2016: they count in the frequency."),
           netsimr_amount_input("large_loss", "Large losses above (optional)", value = NA, min = 0),
           numericInput("threshold_trend", "Change of this amount a year (%)", value = 5, step = 0.5),
           netsimr_help("What a claim costs above the amount is the large losses, kept apart from the inflation. It is at the prices of the latest",
@@ -99,6 +103,7 @@ cit_claims_panel <- function() {
         netsimr_sign_off_card()
       ),
       uiOutput("claims_stats"),
+      uiOutput("valuations_note"),
       bslib::card(
         netsimr_card_header("list-check", "Exposure and development", "What is known of each period besides its claims, all optional."),
         bslib::card_body(uiOutput("period_inputs"))
@@ -148,6 +153,7 @@ cit_trends_panel <- function() {
         numericInput("published", "Published inflation, % a year (optional)", value = NA, step = 0.1),
         netsimr_help("Such as consumer prices or repair costs over the same periods, to see what your claims rose by above it.")
       ),
+      uiOutput("unfinished_trends"),
       uiOutput("trend_stats"),
       netsimr_result_tabs(
         id = "trend_tabs",
@@ -178,8 +184,9 @@ cit_projection_panel <- function() {
         netsimr_settings_card(
           "sliders", "Assumptions", "The trends measured, unless you enter your own.",
           numericInput("ahead", "Periods to project", value = 3, min = 1, max = 40, step = 1),
-          numericInput("own_inflation", "Your inflation, % a year (optional)", value = NA, step = 0.5),
-          numericInput("own_frequency", "Your frequency trend, % a year (optional)", value = NA, step = 0.5),
+          numericInput("own_inflation", "Your inflation to come, % a year (optional)", value = NA, step = 0.5),
+          numericInput("own_frequency", "Your frequency trend to come, % a year (optional)", value = NA, step = 0.5),
+          netsimr_help("Your own trends start at the level measured for the latest period: they do not change the past."),
           numericInput("exposure_growth", "Growth of the exposure, % a year", value = 0, step = 0.5),
           bslib::input_switch("mix_trend", "The mix of claims goes on changing", value = FALSE),
           numericInput("projection_level", "Level of the intervals (%)", value = 80, min = 50, max = 99.9, step = 5),
@@ -191,6 +198,7 @@ cit_projection_panel <- function() {
           uiOutput("tool_files")
         )
       ),
+      uiOutput("unfinished_projection"),
       uiOutput("projection_stats"),
       netsimr_result_tabs(
         id = "projection_tabs",
