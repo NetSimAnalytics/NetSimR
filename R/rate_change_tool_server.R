@@ -190,7 +190,7 @@ rch_server_renewals <- function(input, output, session, tool) {
       div(class = "netsimr-grid-wrap", div(class = "netsimr-input-grid rch-term-grid", div(class = "dft-grid-head", "Class"), div(class = "dft-grid-head", "Method"),
                                        div(class = "dft-grid-head", "Curve or parameters"), cells)),
       div(class = "mt-3", netsimr_help("An exposure curve needs the sum insured as the exposure; NetDisFit fits the b and g of one to your own losses. The % per doubling is Riebesell's rule: with 20%, twice",
-                                       "the limit costs 20% more. A policy whose limit or deductible changed in a class that is not valued has no",
+                                       "the limit costs 20% more. The meanlog and the smallest claim are of amounts in each policy's own currency, before the exchange rates. A policy whose limit or deductible changed in a class that is not valued has no",
                                        "rate change."))
     )
   })
@@ -209,6 +209,7 @@ rch_server_renewals <- function(input, output, session, tool) {
     if (is.null(r$class)) entries <- if (length(entries)) entries[[1]]
     netsimr_checked(rate_change(r, terms = if (length(entries)) entries, exchange_rates = exchange_rates()))
   })
+  renewal_notes <- function() c(rows_note(), factor_note(), rch_currency_note(renewals_data(), columns()))
 
   # the columns to show the figures by, with the renewal month, and their values
   months <- reactive({
@@ -256,7 +257,7 @@ rch_server_renewals <- function(input, output, session, tool) {
     left <- sum(r$policies$status == "left out")
     tagList(
       if (inherits(months(), "error")) netsimr_help(paste("The figures cannot be shown by month:", conditionMessage(months()))),
-      lapply(c(rows_note(), factor_note(), rch_currency_note(renewals_data(), columns())), netsimr_help),
+      lapply(renewal_notes(), netsimr_help),
       div(class = "dft-stats",
           netsimr_stat_tile("Policies", netsimr_count(nrow(r$policies)), icon_name = "file-contract",
                             note = if (left > 0) paste(netsimr_count(left), "left out, without a usable premium") else "All with a premium"),
@@ -284,7 +285,7 @@ rch_server_renewals <- function(input, output, session, tool) {
        currencies = currencies, loaded_exchange = loaded_exchange, exchange_value = exchange_value, exchange_rates = exchange_rates,
        loaded_terms = loaded_terms, term_id = term_id, term_values = term_values, has_terms = has_terms, too_many = too_many, terms = terms,
        result = result, segments = segments, segment_name = segment_name, segment_table = segment_table, chosen_segment = chosen_segment,
-       rows_note = rows_note)
+       renewal_notes = renewal_notes)
 }
 
 # The Rate change tab of the rate change tool: its outputs and observers. `tool` holds what the
@@ -639,7 +640,11 @@ rch_server_settings <- function(input, output, session, tool) {
         list(Summary = all_figures(r$total), Steps = rate_change_steps(r$total)), tables,
         list(Policies = rch_export(tool$renewals_data(), r), `Left out` = if (nrow(r$problems)) r$problems, Basis = r$terms,
              `Exchange rates` = rch_exchange_table(tool$exchange_rates()),
-             `Plan by year` = plan$by_year, `Plan by class` = plan$by_class, `Rate index` = if (!is.null(plan)) quiet(tool$index()))), file)
+             `Plan by year` = plan$by_year, `Plan by class` = plan$by_class, `Rate index` = if (!is.null(plan)) quiet({
+               index <- tool$index()
+               index$factor_to_latest_year <- stats::ave(index$index, index$class, FUN = rch_index_factors)
+               index
+             }))), file)
     }
   )
 
@@ -650,7 +655,7 @@ rch_server_settings <- function(input, output, session, tool) {
       netsimr_report_part({
         cols <- tool$columns()
         cols <- cols[nzchar(cols)]
-        list(result = tool$result(), source = tool$source_name(), segments = tool$segment_tables(), note = tool$rows_note(),
+        list(result = tool$result(), source = tool$source_name(), segments = tool$segment_tables(), note = tool$renewal_notes(),
              exchange = rch_exchange_table(tool$exchange_rates()),
              columns = stats::setNames(cols, rch_columns$label[match(names(cols), rch_columns$name)]))
       })
@@ -687,9 +692,21 @@ rch_server_settings <- function(input, output, session, tool) {
           values[[paste0("term_", field)]] <- if (is.character(rch_term_fields[[field]])) vapply(x, as.character, character(1)) else vapply(x, number, numeric(1))
         }
       }
+    } else if (!tool$using_example()) {
+      # (without the file its choices are those of the settings file loaded, and stay for the next one)
+      money <- tool$loaded_exchange()
+      if (length(money)) values[c("exchange_currency", "exchange_rate")] <- list(names(money), unname(money))
+      kept <- tool$loaded_terms()
+      if (length(kept$classes) && !kept$example) {
+        values$term_class <- names(kept$classes)
+        for (field in names(rch_term_fields)) {
+          values[[paste0("term_", field)]] <- unname(vapply(kept$classes, function(x) or_default(x[[field]], rch_term_fields[[field]]), rch_term_fields[[field]]))
+        }
+      }
+      for (id in c("segment", "adequacy_segment")) values[[id]] <- tool$loaded[[id]]
     }
     plan_df <- if (tool$plan_source() == "upload") quiet(tool$plan_data())
-    if (!is.null(plan_df)) values$plan_columns <- tool$plan_selects$chosen(plan_df)
+    if (tool$plan_source() == "upload") values$plan_columns <- tool$plan_selects$saved(plan_df)
     if (tool$plan_source() == "enter") {
       count <- length(or_default(quiet(tool$plan_years()), integer(0)))
       for (field in rch_plan_fields) values[[paste0("plan_typed_", field)]] <- vapply(seq_len(count), function(i) plan_value(field, i), numeric(1))

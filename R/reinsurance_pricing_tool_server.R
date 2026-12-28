@@ -317,7 +317,8 @@ xlp_server_experience <- function(input, output, session, tool) {
                 head("Year"), head("Subject premium"), head("Rate index"), head("Development"), head("Include"), cells)),
         "year", "years", paste("To paste from Excel, copy one or more columns, click the box of the first year and press Ctrl+V.",
                                "With the years in the first column, the values go to the years they are for.")),
-      netsimr_help("The rate index brings a year's premium to the rating year's rates and exposure (its on-level premium);",
+      netsimr_help("The rate index brings a year's premium to the rating year's rates and exposure (its on-level premium):",
+                   "a factor near 1, such as the \"Factor to the latest year\" of NetRateChange's rate index;",
                "the development factor takes its layer losses to ultimate. Clear Include to leave a year out.")
     )
   })

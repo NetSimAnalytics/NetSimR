@@ -180,15 +180,18 @@ dft_server_data <- function(input, output, session, tool) {
     df <- data()
     columns <- names(df)
     numbers <- numeric_columns()
+    # (a loss year, a claim number and a policy's reference are neither numbers nor sizes of claims)
+    label <- "(^|[^a-z])(year|date|month|id|ref|reference|code)([^a-z]|$)|(year|date|id|ref)$|(claim|loss|policy|risk)s?[^a-z]*(no|num|number)$"
+    figures <- numbers[!grepl(label, numbers, ignore.case = TRUE) | grepl("paid$|number_of", numbers, ignore.case = TRUE)]
     by_name <- function(pattern) {
-      matched <- numbers[grepl(pattern, numbers, ignore.case = TRUE)]
+      matched <- figures[grepl(pattern, figures, ignore.case = TRUE)]
       if (length(matched) > 0) matched[1] else NULL
     }
     means <- vapply(numbers, function(column) mean(netsimr_as_numeric(df[[column]], or_default(input$dec, ".")), na.rm = TRUE), numeric(1))
     first <- if (length(numbers) > 0) numbers[1] else columns[1]
     counts_default <- or_default(by_name("count|freq|number|claims?_n|n_claims"), first)
     severity_default <- or_default(by_name("amount|sever|size|loss|cost|paid|incurred|value"),
-                                   if (length(numbers) > 0) numbers[which.max(means)] else first)
+                                   if (length(figures) > 0) figures[which.max(means[figures])] else first)
     # weights count rows, so they are whole numbers: a fractional exposure column is not guessed
     whole <- numbers[vapply(numbers, function(column) {
       v <- netsimr_as_numeric(df[[column]], or_default(input$dec, "."))
@@ -706,6 +709,9 @@ dft_server_severity_results <- function(input, output, session, tool) {
     }, numeric(1))
     ad <- vapply(models, function(m) if (is.null(m$cdf) || censoring) NA_real_ else ad_statistic(sorted, m$cdf, sorted = TRUE),
                  numeric(1))
+    # (the model marked has the lowest AIC: of samples from a known distribution it finds the right one far more often
+    # than the smallest distance does)
+    aic <- vapply(models, function(m) 2 * m$k - 2 * m$loglik, numeric(1))
     rows <- lapply(seq_along(models), function(i) {
       m <- models[[i]]
       params <- names(m$params)
@@ -715,17 +721,18 @@ dft_server_severity_results <- function(input, output, session, tool) {
         if (length(params) > 1) dft_param_cell(params[2], m$params[[2]], amounts = x) else dft_param_cell("", NA),
         if (length(params) > 2) dft_param_cell(params[3], m$params[[3]], amounts = x) else dft_param_cell("", NA),
         if (is.infinite(m$mean)) "Infinite" else netsimr_amount(m$mean, scale = scale),
+        dft_fmt_aic(aic[i]),
         netsimr_fmt(ks[i], 3),
-        netsimr_fmt(ad[i], 4),
-        dft_fmt_aic(2 * m$k - 2 * m$loglik)
+        netsimr_fmt(ad[i], 4)
       )
     })
+    doubtful <- dft_doubtful_fits_note(models)
     d <- sev_threshold()
     list(
       header = c("Distribution", "Parameter 1", "Parameter 2", "Parameter 3", if (d > 0) "Mean above\nthreshold" else "Mean",
-                 "K-S distance", "A-D statistic", "AIC"), rows = rows,
-      best = if (any(is.finite(ks))) which.min(ks), best_label = "Closest", stack = TRUE,
-      note = if (censoring) {
+                 "AIC", "K-S distance", "A-D statistic"), rows = rows,
+      best = if (any(is.finite(aic))) which.min(ifelse(is.finite(aic), aic, NA)), best_label = "Lowest AIC", stack = TRUE,
+      note = paste0("The lower the AIC, the better the fit for its number of parameters; compare the models near the lowest by the charts, the tail above all. ", if (censoring) {
         paste0(dft_censored_note(sum(sev_censored())), ": each counts as the probability of exceeding it (censored), not as a claim of ",
                "that size. ", if (d > 0) paste0("Fitted to the claims above the reporting threshold of ", netsimr_amount(d),
                                                  " as claims from zero; the means are of the claims above the threshold. ") else "",
@@ -743,7 +750,7 @@ dft_server_severity_results <- function(input, output, session, tool) {
         paste0("Empirical mean ", netsimr_amount(mean(x), scale = dft_mean_scale(x)), ". The Pareto starts at the smallest claim, the generalised Pareto ",
                "at zero. The Anderson-Darling statistic weighs the tails more than the K-S distance; for both, lower is closer.",
                dft_failed_fits_note(attr(models, "failed")))
-      }
+      }, doubtful)
     )
   }
 
@@ -1011,15 +1018,14 @@ dft_server_sliced <- function(input, output, session, tool) {
     # (the fits below and between the points are to the claims below their policy limits)
     known <- x[!sliced_censored()]
     limits <- any(sliced_censored())
-    validate(
-      need(x2 > x1, "The second slicing point must be above the first."),
-      need(length(unique(known[known <= x1])) >= 2, paste0("Move the first slicing point up: at least two different claims ",
-                                                           if (limits) "below their policy limits ", "must lie below it.")),
-      need(sum(known > x1 & known <= x2) >= 3, paste0("Move the slicing points apart: at least three claims ",
-                                                      if (limits) "below their policy limits ", "must lie between them.")),
-      need(any(x > x2), "Move the second slicing point down: some claims must lie above it."),
-      need(any(x > x2 & !sliced_censored()), "Move the second slicing point down: some claims below their policy limits must lie above it.")
-    )
+    # (one message at a time: the later ones follow from the first)
+    validate(need(x2 > x1, "The second slicing point must be above the first."))
+    validate(need(length(unique(known[known <= x1])) >= 2, paste0("Move the first slicing point up: at least two different claims ",
+                                                           if (limits) "below their policy limits ", "must lie below it.")))
+    validate(need(sum(known > x1 & known <= x2) >= 3, paste0("Move the slicing points apart: at least three claims ",
+                                                      if (limits) "below their policy limits ", "must lie between them.")))
+    validate(need(any(x > x2), "Move the second slicing point down: some claims must lie above it."))
+    validate(need(any(x > x2 & !sliced_censored()), "Move the second slicing point down: some claims below their policy limits must lie above it."))
     c(x1, x2)
   })
 
@@ -1211,12 +1217,10 @@ dft_server_piecewise <- function(input, output, session, tool) {
   piecewise_ready <- reactive({
     x <- piecewise_sev_data()
     mu <- piecwise_pareto_mu()
-    validate(
-      need(length(mu) == or_default(input$num_pareto_slices, 1) + 1, "Setting up the thresholds..."),
-      need(!anyDuplicated(mu), "The thresholds must all be different and above the smallest claim."),
-      need(max(mu) < max(x), "The largest threshold must be below the largest claim."),
-      need(any(x > max(mu) & !piecewise_censored()), "Some claims below their policy limits must lie above the largest threshold.")
-    )
+    validate(need(length(mu) == or_default(input$num_pareto_slices, 1) + 1, "Setting up the thresholds..."))
+    validate(need(!anyDuplicated(mu), "The thresholds must all be different and above the smallest claim."))
+    validate(need(max(mu) < max(x), "The largest threshold must be below the largest claim."))
+    validate(need(any(x > max(mu) & !piecewise_censored()), "Some claims below their policy limits must lie above the largest threshold."))
     TRUE
   })
   piecewise_distance <- reactive({
@@ -1635,7 +1639,15 @@ dft_server_export <- function(input, output, session, tool) {
                      if (unscaled_note) paste0("The severity is of claims from zero, of which ", netsimr_fmt(100 * severity$share, 3),
                                                "% exceed the threshold: the simulator's frequency must count all of them."),
                      if (all_above) paste0("Every claim of this severity is above the threshold of ", netsimr_amount(severity$threshold),
-                                           ": the frequency must count only the claims above it, not all claims.")
+                                           ": the frequency must count only the claims above it, not all claims."),
+                     if (!is.null(severity) && isTRUE(severity$share < 1e-3)) {
+                       paste("So few of its claims are above the threshold that its smaller claims, and the number of all claims, are a guess far below the data:",
+                             "the generalised Pareto or the Pareto, which start at the threshold, are safer.")
+                     },
+                     if (!is.null(severity) && is.null(severity$share) && tool$typed_threshold() > 0) {
+                       paste0("The sliced and piecewise models do not allow for the reporting threshold of ", netsimr_amount(tool$typed_threshold()),
+                              " on the Severity tab: they are of the claims in the data, and the frequency must count those only.")
+                     }
                    ), collapse = " "))
   })
 
@@ -1930,8 +1942,8 @@ dft_server_report <- function(input, output, session, tool) {
         settings = list(`Claim sizes` = s$column, `Reporting threshold` = if (s$threshold > 0) netsimr_amount(s$threshold) else "None",
                         `Policy limits` = s$limits, `Claims at their limits` = if (any(s$censored)) count(sum(s$censored)),
                         `Rows left out` = left_out(s$dropped)),
-        headline = if (!is.null(table$best)) list(label = "Closest severity", value = table$rows[[table$best]][[1]],
-                                                  note = "Smallest K-S distance"),
+        headline = if (!is.null(table$best)) list(label = "Suggested severity", value = table$rows[[table$best]][[1]],
+                                                  note = "Lowest AIC"),
         tiles = list(Claims = count(length(x)), Mean = netsimr_amount(mean(x), scale = dft_mean_scale(x)), Median = netsimr_amount(median(x), scale = dft_mean_scale(x)),
                      `Coefficient of variation` = netsimr_fmt(sd(x) / mean(x), 3), `Largest claim` = netsimr_amount(max(x), scale = x)),
         table = table,

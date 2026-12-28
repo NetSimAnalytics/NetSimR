@@ -119,8 +119,8 @@ rch_guess_plan_columns <- function(names) {
 # A column of a file as numbers, NA where it is empty or says so ("n/a", "none", "-"). Text that
 # is not a number stops, naming it: a premium of "TBC" must not pass for a policy that lapsed.
 # With `shares`, "5%" is 0.05, and so is 5 when the file writes percentages (`percent`). In a column of
-# limits (`limits`) "Unlimited" is one too.
-rch_numbers <- function(x, name, dec = ".", shares = FALSE, percent = FALSE, limits = FALSE) {
+# limits (`limits`) "Unlimited" is one too, and in one of deductibles (`deductibles`) "Nil" is 0.
+rch_numbers <- function(x, name, dec = ".", shares = FALSE, percent = FALSE, limits = FALSE, deductibles = FALSE) {
   if (is.logical(x)) x <- as.numeric(x)
   signs <- rep(FALSE, length(x))
   if (is.numeric(x)) out <- as.numeric(x) else {
@@ -134,6 +134,7 @@ rch_numbers <- function(x, name, dec = ".", shares = FALSE, percent = FALSE, lim
     out <- netsimr_as_numeric(text, dec)
     if (limits) out[tolower(text) %in% c("unlimited", "no limit")] <- Inf
     out[empty] <- NA
+    if (deductibles) out[tolower(text) %in% c("nil", "none")] <- 0
     bad <- which(!empty & is.na(out))
     if (length(bad)) {
       stop("the column '", name, "' has ", if (length(bad) == 1) "a value that is not a number" else paste(length(bad), "values that are not numbers"),
@@ -185,7 +186,7 @@ rch_renewals <- function(df, columns, dec = ".", unit = "share") {
   for (name in intersect(rate_change_numbers, names(columns))) {
     # (a share as "50%" or 50 or 0.5: only its ratio to the other year's counts, and both are in one way)
     out[[name]] <- rch_numbers(df[[columns[[name]]]], columns[[name]], dec, shares = grepl("other_change|share", name),
-                               percent = name == "other_change" && unit == "percent", limits = grepl("limit", name))
+                               percent = name == "other_change" && unit == "percent", limits = grepl("limit", name), deductibles = grepl("deductible", name))
   }
   if (!is.null(out$expiring_share) && !is.null(out$renewing_share)) {
     # (no book's shares grow twentyfold: "50%" in one column is 0.5, and a plain 50 in the other is not)
@@ -258,7 +259,8 @@ rch_currency_note <- function(df, columns) {
     if (!is.character(x) && !is.factor(x)) next
     x <- unique(toupper(trimws(as.character(x))))
     x <- x[!is.na(x) & nzchar(x)]
-    if (length(x) > 1 && all(x %in% codes)) {
+    # (one code that the list does not have is a currency too, beside one that it has)
+    if (length(x) > 1 && any(x %in% codes) && all(grepl("^[A-Z]{3}$", x))) {
       return(paste0("The column '", name, "' has ", length(x), " currencies, and their amounts are added as they are: choose it as the column of the currency to convert them."))
     }
   }
@@ -308,12 +310,18 @@ rch_rows_note <- function(renewals, ids = NULL) {
   again <- unique(ids[repeated])
   # (a renewal in two rows: last year's premium in one, this year's in the other)
   split <- intersect(ids[repeated & amounts[[1]] > 0 & amounts[[2]] <= 0], ids[repeated & amounts[[1]] <= 0 & amounts[[2]] > 0])
+  # (or one policy split in two, or two put in one: a row with both premiums and another with one of them)
+  parts <- setdiff(intersect(ids[repeated & amounts[[1]] > 0 & amounts[[2]] > 0], ids[repeated & xor(amounts[[1]] > 0, amounts[[2]] > 0)]), split)
   c(if (length(total)) total,
     if (length(again)) paste0(if (length(again) == 1) "1 policy number is" else paste(netsimr_count(length(again)), "policy numbers are"),
                               " on more than one row, such as '", again[1], "': each row is taken as a policy."),
     if (length(split)) paste0(if (length(split) == 1) "1 of them has" else paste(netsimr_count(length(split)), "of them have"),
                               " the expiring premium on one row and the renewing premium on another, such as '", split[1],
-                              "': it counts as lapsed and as new, not as renewed. Put both on one row."))
+                              "': it counts as lapsed and as new, not as renewed. Put both on one row."),
+    if (length(parts)) paste0(if (length(parts) == 1) "1 of them has" else paste(netsimr_count(length(parts)), "of them have"),
+                              " both premiums on one row and only one of them on another, such as '", parts[1],
+                              "': the first row counts as renewed at its own premiums and the other as new or lapsed, so a policy split in two, or two put in one, ",
+                              "passes for a change of rate. Put the policy on one row."))
 }
 
 # The choice of the renewal month beside the file's columns, whose `names` can have that name too.
@@ -519,10 +527,15 @@ rch_index_cells <- function(index) {
   all <- list(`Rate change` = netsimr_signed_percent(value(main, "rate_change")), Index = shown(value(main, "index")),
               Planned = shown(value(main, "plan_index")), `After the claims trend` = shown(value(main, "real_index")))
   if (main == "Total") names(all) <- c("Rate change, total", "Index, total", "Planned, total", "After the claims trend, total")
+  all$`Factor to the latest year` <- rch_index_factors(value(main, "index"))
+  all$`Factor to the latest year` <- ifelse(is.finite(all[["Factor to the latest year"]]), formatC(all[["Factor to the latest year"]], format = "f", digits = 3), netsimr_dash)
   data.frame(c(list(`Underwriting year` = as.character(years)), apart, all), check.names = FALSE, stringsAsFactors = FALSE)
 }
+# What a premium of each year is multiplied by for the rates of the last one, from an index of the rates in order
+rch_index_factors <- function(index) index[length(index)] / index
 rch_index_note <- paste("The rate changes achieved, one after the other: 100 is the first year. Planned: had each year's planned change been achieved.",
-                        "After the claims trend: the index over the growth of the claims; below 100, the rates have not kept up with it.")
+                        "After the claims trend: the index over the growth of the claims; below 100, the rates have not kept up with it.",
+                        "Factor to the latest year: what brings a premium of the year to the latest year's rates, which is the rate index NetTreaty asks for.")
 
 rch_plan_note <- paste("From rates: what the achieved rate change, other than the planned one, did to the planned loss ratio; from claims: the rest.",
                        "At latest rates: the actual loss ratio with the later years' rate changes and claims trend.")

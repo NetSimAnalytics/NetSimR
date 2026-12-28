@@ -490,6 +490,9 @@ test_that("rows that are not a policy each are told", {
   note <- rch_rows_note(book, c("a", "a", "c", "c "))
   expect_match(note[1], "2 policy numbers are on more than one row, such as 'a'")
   expect_match(note[2], "1 of them has the expiring premium on one row .* such as 'c'")
+  #a policy split in two, whose second part counts as new
+  note <- rch_rows_note(data.frame(expiring_premium = c(100, NA, 80), renewing_premium = c(60, 50, 85)), c("p", "p", "q"))
+  expect_match(note[2], "both premiums on one row and only one of them on another, such as 'p'")
   note <- rch_rows_note(rbind(book, data.frame(expiring_premium = 600, renewing_premium = 620)), c("a", "b", "c", "d", "Total"))
   expect_match(note, "Row 5 of the data has the total of the others")
   expect_identical(claims_listing_ids(c(100000, 2e6, NA)), c("100000", "2000000", NA))
@@ -627,7 +630,10 @@ test_that("the rate index is on the page, in the report and in the workbook", {
     expect_match(paste(readLines(output$download_plan_report, warn = FALSE, encoding = "UTF-8"), collapse = " "), "The index by year")
   })
   one <- rate_index(plan_history[plan_history$class == "Cyber", ], trend = 0.04)
-  expect_named(rch_index_cells(one), c("Underwriting year", "Rate change", "Index", "Planned", "After the claims trend"))
+  expect_named(rch_index_cells(one), c("Underwriting year", "Rate change", "Index", "Planned", "After the claims trend", "Factor to the latest year"))
+  factors <- as.numeric(rch_index_cells(one)[["Factor to the latest year"]])
+  expect_equal(factors, one$index[nrow(one)] / one$index, tolerance = 1e-3)
+  expect_equal(factors[length(factors)], 1)
   chart <- rch_index_chart(one)
   expect_identical(vapply(chart$legend, `[[`, "", "label"), c("Planned", "After the claims trend", "Rates"))
   expect_true(chart$ylim[1] > 0)
@@ -762,5 +768,39 @@ test_that("the example's plan is not in the report of the user's own renewals, a
     session$setInputs(source = "example")
     expect_true(has_plan())
     expect_no_match(output$plan_downloads$html, "leaves out the example", fixed = TRUE)
+  })
+})
+
+test_that("a nil deductible is 0, years have no thousands mark, and an unlisted currency is one too", {
+  expect_equal(rch_numbers(c("Nil", "none", "", "2,500"), "deductible", deductibles = TRUE), c(0, 0, NA, 2500))
+  expect_equal(rch_numbers(c("Nil", "2,500"), "limit"), c(NA, 2500))
+  expect_identical(glm_value_labels(c(2022, 2023, 2024)), c("2022", "2023", "2024"))
+  expect_identical(glm_value_labels(c(2000, 25000)), c("2,000", "25,000"))
+  columns <- c(currency = "")
+  expect_match(rch_currency_note(data.frame(ccy = c("GBP", "XOF", "GBP")), columns), "'ccy' has 2 currencies")
+  expect_null(rch_currency_note(data.frame(region = c("NTH", "STH")), columns))
+})
+
+test_that("settings saved before the file is uploaded keep the choices of the settings loaded, and the report has the page's notes", {
+  skip_server_on_cran()
+  book <- renewal_book[1:60, ]
+  book$ccy <- rep(c("GBP", "XOF"), 30)
+  kept <- tempfile(fileext = ".txt")
+  shiny::testServer(rate_change_tool_Server, {
+    rch_upload_inputs(session, rch_csv(book, na = ""))
+    session$setInputs(col_currency = "")
+    expect_match(paste(readLines(output$download_report, warn = FALSE, encoding = "UTF-8"), collapse = " "), "has 2 currencies, and their amounts are added")
+    session$setInputs(col_currency = "ccy")
+    do.call(session$setInputs, stats::setNames(list(1, 0.0013), c(rch_exchange_id("GBP"), rch_exchange_id("XOF"))))
+    class <- classes()[1]
+    do.call(session$setInputs, stats::setNames(list("doubling", 35), c(term_id("method", class), term_id("doubling", class))))
+    file.copy(output$save_settings, kept)
+  })
+  shiny::testServer(rate_change_tool_Server, {
+    session$setInputs(source = "upload", plan_source = "example")
+    session$setInputs(load_settings = list(datapath = kept, name = "kept.txt"))
+    again <- read_settings_file(output$save_settings, rch_settings_tool)$values
+    first <- read_settings_file(kept, rch_settings_tool)$values
+    for (name in c("columns", "exchange_currency", "exchange_rate", "term_class", "term_method", "term_doubling")) expect_equal(again[[name]], first[[name]], info = name)
   })
 })

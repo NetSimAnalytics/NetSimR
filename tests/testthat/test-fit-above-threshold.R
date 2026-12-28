@@ -245,3 +245,50 @@ test_that("the settings file keeps whether the claim counts are of the claims ab
     expect_lt(export_share(), 1)
   })
 })
+
+test_that("fits with next to none of their claims above the threshold, and a shape at its bound, are told", {
+  models <- list(list(name = "Normal", cdf = NULL, survival_at_threshold = NA_real_), list(name = "LogNormal", cdf = identity, survival_at_threshold = 2e-5),
+                 list(name = "Generalised Pareto", cdf = identity, survival_at_threshold = 1, params = c(Location = 1, Scale = 2, Shape = 0.1)))
+  expect_match(dft_doubtful_fits_note(models), "Only 0.002% of the claims of the LogNormal is above the threshold", fixed = TRUE)
+  models[[2]]$survival_at_threshold <- NULL
+  expect_identical(dft_doubtful_fits_note(models), "")
+  models[[3]]$params[["Shape"]] <- -0.5
+  expect_match(dft_doubtful_fits_note(models), "at -0.5, the lowest")
+  #(claims that end at an amount)
+  set.seed(4)
+  expect_equal(dft_fit_gpd(stats::runif(500, 0, 1000))$estimate[["shape"]], -0.5, tolerance = 1e-3)
+  expect_match(dft_failed_fits_note("Burr fit above the threshold failed: the claims above the threshold have another tail than any Burr, and the fit runs to the edge of its parameters, leaving"),
+               "have another tail than any Burr", fixed = TRUE)
+})
+
+test_that("the lowest AIC is marked, the columns are guessed by their meaning, and one thing is asked for at a time", {
+  skip_server_on_cran()
+  set.seed(8)
+  claims <- data.frame(`Loss Year` = rep(2015:2024, 60), `Claim Number` = 100000 + 1:600, claim_count = stats::rpois(600, 2), amount = round(stats::rlnorm(600, 9, 1.2)), check.names = FALSE)
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(claims, path, row.names = FALSE)
+  testServer(distribution_fitting_tool_Server, {
+    picked <- list()
+    session$sendInputMessage <- function(inputId, message) if (!is.null(message$value)) picked[[inputId]] <<- message$value
+    session$setInputs(file1 = list(datapath = path, name = "claims.csv"), data_includes_header = TRUE, sep = ",", quote = "\"", dec = ".")
+    session$flushReact()
+    expect_identical(picked$severity_var, "amount")
+    expect_identical(picked$counts_var, "claim_count")
+    session$setInputs(severity_var = "amount", sev_threshold = 0, execute_sev_analysis = 1)
+    table <- sev_table()
+    aic <- vapply(sev_models(), function(m) 2 * m$k - 2 * m$loglik, numeric(1))
+    expect_identical(table$best, which.min(aic))
+    expect_identical(table$best_label, "Lowest AIC")
+    expect_identical(table$header[6:8], c("AIC", "K-S distance", "A-D statistic"))
+    expect_match(paste(readLines(output$download_report, warn = FALSE, encoding = "UTF-8"), collapse = " "), "Suggested severity")
+
+    session$setInputs(sliced_sev_var = "amount", execute_sliced_sev_analysis = 1, slicing_point_left = 50, slicing_point_right = 20)
+    message <- tryCatch(slicing_points(), error = conditionMessage)
+    expect_identical(trimws(message), "The second slicing point must be above the first.")
+    session$setInputs(slicing_point_left = 10000, slicing_point_right = 1e9)
+    expect_no_match(tryCatch(slicing_points(), error = conditionMessage), "policy limits")
+
+    session$setInputs(slicing_point_right = 40000, sev_threshold = 5000, export_severity = "LogNormal - Pareto", export_frequency = "none")
+    expect_match(output$export_summary$html, "do not allow for the reporting threshold of 5,000", fixed = TRUE)
+  })
+})
