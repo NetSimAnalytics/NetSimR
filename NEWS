@@ -68,6 +68,13 @@ Changes in Version 0.4.1
     methods, with the range that the simulation leaves, and gives the premium
     each line needs for a target return. NetCapital has it on its Capital tab,
     where a column of premiums can be pasted from Excel, and in its report.
+  o simulate_portfolio() keeps the order of losses that were simulated together
+    with copula = "as given", and measures the dependence they have, which a
+    copula replaces. NetCapital has it for uploaded losses, on its Dependence
+    tab, compares it with each copula, and says when the lines of a file
+    already go together.
+  o NetCapital takes a file for each line, uploaded together: each line is named
+    after its file. It says that the catastrophe line has a seed of its own.
   o NetCapital simulates a line on worker processes when that is faster, as the
     simulator's Auto does: a run of some seconds a line, with the same results.
     So does NetSimulator when it tests the reserving methods, and NetDisFit for

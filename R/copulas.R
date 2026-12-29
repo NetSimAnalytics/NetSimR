@@ -73,7 +73,8 @@ portfolio_dependence <- function(joined, R, copula, df, levels = c(0.95, 0.99)) 
   k <- ncol(R)
   n <- nrow(joined)
   pairs <- which(upper.tri(R), arr.ind = TRUE)
-  limits <- copula_tail_dependence(copula, R[pairs], if (is.null(df)) 4 else df)
+  limits <- if (copula == "as given") data.frame(correlation = R[pairs], tau = NA_real_, tail_dependence = NA_real_) else
+    copula_tail_dependence(copula, R[pairs], if (is.null(df)) 4 else df)
   out <- data.frame(line = colnames(R)[pairs[, 1]], with = colnames(R)[pairs[, 2]], limits[c("correlation", "tau", "tail_dependence")], stringsAsFactors = FALSE)
   for (level in levels) {
     worst <- max(1, floor(n * (1 - level) + 1e-9))

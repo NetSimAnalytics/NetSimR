@@ -65,15 +65,16 @@ pfo_lines_panel <- function() {
           ),
           conditionalPanel(
             condition = "input.line_source == 'upload'",
-            fileInput("upload_file", "File", accept = netsimr_data_accept, placeholder = "No file selected"),
+            fileInput("upload_file", "File, or several files", multiple = TRUE, accept = netsimr_data_accept, placeholder = "No file selected"),
             netsimr_private_note(),
             netsimr_file_options("upload_header", "upload_sep", "upload_dec"),
             selectizeInput("upload_columns", "A column per line", choices = NULL, multiple = TRUE,
                            options = list(placeholder = "Upload a data file first")),
-            netsimr_help("A row per simulated year and a column per line, such as those of the claims simulator's",
-                     "download for each line, put side by side: its net_claims for what you keep after the layers, as",
-                     "its total_claims are what the layers pay. The copula reorders each column, so each",
-                     "line keeps its own distribution.")
+            netsimr_help("A row per simulated year and a column per line. Or choose several files together, one for each line,",
+                     "such as the claims simulator's downloads: each line is named after its file, and is its net_claims,",
+                     "what you keep after the layers, as its total_claims are what the layers pay. The files need the same",
+                     "number of years."),
+            netsimr_help("The Dependence tab says how the years of the lines go together: by a copula, or as they are in the file.")
           )
         ),
         netsimr_settings_card(
@@ -127,6 +128,16 @@ pfo_dependence_panel <- function() {
     netsimr_layout(
       netsimr_settings_card(
         "link", "Copula", "The dependence between the lines' ranks.",
+        conditionalPanel(
+          condition = "input.line_source == 'upload'",
+          div(class = "sim-section-label", "Order of the years"),
+          netsimr_pill_radio("upload_order", "Order of the years", c("By a copula" = "copula", "As uploaded" = "file"), "copula"),
+          netsimr_help("As uploaded, for lines that were simulated together: each year stays the same row of every line, with",
+                       "the dependence it has. Lines simulated on their own need a copula: they have none, or, with the same",
+                       "seed, one that only comes from the same random numbers.")
+        ),
+        conditionalPanel(
+        condition = "!(input.line_source == 'upload' && input.upload_order == 'file')",
         div(class = "sim-section-label", "Copula"),
         netsimr_pill_radio("copula", "Copula", pfo_copulas, "gaussian"),
         conditionalPanel(
@@ -148,11 +159,11 @@ pfo_dependence_panel <- function() {
         ),
         netsimr_help("The correlations of the copula's normal draws: their ranks' correlation is a little lower. Kendall's tau",
                  "is 2 / pi times asin(r) for every copula here; with the Gaussian copula Spearman's rho is 6 / pi times asin(r / 2)."),
-        netsimr_help("A correlation of 0.25 between two lines is common for lines hit by the same economy or weather.")
+        netsimr_help("A correlation of 0.25 between two lines is common for lines hit by the same economy or weather."))
       ),
       uiOutput("dependence_stats"),
       conditionalPanel(
-        condition = "input.corr_mode == 'matrix'",
+        condition = "input.corr_mode == 'matrix' && !(input.line_source == 'upload' && input.upload_order == 'file')",
         bslib::card(
           netsimr_card_header("table-cells", "Correlation matrix", "Each pair's correlation, above the diagonal."),
           bslib::card_body(uiOutput("corr_inputs"))
@@ -165,10 +176,13 @@ pfo_dependence_panel <- function() {
             "Each line is simulated on its own. The copula then draws, for every simulated year, a rank for each line,",
             "and each line's losses are put in that order: so each line keeps exactly its own distribution, and the",
             "ranks of the lines follow the copula (the reordering of Iman and Conover)."),
-          p(class = "mb-0",
+          p(class = "mb-2",
             "With a Gaussian copula, extreme years of two lines rarely coincide; a t copula, with the same correlation,",
             "makes them more likely, and leaves less diversification at the 99.5% level. The Gumbel and the survival",
-            "Clayton copulas go further, and only for the bad years: the good years are no more alike than before.")
+            "Clayton copulas go further, and only for the bad years: the good years are no more alike than before."),
+          p(class = "mb-0",
+            "Uploaded lines that were simulated together already have a dependence. A copula replaces it with its own;",
+            "as uploaded, it is kept, and no copula is used.")
         )
       )
     )
@@ -190,6 +204,11 @@ pfo_capital_panel <- function() {
         netsimr_amount_input("n_sims", "Number of simulations", value = 20000, min = 1000, max = 1e6),
         selectInput("level", "Level", choices = pfo_levels, selected = "0.995", selectize = FALSE),
         numericInput("seed", "Seed (optional)", value = 1, min = 0, step = 1),
+        conditionalPanel(
+          condition = "input.cat_source == 'example' || (input.cat_source == 'upload' && input.cat_type == 'elt')",
+          netsimr_help("The years of the catastrophe line have a seed of their own, on the Lines tab: with another seed here they",
+                       "stay the same. Change both for a run that is new in every line.")
+        ),
         actionButton("run", "Run", icon = icon("play"), class = "btn-run"),
         netsimr_help("With uploaded losses, the number of simulations is the file's rows. At least 10,000 simulations",
                  "are recommended for figures at 99.5%.")

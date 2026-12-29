@@ -159,7 +159,7 @@ No other package or published table is compared for these. The tests check them 
 | Search for a programme | `optimise_reinsurance()` | The figures of `compare_reinsurance()` for the same programmes; the layer's price by its formula on the same claims |
 | Catastrophe tables | `cat_loss_table()`, `cat_exceedance()`, `cat_layer()` | Exceedance curves and reinstatements by hand; events sampled at their rates; the premium balances |
 | Quotes | `compare_quotes()` | The technical premium's formula |
-| Portfolio capital | `simulate_portfolio()` | Each line keeps its distribution; the ranks follow the copula; allocations add up |
+| Portfolio capital | `simulate_portfolio()` | Each line keeps its distribution; the ranks follow the copula; losses kept as given stay in their order, and the correlation measured is the one they were made with; allocations add up |
 | Allocation of capital | `allocate_capital()` | Every method adds up to the capital; the Shapley value over every order of the lines; lines that move together share by size |
 | Return on capital | `return_on_capital()` | The return by hand; at the premium for the target the return is the target; a line above the total's return raises it when it grows; the standard error of the capital against its spread over repeated runs |
 | Copulas compared | `compare_copulas()`, `copula_tail_dependence()` | The textbook formulas; the draws have the strength asked for |

@@ -5,7 +5,8 @@
 #'   simulated from a frequency and a severity, or uploaded (simulated by the
 #'   claims simulator or another model), a catastrophe model's losses can be a line
 #'   of their own, and they are joined by a Gaussian, t, Gumbel or survival Clayton
-#'   copula with a correlation for every pair of lines or a matrix. It gives the value at
+#'   copula with a correlation for every pair of lines or a matrix, or keep the
+#'   order of the years they were uploaded in. It gives the value at
 #'   risk and tail value at risk of each line and of the total, the
 #'   diversification benefit, each line's share of the capital (co-TVaR) and its
 #'   return on it, charts and a report.
@@ -101,6 +102,49 @@ pfo_guess_columns <- function(numbers) {
   utils::head(losses, pfo_max_lines)
 }
 
+# Several files of simulated losses side by side, with a column for each of theirs and the attributes `lines`, those
+# taken for the lines, and `files`, the file each column is from. A file with one line gives it its name (without the
+# extension); the other columns are named "file: column", as two files can have the same ones.
+pfo_join_files <- function(tables, files, dec = ".") {
+  rows <- vapply(tables, nrow, integer(1))
+  if (length(unique(rows)) > 1) {
+    stop("The files must have the same number of years, one per row: ", paste0(files, " has ", netsimr_count(rows), collapse = ", "), ".", call. = FALSE)
+  }
+  labels <- make.unique(sub("[.][^.]*$", "", files), sep = " ")
+  taken <- lapply(tables, function(df) pfo_guess_columns(netsimr_numeric_columns(df, dec)))
+  columns <- Map(function(df, label, line) ifelse(length(line) == 1 & names(df) == line[1], label, paste0(label, ": ", names(df))), tables, labels, taken)
+  lines <- unlist(Map(function(df, names, line) names[names(df) %in% line], tables, columns, taken), use.names = FALSE)
+  out <- do.call(data.frame, c(unname(lapply(tables, as.list)), list(check.names = FALSE, stringsAsFactors = FALSE)))
+  names(out) <- make.unique(unlist(columns, use.names = FALSE), sep = " ")
+  structure(out, lines = lines, files = stats::setNames(rep(files, lengths(columns)), names(out)))
+}
+
+# The uploaded files for the sign-off, each with a fingerprint of its own: one, still to be uploaded, or several
+pfo_sign_files <- function(files) {
+  if (length(files$name) < 2) return(list(upload_file = files))
+  stats::setNames(lapply(seq_along(files$name), function(i) list(name = files$name[i], datapath = files$datapath[i])),
+                  c("upload_file", paste0("upload_file_", seq_along(files$name)[-1])))
+}
+
+# Simulated years in a random order, the same for the same seed
+pfo_mix_years <- function(losses, seed) {
+  netsimr_local_seed(seed)
+  losses[sample.int(length(losses))]
+}
+
+# What to know of uploaded lines that already have a dependence, which a copula replaces: NULL when it could be chance.
+pfo_file_dependence_note <- function(losses, files = 1) {
+  if (length(losses) < 2) return(NULL)
+  R <- portfolio_rank_correlation(losses)
+  R[!upper.tri(R)] <- 0
+  most <- which.max(abs(R))
+  if (abs(R[most]) < max(0.05, 4 / sqrt(length(losses[[1]])))) return(NULL)
+  pair <- names(losses)[arrayInd(most, dim(R))]
+  paste0("The years of the uploaded lines already go together: ", pair[1], " and ", pair[2], " have a correlation of ", netsimr_fmt(R[most], 2),
+         if (sum(R != 0) > 1) ", the most of any pair", ". A copula replaces that dependence. If they were simulated together, choose As uploaded on the Dependence tab to keep it.",
+         if (files > 1) " If each file was simulated on its own, it comes from the same seed, and a copula is right.")
+}
+
 pfo_upload_lines <- function(df, columns, dec = ".", least = 2) {
   columns <- intersect(columns, names(df))
   if (length(columns) < least) {
@@ -191,12 +235,13 @@ pfo_settings_version <- 1L
 pfo_settings_inputs <- c(
   line_source = "radio", n_lines = "numeric", upload_header = "switch", upload_sep = "radio", upload_dec = "radio",
   copula = "radio", copula_df = "numeric", corr_mode = "radio", corr_all = "numeric", n_sims = "numeric",
-  level = "select", seed = "numeric", allocation_measure = "radio", roc_measure = "radio", roc_method = "select", roc_target = "numeric", cat_name = "text", cat_settings_inputs
+  upload_order = "radio", level = "select", seed = "numeric", allocation_measure = "radio", roc_measure = "radio", roc_method = "select", roc_target = "numeric", cat_name = "text", cat_settings_inputs
 )
 
 # The copulas the tool offers, and the name of one in a sentence or a tile
 pfo_copulas <- c("Gaussian" = "gaussian", "t" = "t", "Gumbel" = "gumbel", "Survival Clayton" = "survival clayton")
 pfo_copula_label <- function(copula, df = NULL) {
+  if (copula == "as given") return("None, the years as uploaded")
   if (copula == "t") paste0("t, ", format(df), " degrees of freedom") else names(pfo_copulas)[match(copula, pfo_copulas)]
 }
 
@@ -247,11 +292,13 @@ pfo_dependence_table <- function(p) {
   d <- p$dependence
   list(header = c("Pair", "Correlation", "Kendall's tau", "Tail dependence", "Worst 5% shared", "Worst 1% shared"),
        rows = lapply(seq_len(nrow(d)), function(i) {
-         list(paste(d$line[i], "and", d$with[i]), netsimr_fmt(d$correlation[i], 3), netsimr_fmt(d$tau[i], 3), netsimr_percent(d$tail_dependence[i]),
+         list(paste(d$line[i], "and", d$with[i]), netsimr_fmt(d$correlation[i], 3), if (is.na(d$tau[i])) netsimr_dash else netsimr_fmt(d$tau[i], 3), netsimr_percent(d$tail_dependence[i]),
               netsimr_percent(d$shared_95[i]), netsimr_percent(d$shared_99[i]))
        }),
        note = paste("Worst 5% shared: of the years in the worst 5% of one line, the share that are in the other's worst 5% too, in this run (5% if the",
-                    "lines were independent). The tail dependence is what that share tends to at ever rarer levels: 0 for the Gaussian copula."))
+                    "lines were independent).", if (identical(p$copula, "as given")) paste("The correlation is the one of a Gaussian copula with the rank",
+                    "correlation of the years as uploaded, which use no copula.") else
+                      "The tail dependence is what that share tends to at ever rarer levels: 0 for the Gaussian copula."))
 }
 
 # The copulas compared: the capital under each, and each line's share of it
@@ -264,7 +311,8 @@ pfo_copula_table <- function(x) {
                 netsimr_amount(s$tvar[i], scale = s$tvar), netsimr_percent(s$diversification[i])),
            as.list(netsimr_percent(x$allocation[[s$copula[i]]])))
        }),
-       note = paste(c("The same simulated lines joined by each copula at the same strength (Kendall's tau). The spread between the rows is the part of the capital that rests",
+       note = paste(c(if ("as given" %in% s$copula) "The first row is the years as uploaded, and the copulas have the rank correlations of those.",
+                      "The same simulated lines joined by each copula at the same strength (Kendall's tau). The spread between the rows is the part of the capital that rests",
                       "on the choice of copula, and the simulation error (see the capital by return period), which a small difference may be.",
                       "Tail dependence: the mean over the pairs of lines.", x$notes), collapse = " "))
 }

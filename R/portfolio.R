@@ -27,6 +27,11 @@
 #'   This is the reordering used in capital models (the method of
 #'   Iman and Conover with the copula's ranks).
 #'
+#'   Losses that were simulated together, such as the lines of one economic scenario
+#'   or capital model, already have a dependence, which the reordering replaces. With
+#'   \code{copula = "as given"} no line is reordered: each simulation is the same row of
+#'   every vector. A line that is simulated here is then independent of the others.
+#'
 #'   The value at risk at level \eqn{p} is the \eqn{p} quantile, and the tail value
 #'   at risk the mean of the worst \eqn{1 - p} of the simulations (the expected
 #'   shortfall: for 0.995, the worst 0.5\%), which for a line that is zero in most
@@ -42,9 +47,9 @@
 #' @param correlation The correlation between the lines' copula draws: a matrix with a
 #'   row and a column per line, symmetric and positive definite with ones on the
 #'   diagonal, or one number for every pair of lines. A matrix with row and column
-#'   names is matched to the lines by name.
-#' @param copula \code{"gaussian"} (the default), \code{"t"}, \code{"gumbel"} or
-#'   \code{"survival clayton"}.
+#'   names is matched to the lines by name. Not used with \code{copula = "as given"}.
+#' @param copula \code{"gaussian"} (the default), \code{"t"}, \code{"gumbel"},
+#'   \code{"survival clayton"}, or \code{"as given"} to keep the order the losses have.
 #' @param df The degrees of freedom of the t copula: the lower, the stronger the
 #'   dependence in the tail.
 #' @param n The number of simulations.
@@ -62,7 +67,9 @@
 #'   \code{dependence}, a data frame with a row for each pair of lines: the correlation,
 #'   Kendall's tau, the copula's tail dependence and the share of one line's worst 5\% and 1\%
 #'   of years that are the other's too;
-#'   and the copula settings.
+#'   and the copula settings. With \code{copula = "as given"} the correlation is measured: that of
+#'   the Gaussian copula with the lines' rank correlation (Spearman's); Kendall's tau and the
+#'   tail dependence are NA.
 #' @references Iman, R. L. and Conover, W. J. (1982). A distribution-free approach to
 #'   inducing rank correlation among input variables. Communications in Statistics -
 #'   Simulation and Computation 11(3), 311-334.
@@ -81,9 +88,11 @@
 #' # stronger dependence in the tail with a t copula
 #' tail <- simulate_portfolio(lines, correlation = 0.3, copula = "t", df = 3, n = 20000, seed = 1)
 #' tail$diversification
-simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t", "gumbel", "survival clayton"), df = 4, n = 10000, level = 0.995,
+simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t", "gumbel", "survival clayton", "as given"), df = 4, n = 10000, level = 0.995,
                                seed = NULL) {
   copula <- match.arg(copula)
+  given <- copula == "as given"
+  if (given && !identical(as.numeric(correlation), 0)) stop("correlation is not used with copula = \"as given\": the lines keep the dependence their losses have.", call. = FALSE)
   if (!is.list(lines) || length(lines) < 2 || is.null(names(lines)) || any(!nzchar(names(lines))) ||
       anyDuplicated(names(lines))) {
     stop("lines must be a list of at least two lines, each with its own name.", call. = FALSE)
@@ -134,14 +143,17 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
   names(losses) <- names(lines)
 
   # the copula's draws, and each line's losses in the order of their ranks
-  if (archimedean) {
+  if (given) {
+    joined <- losses
+  } else if (archimedean) {
     z <- copula_archimedean(copula, n, k, copula_theta(copula, 2 / pi * asin(R[1, 2])))
   } else {
     z <- matrix(stats::rnorm(n * k), n, k) %*% chol(R)
     if (copula == "t") z <- z / sqrt(stats::rchisq(n, df) / df)
   }
-  joined <- lapply(seq_len(k), function(j) sort(losses[[j]])[rank(z[, j], ties.method = "first")])
+  if (!given) joined <- lapply(seq_len(k), function(j) sort(losses[[j]])[rank(z[, j], ties.method = "first")])
   joined <- as.data.frame(stats::setNames(joined, names(lines)), check.names = FALSE)
+  if (given) R <- portfolio_rank_correlation(joined)
   joined$total <- rowSums(joined)
 
   # risk measures and the allocation of the TVaR
@@ -174,6 +186,17 @@ simulate_portfolio <- function(lines, correlation = 0, copula = c("gaussian", "t
     # the number of simulated years the TVaR and its allocation are the mean of
     tail_years = worst
   ), class = "netsimr_portfolio")
+}
+
+# The correlations of lines as their losses are: of the Gaussian copula with the same rank correlation
+# (Spearman's), to compare with one chosen. A line that is the same every year has none.
+portfolio_rank_correlation <- function(losses) {
+  same <- vapply(losses, function(x) min(x) == max(x), logical(1))
+  R <- diag(length(losses))
+  dimnames(R) <- list(names(losses), names(losses))
+  if (sum(!same) > 1) R[!same, !same] <- 2 * sin(pi / 6 * stats::cor(vapply(losses[!same], rank, numeric(length(losses[[1]])))))
+  diag(R) <- 1
+  R
 }
 
 # The correlation matrix of the copula, from one number for every pair or a matrix.
@@ -222,7 +245,7 @@ portfolio_correlation <- function(correlation, names) {
 print.netsimr_portfolio <- function(x, ...) {
   cat("Portfolio of ", length(x$summary$line) - 1, " lines, ", format(x$n, big.mark = ",", scientific = FALSE), " simulations, ",
       switch(x$copula, t = paste0("t copula (", format(x$df), " degrees of freedom)"), gumbel = "Gumbel copula",
-             `survival clayton` = "survival Clayton copula", "Gaussian copula"), "\n\n", sep = "")
+             `survival clayton` = "survival Clayton copula", `as given` = "in the order given", "Gaussian copula"), "\n\n", sep = "")
   s <- x$summary
   shown <- data.frame(line = s$line, mean = print_amount(s$mean), sd = print_amount(s$sd), print_amount(s$var), print_amount(s$tvar),
                       capital = print_amount(s$capital), share = formatC(s$capital_share, format = "f", digits = 3),
