@@ -96,3 +96,36 @@ test_that("premiums pasted from a spreadsheet give each line's return on capital
   expect_no_horizontal_scroll(app, "The return on capital")
   expect_app_logs_clean(app)
 })
+
+test_that("a file for each line is uploaded together, and their years are kept as they are", {
+  skip_if_no_app_browser()
+  app <- start_netsimr_app("portfolio", "portfolio-files")
+  on.exit(app$stop(), add = TRUE)
+  dir.create(folder <- tempfile("files"))
+  set.seed(2)
+  shock <- stats::rnorm(2000)
+  for (line in c("Motor", "Fire")) {
+    utils::write.csv(data.frame(sim = 1:2000, net_claims = exp(10 + shock + stats::rnorm(2000))), file.path(folder, paste0(line, ".csv")), row.names = FALSE)
+  }
+  app_goto(app, "lines")
+  app_set(app, line_source = "upload")
+  app$upload_file(upload_file = file.path(folder, c("Motor.csv", "Fire.csv")), wait_ = FALSE)
+  pfo_wait_for_text(app, "lines_table", "Motor and Fire have a correlation of 0.")
+  app_goto(app, "dependence")
+  pfo_wait_for_text(app, "dependence_stats", "(?i)tail dependence")
+  app_set(app, upload_order = "file")
+  pfo_wait_for_text(app, "dependence_stats", "(?i)no copula is used")
+  shown <- function(id) isTRUE(app$get_js(sprintf("document.getElementById('%s').offsetParent !== null", id)))
+  app_wait_for(function() !shown("copula") && !shown("corr_all"), "the copula's settings to go")
+  expect_no_horizontal_scroll(app, "The Dependence tab with the years as uploaded")
+  app_goto(app, "capital")
+  app_click(app, "run")
+  pfo_wait_for_text(app, "capital_stats", "In the order uploaded")
+  if (nzchar(Sys.getenv("NETSIMR_SHOT"))) {
+    app_goto(app, "dependence")
+    app$get_screenshot(file.path(Sys.getenv("NETSIMR_SHOT"), "own-dependence.png"))
+    app_goto(app, "lines")
+    app$get_screenshot(file.path(Sys.getenv("NETSIMR_SHOT"), "own-lines.png"))
+  }
+  expect_app_logs_clean(app)
+})

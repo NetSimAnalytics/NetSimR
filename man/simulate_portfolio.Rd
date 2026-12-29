@@ -7,7 +7,7 @@
 simulate_portfolio(
   lines,
   correlation = 0,
-  copula = c("gaussian", "t", "gumbel", "survival clayton"),
+  copula = c("gaussian", "t", "gumbel", "survival clayton", "as given"),
   df = 4,
   n = 10000,
   level = 0.995,
@@ -24,10 +24,10 @@ name of the portfolio's total.}
 \item{correlation}{The correlation between the lines' copula draws: a matrix with a
 row and a column per line, symmetric and positive definite with ones on the
 diagonal, or one number for every pair of lines. A matrix with row and column
-names is matched to the lines by name.}
+names is matched to the lines by name. Not used with \code{copula = "as given"}.}
 
-\item{copula}{\code{"gaussian"} (the default), \code{"t"}, \code{"gumbel"} or
-\code{"survival clayton"}.}
+\item{copula}{\code{"gaussian"} (the default), \code{"t"}, \code{"gumbel"},
+\code{"survival clayton"}, or \code{"as given"} to keep the order the losses have.}
 
 \item{df}{The degrees of freedom of the t copula: the lower, the stronger the
 dependence in the tail.}
@@ -51,7 +51,9 @@ An object of class \code{netsimr_portfolio}, a list with \code{losses}, a
   \code{dependence}, a data frame with a row for each pair of lines: the correlation,
   Kendall's tau, the copula's tail dependence and the share of one line's worst 5\% and 1\%
   of years that are the other's too;
-  and the copula settings.
+  and the copula settings. With \code{copula = "as given"} the correlation is measured: that of
+  the Gaussian copula with the lines' rank correlation (Spearman's); Kendall's tau and the
+  tail dependence are NA.
 }
 \description{
 Simulates the annual losses of several lines of business, each with its
@@ -78,6 +80,11 @@ Each line is simulated on its own, by \code{\link{simulate_claims}} (or
 
   This is the reordering used in capital models (the method of
   Iman and Conover with the copula's ranks).
+
+  Losses that were simulated together, such as the lines of one economic scenario
+  or capital model, already have a dependence, which the reordering replaces. With
+  \code{copula = "as given"} no line is reordered: each simulation is the same row of
+  every vector. A line that is simulated here is then independent of the others.
 
   The value at risk at level \eqn{p} is the \eqn{p} quantile, and the tail value
   at risk the mean of the worst \eqn{1 - p} of the simulations (the expected
