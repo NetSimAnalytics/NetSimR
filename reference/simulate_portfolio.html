@@ -91,7 +91,7 @@
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">simulate_portfolio</span><span class="op">(</span></span>
 <span>  <span class="va">lines</span>,</span>
 <span>  correlation <span class="op">=</span> <span class="fl">0</span>,</span>
-<span>  copula <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gaussian"</span>, <span class="st">"t"</span>, <span class="st">"gumbel"</span>, <span class="st">"survival clayton"</span><span class="op">)</span>,</span>
+<span>  copula <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gaussian"</span>, <span class="st">"t"</span>, <span class="st">"gumbel"</span>, <span class="st">"survival clayton"</span>, <span class="st">"as given"</span><span class="op">)</span>,</span>
 <span>  df <span class="op">=</span> <span class="fl">4</span>,</span>
 <span>  n <span class="op">=</span> <span class="fl">10000</span>,</span>
 <span>  level <span class="op">=</span> <span class="fl">0.995</span>,</span>
@@ -115,12 +115,12 @@ name of the portfolio's total.</p></dd>
 <dd><p>The correlation between the lines' copula draws: a matrix with a
 row and a column per line, symmetric and positive definite with ones on the
 diagonal, or one number for every pair of lines. A matrix with row and column
-names is matched to the lines by name.</p></dd>
+names is matched to the lines by name. Not used with <code>copula = "as given"</code>.</p></dd>
 
 
 <dt id="arg-copula">copula<a class="anchor" aria-label="anchor" href="#arg-copula"></a></dt>
-<dd><p><code>"gaussian"</code> (the default), <code>"t"</code>, <code>"gumbel"</code> or
-<code>"survival clayton"</code>.</p></dd>
+<dd><p><code>"gaussian"</code> (the default), <code>"t"</code>, <code>"gumbel"</code>,
+<code>"survival clayton"</code>, or <code>"as given"</code> to keep the order the losses have.</p></dd>
 
 
 <dt id="arg-df">df<a class="anchor" aria-label="anchor" href="#arg-df"></a></dt>
@@ -154,7 +154,9 @@ after a run with a seed.</p></dd>
   <code>dependence</code>, a data frame with a row for each pair of lines: the correlation,
   Kendall's tau, the copula's tail dependence and the share of one line's worst 5% and 1%
   of years that are the other's too;
-  and the copula settings.</p>
+  and the copula settings. With <code>copula = "as given"</code> the correlation is measured: that of
+  the Gaussian copula with the lines' rank correlation (Spearman's); Kendall's tau and the
+  tail dependence are NA.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -175,6 +177,10 @@ after a run with a seed.</p></dd>
   (<code><a href="copula_tail_dependence.html">copula_tail_dependence</a></code>, <code><a href="compare_copulas.html">compare_copulas</a></code>).</p>
 <p>This is the reordering used in capital models (the method of
   Iman and Conover with the copula's ranks).</p>
+<p>Losses that were simulated together, such as the lines of one economic scenario
+  or capital model, already have a dependence, which the reordering replaces. With
+  <code>copula = "as given"</code> no line is reordered: each simulation is the same row of
+  every vector. A line that is simulated here is then independent of the others.</p>
 <p>The value at risk at level \(p\) is the \(p\) quantile, and the tail value
   at risk the mean of the worst \(1 - p\) of the simulations (the expected
   shortfall: for 0.995, the worst 0.5%), which for a line that is zero in most

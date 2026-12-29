@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 45 comparisons of 1,619 figures, all within tolerance; 29 agree to better than one part in 100 million |
-| **Automated tests** | 1,227 tests with 7,941 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,234 tests with 7,993 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -108,13 +108,13 @@ their code, and explains the five cases where the packages differ.
 
 | Area | Compared | Against | Figures | Largest difference | Allowed |
 |:---|:---|:---|---:|---:|---:|
-| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 2e-15 | 1e-08 |
+| Reserving | Chain ladder ultimates, 17 triangles | ChainLadder | 358 | 1e-15 | 1e-08 |
 | Reserving | Mack standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | One-year standard errors, 17 triangles | ChainLadder | 392 | 3e-10 | 1e-08 |
 | Reserving | Mack’s two tests, 17 triangles | ChainLadder | 68 | 0 | 1e-08 |
 | Reserving | Simple averages of the link ratios | ChainLadder | 21 | 1e-14 | 1e-08 |
 | Reserving | Regression through the origin | ChainLadder | 21 | 3e-15 | 1e-08 |
-| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 4e-15 | 1e-08 |
+| Reserving | A tail factor of 1.05 | ChainLadder | 21 | 1e-15 | 1e-08 |
 | Reserving | A fitted exponential tail | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Two link ratios left out | ChainLadder | 21 | 2e-15 | 1e-08 |
 | Reserving | Munich chain ladder ultimates | ChainLadder | 14 | 8e-16 | 1e-08 |
@@ -185,7 +185,7 @@ properties that must hold.
 | Search for a programme | [`optimise_reinsurance()`](https://netsimr.netsimanalytics.com/reference/optimise_reinsurance.md) | The figures of [`compare_reinsurance()`](https://netsimr.netsimanalytics.com/reference/compare_reinsurance.md) for the same programmes; the layer’s price by its formula on the same claims |
 | Catastrophe tables | [`cat_loss_table()`](https://netsimr.netsimanalytics.com/reference/cat_loss_table.md), [`cat_exceedance()`](https://netsimr.netsimanalytics.com/reference/cat_exceedance.md), [`cat_layer()`](https://netsimr.netsimanalytics.com/reference/cat_layer.md) | Exceedance curves and reinstatements by hand; events sampled at their rates; the premium balances |
 | Quotes | [`compare_quotes()`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md) | The technical premium’s formula |
-| Portfolio capital | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md) | Each line keeps its distribution; the ranks follow the copula; allocations add up |
+| Portfolio capital | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md) | Each line keeps its distribution; the ranks follow the copula; losses kept as given stay in their order, and the correlation measured is the one they were made with; allocations add up |
 | Allocation of capital | [`allocate_capital()`](https://netsimr.netsimanalytics.com/reference/allocate_capital.md) | Every method adds up to the capital; the Shapley value over every order of the lines; lines that move together share by size |
 | Return on capital | [`return_on_capital()`](https://netsimr.netsimanalytics.com/reference/return_on_capital.md) | The return by hand; at the premium for the target the return is the target; a line above the total’s return raises it when it grows; the standard error of the capital against its spread over repeated runs |
 | Copulas compared | [`compare_copulas()`](https://netsimr.netsimanalytics.com/reference/compare_copulas.md), [`copula_tail_dependence()`](https://netsimr.netsimanalytics.com/reference/copula_tail_dependence.md) | The textbook formulas; the draws have the strength asked for |
@@ -201,12 +201,12 @@ properties that must hold.
 |:-------------------------------------|------:|-----------------------:|
 | Reserving, IFRS 17 and Solvency II   |   196 |                  1,418 |
 | Claim sizes and distribution fitting |   200 |                  1,414 |
-| Simulation and capital               |   243 |                  1,416 |
+| Simulation and capital               |   249 |                  1,466 |
 | Pricing and rate monitoring          |   195 |                  1,280 |
 | Reinsurance                          |    93 |                    708 |
-| The tools in a browser               |    66 |                    348 |
+| The tools in a browser               |    67 |                    350 |
 | Reports, charts, settings and other  |   234 |                  1,357 |
-| **In all**                           | 1,227 |                  7,941 |
+| **In all**                           | 1,234 |                  7,993 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -404,7 +404,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
      Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
      Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
      Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
-     Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
+     Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
 
     All 10 checks passed.
 
@@ -414,7 +414,7 @@ It works with NetSimR 0.4.0 or later. For this version it gives:
 |:------|:-----------|:------------|:-------|:-------|:-------------|:--------|
 | 4.6.2 | 0.4.0.9000 | 0.2.21      | 3.3.7  | 0.8.14 | 1.2.6        | 1.5.3   |
 
-Made on 28 December 2026 from the package’s source. General information,
+Made on 29 December 2026 from the package’s source. General information,
 not legal or regulatory advice. The current pack is at
 [netsimr.netsimanalytics.com/articles/validation-pack.html](https://netsimr.netsimanalytics.com/articles/validation-pack.html).
 Found something wrong or missing? [Tell

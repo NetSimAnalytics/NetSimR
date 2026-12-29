@@ -12,7 +12,7 @@ each line's share of the capital.
 simulate_portfolio(
   lines,
   correlation = 0,
-  copula = c("gaussian", "t", "gumbel", "survival clayton"),
+  copula = c("gaussian", "t", "gumbel", "survival clayton", "as given"),
   df = 4,
   n = 10000,
   level = 0.995,
@@ -35,11 +35,13 @@ simulate_portfolio(
   The correlation between the lines' copula draws: a matrix with a row
   and a column per line, symmetric and positive definite with ones on
   the diagonal, or one number for every pair of lines. A matrix with row
-  and column names is matched to the lines by name.
+  and column names is matched to the lines by name. Not used with
+  `copula = "as given"`.
 
 - copula:
 
-  `"gaussian"` (the default), `"t"`, `"gumbel"` or `"survival clayton"`.
+  `"gaussian"` (the default), `"t"`, `"gumbel"`, `"survival clayton"`,
+  or `"as given"` to keep the order the losses have.
 
 - df:
 
@@ -71,7 +73,10 @@ share; `diversification`, the benefit in amount and as a share of the
 lines' VaR (NA when that is not above 0); `dependence`, a data frame
 with a row for each pair of lines: the correlation, Kendall's tau, the
 copula's tail dependence and the share of one line's worst 5% and 1% of
-years that are the other's too; and the copula settings.
+years that are the other's too; and the copula settings. With
+`copula = "as given"` the correlation is measured: that of the Gaussian
+copula with the lines' rank correlation (Spearman's); Kendall's tau and
+the tail dependence are NA.
 
 ## Details
 
@@ -97,6 +102,12 @@ each pair fall together
 
 This is the reordering used in capital models (the method of Iman and
 Conover with the copula's ranks).
+
+Losses that were simulated together, such as the lines of one economic
+scenario or capital model, already have a dependence, which the
+reordering replaces. With `copula = "as given"` no line is reordered:
+each simulation is the same row of every vector. A line that is
+simulated here is then independent of the others.
 
 The value at risk at level \\p\\ is the \\p\\ quantile, and the tail
 value at risk the mean of the worst \\1 - p\\ of the simulations (the

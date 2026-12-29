@@ -140,7 +140,7 @@ tables</strong></td>
 </tr>
 <tr class="even">
 <td align="left"><strong>Automated tests</strong></td>
-<td align="left">1,227 tests with 7,941 checks written in them, run on
+<td align="left">1,234 tests with 7,993 checks written in them, run on
 Windows, macOS and Linux when the code changes</td>
 </tr>
 <tr class="odd">
@@ -478,7 +478,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">Chain ladder ultimates, 17 triangles</td>
 <td align="left">ChainLadder</td>
 <td align="right">358</td>
-<td align="right">2e-15</td>
+<td align="right">1e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -526,7 +526,7 @@ explains the five cases where the packages differ.</p>
 <td align="left">A tail factor of 1.05</td>
 <td align="left">ChainLadder</td>
 <td align="right">21</td>
-<td align="right">4e-15</td>
+<td align="right">1e-15</td>
 <td align="right">1e-08</td>
 </tr>
 <tr class="even">
@@ -1011,7 +1011,8 @@ sampled at their rates; the premium balances</td>
 <td align="left">Portfolio capital</td>
 <td align="left"><code><a href="../reference/simulate_portfolio.html">simulate_portfolio()</a></code></td>
 <td align="left">Each line keeps its distribution; the ranks follow the
-copula; allocations add up</td>
+copula; losses kept as given stay in their order, and the correlation
+measured is the one they were made with; allocations add up</td>
 </tr>
 <tr class="even">
 <td align="left">Allocation of capital</td>
@@ -1111,8 +1112,8 @@ kept; the splits with the largest fall in deviance</td>
 </tr>
 <tr class="odd">
 <td align="left">Simulation and capital</td>
-<td align="right">243</td>
-<td align="right">1,416</td>
+<td align="right">249</td>
+<td align="right">1,466</td>
 </tr>
 <tr class="even">
 <td align="left">Pricing and rate monitoring</td>
@@ -1126,8 +1127,8 @@ kept; the splits with the largest fall in deviance</td>
 </tr>
 <tr class="even">
 <td align="left">The tools in a browser</td>
-<td align="right">66</td>
-<td align="right">348</td>
+<td align="right">67</td>
+<td align="right">350</td>
 </tr>
 <tr class="odd">
 <td align="left">Reports, charts, settings and other</td>
@@ -1136,8 +1137,8 @@ kept; the splits with the largest fall in deviance</td>
 </tr>
 <tr class="even">
 <td align="left"><strong>In all</strong></td>
-<td align="right">1,227</td>
-<td align="right">7,941</td>
+<td align="right">1,234</td>
+<td align="right">7,993</td>
 </tr>
 </tbody>
 </table>
@@ -2120,7 +2121,7 @@ first</a>, then run:</p>
  Mean of 100,000 simulated years             Closed formula        0.00022    0.007   TRUE  
  Their standard deviation                    Closed formula        0.0018     0.02    TRUE  
  Premium and reserve risk of one segment     Regulation 2015/35    1.6e-16    1e-10   TRUE  
- Tweedie model of one factor                 The averages by level 3.1e-14    1e-06   TRUE  
+ Tweedie model of one factor                 The averages by level 3.3e-14    1e-06   TRUE  
 
 All 10 checks passed.</code></pre>
 </div>
@@ -2148,7 +2149,7 @@ All 10 checks passed.</code></pre>
 </tr></tbody>
 </table>
 <div class="checked">
-<p>Made on 28 December 2026 from the package’s source. General
+<p>Made on 29 December 2026 from the package’s source. General
 information, not legal or regulatory advice. The current pack is at <a href="https://netsimr.netsimanalytics.com/articles/validation-pack.html">netsimr.netsimanalytics.com/articles/validation-pack.html</a>.
 Found something wrong or missing? <a href="https://github.com/NetSimAnalytics/NetSimR/issues" class="external-link">Tell
 us</a>.</p>
