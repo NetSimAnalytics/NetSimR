@@ -6,6 +6,7 @@ test_that("the tools know when they run in a web browser", {
 })
 
 test_that("in a web browser the simulator has no processing choice and the GLM tool no database", {
+  skip_slow_on_cran()
   skip_if_not_installed("htmltools")
   page_text <- function(ui) as.character(htmltools::renderTags(ui(NULL))$html)
   expect_match(page_text(shiny_simulator_ui), "id=\"processing\"", fixed = TRUE)

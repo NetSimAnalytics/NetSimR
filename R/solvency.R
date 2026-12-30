@@ -61,9 +61,9 @@
 #' be <- discount_reserves(paid, yield_curve = c(0.030, 0.032, 0.034, 0.036, 0.038))
 #' be$total
 #' head(be$cash_flows)
-# (the arguments after ... are matched only by their full names, so that chain_ladder()'s
-# tail is not taken for tail_periods)
-discount_reserves <- function(x, yield_curve = 0, ..., period = 1, timing = 0.5, tail_periods = NULL, reserves = NULL) {
+# (tail_periods is after ..., matched only by its full name, so that chain_ladder()'s tail is
+# not taken for it)
+discount_reserves <- function(x, yield_curve = 0, period = 1, timing = 0.5, ..., tail_periods = NULL, reserves = NULL) {
   cl <- reserving_development(x, ...)
   if (!is.numeric(yield_curve) || length(yield_curve) == 0 || any(!is.finite(yield_curve)) || any(yield_curve <= -1)) {
     stop("yield_curve must be one or more spot rates above -1, as shares (0.03 for 3%).", call. = FALSE)

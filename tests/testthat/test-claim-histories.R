@@ -146,6 +146,7 @@ test_that("the methods are compared the same way in the session and on worker pr
 })
 
 test_that("the premium foresees the inflation of slower large claims, and the payments after the last year are counted", {
+  skip_slow_on_cran()
   arguments <- list(years = 4, claims = 60000, severity_params = c(8, 1.8), settlement_delay = 2, size_effect = 0.3, inflation = 0.08)
   h <- do.call(simulate_claim_histories, c(arguments, seed = 1))
   s <- do.call(claim_history_settings, utils::modifyList(lapply(formals(simulate_claim_histories)[names(formals(simulate_claim_histories)) != "seed"], eval), arguments))

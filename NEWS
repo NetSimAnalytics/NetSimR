@@ -1,5 +1,14 @@
 Changes in Version 0.4.1
 
+  o In short: three new tools, NetRateChange, NetInflation and NetDataCheck,
+    and the functions behind them. New for reserving: triangles from a claims
+    listing, diagnostics, back-tests, roll-forwards and large losses. For
+    reinsurance: a search for the best layer, catastrophe losses, more terms
+    and a comparison of quotes. For capital: more copulas, its allocation and
+    the return on it by line. For pricing: tariffs, a model card and increased
+    limits. All the tools have a sign-off. No function was removed. Some
+    results change because of errors put right: the entries below say which,
+    and section 6 of the website's validation evidence pack lists them.
   o New function optimise_reinsurance() tries every combination of the
     retentions, limits, quota shares and reinstatements given on the same
     simulated claims, and finds the one worth the most, or with the lowest
@@ -499,8 +508,9 @@ Changes in Version 0.4.1
   o discount_reserves() passes a tail to the chain ladder:
     discount_reserves(x, 0.03, tail = 1.1) used to take tail for tail_periods:
     a whole number discounted the reserves without a tail, and any other was
-    an error. A new reserves argument discounts other reserves, such as a
-    Bornhuetter-Ferguson's, paid as the chain ladder pays them.
+    an error. tail_periods must now be named. A new reserves argument
+    discounts other reserves, such as a Bornhuetter-Ferguson's, paid as the
+    chain ladder pays them.
   o The reserving tool's IFRS 17 tab discounts the selected reserves of the
     Ultimates tab, so the best estimate matches the IBNR it shows, rather than
     the chain ladder's alone.

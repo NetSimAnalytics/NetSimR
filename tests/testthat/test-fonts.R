@@ -20,6 +20,7 @@ test_that("the fonts the tools declare are in the package, with their licences",
 })
 
 test_that("no tool's page asks another server for anything", {
+  skip_slow_on_cran()
   skip_if_not_installed("htmltools")
   tools <- list(shiny_simulator_ui, distribution_fitting_tool_UI, GLMFittingToolUI, reserving_tool_UI,
                 reinsurance_pricing_tool_UI, portfolio_tool_UI, rate_change_tool_UI, claims_inflation_tool_UI, data_check_tool_UI)

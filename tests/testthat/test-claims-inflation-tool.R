@@ -118,6 +118,7 @@ test_that("the settings file brings back the work, and the files for the other t
 })
 
 test_that("a blank row of the file is not a type of claim", {
+  skip_slow_on_cran()
   csv <- tempfile(fileext = ".csv")
   on.exit(unlink(csv), add = TRUE)
   writeLines(c("Loss Date,Cost,Peril", "2022-05-01 08:00,100,Fire", "2022-06-01 09:30,150,Water", ",,", "2023-05-01 10:00,120,Fire", "2023-06-01 11:00,170,Water"), csv)
@@ -131,6 +132,7 @@ test_that("a blank row of the file is not a type of claim", {
 })
 
 test_that("a trend loaded in another tool leaves the work on its page alone", {
+  skip_slow_on_cran()
   file <- function(values, tool, version) {
     path <- tempfile(fileext = ".txt")
     write_settings_file(values, path, tool, version)

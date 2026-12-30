@@ -51,6 +51,7 @@ test_that("the test of each term is that of the model without it", {
 })
 
 test_that("the product prices every policy at its frequency times its average claim", {
+  skip_slow_on_cran()
   d <- combined_data()
   check <- function(first, second, tolerance = 1e-8) {
     a <- combined_fit(combined_spec(formula = first), d)

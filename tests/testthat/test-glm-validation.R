@@ -234,6 +234,7 @@ test_that("the settings file keeps the rows held out, the seed and the criterion
 })
 
 test_that("the lasso keeps the factors that matter, and ridge shrinks every term", {
+  skip_slow_on_cran()
   skip_if_not_installed("glmnet")
   d <- glm_selection_data()
   test <- glm_holdout_rows(nrow(d), 0.2, 1)

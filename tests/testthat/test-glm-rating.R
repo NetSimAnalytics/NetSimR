@@ -403,6 +403,7 @@ test_that("a file whose rows are all F, or all codes with leading zeros, is scor
 })
 
 test_that("the table of two curves crossed is near the model at every policy", {
+  skip_slow_on_cran()
   library(splines)
   model <- glm(claim_count ~ ns(age, 4) * ns(vehicle_value, 3) + offset(log(exposure)), poisson, motor_policies)
   rates <- glm_rate_table(model, motor_policies)

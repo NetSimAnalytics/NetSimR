@@ -66,6 +66,8 @@ test_that("the discounted reserves are the chain ladder's payments, discounted a
   # a tail goes to the chain ladder without tail_periods, whole or not
   expect_equal(discount_reserves(raa_triangle, 0.03, tail = 2)$chain_ladder$tail, 2)
   expect_equal(discount_reserves(raa_triangle, 0, tail = 1.1)$total[["reserve"]], chain_ladder(raa_triangle, tail = 1.1)$total[["ibnr"]])
+  # the period and the timing can be given by place, as in 0.4.0
+  expect_identical(discount_reserves(cl, 0.03, 0.25, 1), discount_reserves(cl, 0.03, period = 0.25, timing = 1))
   # other reserves are paid in the chain ladder's proportions
   plain <- discount_reserves(cl, 0.03)
   doubled <- discount_reserves(cl, 0.03, reserves = 2 * plain$by_origin$reserve)

@@ -189,6 +189,7 @@ test_that("a sliding commission, a profit commission, a loss corridor and a cap 
 })
 
 test_that("reinstatements are paid by the time left, at the rate of each, after an aggregate deductible", {
+  skip_slow_on_cran()
   xl <- function(...) list(xl = list(deductible = 1e6, limit = 2e6, reinstatements = 2, ...))
   run <- function(p) compare_reinsurance("Poisson", 200, "LogNormal", c(11, 1.5), p, premium = 60e6, n = 20000, seed = 1)
   cmp <- run(list(Amount = xl(premium = 1e6), Time = xl(premium = 1e6, reinstatement_time = TRUE), Rates = xl(premium = 1e6, reinstatement_rate = c(1, 0.5)),

@@ -310,6 +310,7 @@ test_that("few claims a year are not shown as none, and claim sizes too large to
 })
 
 test_that("the capital at each return period agrees with the run, and its range covers the capital of many years", {
+  skip_slow_on_cran()
   netsimr_local_seed(1)
   make <- function(n, seed) simulate_portfolio(list(a = stats::rlnorm(n, 8, 1), b = stats::rgamma(n, 2, 1e-4)), 0.4, n = n, level = 0.99, seed = seed)
   p <- make(5000, 1)
