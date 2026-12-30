@@ -11,9 +11,9 @@ claims provision under Solvency II (before expenses).
 discount_reserves(
   x,
   yield_curve = 0,
-  ...,
   period = 1,
   timing = 0.5,
+  ...,
   tail_periods = NULL,
   reserves = NULL
 )
@@ -31,12 +31,6 @@ discount_reserves(
   The annual spot rates, as shares (0.03 for 3%), for terms of 1, 2, 3,
   ... years, or one rate for all terms.
 
-- ...:
-
-  Arguments of
-  [`chain_ladder`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
-  when `x` is a triangle, such as `tail`; they must be named.
-
 - period:
 
   The length of a development period in years: 1 (the default) for an
@@ -46,6 +40,12 @@ discount_reserves(
 
   When the payments of a period are made, as a share of the period: 0.5
   (the default) for the middle, 0 for its start, 1 for its end.
+
+- ...:
+
+  Arguments of
+  [`chain_ladder`](https://netsimr.netsimanalytics.com/reference/chain_ladder.md)
+  when `x` is a triangle, such as `tail`; they must be named.
 
 - tail_periods:
 

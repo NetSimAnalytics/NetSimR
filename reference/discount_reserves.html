@@ -91,9 +91,9 @@
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">discount_reserves</span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  yield_curve <span class="op">=</span> <span class="fl">0</span>,</span>
-<span>  <span class="va">...</span>,</span>
 <span>  period <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  timing <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  <span class="va">...</span>,</span>
 <span>  tail_periods <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  reserves <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -112,11 +112,6 @@
 2, 3, ... years, or one rate for all terms.</p></dd>
 
 
-<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Arguments of <code><a href="chain_ladder.html">chain_ladder</a></code> when <code>x</code> is a triangle,
-such as <code>tail</code>; they must be named.</p></dd>
-
-
 <dt id="arg-period">period<a class="anchor" aria-label="anchor" href="#arg-period"></a></dt>
 <dd><p>The length of a development period in years: 1 (the default) for an
 annual triangle, 0.25 for a quarterly one.</p></dd>
@@ -125,6 +120,11 @@ annual triangle, 0.25 for a quarterly one.</p></dd>
 <dt id="arg-timing">timing<a class="anchor" aria-label="anchor" href="#arg-timing"></a></dt>
 <dd><p>When the payments of a period are made, as a share of the period: 0.5
 (the default) for the middle, 0 for its start, 1 for its end.</p></dd>
+
+
+<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
+<dd><p>Arguments of <code><a href="chain_ladder.html">chain_ladder</a></code> when <code>x</code> is a triangle,
+such as <code>tail</code>; they must be named.</p></dd>
 
 
 <dt id="arg-tail-periods">tail_periods<a class="anchor" aria-label="anchor" href="#arg-tail-periods"></a></dt>
