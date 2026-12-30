@@ -38,19 +38,47 @@ test_that("a line above the total's return raises it when it grows, under Euler'
   expect_identical(grown > r[4], r[1:3] > r[4])
 })
 
-test_that("the simulation error of the capital is that of its spread over runs", {
+test_that("the simulation error of the capital and the expected loss is that of their spread over runs", {
   skip_on_cran()
   set.seed(11)
   runs <- replicate(150, {
     z <- stats::rnorm(5000)
     x <- data.frame(a = 5 * z + 5 * stats::rnorm(5000), b = 4 * stats::rexp(5000))
-    c(return_on_capital(x, level = 0.99, methods = "euler")$by_line$capital, roc_capital_error(x, 0.99))
+    b <- return_on_capital(x, level = 0.99, methods = "euler")$by_line
+    c(b$capital, b$expected_loss, unlist(roc_capital_error(x, 0.99)))
   })
-  expect_equal(rowMeans(runs[4:6, ]), apply(runs[1:3, ], 1, stats::sd), tolerance = 0.2)
+  expect_equal(sqrt(rowMeans(runs[7:9, ])), apply(runs[1:3, ], 1, stats::sd), tolerance = 0.2, ignore_attr = TRUE)
+  expect_equal(sqrt(rowMeans(runs[10:12, ])), apply(runs[4:6, ], 1, stats::sd), tolerance = 0.2, ignore_attr = TRUE)
   #a catastrophe table of fewer years than the simulations leaves a wider range
   x <- roc_example()
-  expect_equal(roc_capital_error(x, 0.99, 5000), 2 * roc_capital_error(x, 0.99))
-  expect_true(all(is.na(roc_capital_error(x[1:200, ], 0.995))))
+  expect_equal(roc_capital_error(x, 0.99, 5000), 4 * roc_capital_error(x, 0.99))
+  expect_null(roc_capital_error(x[1:200, ], 0.995))
+})
+
+test_that("the 95% range of a return holds the true return nearly that often", {
+  skip_on_cran()
+  #a thin result, most of whose doubt is in the expected loss: with the doubt in the capital alone, 4 in 5 ranges held it
+  draw <- function(n) data.frame(a = stats::rgamma(n, 4, 1e-4), b = stats::rlnorm(n, 9.5, 1))
+  priced <- function(x) return_on_capital(x, c(60000, 33000), 0.2, level = 0.99, methods = "euler")$by_line
+  set.seed(5)
+  truth <- rowMeans(replicate(4, priced(draw(500000))$return_on_capital))
+  held <- rowMeans(replicate(300, {
+    b <- priced(draw(5000))
+    b$return_low <= truth & truth <= b$return_high
+  }))
+  expect_true(all(held > 0.88))
+})
+
+test_that("a range has no end where the capital could be as good as 0", {
+  error <- data.frame(capital = 1, mean = 0.01, both = 0)
+  expect_equal(roc_range(10, 100, error)$low, 0.1, tolerance = 0.05)
+  expect_identical(roc_range(10, 1, error)$high, Inf)
+  expect_gt(roc_range(10, 1, error)$low, 0)
+  expect_identical(roc_range(-10, 1, error)$low, -Inf)
+  expect_lt(roc_range(-10, 1, error)$high, 0)
+  expect_identical(roc_range(0, 1, error), list(low = -Inf, high = Inf))
+  expect_identical(roc_range(c(1, NA), c(-1, 1), rbind(error, error)), list(low = c(NA_real_, NA_real_), high = c(NA_real_, NA_real_)))
+  expect_identical(roc_range(1, 1, NULL), list(low = NA_real_, high = NA_real_))
 })
 
 test_that("premiums and expenses go by the lines' names, and lines without a premium have no return", {

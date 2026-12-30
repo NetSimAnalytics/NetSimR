@@ -39,8 +39,9 @@ by each method, and the figures of \code{by_line} are of the first.}
 An object of class \code{netsimr_return_on_capital}, a list with \code{by_line}, a data frame
   with a row per line and the \code{total}: \code{premium}, \code{expenses} (an amount),
   \code{expected_loss}, \code{expected_result}, \code{capital}, \code{return_on_capital},
-  \code{return_low} and \code{return_high}, its 95\% range from the simulation of the capital (for
-  Euler's method with the TVaR, NA for the others), and \code{premium_for_target};
+  \code{return_low} and \code{return_high}, its 95\% range from the number of simulations, which
+  leaves a doubt in the capital and in the expected loss (for Euler's method with the TVaR, NA for the
+  others), and \code{premium_for_target};
   \code{returns}, the return of each line by each method; and the \code{target}, the
   \code{measure}, the \code{level} and the \code{methods}.
 }
