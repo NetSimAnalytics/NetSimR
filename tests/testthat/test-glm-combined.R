@@ -185,7 +185,7 @@ test_that("the tool keeps a rate table, multiplies the next by it and saves the 
     json <- jsonlite::fromJSON(output$download_combined_json, simplifyVector = FALSE)
     expect_match(json$how_to_price, "x exposure", fixed = TRUE)
     expect_equal(json$tables$base, rates$base_rate)
-    expect_true(file.exists(output$download_combined_workbook))
+    if (requireNamespace("writexl", quietly = TRUE)) expect_true(file.exists(output$download_combined_workbook))
     report <- paste(readLines(output$download_glm_report, warn = FALSE, encoding = "UTF-8"), collapse = " ")
     expect_match(report, "Frequency and severity together")
     expect_match(report, "Significance of each term")
