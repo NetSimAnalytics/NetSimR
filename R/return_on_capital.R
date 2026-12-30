@@ -23,8 +23,9 @@
 #' @return An object of class \code{netsimr_return_on_capital}, a list with \code{by_line}, a data frame
 #'   with a row per line and the \code{total}: \code{premium}, \code{expenses} (an amount),
 #'   \code{expected_loss}, \code{expected_result}, \code{capital}, \code{return_on_capital},
-#'   \code{return_low} and \code{return_high}, its 95\% range from the simulation of the capital (for
-#'   Euler's method with the TVaR, NA for the others), and \code{premium_for_target};
+#'   \code{return_low} and \code{return_high}, its 95\% range from the number of simulations, which
+#'   leaves a doubt in the capital and in the expected loss (for Euler's method with the TVaR, NA for the
+#'   others), and \code{premium_for_target};
 #'   \code{returns}, the return of each line by each method; and the \code{target}, the
 #'   \code{measure}, the \code{level} and the \code{methods}.
 #' @details The capital is the measure of the losses less their mean: the expected loss is paid from the
@@ -81,7 +82,7 @@ return_on_capital <- function(portfolio, premium = NULL, expenses = 0, target = 
 
 # The capital of return_on_capital(), which takes the time, without the premiums, expenses and target: the lines'
 # expected losses (`means`), and the capital beyond them by each method (`capital`, a row per line and the total) with
-# the standard error of Euler's (`error`, NULL where it is not known).
+# the simulation error of Euler's and of the means (`error`, NULL where it is not known).
 roc_shared <- function(losses, measure, methods, level, own_years = NULL) {
   names <- names(losses)
   means <- colMeans(losses)
@@ -103,14 +104,11 @@ roc_results <- function(shared, premium, expenses, target, method = shared$metho
   with_total <- function(x) c(unname(x), sum(x))
 
   capital <- shared$capital[[method]]
-  error <- if (method == "euler" && !is.null(shared$error)) shared$error else rep(NA_real_, length(capital))
-  low <- pmax(capital - 1.96 * error, 0)
   result <- with_total(result)
-  ends <- cbind(returned(result, capital + 1.96 * error), ifelse(low > 0, returned(result, low), sign(result) * Inf))
-  has_return <- is.finite(returned(result, capital)) & is.finite(error)
+  ends <- roc_range(result, capital, if (method == "euler") shared$error)
   by_line <- data.frame(line = c(names(means), "total"), premium = with_total(premium), expenses = with_total(premium * expenses), expected_loss = with_total(means),
                         expected_result = result, capital = capital, return_on_capital = returned(result, capital),
-                        return_low = ifelse(has_return, pmin(ends[, 1], ends[, 2]), NA_real_), return_high = ifelse(has_return, pmax(ends[, 1], ends[, 2]), NA_real_),
+                        return_low = ends$low, return_high = ends$high,
                         premium_for_target = with_total((means + target * capital[seq_along(means)]) / (1 - expenses)), stringsAsFactors = FALSE)
   returns <- data.frame(line = by_line$line, lapply(shared$capital[methods], function(k) returned(result, k)), stringsAsFactors = FALSE)
   structure(list(by_line = by_line, returns = returns, target = target, measure = shared$measure, level = shared$level, methods = methods, n = shared$n),
@@ -136,19 +134,47 @@ roc_by_line <- function(x, lines, what, missing = FALSE) {
   stats::setNames(x[lines], lines)
 }
 
-# The standard error of each line's co-TVaR, and of the total's TVaR, from the simulation: that of the mean of the worst years,
-# and of where they start (a line whose losses at the VaR are far from their mean beyond it moves with that place).
+# The 95% range of a return, the ratio of a result and a capital that both come from the simulation, by Fieller's theorem:
+# the returns r at which result - r * capital is within 1.96 standard errors of 0. With a capital that could be as good as
+# 0 the range has no end on one side, or on either.
+roc_range <- function(result, capital, error) {
+  none <- rep(NA_real_, length(capital))
+  if (is.null(error)) return(list(low = none, high = none))
+  a <- capital^2 - 1.96^2 * error$capital
+  b <- result * capital - 1.96^2 * error$both
+  inside <- b^2 - a * (result^2 - 1.96^2 * error$mean)
+  root <- sqrt(pmax(inside, 0))
+  one <- (b - root) / a
+  other <- (b + root) / a
+  low <- pmin(one, other)
+  high <- pmax(one, other)
+  open <- (a <= 0) %in% TRUE
+  above <- open & (inside > 0 & result / capital >= high) %in% TRUE
+  below <- open & (inside > 0 & result / capital <= low) %in% TRUE
+  ends <- list(low = ifelse(!open, low, ifelse(above, high, -Inf)), high = ifelse(!open, high, ifelse(below, low, Inf)))
+  known <- is.finite(result) & (capital > 0) %in% TRUE & is.finite(a)
+  lapply(ends, function(x) ifelse(known, x, NA_real_))
+}
+
+# The simulation error of each line, and of the total: the variance of its capital (its co-TVaR less its mean), that of its
+# mean, and the covariance of the capital with the result, which falls as the mean rises. The co-TVaR's is that of the mean of
+# the worst years, and of where they start (a line whose losses at the VaR are far from their mean beyond it moves with that place).
 roc_capital_error <- function(losses, level, own_years = NULL) {
   m <- cbind(as.matrix(losses), rowSums(losses))
   n <- nrow(m)
   worst <- max(1L, as.integer(ceiling(n * (1 - level) - 1e-9)))
-  years <- min(worst, min(n, own_years) * (1 - level))
-  if (worst < 3 || years <= 1) return(rep(NA_real_, ncol(m)))
+  n_own <- min(n, own_years)
+  years <- min(worst, n_own * (1 - level))
+  if (worst < 3 || years <= 1) return(NULL)
   by_size <- order(m[, ncol(m)], decreasing = TRUE)
   tail <- m[by_size[seq_len(worst)], , drop = FALSE]
   half <- max(5, worst %/% 4)
   edge <- colMeans(m[by_size[seq(max(1, worst - half), min(n, worst + half))], , drop = FALSE])
-  unname(sqrt((apply(tail, 2, stats::var) + level * (colMeans(tail) - edge)^2) / years))
+  tvar <- (apply(tail, 2, stats::var) + level * (colMeans(tail) - edge)^2) / years
+  means <- colMeans(m)
+  mean <- colMeans(sweep(m, 2, means)^2) / n_own
+  shared <- colMeans(sweep(tail, 2, edge) * sweep(tail, 2, means)) / n_own
+  data.frame(capital = tvar - 2 * shared + mean, mean = mean, both = mean - shared, row.names = NULL)
 }
 
 #' @export

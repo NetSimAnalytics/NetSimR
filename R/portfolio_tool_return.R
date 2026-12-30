@@ -114,7 +114,7 @@ pfo_return_on_capital_table <- function(x) {
   under <- function(text) tagList(tags$br(), tags$small(paste0("(", text, ")")))
   range <- function(i) {
     ends <- c(b$return_low[i], b$return_high[i])
-    if (anyNA(ends)) return(NULL)
+    if (anyNA(ends) || all(is.infinite(ends))) return(NULL)
     under(if (ends[2] == Inf) paste("above", percent(ends[1])) else if (ends[1] == -Inf) paste("below", percent(ends[2])) else paste(percent(ends[1]), "to", percent(ends[2])))
   }
   cells <- function(i) {
@@ -133,7 +133,7 @@ pfo_return_on_capital_table <- function(x) {
                 if (all(is.na(lines$premium))) "Enter the premiums for the returns. The last column needs none: it is what each line has to charge for the target." else
                   if (anyNA(lines$premium)) "The total has a return once every line has a premium.",
                 if (x$methods[1] == "euler" && all(is.finite(lines$premium))) "A line above the total's return raises it when it grows by a little, and one below lowers it.",
-                if (any(is.finite(b$return_low))) "The range beside a return is the 95% one that the number of simulations leaves in the capital; the doubt about the lines' distributions is not in it.",
+                if (any(is.finite(b$return_low))) "The range beside a return is the 95% one that the number of simulations leaves; the doubt about the lines' distributions is not in it.",
                 if (length(none)) paste0("No return for ", paste(none, collapse = ", "), ": it offsets the other lines' bad years, so it needs no capital of its own.")))
 }
 
