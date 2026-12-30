@@ -33,6 +33,9 @@ jobs:
           # minutes and depend on timing, and the apps' behaviour does not differ by platform
           - {os: ubuntu-latest,  r: 'release', browser-tests: 'true'}
           - {os: ubuntu-latest,  r: 'oldrel-1'}
+          # the oldest R that DESCRIPTION promises, without the optional packages (some of them need
+          # a newer R): what the package needs, and what its tests and vignettes are run with
+          - {os: ubuntu-latest,  r: '4.1', dependencies: '"hard"', packages: 'any::testthat, any::knitr, any::rmarkdown'}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -76,7 +79,8 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         if: runner.os != 'macOS'
         with:
-          extra-packages: any::rcmdcheck
+          extra-packages: any::rcmdcheck, ${{ matrix.config.packages }}
+          dependencies: ${{ matrix.config.dependencies || '"all"' }}
           needs: check
 
       - uses: r-lib/actions/check-r-package@v2

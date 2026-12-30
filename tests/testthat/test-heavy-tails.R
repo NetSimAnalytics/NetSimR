@@ -332,6 +332,7 @@ test_that("the fitted Weibull, Burr and generalised Pareto are sent as the simul
 })
 
 test_that("a Burr fit that runs to a Pareto above a threshold says so", {
+  skip_slow_on_cran()
   set.seed(1)
   reasons <- vapply(1:12, function(k) {
     x <- 5e4 * stats::runif(400)^(-1 / 1.2)

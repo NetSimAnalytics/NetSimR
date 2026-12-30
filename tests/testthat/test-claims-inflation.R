@@ -245,6 +245,7 @@ test_that("a last period that has only begun is pointed out", {
 })
 
 test_that("the average of few uneven claims is not projected at its middle", {
+  skip_slow_on_cran()
   set.seed(3)
   ratio <- replicate(120, {
     year <- rep(1:8, pmax(rpois(8, 20), 1))

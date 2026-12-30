@@ -46,6 +46,7 @@ expect_settings_on_page <- function(page, kinds, tool) {
 }
 
 test_that("each tool's settings are inputs of its page, of the kind the file restores", {
+  skip_slow_on_cran()
   expect_settings_on_page(distribution_fitting_tool_UI(NULL), dft_settings_inputs, "distribution fitting tool")
   expect_settings_on_page(reserving_tool_UI(NULL), rsv_settings_inputs, "reserving tool")
   expect_settings_on_page(reinsurance_pricing_tool_UI(NULL), xlp_settings_inputs, "reinsurance pricing tool")

@@ -59,6 +59,7 @@ test_that("dates of every form are read, each on its own", {
 })
 
 test_that("the fixes do what they say, and the record adds up", {
+  skip_slow_on_cran()
   check <- check_claims(messy_claims, messy_columns, as_at = "2025-12-31")
   #every fix of every problem runs, and what it did to the totals is the difference of the totals
   for (k in 1:4) {

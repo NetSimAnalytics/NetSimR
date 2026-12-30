@@ -767,6 +767,7 @@ test_that("the programmes' further terms reach the comparison, its tables and th
 })
 
 test_that("a burning cost above the layer's cover is left out with the reason, and the other methods still price", {
+  skip_slow_on_cran()
   shiny::testServer(reinsurance_pricing_tool_Server, {
     xlp_page_inputs(session, rating_premium = 2.5e8)
     p <- pricing()

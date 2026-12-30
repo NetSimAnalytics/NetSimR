@@ -41,6 +41,7 @@ test_that("the aggregate deductible comes off the EEL recoveries before the rein
 })
 
 test_that("Binomial(7, 1) claims of 1,000 through 300 xs 800 follow the aggregate rule exactly", {
+  skip_slow_on_cran()
   #every claim recovers 200, so each simulation recovers 1,400
   for (reinstatements in c(0, 1, 3, 5)) {
     for (deductible in c(0, 100, 500, 1400, 2000)) {

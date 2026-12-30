@@ -29,6 +29,7 @@ test_that("no object of the package holds a path to bslib's SCSS files", {
 })
 
 test_that("each tool builds its page when it runs, with the bslib of the running machine", {
+  skip_slow_on_cran()
   #(rendering resolves the theme's dependency, which compiles its SCSS files)
   skip_if_not_installed("htmltools")
   bslib_dir <- normalizePath(system.file(package = "bslib"), winslash = "/")

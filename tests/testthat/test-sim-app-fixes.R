@@ -97,6 +97,7 @@ test_that("undefined (NaN) totals are counted and reported, not dropped silently
 })
 
 test_that("totals of both +Inf and -Inf with a structure give a report and a compare entry", {
+  skip_slow_on_cran()
   #the gross mean of +Inf and -Inf is NaN, which made the share of the gross mean fail
   exclude <- base_settings(reinsuranceStructureAL = "Exclude Layer", reinsurance_structure_al_deductible_amount = 1e300,
                            reinsurance_structure_al_limit_amount = 1e308)

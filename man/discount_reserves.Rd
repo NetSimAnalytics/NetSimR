@@ -7,9 +7,9 @@
 discount_reserves(
   x,
   yield_curve = 0,
-  ...,
   period = 1,
   timing = 0.5,
+  ...,
   tail_periods = NULL,
   reserves = NULL
 )
@@ -20,14 +20,14 @@ discount_reserves(
 \item{yield_curve}{The annual spot rates, as shares (0.03 for 3\%), for terms of 1,
 2, 3, ... years, or one rate for all terms.}
 
-\item{...}{Arguments of \code{\link{chain_ladder}} when \code{x} is a triangle,
-such as \code{tail}; they must be named.}
-
 \item{period}{The length of a development period in years: 1 (the default) for an
 annual triangle, 0.25 for a quarterly one.}
 
 \item{timing}{When the payments of a period are made, as a share of the period: 0.5
 (the default) for the middle, 0 for its start, 1 for its end.}
+
+\item{...}{Arguments of \code{\link{chain_ladder}} when \code{x} is a triangle,
+such as \code{tail}; they must be named.}
 
 \item{tail_periods}{When the claims of a tail factor are paid: \code{NULL} (the default)
 for as its curve falls, a number of periods to pay them evenly over, or the share paid

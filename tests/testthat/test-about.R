@@ -19,6 +19,7 @@ test_that("the citation of the tools is the package's", {
 })
 
 test_that("every tool's About card links the website, the tools online and GitHub, and the reports link the website", {
+  skip_slow_on_cran()
   skip_if_not_installed("htmltools")
   for (ui in list(shiny_simulator_ui, distribution_fitting_tool_UI, GLMFittingToolUI, reserving_tool_UI,
                   reinsurance_pricing_tool_UI, portfolio_tool_UI, rate_change_tool_UI, claims_inflation_tool_UI, data_check_tool_UI)) {
@@ -49,6 +50,7 @@ test_that("a report's source names the permission to share it, and its page does
 })
 
 test_that("a tool's report button brings a line with a link to the custom tools page", {
+  skip_slow_on_cran()
   button <- as.character(netsimr_report_button("download_report"))
   expect_match(button, "netsimr-report-download", fixed = TRUE)
   expect_match(button, "btn-outline-dft", fixed = TRUE)

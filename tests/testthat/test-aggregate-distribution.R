@@ -78,6 +78,7 @@ test_that("a layer that few claims reach keeps its busy years", {
 })
 
 test_that("the percentiles of a high layer agree with a simulation, with its reinstatements", {
+  skip_slow_on_cran()
   set.seed(1)
   years <- 1e5
   for (severity in list(list("LogNormal", c(11, 1.5)), list("Pareto", c(2, 1e5)))) {

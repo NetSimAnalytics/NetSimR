@@ -97,6 +97,7 @@ test_that("the claims' limited expected value allows for those at their policy l
 })
 
 test_that("the tool's factors are those of the fitted model, for each kind of model", {
+  skip_slow_on_cran()
   shiny::testServer(distribution_fitting_tool_Server, {
     session$setInputs(data_source = "example", example = "liability", dec = ".", severity_var = "amount", sev_limit_source = "column", sev_limit_col = "policy_limit",
                       ilf_model = "LogNormal", ilf_limits = "", ilf_basic = NA, ilf_expense = NA, sign_status = "draft")

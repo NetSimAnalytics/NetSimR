@@ -4,6 +4,7 @@
 fit_named <- function(models, name) models[[match(name, vapply(models, `[[`, character(1), "name"))]]
 
 test_that("fits above a threshold recover the distribution of the claims from zero", {
+  skip_slow_on_cran()
   set.seed(42)
   d <- 5000
   draw_above <- function(draw) {
