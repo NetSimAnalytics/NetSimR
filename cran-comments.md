@@ -1,64 +1,56 @@
+[DRAFT. Before submitting: fill in the lines marked TO FILL IN, and delete this line.]
+
 ## Release summary
 
-NetSimR 0.4.0 adds claims reserving, excess of loss reinsurance pricing and
-the capital of a portfolio of lines to the package's pricing and capital
-modelling functions, with three new Shiny tools. It follows 0.3.3, an urgent
-fix (two of the Shiny tools could not start from a CRAN binary); 0.3.4 was
-never released, and its changes are part of this version.
+NetSimR 0.4.1 corrects functions of 0.4.0 that could give wrong results, which
+is why it comes so soon after it. For example:
 
-* New reserving functions: chain_ladder() with Mack's standard errors and
-  tail factors, bornhuetter_ferguson() (and Benktander), cape_cod(),
-  bootstrap_chain_ladder() (England and Verrall's ODP bootstrap),
-  merz_wuthrich() (the one-year view), munich_chain_ladder(), clark_growth()
-  (Clark's growth curves), actual_vs_expected() and
-  inflation_adjusted_chain_ladder(), with as_triangle(), small data sets and a
-  vignette. Their results were checked against the ChainLadder package; the
-  tests compare with stored values, so ChainLadder is not a dependency.
-* Excess of loss pricing: burning_cost(), pareto_rating(),
-  property_exposure_rating() and casualty_exposure_rating() with Bernegger's
-  MBBEFD exposure curves (mbbefd_curve(), checked against the mbbefd package;
-  the tests compare with stored values, so mbbefd is not a dependency),
-  technical_premium() and credibility_weight(), with small data sets and a
-  vignette.
-* Capital: simulate_portfolio() joins lines of business with a Gaussian or t
-  copula, with VaR, TVaR, diversification and a co-TVaR allocation.
-* tweedie_family(), a Tweedie family for glm(), checked against statmod (by
-  stored values, so statmod is not a dependency).
-* Three new Shiny tools, run_shiny_reserving_tool(),
-  run_shiny_reinsurance_pricing_tool() and run_shiny_portfolio_tool(). Like
-  the other three, their pages are built when a tool starts, not when the
-  package is installed.
-* Dependencies: parallel simulations use base R's parallel package instead of
-  future, the vignettes fit with optim() instead of crch, and the GLM tool
-  reads PostgreSQL with RPostgres instead of RPostgreSQL (Suggests). glmnet
-  is suggested, for the GLM tool's penalised variable selection; splines (part
-  of R) is imported.
-* The misspelled deductible arguments of simulate_function() are corrected;
-  the old names still work, with a deprecation warning.
-* Every CamelCase function also has a snake_case name. The CamelCase names
-  are unchanged, so existing code keeps working.
-* The tests of the Shiny tools' servers are skipped on CRAN, to keep the
-  check short; they run on continuous integration.
+* as_triangle() read a table of incremental claims for years developed by
+  quarter as if the quarters still to come had no claims, so the reserves were
+  far too low.
+* pareto_rating() priced a layer too high on average when it estimated the
+  Pareto parameter from few losses.
+* inflation_adjusted_chain_ladder() and discount_reserves() paid the whole of a
+  tail in a single period.
+* munich_chain_ladder() gave no ultimates when paid and incurred claims were
+  equal in a development period.
+* simulate_portfolio() gave the mean as the tail value at risk of a line with
+  losses in very few years.
+* compare_reinsurance() did not charge unlimited reinstatements, and left out a
+  part of a programme that it did not know, without a message.
 
-See NEWS for details.
+NEWS lists the others.
+
+The version also adds functions for reserving, reinsurance, capital and
+pricing, and three Shiny tools: run_shiny_rate_change_tool(),
+run_shiny_claims_inflation_tool() and run_shiny_data_check_tool().
+
+* No exported function was removed. In discount_reserves(), tail_periods comes
+  after ... and must now be named. technical_premium() refuses an expected loss
+  above what the layer can pay.
+* Dependencies: digest is a new import, for the fingerprints of data in the
+  tools, and shiny is needed from 1.9.0 (it was 1.8.1).
+* The tests that take several seconds are skipped on CRAN, as those of the Shiny
+  tools' servers were, and run on continuous integration. On our machine the
+  tests then take as long as those of 0.4.0.
+
+We do not plan another release for some months.
 
 ## Test environments
 
-* local Windows 11 x64, R 4.6.2 (ucrt), R CMD check --as-cran
-* win-builder: R-devel (2026-11-17 r90926 ucrt), R-release (4.6.2 ucrt) and
-  R-oldrelease (4.5.3 ucrt): the notes below. R-devel and R-release also ran
-  tests/testthat/test-plot-device.R, a test file left in win-builder's folder
-  by an earlier upload of this version; the file is not in the package (it
-  was removed with the code it tested), and R-oldrelease, which had no
-  earlier upload, passed the tests.
-* GitHub Actions: macOS (release), Windows (release), Ubuntu (devel, release
-  and oldrel-1)
+* local Windows 11 x64, R 4.6.2 (ucrt), R CMD check --as-cran, also with
+  _R_CHECK_DEPENDS_ONLY_=true
+* win-builder: [TO FILL IN: R-devel, R-release and R-oldrelease, with their
+  revisions, notes and check times]
+* GitHub Actions: macOS (release), Windows (release), Ubuntu (devel, release,
+  oldrel-1, and R 4.1 with only the required packages)
 
 ## R CMD check results
 
-0 errors | 0 warnings | 0 notes
+[TO FILL IN from the check of version 0.4.1; 0.4.0.9000 had 0 errors, 0 warnings
+and 1 note, on its development version number]
 
-The incoming checks on CRAN's machines may give three notes:
+The incoming checks on CRAN's machines may give these notes:
 
 * Possibly misspelled words in DESCRIPTION: Benktander, Bernegger,
   Bornhuetter, Buhlmann, Merz, Straub, Tweedie, Wuthrich, MBBEFD, IBNR,
@@ -73,12 +65,12 @@ The incoming checks on CRAN's machines may give three notes:
   www.theactuary.com. The site answers automated requests with HTTP 403 (a
   Cloudflare browser check), so the URL check may flag them; the links open
   normally in a web browser.
-* The package's website, https://netsimr.netsimanalytics.com/, moved to this
-  domain in November 2026 and is served by GitHub Pages with a valid
-  certificate. win-builder could not connect to it ("SSL connect error ...
-  Connection was reset"), while other URLs passed; some networks filter
-  domains that are new and not yet categorised. The site and its pages open
-  normally in a web browser.
+* [TO FILL IN: keep only if win-builder reports it again] win-builder could not
+  connect to the package's website, https://netsimr.netsimanalytics.com/, for
+  0.4.0 ("SSL connect error ... Connection was reset"). It moved to this domain
+  in November 2026 and is served by GitHub Pages with a valid certificate; some
+  networks filter domains that are new. The site opens normally in a web
+  browser.
 
 ## Reverse dependencies
 
