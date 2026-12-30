@@ -69,10 +69,10 @@ An object of class `netsimr_return_on_capital`, a list with `by_line`, a
 data frame with a row per line and the `total`: `premium`, `expenses`
 (an amount), `expected_loss`, `expected_result`, `capital`,
 `return_on_capital`, `return_low` and `return_high`, its 95% range from
-the simulation of the capital (for Euler's method with the TVaR, NA for
-the others), and `premium_for_target`; `returns`, the return of each
-line by each method; and the `target`, the `measure`, the `level` and
-the `methods`.
+the number of simulations, which leaves a doubt in the capital and in
+the expected loss (for Euler's method with the TVaR, NA for the others),
+and `premium_for_target`; `returns`, the return of each line by each
+method; and the `target`, the `measure`, the `level` and the `methods`.
 
 ## Details
 

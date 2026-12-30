@@ -15,7 +15,7 @@ says what has been corrected since.
 |  |  |
 |:---|:---|
 | **Compared with other software and published tables** | 45 comparisons of 1,619 figures, all within tolerance; 29 agree to better than one part in 100 million |
-| **Automated tests** | 1,234 tests with 7,994 checks written in them, run on Windows, macOS and Linux when the code changes |
+| **Automated tests** | 1,236 tests with 8,004 checks written in them, run on Windows, macOS and Linux when the code changes |
 | **Change control** | Every change to the code is public, with its date; the change log says what each version changed; a released version never changes |
 | **Known limitations** | Listed in [section 7](#limitations) |
 | **Independent validation** | **None yet.** The comparisons are the author’s own. Their code is public, so your validator can run them again |
@@ -187,7 +187,7 @@ properties that must hold.
 | Quotes | [`compare_quotes()`](https://netsimr.netsimanalytics.com/reference/compare_quotes.md) | The technical premium’s formula |
 | Portfolio capital | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md) | Each line keeps its distribution; the ranks follow the copula; losses kept as given stay in their order, and the correlation measured is the one they were made with; allocations add up |
 | Allocation of capital | [`allocate_capital()`](https://netsimr.netsimanalytics.com/reference/allocate_capital.md) | Every method adds up to the capital; the Shapley value over every order of the lines; lines that move together share by size |
-| Return on capital | [`return_on_capital()`](https://netsimr.netsimanalytics.com/reference/return_on_capital.md) | The return by hand; at the premium for the target the return is the target; a line above the total’s return raises it when it grows; the standard error of the capital against its spread over repeated runs |
+| Return on capital | [`return_on_capital()`](https://netsimr.netsimanalytics.com/reference/return_on_capital.md) | The return by hand; at the premium for the target the return is the target; a line above the total’s return raises it when it grows; the standard errors of the capital and of the expected loss against their spread over repeated runs; how often the 95% range holds the true return |
 | Copulas compared | [`compare_copulas()`](https://netsimr.netsimanalytics.com/reference/compare_copulas.md), [`copula_tail_dependence()`](https://netsimr.netsimanalytics.com/reference/copula_tail_dependence.md) | The textbook formulas; the draws have the strength asked for |
 | Rate change, rate index, plan against actual, rate impact | [`rate_change()`](https://netsimr.netsimanalytics.com/reference/rate_change.md), [`rate_index()`](https://netsimr.netsimanalytics.com/reference/rate_index.md), [`plan_against_actual()`](https://netsimr.netsimanalytics.com/reference/plan_against_actual.md), [`rate_impact()`](https://netsimr.netsimanalytics.com/reference/rate_impact.md) | An independent calculation; the parts add up |
 | Claims inflation, trends, projection | [`claims_inflation()`](https://netsimr.netsimanalytics.com/reference/claims_inflation.md), [`project_claims()`](https://netsimr.netsimanalytics.com/reference/project_claims.md) | The two equations of the Geary-Khamis index; the lines and their standard errors against [`lm()`](https://rdrr.io/r/stats/lm.html); simulated claims with a known inflation, of which the 90% intervals held 90% and the 80% intervals of the next year’s cost 78% |
@@ -205,8 +205,8 @@ properties that must hold.
 | Pricing and rate monitoring          |   195 |                  1,280 |
 | Reinsurance                          |    93 |                    708 |
 | The tools in a browser               |    67 |                    350 |
-| Reports, charts, settings and other  |   234 |                  1,357 |
-| **In all**                           | 1,234 |                  7,994 |
+| Reports, charts, settings and other  |   236 |                  1,367 |
+| **In all**                           | 1,236 |                  8,004 |
 
 - **Where they run**: on Windows, macOS and three versions of R on
   Linux, for each proposed change and again once it is accepted. The
@@ -329,6 +329,7 @@ it is released):
 | NetCapital’s return periods | On the website or in a development version before 29 December 2026: a catastrophe table had fewer years than the simulations: the range of the VaR and the error of the TVaR were too narrow, as the simulations repeat its years |
 | [`simulate_portfolio()`](https://netsimr.netsimanalytics.com/reference/simulate_portfolio.md), NetCapital | On the website or in a development version before 26 December 2026: lines had claims in few years. Years without claims counted as bad years of both lines, so the shared bad years were far too many |
 | NetTreaty’s and NetCapital’s catastrophe tables | On the website or in a development version before 25 December 2026: the table’s column of years was not named as one, and the days or another column were taken for it |
+| [`return_on_capital()`](https://netsimr.netsimanalytics.com/reference/return_on_capital.md), NetCapital | On the website or in a development version before 31 December 2026: the 95% range beside a return left out the doubt in the expected loss, so it was too narrow: in one test it held the true return 4 times in 5. The returns were right |
 | NetTreaty’s and NetCapital’s catastrophe tables | On the website or in a development version before 26 December 2026: a table had more years than simulations were asked for. The largest years could be left out, so the mean and the TVaR were too low |
 | NetRateChange | On the website or in a development version before 25 December 2026: the new business in the table of price adequacy included policies without a technical premium. Also a column set to None was chosen again when the file was read again |
 | NetRateChange | On the website or in a development version before 26 December 2026: columns such as Client Country or Model Year were taken for a change of cover or the technical premium, renewals on the first of a month with the month first were all read as January, and a row of totals was counted as a policy |

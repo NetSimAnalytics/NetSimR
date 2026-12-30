@@ -140,7 +140,7 @@ tables</strong></td>
 </tr>
 <tr class="even">
 <td align="left"><strong>Automated tests</strong></td>
-<td align="left">1,234 tests with 7,994 checks written in them, run on
+<td align="left">1,236 tests with 8,004 checks written in them, run on
 Windows, macOS and Linux when the code changes</td>
 </tr>
 <tr class="odd">
@@ -1026,8 +1026,9 @@ size</td>
 <td align="left"><code><a href="../reference/return_on_capital.html">return_on_capital()</a></code></td>
 <td align="left">The return by hand; at the premium for the target the
 return is the target; a line above the total’s return raises it when it
-grows; the standard error of the capital against its spread over
-repeated runs</td>
+grows; the standard errors of the capital and of the expected loss
+against their spread over repeated runs; how often the 95% range holds
+the true return</td>
 </tr>
 <tr class="even">
 <td align="left">Copulas compared</td>
@@ -1132,13 +1133,13 @@ kept; the splits with the largest fall in deviance</td>
 </tr>
 <tr class="odd">
 <td align="left">Reports, charts, settings and other</td>
-<td align="right">234</td>
-<td align="right">1,357</td>
+<td align="right">236</td>
+<td align="right">1,367</td>
 </tr>
 <tr class="even">
 <td align="left"><strong>In all</strong></td>
-<td align="right">1,234</td>
-<td align="right">7,994</td>
+<td align="right">1,236</td>
+<td align="right">8,004</td>
 </tr>
 </tbody>
 </table>
@@ -1799,20 +1800,28 @@ December 2026: the table’s column of years was not named as one, and the
 days or another column were taken for it</td>
 </tr>
 <tr class="even">
+<td align="left">
+<code><a href="../reference/return_on_capital.html">return_on_capital()</a></code>, NetCapital</td>
+<td align="left">On the website or in a development version before 31
+December 2026: the 95% range beside a return left out the doubt in the
+expected loss, so it was too narrow: in one test it held the true return
+4 times in 5. The returns were right</td>
+</tr>
+<tr class="odd">
 <td align="left">NetTreaty’s and NetCapital’s catastrophe tables</td>
 <td align="left">On the website or in a development version before 26
 December 2026: a table had more years than simulations were asked for.
 The largest years could be left out, so the mean and the TVaR were too
 low</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetRateChange</td>
 <td align="left">On the website or in a development version before 25
 December 2026: the new business in the table of price adequacy included
 policies without a technical premium. Also a column set to None was
 chosen again when the file was read again</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetRateChange</td>
 <td align="left">On the website or in a development version before 26
 December 2026: columns such as Client Country or Model Year were taken
@@ -1820,7 +1829,7 @@ for a change of cover or the technical premium, renewals on the first of
 a month with the month first were all read as January, and a row of
 totals was counted as a policy</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetInflation, <code><a href="../reference/project_claims.html">project_claims()</a></code>
 </td>
 <td align="left">On the website or in a development version before 27
@@ -1829,14 +1838,14 @@ own exposure: the claims cost to come was projected from that part of a
 year’s exposure. Also a frequency trend typed in for claims without
 exposure did not count in the trend sent to the other tools</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetReserve, NetTreaty and NetRateChange</td>
 <td align="left">On the website or in a development version before 27
 December 2026: settings from NetInflation, or NetDisFit’s exposure
 curve, were loaded with work already on the page: the choices they do
 not have, such as link ratios left out, went back to the defaults</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetInflation, <code><a href="../reference/claims_inflation.html">claims_inflation()</a></code>,
 <code><a href="../reference/project_claims.html">project_claims()</a></code>
 </td>
@@ -1846,7 +1855,7 @@ frequency’s trend and level were fitted to logarithms weighted by the
 claims, and left out periods without claims, so the claims projected
 were too many, by up to a quarter at three claims a period</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetInflation, <code><a href="../reference/project_claims.html">project_claims()</a></code>
 </td>
 <td align="left">On the website or in a development version before 29
@@ -1857,7 +1866,7 @@ when an inflation of your own was entered: it was applied to the past
 too, and so started from another level than the claims show. It is now
 of the periods to come only</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetInflation, <code><a href="../reference/claims_inflation.html">claims_inflation()</a></code>,
 <code><a href="../reference/project_claims.html">project_claims()</a></code>
 </td>
@@ -1866,7 +1875,7 @@ December 2026: the first or last periods had exposure but no claims:
 they were left out, so the frequency was too high. Also when the claims
 were few and very skewed: the projected average cost was too low</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetDataCheck, <code><a href="../reference/check_claims.html">check_claims()</a></code>,
 <code><a href="../reference/clean_claims.html">clean_claims()</a></code>
 </td>
@@ -1877,13 +1886,13 @@ such as 30.000 among thousands was not reported; policy numbers such as
 2024.10 lost their last zero; and rows such as Total GBP were not taken
 for totals</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetInflation</td>
 <td align="left">On the website or in a development version before 29
 December 2026: exposures were typed for the example or for a file and
 the other was then chosen: those of the first were used for it</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetDataCheck, <code><a href="../reference/check_claims.html">check_claims()</a></code>
 </td>
 <td align="left">On the website or in a development version before 29
@@ -1892,14 +1901,14 @@ totals were added up, and now with the column of the valuation date the
 latest counts. Also types that differ by a sign only, such as “Aged
 &lt;25” and “Aged &gt;25”, were suggested to be made one</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetRateChange</td>
 <td align="left">On the website or in a development version before 29
 December 2026: the policies had several currencies: the downloads had
 each policy’s own amounts beside figures in one currency, without saying
 which</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">
 <code><a href="../reference/simulate_claim_histories.html">simulate_claim_histories()</a></code>,
 <code><a href="../reference/compare_reserving_methods.html">compare_reserving_methods()</a></code>, the Claims Simulator’s
@@ -1909,37 +1918,37 @@ December 2026: there was claims inflation, or claim sizes were Normal:
 the premiums were too low for the loss ratio stated. When the inflation
 differed by year, the average cost methods took it half a year out</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">The Claims Simulator’s report</td>
 <td align="left">There were fewer than 768 simulations: the 95% range of
 the 99.5% value at risk ended at the largest total, which is too
 low</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Every tool that reads files</td>
 <td align="left">A column of an Excel file was blank for its first 1,000
 rows: its later amounts were read as 1. Also a number such as 0,653 was
 read as 653 with a decimal point chosen</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Every tool that reads files</td>
 <td align="left">A text file had a quote mark that is never closed: rows
 were left out</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Every tool that reads files</td>
 <td align="left">Claim or policy numbers had 16 digits or more:
 different ones could become the same. Also when a text file had two
 unclosed quote marks, such as 5” and 6”: the rows between them were read
 as one value</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Every tool with a box for an amount</td>
 <td align="left">The amount was typed with a point between the
 thousands, such as 30.000 for 30,000: it was read as 30. It is now asked
 for again</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">NetReserve, a claims listing with large losses capped
 or left out</td>
 <td align="left">On the website or in a development version before 30
@@ -1947,23 +1956,23 @@ December 2026: the claim numbers had a point and differed in the zeros
 at their end only, such as 2024.01 and 2024.010, in a text file: they
 were taken as one claim</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">NetDataCheck</td>
 <td align="left">On the website or in a development version before 30
 December 2026: the claim numbers were such numbers, which were taken as
 one claim, and the clean file had them without the zeros</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Every tool with a list of numbers in one box</td>
 <td align="left">The list had decimal commas, such as “2,5; 3,0”: it was
 read as four numbers</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Every tool</td>
 <td align="left">An amount such as 0,653 was typed or pasted: it was
 read as 653</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Every tool</td>
 <td align="left">An optional amount was typed in a form that can’t be
 read, such as “50k”: it was taken as none, or as 0 for a volume on

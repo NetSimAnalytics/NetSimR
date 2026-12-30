@@ -139,8 +139,9 @@ by each method, and the figures of <code>by_line</code> are of the first.</p></d
     <p>An object of class <code>netsimr_return_on_capital</code>, a list with <code>by_line</code>, a data frame
   with a row per line and the <code>total</code>: <code>premium</code>, <code>expenses</code> (an amount),
   <code>expected_loss</code>, <code>expected_result</code>, <code>capital</code>, <code>return_on_capital</code>,
-  <code>return_low</code> and <code>return_high</code>, its 95% range from the simulation of the capital (for
-  Euler's method with the TVaR, NA for the others), and <code>premium_for_target</code>;
+  <code>return_low</code> and <code>return_high</code>, its 95% range from the number of simulations, which
+  leaves a doubt in the capital and in the expected loss (for Euler's method with the TVaR, NA for the
+  others), and <code>premium_for_target</code>;
   <code>returns</code>, the return of each line by each method; and the <code>target</code>, the
   <code>measure</code>, the <code>level</code> and the <code>methods</code>.</p>
     </div>
